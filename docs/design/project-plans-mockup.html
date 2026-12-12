@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Prime OS — Project Plans</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --color-primary:#2563EB; --color-on-primary:#FFFFFF;
+    --color-secondary:#3B82F6; --color-accent:#EA580C;
+    --color-background:#F8FAFC; --color-foreground:#1E293B;
+    --color-card:#FFFFFF; --color-card-foreground:#1E293B;
+    --color-muted:#E9EFF8; --color-muted-foreground:#475569;
+    --color-border:#E2E8F0; --color-destructive:#DC2626;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0; font-family:'Plus Jakarta Sans',sans-serif; background:var(--color-background); color:var(--color-foreground); font-size:14px; line-height:1.5; -webkit-font-smoothing:antialiased;}
+  a{color:inherit;text-decoration:none;}
+  button{cursor:pointer;font-family:inherit;}
+  .app{display:grid; grid-template-columns:240px 1fr; grid-template-rows:60px 1fr; height:100vh;}
+
+  .topbar{grid-column:1/3; grid-row:1; display:flex; align-items:center; gap:16px; background:var(--color-card); border-bottom:1px solid var(--color-border); padding:0 20px;}
+  .brand{display:flex; align-items:center; gap:10px; font-weight:800; font-size:16px; color:var(--color-primary); width:220px;}
+  .brand .mark{width:28px;height:28px;border-radius:8px;background:var(--color-primary);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:13px;}
+  .search{flex:1; max-width:460px; display:flex; align-items:center; gap:8px; background:var(--color-muted); border-radius:10px; padding:8px 12px; color:var(--color-muted-foreground);}
+  .search input{border:none;background:transparent;outline:none;font-size:13px;width:100%;color:var(--color-foreground);font-family:inherit;}
+  .topbar-right{display:flex; align-items:center; gap:14px; margin-left:auto;}
+  .pill{display:flex;align-items:center;gap:6px;background:var(--color-muted);border-radius:8px;padding:6px 10px;font-size:12.5px;font-weight:600;color:var(--color-foreground);border:none;}
+  .icon-btn{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:var(--color-muted);position:relative;color:var(--color-muted-foreground);}
+  .badge-dot{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--color-accent);border:2px solid var(--color-card);}
+  .avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#2563EB,#1E293B);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0;}
+
+  .sidebar{grid-column:1; grid-row:2; background:var(--color-card); border-right:1px solid var(--color-border); overflow-y:auto; padding:14px 10px 20px;}
+  .nav-group-label{font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--color-muted-foreground);text-transform:uppercase;padding:14px 10px 6px;}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:600;color:var(--color-muted-foreground);margin-bottom:1px;}
+  .nav-item svg{width:17px;height:17px;flex-shrink:0;}
+  .nav-item.active{background:var(--color-primary);color:#fff;}
+  .nav-item:not(.active):hover{background:var(--color-muted);}
+
+  .main{grid-column:2; grid-row:2; overflow-y:auto; padding:24px 28px;}
+  .breadcrumb{font-size:12.5px;color:var(--color-muted-foreground);font-weight:600;margin-bottom:10px;}
+  .breadcrumb a{color:var(--color-primary);}
+  .page-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px;}
+  .page-head h1{font-size:22px;font-weight:800;margin:0;display:flex;align-items:center;gap:10px;}
+  .page-head .sub{color:var(--color-muted-foreground);font-size:13px;margin-top:4px;}
+  .company-tag{font-size:11px;font-weight:700;background:#EFF4FE;color:#1D4ED8;padding:3px 9px;border-radius:999px;}
+  .status-tag{font-size:11px;font-weight:700;background:#DCFCE7;color:#15803D;padding:3px 9px;border-radius:999px;}
+  .btn{font-size:12.5px;font-weight:700;padding:10px 16px;border-radius:8px;border:1px solid var(--color-border);background:var(--color-card);display:inline-flex;align-items:center;gap:7px;color:var(--color-foreground);}
+  .btn.primary{background:var(--color-primary);color:#fff;border:none;}
+  .btn.sm{font-size:11.5px;padding:6px 11px;}
+  .btn.ghost{border:none;background:transparent;color:var(--color-primary);}
+
+  .kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px;}
+  .kpi{background:var(--color-card);border:1px solid var(--color-border);border-radius:12px;padding:14px 16px;}
+  .kpi .label{font-size:11.5px;color:var(--color-muted-foreground);font-weight:700;text-transform:uppercase;letter-spacing:.03em;}
+  .kpi .value{font-size:21px;font-weight:800;margin-top:6px;}
+  .kpi .delta{font-size:12px;font-weight:700;margin-top:4px;color:var(--color-muted-foreground);}
+
+  .layout{display:grid;grid-template-columns:340px 1fr;gap:16px;align-items:start;}
+  .card{background:var(--color-card);border:1px solid var(--color-border);border-radius:12px;padding:16px 18px;}
+  .card h3{font-size:14px;font-weight:700;margin:0 0 2px;}
+  .card .card-sub{font-size:11.5px;color:var(--color-muted-foreground);margin-bottom:12px;}
+
+  .unit-type-row{display:flex;align-items:center;gap:12px;padding:12px 10px;border-radius:10px;border:1px solid var(--color-border);margin-bottom:8px;}
+  .ut-swatch{width:36px;height:36px;border-radius:8px;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:12px;}
+  .ut-name{font-weight:700;font-size:12.5px;}
+  .ut-meta{font-size:11px;color:var(--color-muted-foreground);}
+  .ut-count{margin-left:auto;text-align:right;}
+  .ut-count .n{font-weight:800;font-size:14px;}
+  .ut-count .l{font-size:10px;color:var(--color-muted-foreground);text-transform:uppercase;font-weight:700;}
+
+  .tabs{display:flex;gap:4px;margin-bottom:14px;border-bottom:1px solid var(--color-border);}
+  .tab{font-size:13px;font-weight:700;padding:10px 6px;border:none;background:none;color:var(--color-muted-foreground);border-bottom:2.5px solid transparent;margin-right:18px;}
+  .tab.active{color:var(--color-primary);border-bottom-color:var(--color-primary);}
+
+  .plan-hero{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--color-border);background:
+      repeating-linear-gradient(45deg, #EFF4FE 0 10px, #E3ECFC 10px 20px);
+    height:300px;}
+  .plan-hero .blocks{position:absolute;inset:0;}
+  .plan-block{position:absolute;background:rgba(37,99,235,.14);border:1.5px solid #2563EB;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:800;color:#1D4ED8;text-transform:uppercase;letter-spacing:.03em;}
+  .plan-caption{position:absolute;left:14px;bottom:14px;background:rgba(255,255,255,.92);border-radius:8px;padding:8px 12px;font-size:11.5px;}
+  .plan-caption .pc-name{font-weight:700;}
+  .plan-caption .pc-meta{color:var(--color-muted-foreground);font-size:10.5px;margin-top:1px;}
+  .plan-visibility{position:absolute;right:14px;top:14px;background:rgba(255,255,255,.95);border-radius:8px;padding:6px 10px;font-size:11px;font-weight:700;display:flex;align-items:center;gap:6px;}
+
+  .floor-plan-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+  .fp-card{border:1px solid var(--color-border);border-radius:12px;overflow:hidden;}
+  .fp-thumb{height:140px;background:repeating-linear-gradient(45deg, #F1F5F9 0 8px, #E9EFF8 8px 16px);display:flex;align-items:center;justify-content:center;position:relative;}
+  .fp-thumb svg{width:40px;height:40px;color:#94A3B8;}
+  .fp-body{padding:12px 14px;}
+  .fp-name{font-weight:700;font-size:12.5px;}
+  .fp-meta{font-size:10.5px;color:var(--color-muted-foreground);margin-top:2px;}
+  .fp-foot{display:flex;align-items:center;justify-content:space-between;margin-top:10px;}
+  .include-toggle{display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:600;color:var(--color-muted-foreground);}
+  .switch{position:relative;width:30px;height:17px;background:#CBD5E1;border-radius:999px;flex-shrink:0;border:none;}
+  .switch .knob{position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#fff;transition:left .15s;}
+  .switch.on{background:#2563EB;}
+  .switch.on .knob{left:15px;}
+
+  .upload-card{border:1.5px dashed var(--color-border);border-radius:12px;height:140px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--color-muted-foreground);background:var(--color-background);}
+  .upload-card svg{width:22px;height:22px;}
+  .upload-card .u-label{font-size:11.5px;font-weight:700;}
+
+  .internal-doc{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--color-border);border-radius:9px;margin-top:10px;background:#FFF7ED;border-color:#FED7AA;}
+  .internal-doc svg{color:#C2410C;flex-shrink:0;}
+  .internal-doc .id-name{font-weight:700;font-size:12px;}
+  .internal-doc .id-meta{font-size:10.5px;color:#9A3412;}
+
+  /* Client view overlay */
+  .client-overlay{display:none;position:fixed;inset:0;background:#F8FAFC;z-index:200;overflow-y:auto;}
+  .client-overlay.open{display:block;}
+  .co-bar{display:flex;align-items:center;justify-content:space-between;padding:18px 36px;border-bottom:1px solid var(--color-border);background:#fff;position:sticky;top:0;}
+  .co-brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:15px;color:var(--color-primary);}
+  .co-brand .mark{width:26px;height:26px;border-radius:7px;background:var(--color-primary);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:12px;}
+  .co-actions{display:flex;gap:10px;}
+  .co-body{max-width:1000px;margin:0 auto;padding:40px 24px 60px;}
+  .co-title{font-size:26px;font-weight:800;text-align:center;}
+  .co-sub{text-align:center;color:var(--color-muted-foreground);font-size:13.5px;margin-top:6px;margin-bottom:32px;}
+  .co-section-label{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--color-muted-foreground);margin:36px 0 14px;}
+  .co-master{height:380px;border-radius:14px;}
+  .co-floor-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;}
+  .co-floor-grid .fp-thumb{height:170px;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <div class="brand"><span class="mark">P</span>Prime OS</div>
+    <div class="search">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <input placeholder="Search projects, customers, properties, agreements..." />
+    </div>
+    <div class="topbar-right">
+      <div class="pill"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>Prime Lands Public Limited</div>
+      <div class="icon-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg><span class="badge-dot"></span></div>
+      <div class="icon-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg></div>
+      <div class="avatar">AS</div>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Executive Dashboard</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>My Workspace</div>
+
+    <div class="nav-group-label">Development</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21l6-6 4 4L21 11"/></svg>Land Bank</div>
+    <div class="nav-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 7h6M9 11h6M9 15h3"/></svg>Projects</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V9l7-6 7 6v12M9 21v-6h6v6"/></svg>Construction</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2l-4 6h20l-4-6"/><path d="M3 8v12a1 1 0 001 1h16a1 1 0 001-1V8"/></svg>Procurement</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/></svg>Inventory</div>
+
+    <div class="nav-group-label">Sales &amp; Customers</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a6 6 0 0112 0v2"/><circle cx="18" cy="9" r="3"/><path d="M15 21v-1a4 4 0 014-4h1a4 4 0 014 4v1"/></svg>CRM</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg>Sales Pipeline</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="7" r="4"/><path d="M5.5 21a6.5 6.5 0 0113 0"/><path d="M12 11v3M12 14l-2 2M12 14l2 2"/></svg>Sales Agents</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M3 11h18M8 3v8M16 3v8"/></svg>Properties</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>Collections</div>
+
+    <div class="nav-group-label">Group Operations</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20"/><circle cx="12" cy="12" r="10"/></svg>Finance</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0116 0v1"/></svg>HR</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6l8-4z"/></svg>Legal</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>Documents</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>Customer Service</div>
+
+    <div class="nav-group-label">Intelligence</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a5 5 0 015 5c0 2-1 3-2 4l-1 2H10l-1-2c-1-1-2-2-2-4a5 5 0 015-5z"/><path d="M9 21h6M10 18h4"/></svg>AI Command Centre</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="8" width="3" height="10"/><rect x="17" y="5" width="3" height="13"/></svg>Reports</div>
+
+    <div class="nav-group-label">System</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15a3 3 0 100-6 3 3 0 000 6z"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 008.6 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H2a2 2 0 010-4h.09A1.65 1.65 0 003.6 8.6a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H8a1.65 1.65 0 001-1.51V2a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V8a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>Admin Panel</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a7.97 7.97 0 000-6"/></svg>Settings</div>
+  </div>
+
+  <div class="main">
+    <div class="breadcrumb"><a>Projects</a> › Cinnamon Heights › Plans</div>
+    <div class="page-head">
+      <div>
+        <h1>Cinnamon Heights <span class="company-tag">Prime Lands Public Limited</span> <span class="status-tag">Under Construction · 82%</span></h1>
+        <div class="sub">Colombo 05 · Apartments · 3 unit types · 120 units total · Master plan &amp; floor plans feed directly into the client-facing view below</div>
+      </div>
+      <button class="btn primary" id="share-client-btn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg>
+        Share with Client
+      </button>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi"><div class="label">Total Units</div><div class="value">120</div><div class="delta">Across 2 towers</div></div>
+      <div class="kpi"><div class="label">Unit Types</div><div class="value">3</div><div class="delta">2BR · 3BR · Penthouse</div></div>
+      <div class="kpi"><div class="label">Master Plan</div><div class="value">Uploaded</div><div class="delta">v2 · 3 days ago</div></div>
+      <div class="kpi"><div class="label">Floor Plans</div><div class="value">3 / 3</div><div class="delta">One per unit type</div></div>
+    </div>
+
+    <div class="layout">
+      <div class="card">
+        <h3>Unit Types</h3>
+        <div class="card-sub">Each unit links to a type, not a duplicated plan</div>
+        <div class="unit-type-row">
+          <div class="ut-swatch" style="background:#2563EB;">2BR</div>
+          <div><div class="ut-name">Type A — 2 Bedroom</div><div class="ut-meta">1,320 sqft</div></div>
+          <div class="ut-count"><div class="n">64</div><div class="l">units</div></div>
+        </div>
+        <div class="unit-type-row">
+          <div class="ut-swatch" style="background:#0EA5E9;">3BR</div>
+          <div><div class="ut-name">Type B — 3 Bedroom</div><div class="ut-meta">1,850 sqft</div></div>
+          <div class="ut-count"><div class="n">48</div><div class="l">units</div></div>
+        </div>
+        <div class="unit-type-row">
+          <div class="ut-swatch" style="background:#7C3AED;">PH</div>
+          <div><div class="ut-name">Type C — Penthouse</div><div class="ut-meta">2,400 sqft</div></div>
+          <div class="ut-count"><div class="n">8</div><div class="l">units</div></div>
+        </div>
+
+        <div class="internal-doc">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>
+          <div><div class="id-name">Structural &amp; Engineering Set.pdf</div><div class="id-meta">Internal only — "Include in client view" is off</div></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="tabs">
+          <button class="tab active" data-tab="master">Master Plan</button>
+          <button class="tab" data-tab="floors">Floor Plans</button>
+        </div>
+
+        <div id="panel-master">
+          <div class="plan-hero">
+            <div class="blocks">
+              <div class="plan-block" style="left:6%;top:14%;width:26%;height:45%;">Tower A</div>
+              <div class="plan-block" style="left:36%;top:14%;width:26%;height:45%;">Tower B</div>
+              <div class="plan-block" style="left:66%;top:18%;width:22%;height:30%;">Clubhouse</div>
+              <div class="plan-block" style="left:6%;top:65%;width:36%;height:22%;">Landscaping &amp; Pool</div>
+              <div class="plan-block" style="left:46%;top:65%;width:42%;height:22%;">Basement Parking Access</div>
+            </div>
+            <div class="plan-visibility"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>Visible to client</div>
+            <div class="plan-caption">
+              <div class="pc-name">Cinnamon Heights — Master Site Plan.pdf</div>
+              <div class="pc-meta">Uploaded by K. Abeysinghe · v2 · 3 days ago</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;margin-top:12px;">
+            <button class="btn sm" id="view-master-btn">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+              View Full Size
+            </button>
+            <button class="btn sm">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg>
+              Upload New Version
+            </button>
+          </div>
+        </div>
+
+        <div id="panel-floors" style="display:none;">
+          <div class="floor-plan-grid">
+            <div class="fp-card">
+              <div class="fp-thumb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg></div>
+              <div class="fp-body">
+                <div class="fp-name">Type A — 2BR Floor Plan.pdf</div>
+                <div class="fp-meta">1,320 sqft · uploaded 3 days ago</div>
+                <div class="fp-foot">
+                  <label class="include-toggle"><button class="switch on" data-plan="a"><span class="knob"></span></button>Client view</label>
+                  <button class="btn sm ghost view-floor-btn" data-plan="Type A — 2 Bedroom">View</button>
+                </div>
+              </div>
+            </div>
+            <div class="fp-card">
+              <div class="fp-thumb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg></div>
+              <div class="fp-body">
+                <div class="fp-name">Type B — 3BR Floor Plan.pdf</div>
+                <div class="fp-meta">1,850 sqft · uploaded 3 days ago</div>
+                <div class="fp-foot">
+                  <label class="include-toggle"><button class="switch on" data-plan="b"><span class="knob"></span></button>Client view</label>
+                  <button class="btn sm ghost view-floor-btn" data-plan="Type B — 3 Bedroom">View</button>
+                </div>
+              </div>
+            </div>
+            <div class="fp-card">
+              <div class="fp-thumb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg></div>
+              <div class="fp-body">
+                <div class="fp-name">Type C — Penthouse Floor Plan.pdf</div>
+                <div class="fp-meta">2,400 sqft · uploaded 1 week ago</div>
+                <div class="fp-foot">
+                  <label class="include-toggle"><button class="switch on" data-plan="c"><span class="knob"></span></button>Client view</label>
+                  <button class="btn sm ghost view-floor-btn" data-plan="Type C — Penthouse">View</button>
+                </div>
+              </div>
+            </div>
+            <div class="upload-card">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg>
+              <div class="u-label">Upload Floor Plan</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="client-overlay" id="client-overlay">
+  <div class="co-bar">
+    <div class="co-brand"><span class="mark">P</span>Prime Lands Public Limited</div>
+    <div class="co-actions">
+      <button class="btn sm" id="copy-link-btn">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M10 13a5 5 0 007.5.5l2-2a5 5 0 00-7-7l-1 1"/><path d="M14 11a5 5 0 00-7.5-.5l-2 2a5 5 0 007 7l1-1"/></svg>
+        Copy Client Link
+      </button>
+      <button class="btn sm" id="close-client-btn">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        Close
+      </button>
+    </div>
+  </div>
+  <div class="co-body">
+    <div class="co-title">Cinnamon Heights</div>
+    <div class="co-sub">Colombo 05 · Apartments · Master plan and floor plans, updated as the project progresses</div>
+
+    <div class="co-section-label">Master Site Plan</div>
+    <div class="plan-hero co-master">
+      <div class="blocks">
+        <div class="plan-block" style="left:6%;top:14%;width:26%;height:45%;">Tower A</div>
+        <div class="plan-block" style="left:36%;top:14%;width:26%;height:45%;">Tower B</div>
+        <div class="plan-block" style="left:66%;top:18%;width:22%;height:30%;">Clubhouse</div>
+        <div class="plan-block" style="left:6%;top:65%;width:36%;height:22%;">Landscaping &amp; Pool</div>
+        <div class="plan-block" style="left:46%;top:65%;width:42%;height:22%;">Basement Parking Access</div>
+      </div>
+    </div>
+
+    <div class="co-section-label">Floor Plans</div>
+    <div class="co-floor-grid">
+      <div class="fp-card">
+        <div class="fp-thumb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg></div>
+        <div class="fp-body"><div class="fp-name">Type A — 2 Bedroom</div><div class="fp-meta">1,320 sqft</div></div>
+      </div>
+      <div class="fp-card">
+        <div class="fp-thumb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg></div>
+        <div class="fp-body"><div class="fp-name">Type B — 3 Bedroom</div><div class="fp-meta">1,850 sqft</div></div>
+      </div>
+      <div class="fp-card">
+        <div class="fp-thumb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg></div>
+        <div class="fp-body"><div class="fp-name">Type C — Penthouse</div><div class="fp-meta">2,400 sqft</div></div>
+      </div>
+    </div>
+    <div style="text-align:center;color:var(--color-muted-foreground);font-size:11.5px;margin-top:28px;">Only documents marked "Include in client view" appear here — internal drawings stay internal.</div>
+  </div>
+</div>
+
+<script>
+(function () {
+  document.querySelectorAll('.tab').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      document.querySelectorAll('.tab').forEach(function (t) { t.classList.remove('active'); });
+      tab.classList.add('active');
+      document.getElementById('panel-master').style.display = tab.dataset.tab === 'master' ? '' : 'none';
+      document.getElementById('panel-floors').style.display = tab.dataset.tab === 'floors' ? '' : 'none';
+    });
+  });
+
+  document.querySelectorAll('.fp-foot .switch').forEach(function (sw) {
+    sw.addEventListener('click', function () { sw.classList.toggle('on'); });
+  });
+
+  var overlay = document.getElementById('client-overlay');
+  document.getElementById('share-client-btn').addEventListener('click', function () {
+    overlay.classList.add('open');
+  });
+  document.getElementById('close-client-btn').addEventListener('click', function () {
+    overlay.classList.remove('open');
+  });
+  document.getElementById('copy-link-btn').addEventListener('click', function () {
+    var btn = document.getElementById('copy-link-btn');
+    var original = btn.innerHTML;
+    btn.innerHTML = 'Link Copied ✓';
+    setTimeout(function () { btn.innerHTML = original; }, 1500);
+  });
+})();
+</script>
+</body>
+</html>

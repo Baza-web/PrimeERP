@@ -52,13 +52,23 @@ Prime Lands PLC's base currency is LKR, but Section 10.1's `International Sales 
 
 ## 6. Multi-company architecture
 
-Prime Group operates more than one legal entity (confirmed: Prime Lands PLC plus at least one further "Private" company, with more under the group — exact names pending, see `BRD.md` item 1). Frappe/ERPNext is multi-company-native, so this is configuration, not a schema change:
+Prime Group operates five named legal entities as of the client's confirmation (`BRD.md` item 1), each running its own projects and operations:
 
-- Every transactional doctype (Sales Order, Payment Entry, Property Unit's linked accounting docs, etc.) carries a mandatory `company` field in ERPNext already — each company's records are naturally siloed by this field, not by separate databases/schemas. One Frappe site, many `Company` records.
+| Company | Type (as given) |
+|---|---|
+| Prime Lands Public Limited | Public (previously tracked as "Prime Lands PLC") |
+| Prime Lands Private Limited | Private — distinct entity from the above, not a duplicate |
+| Bhoomi Private Limited | Private |
+| Prime Melwa (Pvt) Ltd | Private |
+| Muse | Interior/fit-out company — exact legal suffix not given, not assumed |
+
+More companies can be added at any time — this is explicitly an ongoing capability, not a one-time setup list. Frappe/ERPNext is multi-company-native, so this is configuration, not a schema change:
+
+- Every transactional doctype (Sales Order, Payment Entry, Property Unit's linked accounting docs, etc.) carries a mandatory `company` field in ERPNext already — each company's records, including its own Projects, are naturally siloed by this field, not by separate databases/schemas. One Frappe site, many `Company` records.
 - Per-company independence this gives for free: own chart of accounts, own fiscal year, own bank accounts, own default currency, own numbering series, own users/role assignment via ERPNext's "User Permission" (restrict a user to only see documents of their assigned company/companies).
-- **Consolidated / group view**: per the master spec's requirement that "authorized group executives must be able to view consolidated information," a company-scoped report can be rolled up across companies for users holding a to-be-defined "Group Executive" permission level — modeled in the Executive Dashboard mockup as a "Group Consolidated (All Companies)" option alongside each individual company.
-- **UI pattern**: a company switcher in the app's topbar (mocked in `docs/design/executive-dashboard-mockup.html`) lets a user swap their working company context without leaving the page; an "Add Company" action is the entry point for onboarding a new entity once its legal details are confirmed.
-- Adding a company in Frappe is a single `Company` doctype insert (same pattern used for Prime Lands PLC — see `ORG_SETUP.md` §1); no code change is needed to add Prime Group's remaining entities once they are named.
+- **Consolidated / group view**: per the master spec's requirement that "authorized group executives must be able to view consolidated information," a company-scoped report can be rolled up across all five (or more) companies for users holding a to-be-defined "Group Executive" permission level — modeled in the Executive Dashboard mockup as a "Group Consolidated (All Companies)" option alongside each individual company.
+- **UI pattern**: a company switcher in the app's topbar (mocked in `docs/design/executive-dashboard-mockup.html`) lets a user swap their working company context without leaving the page; an "Add Company" action is the entry point for onboarding a new entity — kept live and reusable, since the client expects to add more over time.
+- Adding a company in Frappe is a single `Company` doctype insert (same pattern used for Prime Lands Public Limited — see `ORG_SETUP.md` §1); no code change is needed to add further entities.
 
 ## 7. Access control: Super Admin, Directors, Staff
 
@@ -66,7 +76,7 @@ Confirmed requirement: a Super Admin sees every company's data; Directors and St
 
 - **`Role`** (already seeded, see `ORG_SETUP.md` §4) sets *what a user can do* (e.g. `Sales Manager`, `Finance Officer`). A new `Super Admin` role is added with Frappe's `System Manager`-equivalent scope.
 - **`User Permission`** (Frappe's stock doctype, one row per user × allowed `Company` value) sets *which company's data a user can see*. A Super Admin simply has no `User Permission` restriction row — every company is visible by default once no row narrows it. A Director/Staff member gets one `User Permission` row per company they're allowed to access, so multi-company access is just multiple rows, not a special case.
-- The **Admin Panel** (`docs/design/admin-panel-mockup.html`) is the UI for this: a Directors/Staff list showing each user's role, department and a "Company Access" column (an "All Companies" badge for Super Admins, specific company pills otherwise), with add/edit/delete actions. The add/edit form's "Super Admin" toggle checks and locks every company checkbox (since a Super Admin's access can't be narrowed); turning it off hands control back to the per-company checkboxes. The still-unconfirmed second company appears as a visibly disabled checkbox, not a selectable option, consistent with §6/`BRD.md` item 1.
+- The **Admin Panel** (`docs/design/admin-panel-mockup.html`) is the UI for this: a Directors/Staff list showing each user's role, department and a "Company Access" column (an "All Companies" badge for Super Admins, one pill per assigned company otherwise — **a user can hold more than one company pill**, since the client confirmed some staff work across two companies in-house), with add/edit/delete actions. The add/edit form's "Super Admin" toggle checks and locks every company checkbox (since a Super Admin's access can't be narrowed); turning it off hands control back to a multi-select checklist of all five companies (§6) plus any added later.
 - Deleting a user here maps to disabling the Frappe `User` record (not a hard delete), so historical documents they created/approved keep a valid reference — standard Frappe practice.
 - This is the `rbac permission matrix` placeholder flagged in `BRD.md` item 2; the exact role → permission mapping beyond "company scoping" (e.g. which roles can approve discounts, see payroll, etc.) is still open per that item.
 
@@ -75,11 +85,21 @@ Confirmed requirement: a Super Admin sees every company's data; Directors and St
 A dedicated `Sales Agent` doctype (extends/links to the `Employee` or stands alone for external brokers — both Section 10.1 roles include internal executives and external channel partners/brokers):
 
 - **Profile**: name, photo, contact details, company, team/project assignment, reporting manager, join date — mirrors the left-hand agent list / right-hand profile panel in `docs/design/sales-agents-mockup.html`.
-- **Commission Structure**: a child table of `(tier, condition, rate)` rows per agent or per role-default (e.g. standard unit sale, premium unit threshold, self-sourced-lead bonus, fast-close bonus) — same "configurable, not hard-coded" principle as the Payment Plan Template (§4), since commission rules are confirmed to vary and are not yet given fixed company-wide values (see `BRD.md` item 4, which already flags commission parameters as unconfirmed).
+- **Commission Structure**: a child table of `(tier, condition, rate)` rows **per individual agent** (confirmed: rates vary agent-to-agent — e.g. 2%, 3%, 5% — not one fixed company-wide rate), same "configurable, not hard-coded" principle as the Payment Plan Template (§4). See `BRD.md` item 4.
+- **Per-unit discount override**: separately from commission, the actual sale price can carry a discount set "as needed" per unit/customer (confirmed, not a fixed discount schedule) — modeled as an editable field on the sale/unit, shown in `docs/design/property-inventory-mockup.html`'s unit detail panel. Who is allowed to apply/approve a discount (an approval threshold per role) is still open (`BRD.md` item 4).
 - **Performance tracking**: units sold (MTD/YTD) and sales value roll up from the agent's linked Sales Orders/Opportunities in the `sales_pipeline` module; commission earned/paid/pending is computed from confirmed sales against the agent's commission structure, reconciled against `Payment Entry` records for the "paid" vs. "pending" split shown in the mockup's Recent Deals table.
 - A performance badge (Top Performer / On Target / Below Target / New) is a computed, threshold-based classification (not a stored field), so thresholds can be tuned without a schema change.
 
-## 9. Build order
+## 9. Project plans — master plan, floor plans, unit types, client view
+
+Confirmed requirement: each project has defined unit types/sizes and needs its master site plan and floor plans uploaded, with a one-click way to show the client the master plan, floor plan(s) and everything else fed in when the project is updated.
+
+- **`Project`** gains a child table of **Unit Types** (type name, size in sqft, bedroom count, unit count of that type) — each `Property Unit` (§2) links to one Unit Type, so a unit's floor plan is reached via its type rather than duplicated per unit.
+- **Plan documents** (master site plan, and one floor plan per Unit Type) are stored as standard Frappe **File** attachments linked to the Project / Unit Type record — no new storage layer, reusing Frappe's existing file/document handling (already relied on for `docs`/Documents module). Each upload keeps uploader and timestamp (Frappe's standard file metadata), so "fed in when we update each project" is naturally versioned.
+- A boolean **"Include in client view"** flag per document controls what's visible in the client-facing share — internal-only drawings (e.g. structural/engineering plans) can be uploaded without being client-visible.
+- **One-click client view**: a "Share with Client" action opens a read-only, branding-only view — master plan hero image followed by the floor plan gallery, no internal pricing/admin controls — exactly the single click the client described. Mocked in `docs/design/project-plans-mockup.html`. In the real app this is the same data rendered through a public/shareable link (or sent in-session to a customer-facing CRM view), not a separate copy of the content.
+
+## 10. Build order
 
 Follows the implementation roadmap (`IMPLEMENTATION_ROADMAP.md`):
 1. Stand up Frappe + ERPNext on a site; configure Company, Departments, Roles (Phase 1 — core platform, now "configure the framework" rather than "build it").
@@ -90,7 +110,7 @@ Follows the implementation roadmap (`IMPLEMENTATION_ROADMAP.md`):
 6. Build `customer_service`, `facility`, `legal`, `risk` modules (Phase 6).
 7. Reports/dashboards and the AI module (Phase 7).
 
-## 10. Explicitly deferred to business confirmation (see `BRD.md`)
+## 11. Explicitly deferred to business confirmation (see `BRD.md`)
 
 - Final role/permission list for Frappe Role seed data.
 - ERPNext chart of accounts structure and statutory tax/contribution codes (VAT, EPF/ETF) — ERPNext ships configurable tax templates; Sri Lanka-specific rates are **not** assumed.

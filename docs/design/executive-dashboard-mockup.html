@@ -131,25 +131,37 @@
       <div class="company-switcher">
         <button class="pill company-trigger" id="company-trigger">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
-          <span id="company-trigger-label">Prime Lands PLC</span>
+          <span id="company-trigger-label">Prime Lands Public Limited</span>
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="chev"><path d="M6 9l6 6 6-6"/></svg>
         </button>
         <div class="company-dropdown" id="company-dropdown">
           <div class="cd-label">Switch company</div>
-          <button class="cd-row active" data-company="Prime Lands PLC">
+          <button class="cd-row active" data-company="Prime Lands Public Limited">
             <span class="cd-dot" style="background:#2563EB"></span>
-            <span class="cd-name">Prime Lands PLC<span class="cd-sub">Confirmed entity</span></span>
+            <span class="cd-name">Prime Lands Public Limited<span class="cd-sub">Public limited company</span></span>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="cd-check"><path d="M20 6L9 17l-5-5"/></svg>
           </button>
+          <button class="cd-row" data-company="Prime Lands Private Limited">
+            <span class="cd-dot" style="background:#0EA5E9"></span>
+            <span class="cd-name">Prime Lands Private Limited<span class="cd-sub">Private limited company</span></span>
+          </button>
+          <button class="cd-row" data-company="Bhoomi Private Limited">
+            <span class="cd-dot" style="background:#059669"></span>
+            <span class="cd-name">Bhoomi Private Limited<span class="cd-sub">Private limited company</span></span>
+          </button>
+          <button class="cd-row" data-company="Prime Melwa (Pvt) Ltd">
+            <span class="cd-dot" style="background:#D97706"></span>
+            <span class="cd-name">Prime Melwa (Pvt) Ltd<span class="cd-sub">Private limited company</span></span>
+          </button>
+          <button class="cd-row" data-company="Muse">
+            <span class="cd-dot" style="background:#DB2777"></span>
+            <span class="cd-name">Muse<span class="cd-sub">Interior / fit-out — legal suffix pending</span></span>
+          </button>
+          <div class="cd-divider"></div>
           <button class="cd-row" data-company="Group Consolidated (All Companies)">
             <span class="cd-dot" style="background:#7C3AED"></span>
             <span class="cd-name">Group Consolidated<span class="cd-sub">All companies · authorized executives only</span></span>
           </button>
-          <div class="cd-divider"></div>
-          <div class="cd-row pending">
-            <span class="cd-dot" style="background:#CBD5E1"></span>
-            <span class="cd-name">2nd Prime Group entity<span class="cd-sub">Legal name awaiting confirmation — BRD.md item 1</span></span>
-          </div>
           <div class="cd-divider"></div>
           <button class="cd-row add-row">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
@@ -210,7 +222,7 @@
     <div class="page-head">
       <div>
         <h1>Executive Dashboard</h1>
-        <div class="sub">Group-wide view · Prime Lands PLC · All active projects · Updated 2 min ago</div>
+        <div class="sub">Group-wide view · 5 companies · All active projects · Updated 2 min ago</div>
       </div>
       <div class="filters">
         <div class="filter-chip">FY 2026 ▾</div>
@@ -277,10 +289,10 @@
       <table>
         <thead><tr><th>Project</th><th>Company</th><th>Construction Progress</th><th>Status</th><th>Units Sold</th><th>Budget Variance</th><th></th></tr></thead>
         <tbody>
-          <tr><td><strong>Cinnamon Heights</strong><br><span style="color:var(--color-muted-foreground);font-size:11.5px;">Colombo 05 · Apartments</span></td><td>Prime Lands PLC</td><td><span class="mini-progress"><div style="width:82%"></div></span>82%</td><td><span class="status ontrack"><i class="dot" style="background:#15803D"></i>On Track</span></td><td>91 / 120</td><td style="color:#15803D;font-weight:700;">-1.2%</td><td><a style="color:var(--color-primary);font-weight:700;">Open →</a></td></tr>
-          <tr><td><strong>Harbour View</strong><br><span style="color:var(--color-muted-foreground);font-size:11.5px;">Colombo 02 · Mixed-use</span></td><td>Prime Lands PLC</td><td><span class="mini-progress"><div style="width:54%"></div></span>54%</td><td><span class="status atrisk"><i class="dot" style="background:#B45309"></i>At Risk</span></td><td>38 / 96</td><td style="color:#B45309;font-weight:700;">+4.8%</td><td><a style="color:var(--color-primary);font-weight:700;">Open →</a></td></tr>
-          <tr><td><strong>Lotus Grove</strong><br><span style="color:var(--color-muted-foreground);font-size:11.5px;">Kandy · Housing</span></td><td>Prime Residencia (JV)</td><td><span class="mini-progress"><div style="width:29%"></div></span>29%</td><td><span class="status delayed"><i class="dot" style="background:#B91C1C"></i>Delayed</span></td><td>12 / 64</td><td style="color:#B91C1C;font-weight:700;">+9.1%</td><td><a style="color:var(--color-primary);font-weight:700;">Open →</a></td></tr>
-          <tr><td><strong>Orchid Terraces</strong><br><span style="color:var(--color-muted-foreground);font-size:11.5px;">Negombo · Apartments</span></td><td>Prime Lands PLC</td><td><span class="mini-progress"><div style="width:67%"></div></span>67%</td><td><span class="status ontrack"><i class="dot" style="background:#15803D"></i>On Track</span></td><td>54 / 80</td><td style="color:#15803D;font-weight:700;">-0.4%</td><td><a style="color:var(--color-primary);font-weight:700;">Open →</a></td></tr>
+          <tr><td><strong>Cinnamon Heights</strong><br><span style="color:var(--color-muted-foreground);font-size:11.5px;">Colombo 05 · Apartments</span></td><td>Prime Lands Public Limited</td><td><span class="mini-progress"><div style="width:82%"></div></span>82%</td><td><span class="status ontrack"><i class="dot" style="background:#15803D"></i>On Track</span></td><td>91 / 120</td><td style="color:#15803D;font-weight:700;">-1.2%</td><td><a style="color:var(--color-primary);font-weight:700;">Open →</a></td></tr>
+          <tr><td><strong>Harbour View</strong><br><span style="color:var(--color-muted-foreground);font-size:11.5px;">Colombo 02 · Mixed-use</span></td><td>Prime Lands Public Limited</td><td><span class="mini-progress"><div style="width:54%"></div></span>54%</td><td><span class="status atrisk"><i class="dot" style="background:#B45309"></i>At Risk</span></td><td>38 / 96</td><td style="color:#B45309;font-weight:700;">+4.8%</td><td><a style="color:var(--color-primary);font-weight:700;">Open →</a></td></tr>
+          <tr><td><strong>Lotus Grove</strong><br><span style="color:var(--color-muted-foreground);font-size:11.5px;">Kandy · Housing</span></td><td>Prime Melwa (Pvt) Ltd</td><td><span class="mini-progress"><div style="width:29%"></div></span>29%</td><td><span class="status delayed"><i class="dot" style="background:#B91C1C"></i>Delayed</span></td><td>12 / 64</td><td style="color:#B91C1C;font-weight:700;">+9.1%</td><td><a style="color:var(--color-primary);font-weight:700;">Open →</a></td></tr>
+          <tr><td><strong>Orchid Terraces</strong><br><span style="color:var(--color-muted-foreground);font-size:11.5px;">Negombo · Apartments</span></td><td>Prime Lands Public Limited</td><td><span class="mini-progress"><div style="width:67%"></div></span>67%</td><td><span class="status ontrack"><i class="dot" style="background:#15803D"></i>On Track</span></td><td>54 / 80</td><td style="color:#15803D;font-weight:700;">-0.4%</td><td><a style="color:var(--color-primary);font-weight:700;">Open →</a></td></tr>
         </tbody>
       </table>
     </div>

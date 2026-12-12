@@ -94,6 +94,9 @@
   td{padding:9px 8px;border-bottom:1px solid var(--color-border);}
   tr:last-child td{border-bottom:none;}
   .rate-chip{font-size:12px;font-weight:800;color:var(--color-primary);}
+  .rate-chip input{width:64px;font-size:12px;font-weight:800;color:var(--color-primary);border:1px solid var(--color-border);border-radius:6px;padding:3px 6px;font-family:inherit;background:var(--color-background);}
+  .btn-edit-rates{font-size:11.5px;font-weight:700;padding:7px 11px;border-radius:7px;border:1px solid var(--color-border);background:var(--color-card);display:inline-flex;align-items:center;gap:6px;font-family:inherit;color:var(--color-primary);flex-shrink:0;}
+  .btn-edit-rates.editing{background:var(--color-primary);color:#fff;border-color:var(--color-primary);}
 
   .bars{display:flex;align-items:flex-end;gap:12px;height:120px;padding-top:10px;}
   .bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;}
@@ -121,7 +124,7 @@
       <input placeholder="Search projects, customers, properties, agreements..." />
     </div>
     <div class="topbar-right">
-      <div class="pill"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>Prime Lands PLC</div>
+      <div class="pill"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>Prime Lands Public Limited</div>
       <div class="icon-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg><span class="badge-dot"></span></div>
       <div class="icon-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg></div>
       <div class="avatar">AS</div>
@@ -166,7 +169,7 @@
     <div class="page-head">
       <div>
         <h1>Sales Agents</h1>
-        <div class="sub">Prime Lands PLC · Individual agent profiles, commission structure &amp; performance</div>
+        <div class="sub">Prime Lands Public Limited · Individual agent profiles, commission structure &amp; performance</div>
       </div>
       <div class="filters">
         <div class="filter-chip">This Month ▾</div>
@@ -175,7 +178,7 @@
     </div>
 
     <div class="kpi-row">
-      <div class="kpi"><div class="label">Active Agents</div><div class="value">34</div><div class="delta flat">Prime Lands PLC</div></div>
+      <div class="kpi"><div class="label">Active Agents</div><div class="value">34</div><div class="delta flat">Prime Lands Public Limited</div></div>
       <div class="kpi"><div class="label">MTD Sales Value</div><div class="value">LKR 412M</div><div class="delta up">▲ 8.2%</div></div>
       <div class="kpi"><div class="label">Commission Payable (MTD)</div><div class="value">LKR 9.8M</div><div class="delta flat">LKR 7.1M pending</div></div>
       <div class="kpi"><div class="label">Top Performer</div><div class="value">S. Perera</div><div class="delta up">11 units MTD</div></div>
@@ -191,42 +194,42 @@
           <input placeholder="Search agents...">
         </div>
         <div class="agent-list" id="agent-list">
-          <div class="agent-row selected" data-name="S. Perera" data-email="s.perera@primelands.lk" data-role="Senior Sales Executive — Cinnamon Heights Team" data-join="Mar 2022" data-mgr="Ruwan De Silva" data-units-mtd="11" data-units-ytd="68" data-sales="LKR 742M" data-commission="LKR 18.9M" data-pending="LKR 1.4M" data-conv="24%">
+          <div class="agent-row selected" data-name="S. Perera" data-email="s.perera@primelands.lk" data-role="Senior Sales Executive — Cinnamon Heights Team" data-join="Mar 2022" data-mgr="Ruwan De Silva" data-units-mtd="11" data-units-ytd="68" data-sales="LKR 742M" data-commission="LKR 18.9M" data-pending="LKR 1.4M" data-conv="24%" data-rate-standard="3.00%" data-rate-premium="4.00%" data-rate-self="+0.75%" data-rate-fast="+0.50%">
             <div class="avatar sm">SP</div>
             <div><div class="ar-name">S. Perera</div><div class="ar-team">Cinnamon Heights Team</div></div>
             <div class="ar-right"><div class="ar-units">11 units</div><span class="perf-badge top">Top Performer</span></div>
           </div>
-          <div class="agent-row" data-name="W. Dissanayake" data-email="w.dissanayake@primelands.lk" data-role="Sales Executive — Harbour View Team" data-join="Jul 2023" data-mgr="Priyantha Kumara" data-units-mtd="8" data-units-ytd="46" data-sales="LKR 519M" data-commission="LKR 12.6M" data-pending="LKR 0.9M" data-conv="19%">
+          <div class="agent-row" data-name="W. Dissanayake" data-email="w.dissanayake@primelands.lk" data-role="Sales Executive — Harbour View Team" data-join="Jul 2023" data-mgr="Priyantha Kumara" data-units-mtd="8" data-units-ytd="46" data-sales="LKR 519M" data-commission="LKR 12.6M" data-pending="LKR 0.9M" data-conv="19%" data-rate-standard="2.00%" data-rate-premium="2.75%" data-rate-self="+0.50%" data-rate-fast="+0.25%">
             <div class="avatar sm">WD</div>
             <div><div class="ar-name">W. Dissanayake</div><div class="ar-team">Harbour View Team</div></div>
             <div class="ar-right"><div class="ar-units">8 units</div><span class="perf-badge ontarget">On Target</span></div>
           </div>
-          <div class="agent-row" data-name="H. Ratnayake" data-email="h.ratnayake@primelands.lk" data-role="Sales Executive — Cinnamon Heights Team" data-join="Jan 2021" data-mgr="Ruwan De Silva" data-units-mtd="7" data-units-ytd="59" data-sales="LKR 601M" data-commission="LKR 15.1M" data-pending="LKR 0.6M" data-conv="21%">
+          <div class="agent-row" data-name="H. Ratnayake" data-email="h.ratnayake@primelands.lk" data-role="Sales Executive — Cinnamon Heights Team" data-join="Jan 2021" data-mgr="Ruwan De Silva" data-units-mtd="7" data-units-ytd="59" data-sales="LKR 601M" data-commission="LKR 15.1M" data-pending="LKR 0.6M" data-conv="21%" data-rate-standard="2.50%" data-rate-premium="3.00%" data-rate-self="+0.50%" data-rate-fast="+0.25%">
             <div class="avatar sm">HR</div>
             <div><div class="ar-name">H. Ratnayake</div><div class="ar-team">Cinnamon Heights Team</div></div>
             <div class="ar-right"><div class="ar-units">7 units</div><span class="perf-badge ontarget">On Target</span></div>
           </div>
-          <div class="agent-row" data-name="C. Mendis" data-email="c.mendis@primelands.lk" data-role="Sales Executive — Orchid Terraces Team" data-join="Sep 2023" data-mgr="Priyantha Kumara" data-units-mtd="6" data-units-ytd="31" data-sales="LKR 298M" data-commission="LKR 7.2M" data-pending="LKR 1.1M" data-conv="16%">
+          <div class="agent-row" data-name="C. Mendis" data-email="c.mendis@primelands.lk" data-role="Sales Executive — Orchid Terraces Team" data-join="Sep 2023" data-mgr="Priyantha Kumara" data-units-mtd="6" data-units-ytd="31" data-sales="LKR 298M" data-commission="LKR 7.2M" data-pending="LKR 1.1M" data-conv="16%" data-rate-standard="2.00%" data-rate-premium="2.75%" data-rate-self="+0.50%" data-rate-fast="+0.25%">
             <div class="avatar sm">CM</div>
             <div><div class="ar-name">C. Mendis</div><div class="ar-team">Orchid Terraces Team</div></div>
             <div class="ar-right"><div class="ar-units">6 units</div><span class="perf-badge ontarget">On Target</span></div>
           </div>
-          <div class="agent-row" data-name="A. Gunawardena" data-email="a.gunawardena@primelands.lk" data-role="Digital Sales Executive — Online Leads Team" data-join="Nov 2022" data-mgr="Ruwan De Silva" data-units-mtd="5" data-units-ytd="37" data-sales="LKR 355M" data-commission="LKR 8.4M" data-pending="LKR 0.4M" data-conv="14%">
+          <div class="agent-row" data-name="A. Gunawardena" data-email="a.gunawardena@primelands.lk" data-role="Digital Sales Executive — Online Leads Team" data-join="Nov 2022" data-mgr="Ruwan De Silva" data-units-mtd="5" data-units-ytd="37" data-sales="LKR 355M" data-commission="LKR 8.4M" data-pending="LKR 0.4M" data-conv="14%" data-rate-standard="2.00%" data-rate-premium="2.75%" data-rate-self="+0.50%" data-rate-fast="+0.25%">
             <div class="avatar sm">AG</div>
             <div><div class="ar-name">A. Gunawardena</div><div class="ar-team">Online Leads Team</div></div>
             <div class="ar-right"><div class="ar-units">5 units</div><span class="perf-badge ontarget">On Target</span></div>
           </div>
-          <div class="agent-row" data-name="L. Seneviratne" data-email="l.seneviratne@primelands.lk" data-role="Sales Executive — Harbour View Team" data-join="Feb 2024" data-mgr="Priyantha Kumara" data-units-mtd="2" data-units-ytd="9" data-sales="LKR 88M" data-commission="LKR 1.9M" data-pending="LKR 1.9M" data-conv="9%">
+          <div class="agent-row" data-name="L. Seneviratne" data-email="l.seneviratne@primelands.lk" data-role="Sales Executive — Harbour View Team" data-join="Feb 2024" data-mgr="Priyantha Kumara" data-units-mtd="2" data-units-ytd="9" data-sales="LKR 88M" data-commission="LKR 1.9M" data-pending="LKR 1.9M" data-conv="9%" data-rate-standard="2.00%" data-rate-premium="2.75%" data-rate-self="+0.50%" data-rate-fast="+0.25%">
             <div class="avatar sm">LS</div>
             <div><div class="ar-name">L. Seneviratne</div><div class="ar-team">Harbour View Team</div></div>
             <div class="ar-right"><div class="ar-units">2 units</div><span class="perf-badge below">Below Target</span></div>
           </div>
-          <div class="agent-row" data-name="V. Jayasuriya" data-email="v.jayasuriya@primelands.lk" data-role="Sales Executive — Lotus Grove Team" data-join="Oct 2025" data-mgr="Priyantha Kumara" data-units-mtd="1" data-units-ytd="2" data-sales="LKR 17M" data-commission="LKR 0.4M" data-pending="LKR 0.4M" data-conv="6%">
+          <div class="agent-row" data-name="V. Jayasuriya" data-email="v.jayasuriya@primelands.lk" data-role="Sales Executive — Lotus Grove Team" data-join="Oct 2025" data-mgr="Priyantha Kumara" data-units-mtd="1" data-units-ytd="2" data-sales="LKR 17M" data-commission="LKR 0.4M" data-pending="LKR 0.4M" data-conv="6%" data-rate-standard="2.00%" data-rate-premium="2.75%" data-rate-self="+0.50%" data-rate-fast="+0.25%">
             <div class="avatar sm">VJ</div>
             <div><div class="ar-name">V. Jayasuriya</div><div class="ar-team">Lotus Grove Team</div></div>
             <div class="ar-right"><div class="ar-units">1 unit</div><span class="perf-badge new">New</span></div>
           </div>
-          <div class="agent-row" data-name="P. Herath" data-email="p.herath@primelands.lk" data-role="Broker Relationship Manager — Channel Team" data-join="May 2020" data-mgr="Ruwan De Silva" data-units-mtd="4" data-units-ytd="52" data-sales="LKR 487M" data-commission="LKR 11.8M" data-pending="LKR 0.5M" data-conv="17%">
+          <div class="agent-row" data-name="P. Herath" data-email="p.herath@primelands.lk" data-role="Broker Relationship Manager — Channel Team" data-join="May 2020" data-mgr="Ruwan De Silva" data-units-mtd="4" data-units-ytd="52" data-sales="LKR 487M" data-commission="LKR 11.8M" data-pending="LKR 0.5M" data-conv="17%" data-rate-standard="5.00%" data-rate-premium="5.00%" data-rate-self="+0.00%" data-rate-fast="+0.00%">
             <div class="avatar sm">PH</div>
             <div><div class="ar-name">P. Herath</div><div class="ar-team">Channel Team</div></div>
             <div class="ar-right"><div class="ar-units">4 units</div><span class="perf-badge ontarget">On Target</span></div>
@@ -242,7 +245,7 @@
               <h2 id="p-name">S. Perera</h2>
               <div class="role" id="p-role">Senior Sales Executive — Cinnamon Heights Team</div>
               <div class="profile-meta">
-                <div class="pm-item">Company<strong>Prime Lands PLC</strong></div>
+                <div class="pm-item">Company<strong>Prime Lands Public Limited</strong></div>
                 <div class="pm-item">Joined<strong id="p-join">Mar 2022</strong></div>
                 <div class="pm-item">Reports To<strong id="p-mgr">Ruwan De Silva</strong></div>
                 <div class="pm-item">Email<strong id="p-email">s.perera@primelands.lk</strong></div>
@@ -260,15 +263,23 @@
         </div>
 
         <div class="card">
-          <h3>Commission Structure</h3>
-          <div class="card-sub">Applies to this agent's role tier · configurable per role/project</div>
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;">
+            <div>
+              <h3>Commission Structure</h3>
+              <div class="card-sub">Set individually per agent — rates vary agent to agent, not one fixed company rate</div>
+            </div>
+            <button class="btn-edit-rates" id="edit-rates-btn">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>
+              Edit Rates
+            </button>
+          </div>
           <table>
             <thead><tr><th>Tier</th><th>Condition</th><th>Rate</th></tr></thead>
             <tbody>
-              <tr><td>Standard unit sale</td><td>Any confirmed sale agreement</td><td class="rate-chip">2.00%</td></tr>
-              <tr><td>Premium unit sale</td><td>Unit value &gt; LKR 50M</td><td class="rate-chip">2.75%</td></tr>
-              <tr><td>Self-sourced lead bonus</td><td>Lead not from marketing/CRM assignment</td><td class="rate-chip">+0.50%</td></tr>
-              <tr><td>Fast-close milestone bonus</td><td>Agreement signed within 30 days of booking</td><td class="rate-chip">+0.25%</td></tr>
+              <tr><td>Standard unit sale</td><td>Any confirmed sale agreement</td><td class="rate-chip" id="rate-standard" data-value="2.00%">2.00%</td></tr>
+              <tr><td>Premium unit sale</td><td>Unit value &gt; LKR 50M</td><td class="rate-chip" id="rate-premium" data-value="2.75%">2.75%</td></tr>
+              <tr><td>Self-sourced lead bonus</td><td>Lead not from marketing/CRM assignment</td><td class="rate-chip" id="rate-self" data-value="+0.50%">+0.50%</td></tr>
+              <tr><td>Fast-close milestone bonus</td><td>Agreement signed within 30 days of booking</td><td class="rate-chip" id="rate-fast" data-value="+0.25%">+0.25%</td></tr>
             </tbody>
           </table>
         </div>
@@ -331,6 +342,48 @@
       var pBadge = document.getElementById('p-badge');
       pBadge.textContent = badgeEl.textContent;
       pBadge.className = badgeEl.className;
+
+      setRate('rate-standard', d.rateStandard);
+      setRate('rate-premium', d.ratePremium);
+      setRate('rate-self', d.rateSelf);
+      setRate('rate-fast', d.rateFast);
+    });
+  });
+
+  var initialRow = document.querySelector('.agent-row.selected');
+  if (initialRow) {
+    setRate('rate-standard', initialRow.dataset.rateStandard);
+    setRate('rate-premium', initialRow.dataset.ratePremium);
+    setRate('rate-self', initialRow.dataset.rateSelf);
+    setRate('rate-fast', initialRow.dataset.rateFast);
+  }
+
+  function setRate(id, value) {
+    var cell = document.getElementById(id);
+    cell.dataset.value = value;
+    var input = cell.querySelector('input');
+    if (input) { input.value = value; } else { cell.textContent = value; }
+  }
+
+  var editBtn = document.getElementById('edit-rates-btn');
+  var editing = false;
+  editBtn.addEventListener('click', function () {
+    editing = !editing;
+    editBtn.classList.toggle('editing', editing);
+    editBtn.lastChild.textContent = editing ? ' Save Rates' : ' Edit Rates';
+    ['rate-standard', 'rate-premium', 'rate-self', 'rate-fast'].forEach(function (id) {
+      var cell = document.getElementById(id);
+      if (editing) {
+        var value = cell.dataset.value;
+        cell.innerHTML = '';
+        var input = document.createElement('input');
+        input.type = 'text';
+        input.value = value;
+        input.addEventListener('input', function () { cell.dataset.value = input.value; });
+        cell.appendChild(input);
+      } else {
+        cell.textContent = cell.dataset.value;
+      }
     });
   });
 })();
