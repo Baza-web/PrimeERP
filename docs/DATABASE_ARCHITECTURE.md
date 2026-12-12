@@ -32,7 +32,17 @@
 
 Unchanged in intent: ERPNext's `Customer` is the single customer master, and `primeos`'s property/unit DocType is the single property master. Every `primeos` sales-pipeline DocType (Lead, Opportunity, Reservation, Agreement) references these via **Link fields**, never a second copy of name/contact/KYC or availability data. A property unit's availability state transition (Available → Reserved → Sold) is enforced through Frappe's document locking (`frappe.db.get_value(..., for_update=True)` inside a DB transaction) at the point of reservation, so two users cannot reserve the same unit — the hard database-level guarantee the master spec requires, implemented in Frappe's idiom rather than a raw SQL constraint.
 
-## 4. Build order
+## 4. Payment / Installment Plans (`collections`)
+
+Per `BRD.md` item 13, every property sale carries a **customizable, percentage-based installment schedule**, not a fixed one. Modeled as two `primeos` DocTypes:
+
+- **`Payment Plan Template`** — a reusable, project-level default: a child table of ordered rows (`installment_no`, `period_label` e.g. "Month 1", `percent_of_price`). Confirmed starting default (per the client): Month 1 — 10%, Month 2 — 10%, Month 3 — 5%, then the remaining balance split evenly across the rest of the construction period (e.g. 4%/month) until 100%. A project can define its own template, or reuse the default.
+- **`Sale Payment Plan`** — created per sale/agreement by copying a template's rows onto the record, so sales staff can then freely edit individual row percentages (or amounts) for that one customer — this is the "customizable according to client flexibility" requirement. Linked to the `Sale`/`Agreement` and to the `Customer` (ERPNext) and `Property Unit` (`primeos`) via Link fields, never duplicated data.
+- **Validation:** on save, row percentages must sum to exactly 100% (rounding absorbed into the final installment) before the plan can be attached to a confirmed sale — enforced in a `validate()` hook, not just in the UI.
+- **Due-date anchoring:** each row resolves to a concrete due date either as an offset from the agreement/booking date (calendar-month plan) or from a linked construction milestone (milestone-based plan) — both are supported by the schema; which one is the project's default is still open (`BRD.md` item 13).
+- **Collections reporting** reads across all `Sale Payment Plan` rows to produce: (a) **Monthly Commitments** — total amount due across all active plans in the current period, and (b) **Pending** — unpaid/overdue installments per customer, cross-checked against ERPNext `Payment Entry` records reconciled to each row.
+
+## 5. Build order
 
 Follows the implementation roadmap (`IMPLEMENTATION_ROADMAP.md`):
 1. Stand up Frappe + ERPNext on a site; configure Company, Departments, Roles (Phase 1 — core platform, now "configure the framework" rather than "build it").
