@@ -12,6 +12,11 @@ const routes = [
     name: 'Dashboard',
     component: () => import('../pages/Dashboard.vue'),
   },
+  {
+    path: '/prime-os/land-parcels',
+    name: 'LandParcels',
+    component: () => import('../pages/LandParcels.vue'),
+  },
 ]
 
 const router = createRouter({

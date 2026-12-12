@@ -15,7 +15,13 @@ export default defineConfig({
         // Keyed by the doctype folder's name (snake_case), not its Title Case
         // display name — the generator looks up apps/primeos/.../doctype/<this>/.
         input: {
-          primeos: ['payment_plan_template', 'sale_payment_plan', 'property_unit'],
+          primeos: [
+            'payment_plan_template',
+            'sale_payment_plan',
+            'property_unit',
+            'land_parcel',
+            'landowner',
+          ],
         },
       },
     }),

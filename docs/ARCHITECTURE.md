@@ -46,14 +46,24 @@ PrimeERP/
 
 **Frontend location, revised from the original plan:** this section originally put the frontend at a repo-root `frontend/web`. Once actually scaffolding it (Phase 1), `apps/primeos/frontend` turned out to be the right call instead — it's the layout frappe-ui's own Vite plugin assumes by default (dev-server bench auto-detection, build output paths, auto-generated DocType TypeScript interfaces all walk *up* from the frontend folder looking for a bench). Repo-root placement would need all of that hand-overridden for no real benefit. See `apps/primeos/frontend/README.md` for the full rationale and local dev setup.
 
+**Bootstrapping a fresh site:** DocTypes are created in code (`_make_doctype()` in `create_doctypes.py`/`create_doctypes_phase2.py`), which is standard Frappe practice and, with `developer_mode: 1`, auto-exports the resulting `.json`/`.py` files into this app on insert — those files are what's version-controlled, not a fixture dump. ERPNext's core `Project` doctype is extended via `Custom Field` records instead, which are **not** exported to files at all; they only exist in the site's database. So a fresh site needs both scripts actually run, in order, not just the app installed:
+```
+bench --site <site> execute primeos.create_doctypes.run
+bench --site <site> execute primeos.create_doctypes_phase2.run
+bench --site <site> migrate
+```
+(`ORG_SETUP.md`'s company/department/role setup is a separate, likewise code-driven step — see that doc.)
+
 ## 4. Custom app (`primeos`) module structure
 
 Each Frappe **module** (Frappe's own grouping unit inside an app, shown in Desk's module list) owns one business domain, mirroring the logical schema groups in `DATABASE_ARCHITECTURE.md`:
 
 ```
 apps/primeos/primeos/
-  land/              # Landowners, opportunities, due diligence, acquisition
-  projects/          # Project registration, budgets, milestones (extends ERPNext Project where sensible)
+  prime_os/          # Phase 1's shared module (Payment Plans, Property Unit stand-in) — also
+                     # holds Project Budget Line (Phase 2), rather than a separate "projects/"
+                     # module. See the note below.
+  land/              # Landowners, opportunities, due diligence, acquisition (Phase 2)
   construction/      # WBS, progress reports, contractors, site records, inspections
   engineering/        # BOQ, quantity take-offs, variations, IPCs
   property/           # Buildings/floors/units, pricing, availability (atomic reservation logic)
@@ -70,6 +80,8 @@ apps/primeos/primeos/
 ```
 
 Each module's DocTypes link to ERPNext's master data (Customer, Item, Employee, Company, Cost Center, Project) via Link fields rather than duplicating it — this is what "do not duplicate master customer or property records unnecessarily" (Section 7) means in the Frappe idiom.
+
+**No `projects/` module, revised from the original plan:** this section originally planned a dedicated `projects/` module for project registration/budgets/approvals. While building Phase 2, naming a primeos module literally "Projects" turned out to collide with ERPNext's own built-in "Projects" module (which owns Project/Task/Timesheet/...) — Frappe's module→app bookkeeping got confused by the duplicate name, and a routine `bench migrate` briefly deleted those 15 ERPNext doctypes as "orphaned" (caught immediately; the underlying data tables were untouched and everything was restored by re-migrating with the name removed — no data was lost). The fix: `Project Budget Line` stays in the existing `prime_os` module instead, and the custom fields it attaches to ERPNext's `Project` doctype are added via standard Frappe `Custom Field` records (`primeos/create_doctypes_phase2.py`), never by editing ERPNext's own `project.json`/`.py`. A module literally named "Projects" should not be (re-)created in this app.
 
 ## 5. Module dependency map (text form)
 

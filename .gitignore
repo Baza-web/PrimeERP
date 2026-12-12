@@ -3,3 +3,9 @@ development/frappe-bench/
 node_modules/
 __pycache__/
 *.pyc
+
+# Frontend production build output (frappe-ui's vite build writes compiled assets
+# straight into the app for Frappe to serve) — build it locally with `npm run build`,
+# don't commit it.
+apps/primeos/primeos/public/frontend/
+apps/primeos/primeos/www/prime-os.html

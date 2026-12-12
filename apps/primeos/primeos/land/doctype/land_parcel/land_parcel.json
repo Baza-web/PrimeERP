@@ -1,0 +1,225 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "format:LP-{YYYY}-{#####}",
+ "creation": "2026-12-13 01:30:41.475828",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "parcel_name",
+  "company",
+  "status",
+  "column_break_1",
+  "location",
+  "extent_perches",
+  "asking_price",
+  "section_break_owners",
+  "owners",
+  "section_break_dd",
+  "due_diligence",
+  "section_break_acq",
+  "acquisition_price",
+  "deed_reference",
+  "acquisition_date",
+  "column_break_2",
+  "linked_project",
+  "section_break_remarks",
+  "remarks"
+ ],
+ "fields": [
+  {
+   "description": "e.g. \"Lotus Grove Extension \u2014 Kandy\"",
+   "fieldname": "parcel_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Parcel Name",
+   "reqd": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1
+  },
+  {
+   "default": "Prospecting",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "Prospecting\nDue Diligence\nNegotiation\nAgreement Signed\nAcquired\nRejected"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "location",
+   "fieldtype": "Data",
+   "label": "Location"
+  },
+  {
+   "fieldname": "extent_perches",
+   "fieldtype": "Float",
+   "label": "Extent (Perches)"
+  },
+  {
+   "fieldname": "asking_price",
+   "fieldtype": "Currency",
+   "label": "Asking Price"
+  },
+  {
+   "fieldname": "section_break_owners",
+   "fieldtype": "Section Break",
+   "label": "Ownership"
+  },
+  {
+   "description": "Ownership shares must sum to 100%.",
+   "fieldname": "owners",
+   "fieldtype": "Table",
+   "label": "Landowner(s)",
+   "options": "Land Parcel Owner Row",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_break_dd",
+   "fieldtype": "Section Break",
+   "label": "Due Diligence"
+  },
+  {
+   "fieldname": "due_diligence",
+   "fieldtype": "Table",
+   "label": "Due Diligence Checklist",
+   "options": "Land Due Diligence Item"
+  },
+  {
+   "fieldname": "section_break_acq",
+   "fieldtype": "Section Break",
+   "label": "Acquisition"
+  },
+  {
+   "description": "Required once Status is set to Acquired.",
+   "fieldname": "acquisition_price",
+   "fieldtype": "Currency",
+   "label": "Acquisition Price"
+  },
+  {
+   "fieldname": "deed_reference",
+   "fieldtype": "Data",
+   "label": "Deed Reference"
+  },
+  {
+   "fieldname": "acquisition_date",
+   "fieldtype": "Date",
+   "label": "Acquisition Date"
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Set automatically by the \"Create Project\" action once this parcel is Acquired.",
+   "fieldname": "linked_project",
+   "fieldtype": "Link",
+   "label": "Linked Project",
+   "options": "Project",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_remarks",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-12-13 01:30:41.475828",
+ "modified_by": "Administrator",
+ "module": "Land",
+ "name": "Land Parcel",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Land Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Project Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Group Chief Executive Officer",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Finance Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Group Chief Financial Officer",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "parcel_name"
+}
