@@ -10,7 +10,7 @@ Mirrors Section 15 of the master specification. Timelines are intentionally not 
 - [~] Organizational structure validation — **deliberately deferred to business confirmation**, not invented (`BRD.md` item 1). A provisional single-entity Company is already configured (`ORG_SETUP.md`) so Phase 1 isn't stalled; this item is "revise before go-live," not "blocks starting."
 - [~] Role/permission list confirmation — **deliberately deferred to business confirmation**, not invented (`BRD.md` item 2). A provisional 30-role set (from the spec's own Section 10.1 sales titles + generic admin/finance/HR/ops roles) is already created (`ORG_SETUP.md`); the actual RBAC permission matrix is not built until the real org chart is confirmed.
 
-## Phase 1 — Core Platform — **in progress**
+## Phase 1 — Core Platform — **done** (every item below checked and tested against the real running site; Admin Panel/Sales Agents staying mockup-only, and Property Unit staying a minimal stand-in, are deliberate — tied to business confirmation of the org chart/roles, or to Phase 3's full Property module — not oversights, flagged where each appears)
 - [x] Dev stack running: Docker Compose (MariaDB, Redis cache/queue, `frappe/bench` dev container) at `infra/docker/docker-compose.dev.yml`.
 - [x] `bench` initialized with Frappe framework (version-15 branch).
 - [x] ERPNext app fetched into the bench and installed on site `primeos.localhost` (`erpnext 15.129.0`).
