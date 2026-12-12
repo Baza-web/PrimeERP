@@ -36,6 +36,23 @@
   .search input{border:none;background:transparent;outline:none;font-size:13px;width:100%;color:var(--color-foreground);font-family:inherit;}
   .topbar-right{display:flex; align-items:center; gap:14px; margin-left:auto;}
   .pill{display:flex;align-items:center;gap:6px;background:var(--color-muted);border-radius:8px;padding:6px 10px;font-size:12.5px;font-weight:600;color:var(--color-foreground);}
+  .company-switcher{position:relative;}
+  .company-trigger{border:none;cursor:pointer;font-family:inherit;}
+  .company-trigger .chev{color:var(--color-muted-foreground); transition:transform .15s;}
+  .company-switcher.open .chev{transform:rotate(180deg);}
+  .company-dropdown{display:none; position:absolute; top:calc(100% + 8px); left:0; width:280px; background:var(--color-card); border:1px solid var(--color-border); border-radius:12px; box-shadow:0 12px 32px rgba(15,23,42,.12); padding:8px; z-index:50;}
+  .company-switcher.open .company-dropdown{display:block;}
+  .cd-label{font-size:10.5px; font-weight:800; text-transform:uppercase; letter-spacing:.04em; color:var(--color-muted-foreground); padding:6px 8px 8px;}
+  .cd-row{display:flex; align-items:center; gap:10px; width:100%; border:none; background:transparent; padding:9px 8px; border-radius:8px; font-family:inherit; text-align:left; cursor:pointer; font-size:12.5px; color:var(--color-foreground);}
+  .cd-row:not(.pending):hover{background:var(--color-muted);}
+  .cd-row.active{background:#EFF4FE;}
+  .cd-row.pending{cursor:default; opacity:.6;}
+  .cd-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+  .cd-name{flex:1; font-weight:700; display:flex; flex-direction:column;}
+  .cd-sub{font-size:10.5px; font-weight:500; color:var(--color-muted-foreground); margin-top:1px;}
+  .cd-check{color:var(--color-primary); flex-shrink:0;}
+  .cd-divider{height:1px; background:var(--color-border); margin:6px 2px;}
+  .cd-row.add-row{color:var(--color-primary); font-weight:700;}
   .icon-btn{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:var(--color-muted);position:relative;color:var(--color-muted-foreground);}
   .badge-dot{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--color-accent);border:2px solid var(--color-card);}
   .avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#2563EB,#1E293B);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;}
@@ -111,9 +128,34 @@
       <input placeholder="Search projects, customers, properties, agreements..." />
     </div>
     <div class="topbar-right">
-      <div class="pill">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
-        Prime Lands PLC
+      <div class="company-switcher">
+        <button class="pill company-trigger" id="company-trigger">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+          <span id="company-trigger-label">Prime Lands PLC</span>
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="chev"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div class="company-dropdown" id="company-dropdown">
+          <div class="cd-label">Switch company</div>
+          <button class="cd-row active" data-company="Prime Lands PLC">
+            <span class="cd-dot" style="background:#2563EB"></span>
+            <span class="cd-name">Prime Lands PLC<span class="cd-sub">Confirmed entity</span></span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="cd-check"><path d="M20 6L9 17l-5-5"/></svg>
+          </button>
+          <button class="cd-row" data-company="Group Consolidated (All Companies)">
+            <span class="cd-dot" style="background:#7C3AED"></span>
+            <span class="cd-name">Group Consolidated<span class="cd-sub">All companies · authorized executives only</span></span>
+          </button>
+          <div class="cd-divider"></div>
+          <div class="cd-row pending">
+            <span class="cd-dot" style="background:#CBD5E1"></span>
+            <span class="cd-name">2nd Prime Group entity<span class="cd-sub">Legal name awaiting confirmation — BRD.md item 1</span></span>
+          </div>
+          <div class="cd-divider"></div>
+          <button class="cd-row add-row">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+            Add Company
+          </button>
+        </div>
       </div>
       <div class="pill">All Projects</div>
       <div class="icon-btn">
@@ -245,5 +287,43 @@
 
   </div>
 </div>
+<script>
+(function () {
+  var switcher = document.querySelector('.company-switcher');
+  var trigger = document.getElementById('company-trigger');
+  var label = document.getElementById('company-trigger-label');
+
+  trigger.addEventListener('click', function (e) {
+    e.stopPropagation();
+    switcher.classList.toggle('open');
+  });
+
+  document.querySelectorAll('.cd-row[data-company]').forEach(function (row) {
+    row.addEventListener('click', function () {
+      document.querySelectorAll('.cd-row[data-company]').forEach(function (r) {
+        r.classList.remove('active');
+        var check = r.querySelector('.cd-check');
+        if (check) check.remove();
+      });
+      row.classList.add('active');
+      if (!row.querySelector('.cd-check')) {
+        var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('width', '14'); svg.setAttribute('height', '14');
+        svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor'); svg.setAttribute('stroke-width', '3');
+        svg.setAttribute('class', 'cd-check');
+        svg.innerHTML = '<path d="M20 6L9 17l-5-5"/>';
+        row.appendChild(svg);
+      }
+      label.textContent = row.getAttribute('data-company');
+      switcher.classList.remove('open');
+    });
+  });
+
+  document.addEventListener('click', function (e) {
+    if (!switcher.contains(e.target)) switcher.classList.remove('open');
+  });
+})();
+</script>
 </body>
 </html>

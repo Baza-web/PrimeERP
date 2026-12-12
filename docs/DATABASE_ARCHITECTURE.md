@@ -50,7 +50,17 @@ Prime Lands PLC's base currency is LKR, but Section 10.1's `International Sales 
 - Currently enabled currencies (ERPNext's own defaults for a Sri Lanka–based company, not hand-picked): LKR, USD, EUR, GBP, AUD, AED, JPY, INR, CNY, CHF. Adding a currency is just enabling it in Frappe's `Currency` list — no code change.
 - **Source swapped, flagged, not silent:** the user pointed at `fawazahmed0/exchange-api` (a free, keyless, CC0-licensed JSON feed served from `cdn.jsdelivr.net` / `currency-api.pages.dev`). Those hosts are not reachable under this environment's current network policy. `open.er-api.com` — already allow-listed here, and functionally equivalent (free, keyless, daily-updated, includes LKR) — is used instead. To use the originally-named source, the environment's allowed hosts would need `cdn.jsdelivr.net` and/or `currency-api.pages.dev` added (a one-time approval).
 
-## 6. Build order
+## 6. Multi-company architecture
+
+Prime Group operates more than one legal entity (confirmed: Prime Lands PLC plus at least one further "Private" company, with more under the group — exact names pending, see `BRD.md` item 1). Frappe/ERPNext is multi-company-native, so this is configuration, not a schema change:
+
+- Every transactional doctype (Sales Order, Payment Entry, Property Unit's linked accounting docs, etc.) carries a mandatory `company` field in ERPNext already — each company's records are naturally siloed by this field, not by separate databases/schemas. One Frappe site, many `Company` records.
+- Per-company independence this gives for free: own chart of accounts, own fiscal year, own bank accounts, own default currency, own numbering series, own users/role assignment via ERPNext's "User Permission" (restrict a user to only see documents of their assigned company/companies).
+- **Consolidated / group view**: per the master spec's requirement that "authorized group executives must be able to view consolidated information," a company-scoped report can be rolled up across companies for users holding a to-be-defined "Group Executive" permission level — modeled in the Executive Dashboard mockup as a "Group Consolidated (All Companies)" option alongside each individual company.
+- **UI pattern**: a company switcher in the app's topbar (mocked in `docs/design/executive-dashboard-mockup.html`) lets a user swap their working company context without leaving the page; an "Add Company" action is the entry point for onboarding a new entity once its legal details are confirmed.
+- Adding a company in Frappe is a single `Company` doctype insert (same pattern used for Prime Lands PLC — see `ORG_SETUP.md` §1); no code change is needed to add Prime Group's remaining entities once they are named.
+
+## 7. Build order
 
 Follows the implementation roadmap (`IMPLEMENTATION_ROADMAP.md`):
 1. Stand up Frappe + ERPNext on a site; configure Company, Departments, Roles (Phase 1 — core platform, now "configure the framework" rather than "build it").
@@ -61,7 +71,7 @@ Follows the implementation roadmap (`IMPLEMENTATION_ROADMAP.md`):
 6. Build `customer_service`, `facility`, `legal`, `risk` modules (Phase 6).
 7. Reports/dashboards and the AI module (Phase 7).
 
-## 7. Explicitly deferred to business confirmation (see `BRD.md`)
+## 8. Explicitly deferred to business confirmation (see `BRD.md`)
 
 - Final role/permission list for Frappe Role seed data.
 - ERPNext chart of accounts structure and statutory tax/contribution codes (VAT, EPF/ETF) — ERPNext ships configurable tax templates; Sri Lanka-specific rates are **not** assumed.
