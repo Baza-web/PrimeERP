@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Prime OS — CRM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --color-primary:#2563EB; --color-on-primary:#FFFFFF;
+    --color-secondary:#3B82F6; --color-accent:#EA580C;
+    --color-background:#F8FAFC; --color-foreground:#1E293B;
+    --color-card:#FFFFFF; --color-card-foreground:#1E293B;
+    --color-muted:#E9EFF8; --color-muted-foreground:#475569;
+    --color-border:#E2E8F0; --color-destructive:#DC2626;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:'Plus Jakarta Sans',sans-serif; background:var(--color-background);
+    color:var(--color-foreground); font-size:14px; line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:inherit;text-decoration:none;}
+  .app{display:grid; grid-template-columns:240px 1fr; grid-template-rows:60px 1fr; height:100vh;}
+
+  .topbar{grid-column:1/3; grid-row:1; display:flex; align-items:center; gap:16px; background:var(--color-card); border-bottom:1px solid var(--color-border); padding:0 20px;}
+  .brand{display:flex; align-items:center; gap:10px; font-weight:800; font-size:16px; color:var(--color-primary); width:220px;}
+  .brand .mark{width:28px;height:28px;border-radius:8px;background:var(--color-primary);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:13px;}
+  .search{flex:1; max-width:460px; display:flex; align-items:center; gap:8px; background:var(--color-muted); border-radius:10px; padding:8px 12px; color:var(--color-muted-foreground);}
+  .search input{border:none;background:transparent;outline:none;font-size:13px;width:100%;color:var(--color-foreground);font-family:inherit;}
+  .topbar-right{display:flex; align-items:center; gap:14px; margin-left:auto;}
+  .pill{display:flex;align-items:center;gap:6px;background:var(--color-muted);border-radius:8px;padding:6px 10px;font-size:12.5px;font-weight:600;color:var(--color-foreground);}
+  .icon-btn{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:var(--color-muted);position:relative;color:var(--color-muted-foreground);}
+  .badge-dot{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--color-accent);border:2px solid var(--color-card);}
+  .avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#2563EB,#1E293B);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;}
+
+  .sidebar{grid-column:1; grid-row:2; background:var(--color-card); border-right:1px solid var(--color-border); overflow-y:auto; padding:14px 10px 20px;}
+  .nav-group-label{font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--color-muted-foreground);text-transform:uppercase;padding:14px 10px 6px;}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:600;color:var(--color-muted-foreground);margin-bottom:1px;}
+  .nav-item svg{width:17px;height:17px;flex-shrink:0;}
+  .nav-item.active{background:var(--color-primary);color:#fff;}
+  .nav-item:not(.active):hover{background:var(--color-muted);}
+
+  .main{grid-column:2; grid-row:2; overflow:hidden; padding:20px 24px; display:flex; flex-direction:column;}
+  .page-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:16px;}
+  .page-head h1{font-size:22px;font-weight:800;margin:0;}
+  .page-head .sub{color:var(--color-muted-foreground);font-size:13px;margin-top:2px;}
+  .head-actions{display:flex;gap:8px;align-items:center;}
+  .filter-chip{font-size:12.5px;font-weight:600;background:var(--color-card);border:1px solid var(--color-border);border-radius:8px;padding:7px 12px;color:var(--color-foreground);display:flex;align-items:center;gap:6px;}
+  .seg{display:flex;background:var(--color-muted);border-radius:8px;padding:3px;}
+  .seg button{border:none;background:transparent;font-size:12.5px;font-weight:700;padding:5px 12px;border-radius:6px;color:var(--color-muted-foreground);font-family:inherit;}
+  .seg button.active{background:var(--color-card);color:var(--color-foreground);box-shadow:0 1px 2px rgba(0,0,0,.06);}
+  .btn{font-size:12.5px;font-weight:700;padding:8px 14px;border-radius:8px;border:1px solid var(--color-border);background:var(--color-card);display:inline-flex;align-items:center;gap:6px;}
+  .btn.primary{background:var(--color-primary);color:#fff;border:none;}
+  .btn.ghost{border:none;background:transparent;color:var(--color-muted-foreground);}
+
+  .kpi-row{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:16px;}
+  .kpi{background:var(--color-card);border:1px solid var(--color-border);border-radius:12px;padding:12px 14px;}
+  .kpi .label{font-size:11px;color:var(--color-muted-foreground);font-weight:700;text-transform:uppercase;letter-spacing:.03em;}
+  .kpi .value{font-size:19px;font-weight:800;margin-top:5px;}
+  .kpi .delta{font-size:11.5px;font-weight:700;margin-top:3px;}
+  .delta.up{color:#16A34A;} .delta.down{color:var(--color-destructive);} .delta.flat{color:var(--color-muted-foreground);}
+
+  .split{flex:1; display:grid; grid-template-columns:1fr 360px; gap:16px; min-height:0;}
+
+  .table-card{background:var(--color-card); border:1px solid var(--color-border); border-radius:12px; display:flex; flex-direction:column; overflow:hidden;}
+  .table-toolbar{display:flex; align-items:center; gap:8px; padding:12px 14px; border-bottom:1px solid var(--color-border);}
+  .toolbar-search{flex:1; display:flex; align-items:center; gap:7px; background:var(--color-muted); border-radius:8px; padding:7px 10px; color:var(--color-muted-foreground);}
+  .toolbar-search input{border:none;background:transparent;outline:none;font-size:12.5px;width:100%;font-family:inherit;color:var(--color-foreground);}
+
+  table{width:100%; border-collapse:collapse; font-size:12.8px;}
+  thead th{text-align:left; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.03em; color:var(--color-muted-foreground); padding:10px 14px; border-bottom:1px solid var(--color-border); background:#FBFCFE; position:sticky; top:0;}
+  tbody tr{border-bottom:1px solid var(--color-border); cursor:pointer;}
+  tbody tr:hover{background:#F8FAFC;}
+  tbody tr.selected{background:#EFF4FE;}
+  tbody td{padding:11px 14px; vertical-align:middle;}
+  .row-name{display:flex; align-items:center; gap:9px;}
+  .row-avatar{width:28px;height:28px;border-radius:50%;background:var(--color-muted);display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:800;color:var(--color-foreground);flex-shrink:0;}
+  .row-name .nm{font-weight:700; font-size:13px;}
+  .row-name .sub{font-size:11.5px; color:var(--color-muted-foreground);}
+  .stage-badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;}
+  .stage-badge.lead{background:#E9EFF8;color:#475569;}
+  .stage-badge.qualified{background:#DBEAFE;color:#1D4ED8;}
+  .stage-badge.customer{background:#DCFCE7;color:#15803D;}
+  .stage-badge.risk{background:#FEE2E2;color:#B91C1C;}
+  .seg-tag{font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:999px; background:var(--color-muted); color:var(--color-muted-foreground);}
+  .score{display:flex; align-items:center; gap:7px;}
+  .score-bar{width:52px; height:6px; border-radius:3px; background:var(--color-muted); overflow:hidden;}
+  .score-bar i{display:block; height:100%; background:var(--color-primary); border-radius:3px;}
+  .table-footer{display:flex; align-items:center; justify-content:space-between; padding:10px 14px; border-top:1px solid var(--color-border); font-size:12px; color:var(--color-muted-foreground);}
+
+  .detail-panel{background:var(--color-card); border:1px solid var(--color-border); border-radius:12px; overflow-y:auto; padding:18px;}
+  .dp-top{display:flex; align-items:flex-start; gap:12px;}
+  .dp-avatar{width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,#2563EB,#1E293B);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;flex-shrink:0;}
+  .dp-name{font-size:16px; font-weight:800;}
+  .dp-meta{font-size:12px; color:var(--color-muted-foreground); margin-top:2px;}
+  .dp-actions{display:flex; gap:6px; margin-top:14px;}
+  .dp-actions .btn{flex:1; justify-content:center; padding:8px 10px;}
+  .dp-section{margin-top:18px;}
+  .dp-section h4{font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.04em; color:var(--color-muted-foreground); margin:0 0 9px;}
+  .dp-field{display:flex; justify-content:space-between; font-size:12.5px; padding:6px 0; border-bottom:1px solid var(--color-border);}
+  .dp-field .k{color:var(--color-muted-foreground);}
+  .dp-field .v{font-weight:600;}
+  .timeline-item{display:flex; gap:10px; padding:9px 0; border-bottom:1px solid var(--color-border);}
+  .timeline-item:last-child{border-bottom:none;}
+  .ti-icon{width:26px;height:26px;border-radius:7px;background:var(--color-muted);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--color-primary);}
+  .ti-icon svg{width:14px;height:14px;}
+  .ti-title{font-size:12.5px; font-weight:700;}
+  .ti-meta{font-size:11px; color:var(--color-muted-foreground); margin-top:1px;}
+  .prop-chip{display:flex; align-items:center; justify-content:space-between; background:var(--color-muted); border-radius:8px; padding:8px 10px; font-size:12px; margin-bottom:6px;}
+  .prop-chip .pv{font-weight:700; color:var(--color-primary);}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <div class="brand"><span class="mark">P</span>Prime OS</div>
+    <div class="search">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <input placeholder="Search projects, customers, properties, agreements..." />
+    </div>
+    <div class="topbar-right">
+      <div class="pill">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+        Prime Lands PLC
+      </div>
+      <div class="pill">All Projects</div>
+      <div class="icon-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg><span class="badge-dot"></span></div>
+      <div class="icon-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg></div>
+      <div class="avatar">AS</div>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Executive Dashboard</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>My Workspace</div>
+
+    <div class="nav-group-label">Development</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21l6-6 4 4L21 11"/></svg>Land Bank</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 7h6M9 11h6M9 15h3"/></svg>Projects</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V9l7-6 7 6v12M9 21v-6h6v6"/></svg>Construction</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a7.97 7.97 0 000-6l1.6-1.3-2-3.4-1.9.6a8 8 0 00-5.2-3L11 0H9L8.1 1.9a8 8 0 00-5.2 3l-1.9-.6-2 3.4L.6 9a8 8 0 000 6l-1.6 1.3 2 3.4 1.9-.6a8 8 0 005.2 3L9 24h2l.9-1.9a8 8 0 005.2-3l1.9.6 2-3.4z"/></svg>Engineering &amp; QS</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2l-4 6h20l-4-6"/><path d="M3 8v12a1 1 0 001 1h16a1 1 0 001-1V8"/><path d="M9 21v-6h6v6"/></svg>Procurement</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/></svg>Inventory</div>
+
+    <div class="nav-group-label">Sales &amp; Customers</div>
+    <div class="nav-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a6 6 0 0112 0v2"/><circle cx="18" cy="9" r="3"/><path d="M15 21v-1a4 4 0 014-4h1a4 4 0 014 4v1"/></svg>CRM</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg>Sales Pipeline</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M3 11h18M8 3v8M16 3v8"/></svg>Properties</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>Collections</div>
+
+    <div class="nav-group-label">Group Operations</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20"/><circle cx="12" cy="12" r="10"/></svg>Finance</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0116 0v1"/></svg>HR</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6l8-4z"/></svg>Legal</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>Documents</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>Customer Service</div>
+
+    <div class="nav-group-label">Intelligence</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a5 5 0 015 5c0 2-1 3-2 4l-1 2H10l-1-2c-1-1-2-2-2-4a5 5 0 015-5z"/><path d="M9 21h6M10 18h4"/></svg>AI Command Centre</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="8" width="3" height="10"/><rect x="17" y="5" width="3" height="13"/></svg>Reports</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a7.97 7.97 0 000-6"/></svg>Settings</div>
+  </div>
+
+  <div class="main">
+    <div class="page-head">
+      <div>
+        <h1>CRM</h1>
+        <div class="sub">2,486 contacts &amp; accounts · 412 active relationships</div>
+      </div>
+      <div class="head-actions">
+        <div class="filter-chip">All Segments ▾</div>
+        <div class="filter-chip">All Owners ▾</div>
+        <div class="seg"><button class="active">List</button><button>Companies</button><button>Map</button></div>
+        <button class="btn primary">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+          New Contact
+        </button>
+      </div>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi"><div class="label">Total Contacts</div><div class="value">2,486</div><div class="delta up">▲ 86 this month</div></div>
+      <div class="kpi"><div class="label">Active Customers</div><div class="value">918</div><div class="delta flat">37% of base</div></div>
+      <div class="kpi"><div class="label">Open Opportunities</div><div class="value">41</div><div class="delta flat">LKR 2.14B</div></div>
+      <div class="kpi"><div class="label">At-Risk Accounts</div><div class="value">14</div><div class="delta down">▲ overdue follow-up</div></div>
+      <div class="kpi"><div class="label">Avg. Response Time</div><div class="value">3.2 hrs</div><div class="delta up">▼ 0.4 hrs</div></div>
+      <div class="kpi"><div class="label">NPS (90d)</div><div class="value">+48</div><div class="delta up">▲ 4 pts</div></div>
+    </div>
+
+    <div class="split">
+
+      <div class="table-card">
+        <div class="table-toolbar">
+          <div class="toolbar-search">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+            <input placeholder="Filter contacts by name, project, phone..." />
+          </div>
+          <button class="btn ghost">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+            Filters
+          </button>
+          <button class="btn ghost">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+            Export
+          </button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Stage</th>
+              <th>Segment</th>
+              <th>Owner</th>
+              <th>Lead Score</th>
+              <th>Last Activity</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="selected">
+              <td><div class="row-name"><div class="row-avatar">KA</div><div><div class="nm">K. Abeysinghe</div><div class="sub">+94 77 212 4456</div></div></div></td>
+              <td><span class="stage-badge qualified">Negotiation</span></td>
+              <td><span class="seg-tag">High Net Worth</span></td>
+              <td>R. Kumar</td>
+              <td><div class="score"><div class="score-bar"><i style="width:86%"></i></div>86</div></td>
+              <td>2 hrs ago</td>
+            </tr>
+            <tr>
+              <td><div class="row-name"><div class="row-avatar">PB</div><div><div class="nm">P. Bandara</div><div class="sub">+94 71 998 2201</div></div></div></td>
+              <td><span class="stage-badge customer">Customer</span></td>
+              <td><span class="seg-tag">Repeat Buyer</span></td>
+              <td>S. Perera</td>
+              <td><div class="score"><div class="score-bar"><i style="width:94%"></i></div>94</div></td>
+              <td>1 day ago</td>
+            </tr>
+            <tr>
+              <td><div class="row-name"><div class="row-avatar">CV</div><div><div class="nm">Capital Ventures Ltd</div><div class="sub">Corporate account</div></div></div></td>
+              <td><span class="stage-badge lead">New Lead</span></td>
+              <td><span class="seg-tag">Commercial</span></td>
+              <td>S. Perera</td>
+              <td><div class="score"><div class="score-bar"><i style="width:52%"></i></div>52</div></td>
+              <td>3 hrs ago</td>
+            </tr>
+            <tr>
+              <td><div class="row-name"><div class="row-avatar">DW</div><div><div class="nm">D. Wickrama</div><div class="sub">+94 76 450 1187</div></div></div></td>
+              <td><span class="stage-badge qualified">Site Visit</span></td>
+              <td><span class="seg-tag">First-time Buyer</span></td>
+              <td>T. Nanayakkara</td>
+              <td><div class="score"><div class="score-bar"><i style="width:68%"></i></div>68</div></td>
+              <td>5 hrs ago</td>
+            </tr>
+            <tr>
+              <td><div class="row-name"><div class="row-avatar">HD</div><div><div class="nm">H. Dissanayake</div><div class="sub">+94 70 334 7762</div></div></div></td>
+              <td><span class="stage-badge customer">Customer</span></td>
+              <td><span class="seg-tag">Broker-sourced</span></td>
+              <td>R. Kumar</td>
+              <td><div class="score"><div class="score-bar"><i style="width:91%"></i></div>91</div></td>
+              <td>Yesterday</td>
+            </tr>
+            <tr>
+              <td><div class="row-name"><div class="row-avatar">MJ</div><div><div class="nm">M. Jayawardena</div><div class="sub">+94 77 665 0932</div></div></div></td>
+              <td><span class="stage-badge risk">At Risk</span></td>
+              <td><span class="seg-tag">Land Buyer</span></td>
+              <td>— Unassigned</td>
+              <td><div class="score"><div class="score-bar"><i style="width:34%"></i></div>34</div></td>
+              <td>12 days ago</td>
+            </tr>
+            <tr>
+              <td><div class="row-name"><div class="row-avatar">OH</div><div><div class="nm">Oceanic Holdings</div><div class="sub">Corporate account</div></div></div></td>
+              <td><span class="stage-badge qualified">Site Visit</span></td>
+              <td><span class="seg-tag">Commercial</span></td>
+              <td>T. Nanayakkara</td>
+              <td><div class="score"><div class="score-bar"><i style="width:71%"></i></div>71</div></td>
+              <td>6 hrs ago</td>
+            </tr>
+            <tr>
+              <td><div class="row-name"><div class="row-avatar">SK</div><div><div class="nm">S. Karunaratne</div><div class="sub">+94 72 118 5543</div></div></div></td>
+              <td><span class="stage-badge qualified">Reservation</span></td>
+              <td><span class="seg-tag">First-time Buyer</span></td>
+              <td>T. Nanayakkara</td>
+              <td><div class="score"><div class="score-bar"><i style="width:79%"></i></div>79</div></td>
+              <td>4 hrs ago</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="table-footer">
+          <span>Showing 1–8 of 2,486</span>
+          <span>Page 1 of 311</span>
+        </div>
+      </div>
+
+      <div class="detail-panel">
+        <div class="dp-top">
+          <div class="dp-avatar">KA</div>
+          <div>
+            <div class="dp-name">K. Abeysinghe</div>
+            <div class="dp-meta">Individual · High Net Worth</div>
+            <div class="dp-meta">Owner: R. Kumar</div>
+          </div>
+        </div>
+        <div class="dp-actions">
+          <button class="btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3A19.5 19.5 0 013 10.6 19.8 19.8 0 01.1 2 2 2 0 012 0h3a2 2 0 012 1.7c.1.9.3 1.8.6 2.7a2 2 0 01-.5 2.1L6 8a16 16 0 006 6l1.5-1.1a2 2 0 012.1-.5c.9.3 1.8.5 2.7.6a2 2 0 011.7 2z"/></svg>Call</button>
+          <button class="btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 7l10 6 10-6"/></svg>Email</button>
+          <button class="btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Schedule</button>
+        </div>
+
+        <div class="dp-section">
+          <h4>Contact Details</h4>
+          <div class="dp-field"><span class="k">Phone</span><span class="v">+94 77 212 4456</span></div>
+          <div class="dp-field"><span class="k">Email</span><span class="v">k.abeysinghe@mail.lk</span></div>
+          <div class="dp-field"><span class="k">NIC</span><span class="v">8*********V</span></div>
+          <div class="dp-field"><span class="k">Source</span><span class="v">Referral — Broker</span></div>
+        </div>
+
+        <div class="dp-section">
+          <h4>Linked Properties</h4>
+          <div class="prop-chip"><span>Cinnamon Heights · A-12</span><span class="pv">LKR 42.5M</span></div>
+        </div>
+
+        <div class="dp-section">
+          <h4>Recent Activity</h4>
+          <div class="timeline-item">
+            <div class="ti-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3A19.5 19.5 0 013 10.6 19.8 19.8 0 01.1 2 2 2 0 012 0h3a2 2 0 012 1.7c.1.9.3 1.8.6 2.7a2 2 0 01-.5 2.1L6 8a16 16 0 006 6l1.5-1.1a2 2 0 012.1-.5c.9.3 1.8.5 2.7.6a2 2 0 011.7 2z"/></svg></div>
+            <div><div class="ti-title">Call — discussed payment plan</div><div class="ti-meta">2 hrs ago · R. Kumar</div></div>
+          </div>
+          <div class="timeline-item">
+            <div class="ti-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></div>
+            <div><div class="ti-title">Site visit completed</div><div class="ti-meta">Yesterday · Cinnamon Heights</div></div>
+          </div>
+          <div class="timeline-item">
+            <div class="ti-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg></div>
+            <div><div class="ti-title">Quotation issued — A-12</div><div class="ti-meta">3 days ago · R. Kumar</div></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+</body>
+</html>
