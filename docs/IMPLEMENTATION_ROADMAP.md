@@ -18,7 +18,7 @@ Mirrors Section 15 of the master specification. Timelines are intentionally not 
 - [x] Customizable installment payment-plan data model specified (`DATABASE_ARCHITECTURE.md` §4, `BRD.md` item 13) — confirmed default: Month 1 10% / Month 2 10% / Month 3 5% / remainder equal (e.g. 4%) until 100%, overridable per customer.
 - [ ] Site developer mode / app-level config review (confirm dev-mode flags, scheduler, backups are set sanely for ongoing dev work).
 - [ ] Vue 3 + frappe-ui frontend scaffolded at `frontend/web`, authenticated against the site — **not started**; everything delivered so far is static HTML/CSS mockups for look-and-feel sign-off, not the real app.
-- [ ] Company (Prime Lands PLC), baseline Departments, and a provisional Role set configured in ERPNext/Frappe — **not started**; can use a provisional role set and extend non-destructively once `BRD.md` items 1–2 are confirmed.
+- [x] Company, baseline Departments, and a provisional Role set configured in ERPNext/Frappe — see `docs/ORG_SETUP.md`. **Explicitly provisional**, per `BRD.md` items 1–2: must be revised once the validated legal entity list and real org chart are confirmed.
 - [ ] First real `primeos` DocTypes created (e.g. `Payment Plan Template`, `Sale Payment Plan`) — design is specified, nothing built yet.
 - Frappe/ERPNext already supply (configured, not built): auth, RBAC framework, workflow engine, notifications, audit trail, document storage, global search, REST API, reporting engine.
 
