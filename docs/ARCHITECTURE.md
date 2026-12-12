@@ -1,75 +1,74 @@
-# PRIME OS — Recommended Architecture (Proposed)
+# PRIME OS — Recommended Architecture
 
-**Status:** Proposed. Confirms the master spec's "preferred stack" (Section 4) as the default for a greenfield build, since no existing architecture constrains the choice. Pending explicit sign-off before Phase 2 scaffolding begins.
+**Status:** Confirmed. Supersedes the original custom Next.js/NestJS/PostgreSQL plan — the user explicitly chose to pivot PRIME OS onto the **Frappe Framework + ERPNext**, so this document now reflects that decision, not the Section 4 "preferred stack" of the master spec.
+
+## 0. The pivot, and what it changes
+
+PRIME OS is built as a **Frappe app** (Python backend framework, metadata-driven DocTypes) extending **ERPNext** (the open-source ERP application built on Frappe), rather than a hand-rolled NestJS backend. Concretely:
+
+- **Backend:** Frappe Framework (Python), not NestJS. Business objects are **DocTypes** — Frappe's schema+form+permission+report unit — not hand-written ORM entities.
+- **ERPNext supplies, out of the box:** accounting/GL/AP/AR, stock/inventory, buying/selling, HR/payroll basics, projects, assets, a generic CRM. These map to Sections 6 (Procurement), 7 (Inventory), 12 (Finance), 13 (HR) of the master spec and are **extended**, not rebuilt from scratch.
+- **Real-estate-specific modules absent from ERPNext core** (land acquisition, property/unit inventory, the full sales pipeline, broker/commission management, construction/QS, customer handover, facility management — Sections 2, 3, 4, 5, 8, 9, 10, 16, 17) are built as a **custom Frappe app**, `primeos`, with its own DocTypes, installed alongside ERPNext on the same site.
+- **Database:** MariaDB — Frappe's primary, best-supported backend (confirmed; overrides the master spec's stated PostgreSQL preference — see `BRD.md` item 10 for why).
+- **Shared services the spec asks for in Section 6 come largely for free from Frappe itself**: role/permission framework (Role, Permission Manager, document-level permissions), workflow engine (Frappe Workflow — configurable states/transitions/approvals), notifications (Notification, Email Queue), audit trail (Frappe's Version doctype tracks every change automatically), document management (File doctype + attachments), global search, REST API (auto-generated per DocType) and a reporting engine (Query Report / Report Builder). These are **configured and extended**, not reimplemented.
+- **Frontend:** a custom **Vue 3 + frappe-ui** application (confirmed) — Frappe's own modern toolkit, used for Frappe CRM, Frappe HR's new UI and Helpdesk — talking to the backend over Frappe's REST/websocket API. This satisfies the master spec's explicit "avoid generic admin templates" requirement; stock Frappe Desk (the framework's built-in generic list/form UI) is **not** the primary user-facing surface, though it remains available for low-traffic internal admin/config screens where a custom screen isn't yet built.
 
 ## 1. High-level approach
 
-A **modular monolith**, not microservices, as the spec directs ("do not introduce unnecessary microservices at the beginning"). One deployable backend, one deployable frontend, one PostgreSQL database with clearly separated logical schemas per business domain. Module boundaries are enforced by code structure and documented API/service contracts, not by network separation — this keeps transactional integrity (e.g. an atomic property reservation check) simple while still letting modules be extracted into services later if a genuine scaling need appears.
+Still a modular system, not microservices — Frappe apps on one site/database are Frappe's own equivalent of a "modular monolith": each app (`erpnext`, `primeos`) is a clearly bounded set of DocTypes/modules installed together, sharing one database, one auth/session layer, one permission engine. `primeos`'s DocTypes reference ERPNext's (e.g. a Sales Agreement referencing an ERPNext Customer) via Frappe's standard Link field — the Frappe equivalent of a foreign key — rather than duplicating data.
 
 ## 2. Technology stack
 
-- **Frontend:** Next.js (App Router) + React + TypeScript + Tailwind CSS, TanStack Query for server state, React Hook Form + Zod for forms/validation.
-- **Backend:** NestJS + TypeScript, REST API, OpenAPI (Swagger) documentation generated from decorators, BullMQ (Redis-backed) for background jobs.
-- **Database:** PostgreSQL. UUID primary keys, FK constraints, indexes on all foreign keys and common filter columns, `created_at`/`updated_at`/`created_by`/`updated_by` on every table, row-level security for company/project scoping where appropriate.
-- **Infra:** Docker + docker-compose for local/dev; Nginx (or equivalent) reverse proxy; S3-compatible private object storage for documents; Redis for caching, queues and sessions; automated encrypted backups; centralized logging/monitoring; CI/CD.
+- **Backend framework:** Frappe Framework (Python 3.12), running via `bench`.
+- **ERP application:** ERPNext (stable branch matching the Frappe branch in use), providing accounting, stock, buying/selling, HR, assets, projects.
+- **Custom application:** `primeos` — a new Frappe app holding every DocType the master spec requires that ERPNext doesn't provide (land, project development, construction, engineering/QS, property inventory, the full sales pipeline, CRM extensions, collections, legal, customer service/handover, facility management, marketing, risk/audit, AI command centre).
+- **Database:** MariaDB 11.x.
+- **Cache/queue:** Redis (cache + queue, Frappe's standard background-job and caching layer).
+- **Frontend:** Vue 3 + frappe-ui + Vite, TypeScript, Tailwind CSS — a separate SPA consuming Frappe's REST (`/api/resource/...`, `/api/method/...`) and realtime (Socket.IO) APIs.
+- **Infra:** Docker Compose for local/dev (this repo's `infra/docker/docker-compose.dev.yml`, adapted from `frappe/frappe_docker`'s official development pattern); production deployment via `frappe_docker`'s supported Docker images once a hosting target is chosen (`BRD.md` item 6, still open).
+- **File storage:** Frappe's own `private`/`public` file storage (local disk by default; can be pointed at S3-compatible storage via Frappe's standard `remote_files` setup if required later).
 
-**Open decision:** target hosting (cloud provider vs. private/on-prem datacenter) is not yet specified — see `BRD.md`. Infrastructure config is deferred until that is confirmed; it does not block application-layer development.
-
-## 3. Repository layout (proposed monorepo)
+## 3. Repository layout
 
 ```
 PrimeERP/
   apps/
-    web/              # Next.js frontend
-    api/               # NestJS backend
-  packages/
-    shared-types/      # DTOs / Zod schemas shared between web and api
-    ui/                 # Shared design-system components
+    primeos/            # Custom Frappe app — real-estate-specific DocTypes & business logic
+  frontend/
+    web/                 # Vue 3 + frappe-ui SPA
   infra/
     docker/
-    nginx/
-  docs/                 # This documentation set
+      docker-compose.dev.yml   # mariadb, redis-cache, redis-queue, frappe/bench dev container
+  development/           # Gitignored: the actual bench + sites live here, created by bench
+  docs/                   # This documentation set
 ```
 
-pnpm workspaces recommended for the monorepo (fast installs, strict dependency boundaries between packages).
+`apps/primeos` is the canonical, version-controlled source for the custom app. The running bench's `development/frappe-bench/apps/primeos` is the live copy `bench` operates on; the two are kept in sync (symlink or sync step — finalized once the app is scaffolded).
 
-## 4. Backend module structure
+## 4. Custom app (`primeos`) module structure
 
-Each NestJS module owns one business domain (mirrors the logical DB schemas in `DATABASE_ARCHITECTURE.md`):
+Each Frappe **module** (Frappe's own grouping unit inside an app, shown in Desk's module list) owns one business domain, mirroring the logical schema groups in `DATABASE_ARCHITECTURE.md`:
 
 ```
-apps/api/src/
-  core/            # bootstrapping, config, exceptions
-  identity/        # auth, users, sessions, MFA
-  organization/    # group/company/department/project hierarchy
-  rbac/            # roles, permissions, scoping
-  workflow/        # configurable approval engine
-  notifications/
-  documents/
-  audit/
-  land/
-  projects/
-  construction/
-  engineering/      # QS / BOQ
-  procurement/
-  inventory/
-  crm/
-  property/
-  sales/            # the full sales pipeline (Section 10)
-  collections/
-  finance/
-  hr/
-  legal/
-  customer-service/
-  facility/
-  marketing/
-  risk/
-  ai/
-  analytics/
-  integrations/
+apps/primeos/primeos/
+  land/              # Landowners, opportunities, due diligence, acquisition
+  projects/          # Project registration, budgets, milestones (extends ERPNext Project where sensible)
+  construction/      # WBS, progress reports, contractors, site records, inspections
+  engineering/        # BOQ, quantity take-offs, variations, IPCs
+  property/           # Buildings/floors/units, pricing, availability (atomic reservation logic)
+  crm_extensions/     # Fields/DocTypes extending ERPNext's CRM for real-estate customer profiles
+  sales_pipeline/     # Leads, opportunities, site visits, quotations, reservations, agreements,
+                      # brokers, commissions, targets — the full Section 10 entity list
+  collections/        # Customer payment schedules, instalments, ageing (on top of ERPNext AR)
+  legal/              # Agreements, litigation, compliance calendar
+  customer_service/   # Tickets, snag lists, handover checklists, warranty
+  facility/           # Asset register, maintenance schedules, service contracts
+  marketing/          # Campaigns, lead attribution, ROI
+  risk/               # Risk register, internal audit
+  ai/                 # AI query logging/context, permission-aware assistant endpoints
 ```
 
-Cross-module access goes through each module's exported service interface, never direct repository/table access into another module's schema. This is what "do not create disconnected modules" and "avoid direct database coupling between unrelated modules" (Sections 1, 4) mean in practice.
+Each module's DocTypes link to ERPNext's master data (Customer, Item, Employee, Company, Cost Center, Project) via Link fields rather than duplicating it — this is what "do not duplicate master customer or property records unnecessarily" (Section 7) means in the Frappe idiom.
 
 ## 5. Module dependency map (text form)
 

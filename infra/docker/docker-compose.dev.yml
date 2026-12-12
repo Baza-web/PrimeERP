@@ -1,0 +1,41 @@
+# PRIME OS — Frappe/ERPNext development stack.
+# Adapted from frappe_docker's devcontainer-example (frappe/frappe_docker,
+# docs/05-development). Mounts the repo root into the bench container so
+# the custom "primeos" app lives in this repo, not inside the container.
+services:
+  mariadb:
+    image: docker.io/mariadb:11.8
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-character-set-client-handshake
+      - --innodb-snapshot-isolation=OFF
+    environment:
+      MYSQL_ROOT_PASSWORD: "123"
+      MARIADB_AUTO_UPGRADE: "1"
+    volumes:
+      - primeos-mariadb-data:/var/lib/mysql
+    restart: unless-stopped
+
+  redis-cache:
+    image: docker.io/redis:alpine
+    restart: unless-stopped
+
+  redis-queue:
+    image: docker.io/redis:alpine
+    restart: unless-stopped
+
+  frappe:
+    image: docker.io/frappe/bench:latest
+    command: sleep infinity
+    environment:
+      - SHELL=/bin/bash
+    volumes:
+      - ../..:/workspace:cached
+    working_dir: /workspace/development
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+volumes:
+  primeos-mariadb-data:

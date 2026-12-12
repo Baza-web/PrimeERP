@@ -1,0 +1,3 @@
+# Frappe bench (generated locally by infra/docker/docker-compose.dev.yml)
+development/frappe-bench/
+node_modules/

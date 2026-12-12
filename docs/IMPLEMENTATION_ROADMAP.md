@@ -2,18 +2,22 @@
 
 Mirrors Section 15 of the master specification. Timelines are intentionally not stated — the spec itself requires they be set "after discovery, staffing assessment and dependency mapping," none of which exist yet.
 
-## Phase 0 — Discovery & Architecture — **in progress (this delivery)**
+## Phase 0 — Discovery & Architecture — **done**
 - [x] Repository audit (`PROJECT_AUDIT.md`) — repository confirmed empty, greenfield build.
-- [x] Proposed architecture (`ARCHITECTURE.md`).
-- [x] Initial database/schema plan (`DATABASE_ARCHITECTURE.md`).
+- [x] Architecture pivoted and confirmed: Frappe Framework + ERPNext + custom `primeos` app, MariaDB, custom Vue 3 + frappe-ui frontend (`ARCHITECTURE.md`).
+- [x] Database/schema plan revised for the Frappe DocType paradigm (`DATABASE_ARCHITECTURE.md`).
 - [ ] Organizational structure validation — **blocked on business input**, see `BRD.md`.
 - [ ] Role/permission list confirmation — **blocked on business input**, see `BRD.md`.
-- [ ] Sign-off on recommended stack and monorepo layout.
 
-## Phase 1 — Core Platform
-- Monorepo scaffold (`apps/web`, `apps/api`, shared packages), CI skeleton, local Docker Compose (Postgres + Redis).
-- Authentication (login, MFA, sessions, password policy), `organization` hierarchy, `rbac` framework, `audit` log, `workflow` engine skeleton, `notifications` skeleton, `documents` foundation (object storage integration).
-- Depends on: confirmed role list (can start with a provisional role set and extend non-destructively).
+## Phase 1 — Core Platform — **in progress**
+- [x] Dev stack running: Docker Compose (MariaDB, Redis cache/queue, `frappe/bench` dev container) at `infra/docker/docker-compose.dev.yml`.
+- [x] `bench` initialized with Frappe framework (version-15 branch).
+- [ ] ERPNext app fetched into the bench.
+- [ ] Site created, ERPNext installed, developer mode enabled.
+- [ ] `primeos` custom app scaffolded (`bench new-app`), linked into this repo at `apps/primeos`.
+- [ ] Vue 3 + frappe-ui frontend scaffolded at `frontend/web`, authenticated against the site.
+- [ ] Company (Prime Lands PLC), baseline Departments, and a provisional Role set configured — can start with a provisional role set and extend non-destructively once `BRD.md` items 1–2 are confirmed.
+- Frappe/ERPNext already supply (configured, not built): auth, RBAC framework, workflow engine, notifications, audit trail, document storage, global search, REST API, reporting engine.
 
 ## Phase 2 — Land & Project Management
 - Land bank, land acquisition workflow, project registration, project budgets/approvals.

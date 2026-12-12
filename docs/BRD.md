@@ -13,8 +13,11 @@ Per the master specification's own rules ("do not automatically classify an affi
 | 7 | Existing legacy system(s), if any, holding current customers/properties/sales/financial data that must migrate in | Phase 8 data migration plan | Assume none exists (consistent with the empty repository) unless stated otherwise. |
 | 8 | Integration credentials and approvals: Meta/Facebook Ads, Google Ads/Analytics, WhatsApp Business API, SMS provider, payment gateway, e-signature provider, banking integration | `integrations` module scope per Phase 7/8 | Build integration *framework* (adapter pattern, credential storage, logs) without wiring a live credential until provided. |
 | 9 | Staffing/timeline: who reviews and approves each phase, expected pace | Roadmap dates | No dates committed, per spec's own instruction. |
-| 10 | Confirmation to proceed with the recommended stack (Next.js/NestJS/PostgreSQL/Docker monorepo) vs. an alternative | Phase 1 scaffolding | Proceed with the spec's own "preferred stack" as the default, since no existing codebase constrains the choice. |
+| 10 | ~~Confirmation to proceed with the recommended stack~~ | — | **Resolved:** pivoted to Frappe Framework + ERPNext + custom `primeos` app, per explicit instruction. Supersedes the original Next.js/NestJS/PostgreSQL plan. |
+| 11 | Database engine for the Frappe pivot: MariaDB (Frappe's primary, best-supported) vs. PostgreSQL (the original spec's named preference, secondary/less mature in Frappe) | Phase 1 bench setup | **Resolved:** MariaDB, explicitly confirmed. |
+| 12 | Frontend for the Frappe pivot: stock Frappe Desk (generic, conflicts with the spec's "avoid generic admin templates") vs. a custom Vue 3 + frappe-ui app vs. keeping Next.js against Frappe's REST API | Phase 1 frontend scaffold | **Resolved:** custom Vue 3 + frappe-ui app, explicitly confirmed. Stock Desk remains available only for low-traffic internal admin/config screens, not the primary UI. |
 
 ## How this log is used
-- Items 6, 7, 9, 10 do not block starting Phase 1 (core platform) — defaults above are reasonable and reversible.
+- Items 6, 7, 9 do not block starting Phase 1 (core platform) — defaults above are reasonable and reversible.
 - Items 1–5 should be resolved, or explicitly deferred with a documented placeholder, before the modules they block (organization/RBAC seed, finance, sales commission/discount engine) are finished — not before those modules are *started*, since the engines themselves are built to be configuration-driven.
+- Items 10–12 are resolved and reflected in `ARCHITECTURE.md` / `DATABASE_ARCHITECTURE.md`.

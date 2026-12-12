@@ -1,67 +1,50 @@
 # PRIME OS — Database Architecture (Initial Plan)
 
-**Status:** Logical design only. No migrations exist yet (the database does not exist). A full entity-relationship diagram is produced in Phase 2 once the organizational/role model (see `BRD.md`) is confirmed — this document fixes conventions and schema boundaries so later phases are additive, not a redesign.
+**Status:** Revised for the Frappe/ERPNext pivot. Frappe does not use hand-designed relational schemas the way a custom NestJS/Prisma backend would — the database is **generated from DocType metadata** (Frappe's schema+form+permission unit). This document maps the master spec's logical schema list (Section 7) onto that paradigm, and records where it is ERPNext's existing schema vs. new `primeos` DocTypes.
 
 ## 1. Engine and conventions
 
-- PostgreSQL, one physical database, logically separated by **schema** (namespace) per business domain — not per company. Multi-tenancy (company/project isolation) is a row-level concern (`company_id` column + RLS policies), not a schema-per-tenant concern, so cross-company consolidated reporting (an explicit requirement) stays a simple authorized query rather than a cross-database join.
-- Every table: `id UUID PRIMARY KEY DEFAULT gen_random_uuid()`, `created_at`, `updated_at`, `created_by`, `updated_by` (FK to `identity.users`).
-- Tenant-scoped tables additionally carry `company_id` (FK to `organization.companies`), and `project_id` where the record is project-specific.
-- Soft deletion (`deleted_at`) only where the business genuinely needs "undo"/recycle-bin behavior (e.g. draft documents) — not as a default. Financial and sales transaction history is **never deleted**, only reversed/adjusted with a linked record and audit entry, per Section 12 of the spec.
-- Foreign keys are enforced at the database level, not just in application code. Indexes on every FK and on common filter columns (`company_id`, `project_id`, `status`, date columns used in reports).
+- **MariaDB** (confirmed — see `BRD.md` item 10), one physical database per site (Frappe's standard model: one DB per tenant/site, not schema-per-domain). Multi-company scoping is handled Frappe-natively: ERPNext's `Company` doctype plus "Permission for Value" style controls already restrict a user's visible records to their assigned companies — the master spec's `company_id`-per-table requirement is satisfied by ERPNext's existing `company` Link field convention, which `primeos` DocTypes follow.
+- Every Frappe DocType automatically gets: `name` (primary key, configurable auto-naming), `creation`, `modified`, `owner`, `modified_by` — this is Frappe's built-in equivalent of the spec's `id`/`created_at`/`updated_at`/`created_by`/`updated_by` convention. No custom base-table work needed.
+- **Audit:** Frappe's `Version` doctype automatically stores a diff of every saved change to a submittable/tracked document — this satisfies Section 12's "posted transactions must not be silently overwritten" and the audit-trail requirement in Section 6.5, natively.
+- **Immutability of financial/transactional history:** Frappe's **submittable DocTypes** (`is_submittable`) give documents a draft → submitted → cancelled lifecycle; a submitted document's values are locked, and reversal happens via a linked Cancellation or a Credit/Debit Note — never an in-place edit. ERPNext's accounting and stock documents already work this way; `primeos`'s sales agreements, reservations and commission records use the same pattern.
+- **Foreign keys:** Frappe's `Link` field type is the equivalent — enforced at the application layer with referential-integrity checks on save/delete (Frappe does not generally use native SQL foreign-key constraints, by framework design). This is a deliberate deviation from the master spec's "foreign keys enforced at the database level" — flagged, not hidden: integrity is enforced by the framework consistently across all Frappe apps, including ERPNext itself.
 
-## 2. Logical schemas (Section 7 of the master spec)
+## 2. Mapping the master spec's logical schema list (Section 7) onto Frappe apps/modules
 
-| Schema | Purpose |
+| Master-spec schema | Where it lives |
 |---|---|
-| `core` | Shared enums, sequence/numbering config, system settings |
-| `identity` | Users, credentials, sessions, MFA, login history |
-| `organization` | Group → company → department/division/branch/project-entity hierarchy |
-| `rbac` | Roles, permissions, scope assignments |
-| `workflow` | Approval chain definitions, approval instances/history |
-| `notifications` | Notification rules, delivery log |
-| `audit` | Append-only change log (entity, record id, before/after, user, reason) |
-| `documents` | Document metadata, versions, permissions, folder structure (files themselves in object storage) |
-| `land` | Landowners, opportunities, due diligence, valuations, acquisition agreements, land bank register |
-| `projects` | Project registration, budgets, timelines, milestones, approvals |
-| `construction` | WBS, progress reports, contractors, site records, inspections, incidents |
-| `engineering` | BOQ, quantity take-offs, variations, IPCs, drawing registers |
-| `procurement` | Requisitions, RFQs, suppliers, purchase orders, GRNs, supplier invoices |
-| `inventory` | Warehouses, stock items, stock movements, physical counts |
-| `crm` | Customers (the single master customer record), interactions, KYC references |
-| `property` | Projects' buildings/floors/units, pricing, availability status (atomic) |
-| `sales` | Leads, opportunities, site visits, quotations, reservations, agreements, brokers, commissions, targets (full entity list in Section 7) |
-| `collections` | Payment schedules, instalments, receipts, ageing |
-| `finance` | Chart of accounts, GL, AP, AR, banking, fixed assets, budgets, project accounting |
-| `hr` | Employees, contracts, attendance, leave, payroll, EPF/ETF config |
-| `legal` | Agreements (all types), litigation, approvals/licences, compliance calendar |
-| `customer-service` (schema name `csvc`) | Tickets, snag lists, handover checklists, warranty |
-| `facility` | Asset register, maintenance schedules, service contracts |
-| `marketing` | Campaigns, budgets, lead attribution, ROI |
-| `risk` | Risk register, internal audit plans/findings |
-| `analytics` | Materialized/derived reporting tables, dashboard definitions |
-| `ai` | AI query logs, context/permission snapshots used per answer (for traceability) |
-| `integrations` | External system credentials (encrypted), sync logs, webhook records |
+| `core`, `identity`, `rbac` | Frappe framework core (User, Role, Role Profile, Permission Manager, Session) — **built-in**, configured not built. |
+| `organization` | ERPNext's `Company`, `Department`, `Branch`, `Cost Center` — **built-in**, extended with any Prime Group–specific fields via Customize Form. |
+| `workflow` | Frappe's `Workflow` doctype (states, transitions, role-based actions) — **built-in**, configured per business process. |
+| `notifications` | Frappe's `Notification` doctype + Email Queue — **built-in**. |
+| `audit` | Frappe's `Version` doctype — **built-in**, automatic. |
+| `documents` | Frappe's `File` doctype + attachments, folder-like linking via `Document Type`/`Attach` fields — **built-in**. |
+| `land`, `projects` (real-estate-specific parts), `construction`, `engineering`, `property`, `sales` pipeline, `collections` (real-estate-specific parts), `customer-service`/handover, `facility`, `legal`, `marketing`, `risk`, `ai` | **New `primeos` app** — custom DocTypes, one module per domain (see `ARCHITECTURE.md` §4). |
+| `procurement`, `inventory` | **ERPNext**: Purchase Order/Receipt/Invoice, Request for Quotation, Supplier, Warehouse, Stock Entry, etc. — extended with real-estate-specific fields/doctypes only where ERPNext's generic manufacturing/retail model doesn't fit construction materials tracking. |
+| `crm` (customer master) | **ERPNext's `Customer`/`Contact`/`Address`** doctypes are the single customer master; `primeos` adds real-estate-specific fields/child tables via Customize Form rather than a parallel customer table. |
+| `finance` | **ERPNext**: Chart of Accounts, GL Entry, Payment Entry, Bank Account, Fixed Asset, Budget, Project (for project accounting). |
+| `hr` | **ERPNext**: Employee, Attendance, Leave Application, Salary Structure, Salary Slip. |
+| `analytics` | Frappe's Query Report / Report Builder / Dashboard doctypes, plus `primeos` custom reports where needed. |
+| `integrations` | Frappe's `Integration Request` log pattern + custom `primeos` DocTypes for credential storage where a third-party integration needs its own config. |
 
 ## 3. Master-data duplication rule
 
-Per Section 7 ("do not duplicate master customer or property records unnecessarily"):
-- `crm.customers` is the single customer master. `sales`, `collections`, `legal` reference `crm.customer_id` by foreign key — they do not store a second copy of name/contact/KYC data.
-- `property.units` is the single property master, including its availability status. `sales.reservations` and `sales.agreements` reference `property.unit_id`; they never maintain their own "is this unit available" flag.
+Unchanged in intent: ERPNext's `Customer` is the single customer master, and `primeos`'s property/unit DocType is the single property master. Every `primeos` sales-pipeline DocType (Lead, Opportunity, Reservation, Agreement) references these via **Link fields**, never a second copy of name/contact/KYC or availability data. A property unit's availability state transition (Available → Reserved → Sold) is enforced through Frappe's document locking (`frappe.db.get_value(..., for_update=True)` inside a DB transaction) at the point of reservation, so two users cannot reserve the same unit — the hard database-level guarantee the master spec requires, implemented in Frappe's idiom rather than a raw SQL constraint.
 
-## 4. Build order within the schema set
+## 4. Build order
 
 Follows the implementation roadmap (`IMPLEMENTATION_ROADMAP.md`):
-1. `core`, `identity`, `organization`, `rbac`, `audit`, `workflow`, `notifications`, `documents` (Phase 2 — nothing else can be built without these).
-2. `land`, `projects` (Phase 3).
-3. `property`, `crm`, `sales`, `collections` (Phase 4).
-4. `construction`, `engineering`, `procurement`, `inventory` (Phase 5).
-5. `finance`, `hr` (Phase 6).
-6. `customer-service`, `facility`, `legal`, `risk` (Phase 7).
-7. `analytics`, `ai` (Phase 8).
+1. Stand up Frappe + ERPNext on a site; configure Company, Departments, Roles (Phase 1 — core platform, now "configure the framework" rather than "build it").
+2. Scaffold `primeos` app; build `land` and `projects` modules (Phase 2).
+3. Build `property` and `sales_pipeline` modules on top of ERPNext's `Customer`/CRM (Phase 3) — the largest module, per the master spec's own emphasis.
+4. Build `construction`, `engineering` modules; configure/extend ERPNext's procurement and stock modules (Phase 4).
+5. Configure ERPNext's accounting (chart of accounts, tax templates) and HR/payroll modules (Phase 5).
+6. Build `customer_service`, `facility`, `legal`, `risk` modules (Phase 6).
+7. Reports/dashboards and the AI module (Phase 7).
 
 ## 5. Explicitly deferred to business confirmation (see `BRD.md`)
 
-- Final role/permission list for `rbac` seed data.
-- Chart of accounts structure and statutory tax/contribution codes for `finance`.
-- Discount-approval thresholds and commission rule parameters for `sales` (the *tables* are designed now; the *values* are configuration, confirmed before go-live, never hard-coded).
+- Final role/permission list for Frappe Role seed data.
+- ERPNext chart of accounts structure and statutory tax/contribution codes (VAT, EPF/ETF) — ERPNext ships configurable tax templates; Sri Lanka-specific rates are **not** assumed.
+- Discount-approval thresholds and commission rule parameters for the `sales_pipeline` module (the DocTypes are designed now; the values are configuration, confirmed before go-live, never hard-coded).
