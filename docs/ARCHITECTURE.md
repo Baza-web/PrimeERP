@@ -34,8 +34,7 @@ Still a modular system, not microservices — Frappe apps on one site/database a
 PrimeERP/
   apps/
     primeos/            # Custom Frappe app — real-estate-specific DocTypes & business logic
-  frontend/
-    web/                 # Vue 3 + frappe-ui SPA
+      frontend/          # Vue 3 + frappe-ui SPA (see note below)
   infra/
     docker/
       docker-compose.dev.yml   # mariadb, redis-cache, redis-queue, frappe/bench dev container
@@ -43,7 +42,9 @@ PrimeERP/
   docs/                   # This documentation set
 ```
 
-`apps/primeos` is the canonical, version-controlled source for the custom app. The running bench's `development/frappe-bench/apps/primeos` is the live copy `bench` operates on; the two are kept in sync (symlink or sync step — finalized once the app is scaffolded).
+`apps/primeos` is the canonical, version-controlled source for the custom app. The running bench's `development/frappe-bench/apps/primeos` is a symlink to it (`apps/primeos` in this repo), kept relative so it resolves the same from inside the `frappe` dev container (`/workspace/...`) and from the host (`/home/.../PrimeERP/...`).
+
+**Frontend location, revised from the original plan:** this section originally put the frontend at a repo-root `frontend/web`. Once actually scaffolding it (Phase 1), `apps/primeos/frontend` turned out to be the right call instead — it's the layout frappe-ui's own Vite plugin assumes by default (dev-server bench auto-detection, build output paths, auto-generated DocType TypeScript interfaces all walk *up* from the frontend folder looking for a bench). Repo-root placement would need all of that hand-overridden for no real benefit. See `apps/primeos/frontend/README.md` for the full rationale and local dev setup.
 
 ## 4. Custom app (`primeos`) module structure
 
