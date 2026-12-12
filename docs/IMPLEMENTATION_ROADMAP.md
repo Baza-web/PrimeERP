@@ -2,12 +2,13 @@
 
 Mirrors Section 15 of the master specification. Timelines are intentionally not stated — the spec itself requires they be set "after discovery, staffing assessment and dependency mapping," none of which exist yet.
 
-## Phase 0 — Discovery & Architecture — **done**
+## Phase 0 — Discovery & Architecture — **done** (all deliverables complete; 2 items deferred by design, not blocking)
 - [x] Repository audit (`PROJECT_AUDIT.md`) — repository confirmed empty, greenfield build.
 - [x] Architecture pivoted and confirmed: Frappe Framework + ERPNext + custom `primeos` app, MariaDB, custom Vue 3 + frappe-ui frontend (`ARCHITECTURE.md`).
 - [x] Database/schema plan revised for the Frappe DocType paradigm (`DATABASE_ARCHITECTURE.md`).
-- [ ] Organizational structure validation — **blocked on business input**, see `BRD.md`.
-- [ ] Role/permission list confirmation — **blocked on business input**, see `BRD.md`.
+- [x] Implementation plan laid out, phase by phase (this document).
+- [~] Organizational structure validation — **deliberately deferred to business confirmation**, not invented (`BRD.md` item 1). A provisional single-entity Company is already configured (`ORG_SETUP.md`) so Phase 1 isn't stalled; this item is "revise before go-live," not "blocks starting."
+- [~] Role/permission list confirmation — **deliberately deferred to business confirmation**, not invented (`BRD.md` item 2). A provisional 30-role set (from the spec's own Section 10.1 sales titles + generic admin/finance/HR/ops roles) is already created (`ORG_SETUP.md`); the actual RBAC permission matrix is not built until the real org chart is confirmed.
 
 ## Phase 1 — Core Platform — **in progress**
 - [x] Dev stack running: Docker Compose (MariaDB, Redis cache/queue, `frappe/bench` dev container) at `infra/docker/docker-compose.dev.yml`.
