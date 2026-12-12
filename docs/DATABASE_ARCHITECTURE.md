@@ -69,6 +69,7 @@ More companies can be added at any time — this is explicitly an ongoing capabi
 - **Consolidated / group view**: per the master spec's requirement that "authorized group executives must be able to view consolidated information," a company-scoped report can be rolled up across all five (or more) companies for users holding a to-be-defined "Group Executive" permission level — modeled in the Executive Dashboard mockup as a "Group Consolidated (All Companies)" option alongside each individual company.
 - **UI pattern**: a company switcher in the app's topbar (mocked in `docs/design/executive-dashboard-mockup.html`) lets a user swap their working company context without leaving the page; an "Add Company" action is the entry point for onboarding a new entity — kept live and reusable, since the client expects to add more over time.
 - Adding a company in Frappe is a single `Company` doctype insert (same pattern used for Prime Lands Public Limited — see `ORG_SETUP.md` §1); no code change is needed to add further entities.
+- Prime Melwa (Pvt) Ltd now carries three projects: Lotus Grove (Kandy, under construction) and two new ones confirmed by the client — **Prime Marina 1** and **Prime Marina 2**, both in Port City, Colombo. A group-wide **Projects** list screen (`docs/design/projects-mockup.html`) rolls up every project across all companies with company/status filters, so a new project is discoverable the moment it's added, not just from inside its own company's context.
 
 ## 7. Access control: Super Admin, Directors, Staff
 
@@ -90,16 +91,27 @@ A dedicated `Sales Agent` doctype (extends/links to the `Employee` or stands alo
 - **Performance tracking**: units sold (MTD/YTD) and sales value roll up from the agent's linked Sales Orders/Opportunities in the `sales_pipeline` module; commission earned/paid/pending is computed from confirmed sales against the agent's commission structure, reconciled against `Payment Entry` records for the "paid" vs. "pending" split shown in the mockup's Recent Deals table.
 - A performance badge (Top Performer / On Target / Below Target / New) is a computed, threshold-based classification (not a stored field), so thresholds can be tuned without a schema change.
 
-## 9. Project plans — master plan, floor plans, unit types, client view
+## 9. Project plans — master plan, floor plans, house plans, unit types, client view
 
 Confirmed requirement: each project has defined unit types/sizes and needs its master site plan and floor plans uploaded, with a one-click way to show the client the master plan, floor plan(s) and everything else fed in when the project is updated.
 
-- **`Project`** gains a child table of **Unit Types** (type name, size in sqft, bedroom count, unit count of that type) — each `Property Unit` (§2) links to one Unit Type, so a unit's floor plan is reached via its type rather than duplicated per unit.
-- **Plan documents** (master site plan, and one floor plan per Unit Type) are stored as standard Frappe **File** attachments linked to the Project / Unit Type record — no new storage layer, reusing Frappe's existing file/document handling (already relied on for `docs`/Documents module). Each upload keeps uploader and timestamp (Frappe's standard file metadata), so "fed in when we update each project" is naturally versioned.
+- **`Project`** gains a child table of **Unit Types** (type name, size in sqft, bedroom count, unit count of that type, and a `kind` flag of `Apartment` or `House`) — each `Property Unit` (§2) links to one Unit Type, so a unit's plan is reached via its type rather than duplicated per unit.
+- **Plan documents** (master site plan, one floor plan per apartment Unit Type, one house plan per house/villa Unit Type) are stored as standard Frappe **File** attachments linked to the Project / Unit Type record — no new storage layer, reusing Frappe's existing file/document handling (already relied on for `docs`/Documents module). Each upload keeps uploader and timestamp (Frappe's standard file metadata), so "fed in when we update each project" is naturally versioned.
 - A boolean **"Include in client view"** flag per document controls what's visible in the client-facing share — internal-only drawings (e.g. structural/engineering plans) can be uploaded without being client-visible.
-- **One-click client view**: a "Share with Client" action opens a read-only, branding-only view — master plan hero image followed by the floor plan gallery, no internal pricing/admin controls — exactly the single click the client described. Mocked in `docs/design/project-plans-mockup.html`. In the real app this is the same data rendered through a public/shareable link (or sent in-session to a customer-facing CRM view), not a separate copy of the content.
+- **Mixed-use projects** (apartments + standalone houses/villas in one project) keep the apartment floor plans and house plans as two distinct, separately-labeled galleries rather than one undifferentiated "floor plan" bucket — confirmed by the client's own phrasing ("apartment / house plan") and modeled for Prime Marina 1 (`docs/design/project-plans-marina1-mockup.html`): 4 apartment unit types (Studio 550 sqft, 1BR 850 sqft, 2BR 1,450 sqft, 3BR Sky Residence 2,100 sqft) plus 2 house unit types (Marina Villa 3BR 3,200 sqft, Marina Villa 4BR 4,100 sqft), every size exact, none vague.
+- **One-click client view**: a "Share with Client" action opens a read-only, branding-only view — master plan hero image, apartment floor plan gallery, and house plan gallery, no internal pricing/admin controls — exactly the single click the client described. Mocked in `docs/design/project-plans-mockup.html` (Cinnamon Heights, apartments only) and `docs/design/project-plans-marina1-mockup.html` (Prime Marina 1, apartments + houses). In the real app this is the same data rendered through a public/shareable link (or sent in-session to a customer-facing CRM view), not a separate copy of the content.
+- **Prime Marina 2** has been registered as a project under Prime Melwa (Pvt) Ltd (shown in the Projects list, `docs/design/projects-mockup.html`) but the client gave no unit/size details for it yet — it is deliberately shown as "Planning · No Plans Yet" rather than filled in with invented unit types, consistent with the anti-fabrication rule applied elsewhere in this spec.
 
-## 10. Build order
+## 10. Finance — group consolidated reporting
+
+Confirmed requirement: a Finance screen showing the group's financial position, consolidated across companies (`docs/design/finance-mockup.html`).
+
+- **KPIs**: Revenue, Expenses, Net Profit, Accounts Receivable, Cash Position and Overdue Payables — all roll up from the same per-company transactional doctypes already described in §6 (Sales Invoice, Payment Entry, Purchase Invoice, etc.), filtered by fiscal year and company, same pattern as the Executive Dashboard.
+- **Revenue by Company** is shown honestly: companies with real recorded activity show a real figure; a company just onboarded with no transactions yet shows "No activity yet," never an invented number — the same anti-fabrication principle already applied to legal entity names is extended here to financial reporting.
+- **Accounts Receivable Aging** (Current / 1–30 / 31–60 / 61–90 / 90+ days) reconciles to the same Accounts Receivable figure shown in the KPI row and on the Executive Dashboard's "Outstanding Collections" tile, so the same number is never shown two different ways across screens.
+- The Chart of Accounts / tax template categories behind "Expense Breakdown" are illustrative only until `BRD.md` item 3 (statutory tax rates, chart of accounts) is resolved with the client.
+
+## 11. Build order
 
 Follows the implementation roadmap (`IMPLEMENTATION_ROADMAP.md`):
 1. Stand up Frappe + ERPNext on a site; configure Company, Departments, Roles (Phase 1 — core platform, now "configure the framework" rather than "build it").
@@ -110,7 +122,7 @@ Follows the implementation roadmap (`IMPLEMENTATION_ROADMAP.md`):
 6. Build `customer_service`, `facility`, `legal`, `risk` modules (Phase 6).
 7. Reports/dashboards and the AI module (Phase 7).
 
-## 11. Explicitly deferred to business confirmation (see `BRD.md`)
+## 12. Explicitly deferred to business confirmation (see `BRD.md`)
 
 - Final role/permission list for Frappe Role seed data.
 - ERPNext chart of accounts structure and statutory tax/contribution codes (VAT, EPF/ETF) — ERPNext ships configurable tax templates; Sri Lanka-specific rates are **not** assumed.
