@@ -42,16 +42,21 @@
   .nav-item:not(.active):hover{background:var(--color-muted);}
 
   .main{grid-column:2; grid-row:2; overflow:hidden; padding:20px 24px; display:flex; flex-direction:column;}
-  .page-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:16px;}
+  .page-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px;}
   .page-head h1{font-size:22px;font-weight:800;margin:0;}
   .page-head .sub{color:var(--color-muted-foreground);font-size:13px;margin-top:2px;}
   .head-actions{display:flex;gap:8px;align-items:center;}
   .filter-chip{font-size:12.5px;font-weight:600;background:var(--color-card);border:1px solid var(--color-border);border-radius:8px;padding:7px 12px;color:var(--color-foreground);display:flex;align-items:center;gap:6px;}
   .seg{display:flex;background:var(--color-muted);border-radius:8px;padding:3px;}
-  .seg button{border:none;background:transparent;font-size:12.5px;font-weight:700;padding:5px 12px;border-radius:6px;color:var(--color-muted-foreground);font-family:inherit;}
+  .seg button{border:none;background:transparent;font-size:12.5px;font-weight:700;padding:5px 12px;border-radius:6px;color:var(--color-muted-foreground);font-family:inherit;cursor:pointer;}
   .seg button.active{background:var(--color-card);color:var(--color-foreground);box-shadow:0 1px 2px rgba(0,0,0,.06);}
   .btn{font-size:12.5px;font-weight:700;padding:8px 14px;border-radius:8px;border:1px solid var(--color-border);background:var(--color-card);display:inline-flex;align-items:center;gap:6px;}
   .btn.primary{background:var(--color-primary);color:#fff;border:none;}
+
+  .currency-bar{display:flex; align-items:center; gap:12px; margin-bottom:14px; flex-wrap:wrap;}
+  .currency-bar-label{font-size:12px; font-weight:700; color:var(--color-muted-foreground);}
+  .currency-bar-note{font-size:11.5px; color:var(--color-muted-foreground);}
+  .currency-bar-note strong{color:var(--color-foreground);}
 
   .kpi-row{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:16px;}
   .kpi{background:var(--color-card);border:1px solid var(--color-border);border-radius:12px;padding:12px 14px;}
@@ -181,7 +186,6 @@
       <div class="head-actions">
         <div class="filter-chip">Tower A ▾</div>
         <div class="filter-chip">All Statuses ▾</div>
-        <div class="filter-chip">All Unit Types ▾</div>
         <div class="seg"><button class="active">Grid</button><button>Table</button><button>Site Map</button></div>
         <button class="btn primary">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
@@ -190,13 +194,26 @@
       </div>
     </div>
 
+    <div class="currency-bar">
+      <span class="currency-bar-label">Show prices in</span>
+      <div class="seg">
+        <button class="currency-pill active" data-code="LKR">LKR</button>
+        <button class="currency-pill" data-code="USD">USD</button>
+        <button class="currency-pill" data-code="EUR">EUR</button>
+        <button class="currency-pill" data-code="GBP">GBP</button>
+        <button class="currency-pill" data-code="AUD">AUD</button>
+        <button class="currency-pill" data-code="AED">AED</button>
+      </div>
+      <span class="currency-bar-note">Every price on this page updates together · converted at today's synced rate (<strong id="currency-bar-rate">1 LKR</strong>) · source open.er-api.com</span>
+    </div>
+
     <div class="kpi-row">
       <div class="kpi"><div class="label">Total Units</div><div class="value">32</div><div class="delta flat">Tower A only</div></div>
       <div class="kpi"><div class="label">Available</div><div class="value">14</div><div class="delta flat">43.8%</div></div>
       <div class="kpi"><div class="label">Reserved</div><div class="value">5</div><div class="delta flat">15.6%</div></div>
       <div class="kpi"><div class="label">Sold</div><div class="value">13</div><div class="delta up">40.6%</div></div>
-      <div class="kpi"><div class="label">Unsold Inventory Value</div><div class="value">LKR 612M</div><div class="delta flat">14 + 5 units</div></div>
-      <div class="kpi"><div class="label">Avg. Price / sqft</div><div class="value">LKR 44,800</div><div class="delta up">▲ 2.3%</div></div>
+      <div class="kpi"><div class="label">Unsold Inventory Value</div><div class="value price" data-lkr="612000000">LKR 612M</div><div class="delta flat">14 + 5 units</div></div>
+      <div class="kpi"><div class="label">Avg. Price / sqft</div><div class="value price" data-lkr="44800">LKR 44,800</div><div class="delta up">▲ 2.3%</div></div>
     </div>
 
     <div class="legend">
@@ -211,52 +228,52 @@
 
         <div class="floor-row">
           <div class="floor-label">F8</div>
-          <div class="unit sold"><div class="u-top"><span class="u-no">A-801</span><span class="u-status-dot"></span></div><div class="u-type">Penthouse · 2,400 sqft</div><div class="u-price">LKR 108.0M</div><span class="u-label">Sold</span></div>
-          <div class="unit sold"><div class="u-top"><span class="u-no">A-802</span><span class="u-status-dot"></span></div><div class="u-type">Penthouse · 2,400 sqft</div><div class="u-price">LKR 108.0M</div><span class="u-label">Sold</span></div>
-          <div class="unit available"><div class="u-top"><span class="u-no">A-803</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price">LKR 82.9M</div><span class="u-label">Available</span></div>
-          <div class="unit available"><div class="u-top"><span class="u-no">A-804</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price">LKR 82.9M</div><span class="u-label">Available</span></div>
-          <div class="unit hold"><div class="u-top"><span class="u-no">A-805</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price">LKR 82.9M</div><span class="u-label">On Hold</span></div>
-          <div class="unit available"><div class="u-top"><span class="u-no">A-806</span><span class="u-status-dot"></span></div><div class="u-type">2BR · 1,320 sqft</div><div class="u-price">LKR 59.1M</div><span class="u-label">Available</span></div>
+          <div class="unit sold"><div class="u-top"><span class="u-no">A-801</span><span class="u-status-dot"></span></div><div class="u-type">Penthouse · 2,400 sqft</div><div class="u-price price" data-lkr="108000000">LKR 108.0M</div><span class="u-label">Sold</span></div>
+          <div class="unit sold"><div class="u-top"><span class="u-no">A-802</span><span class="u-status-dot"></span></div><div class="u-type">Penthouse · 2,400 sqft</div><div class="u-price price" data-lkr="108000000">LKR 108.0M</div><span class="u-label">Sold</span></div>
+          <div class="unit available"><div class="u-top"><span class="u-no">A-803</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price price" data-lkr="82900000">LKR 82.9M</div><span class="u-label">Available</span></div>
+          <div class="unit available"><div class="u-top"><span class="u-no">A-804</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price price" data-lkr="82900000">LKR 82.9M</div><span class="u-label">Available</span></div>
+          <div class="unit hold"><div class="u-top"><span class="u-no">A-805</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price price" data-lkr="82900000">LKR 82.9M</div><span class="u-label">On Hold</span></div>
+          <div class="unit available"><div class="u-top"><span class="u-no">A-806</span><span class="u-status-dot"></span></div><div class="u-type">2BR · 1,320 sqft</div><div class="u-price price" data-lkr="59100000">LKR 59.1M</div><span class="u-label">Available</span></div>
         </div>
 
         <div class="floor-row">
           <div class="floor-label">F7</div>
-          <div class="unit sold"><div class="u-top"><span class="u-no">A-701</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price">LKR 82.9M</div><span class="u-label">Sold</span></div>
-          <div class="unit reserved"><div class="u-top"><span class="u-no">A-702</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price">LKR 82.9M</div><span class="u-label">Reserved</span></div>
-          <div class="unit sold"><div class="u-top"><span class="u-no">A-703</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price">LKR 82.9M</div><span class="u-label">Sold</span></div>
-          <div class="unit available"><div class="u-top"><span class="u-no">A-704</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price">LKR 82.9M</div><span class="u-label">Available</span></div>
-          <div class="unit available"><div class="u-top"><span class="u-no">A-705</span><span class="u-status-dot"></span></div><div class="u-type">2BR · 1,320 sqft</div><div class="u-price">LKR 59.1M</div><span class="u-label">Available</span></div>
-          <div class="unit sold"><div class="u-top"><span class="u-no">A-706</span><span class="u-status-dot"></span></div><div class="u-type">2BR · 1,320 sqft</div><div class="u-price">LKR 59.1M</div><span class="u-label">Sold</span></div>
+          <div class="unit sold"><div class="u-top"><span class="u-no">A-701</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price price" data-lkr="82900000">LKR 82.9M</div><span class="u-label">Sold</span></div>
+          <div class="unit reserved"><div class="u-top"><span class="u-no">A-702</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price price" data-lkr="82900000">LKR 82.9M</div><span class="u-label">Reserved</span></div>
+          <div class="unit sold"><div class="u-top"><span class="u-no">A-703</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price price" data-lkr="82900000">LKR 82.9M</div><span class="u-label">Sold</span></div>
+          <div class="unit available"><div class="u-top"><span class="u-no">A-704</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price price" data-lkr="82900000">LKR 82.9M</div><span class="u-label">Available</span></div>
+          <div class="unit available"><div class="u-top"><span class="u-no">A-705</span><span class="u-status-dot"></span></div><div class="u-type">2BR · 1,320 sqft</div><div class="u-price price" data-lkr="59100000">LKR 59.1M</div><span class="u-label">Available</span></div>
+          <div class="unit sold"><div class="u-top"><span class="u-no">A-706</span><span class="u-status-dot"></span></div><div class="u-type">2BR · 1,320 sqft</div><div class="u-price price" data-lkr="59100000">LKR 59.1M</div><span class="u-label">Sold</span></div>
         </div>
 
         <div class="floor-row">
           <div class="floor-label">F6</div>
-          <div class="unit sold"><div class="u-top"><span class="u-no">A-601</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price">LKR 79.6M</div><span class="u-label">Sold</span></div>
-          <div class="unit available"><div class="u-top"><span class="u-no">A-602</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price">LKR 79.6M</div><span class="u-label">Available</span></div>
-          <div class="unit reserved"><div class="u-top"><span class="u-no">A-603</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price">LKR 79.6M</div><span class="u-label">Reserved</span></div>
-          <div class="unit sold"><div class="u-top"><span class="u-no">A-604</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price">LKR 79.6M</div><span class="u-label">Sold</span></div>
-          <div class="unit available"><div class="u-top"><span class="u-no">A-605</span><span class="u-status-dot"></span></div><div class="u-type">2BR · 1,320 sqft</div><div class="u-price">LKR 56.8M</div><span class="u-label">Available</span></div>
-          <div class="unit available"><div class="u-top"><span class="u-no">A-606</span><span class="u-status-dot"></span></div><div class="u-type">2BR · 1,320 sqft</div><div class="u-price">LKR 56.8M</div><span class="u-label">Available</span></div>
+          <div class="unit sold"><div class="u-top"><span class="u-no">A-601</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price price" data-lkr="79600000">LKR 79.6M</div><span class="u-label">Sold</span></div>
+          <div class="unit available"><div class="u-top"><span class="u-no">A-602</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price price" data-lkr="79600000">LKR 79.6M</div><span class="u-label">Available</span></div>
+          <div class="unit reserved"><div class="u-top"><span class="u-no">A-603</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price price" data-lkr="79600000">LKR 79.6M</div><span class="u-label">Reserved</span></div>
+          <div class="unit sold"><div class="u-top"><span class="u-no">A-604</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price price" data-lkr="79600000">LKR 79.6M</div><span class="u-label">Sold</span></div>
+          <div class="unit available"><div class="u-top"><span class="u-no">A-605</span><span class="u-status-dot"></span></div><div class="u-type">2BR · 1,320 sqft</div><div class="u-price price" data-lkr="56800000">LKR 56.8M</div><span class="u-label">Available</span></div>
+          <div class="unit available"><div class="u-top"><span class="u-no">A-606</span><span class="u-status-dot"></span></div><div class="u-type">2BR · 1,320 sqft</div><div class="u-price price" data-lkr="56800000">LKR 56.8M</div><span class="u-label">Available</span></div>
         </div>
 
         <div class="floor-row">
           <div class="floor-label">F5</div>
-          <div class="unit sold selected"><div class="u-top"><span class="u-no">A-501</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price">LKR 76.4M</div><span class="u-label">Sold</span></div>
-          <div class="unit sold"><div class="u-top"><span class="u-no">A-502</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price">LKR 76.4M</div><span class="u-label">Sold</span></div>
-          <div class="unit reserved"><div class="u-top"><span class="u-no">A-503</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price">LKR 76.4M</div><span class="u-label">Reserved</span></div>
-          <div class="unit available"><div class="u-top"><span class="u-no">A-504</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price">LKR 76.4M</div><span class="u-label">Available</span></div>
-          <div class="unit sold"><div class="u-top"><span class="u-no">A-505</span><span class="u-status-dot"></span></div><div class="u-type">2BR · 1,320 sqft</div><div class="u-price">LKR 54.3M</div><span class="u-label">Sold</span></div>
-          <div class="unit available"><div class="u-top"><span class="u-no">A-506</span><span class="u-status-dot"></span></div><div class="u-type">2BR · 1,320 sqft</div><div class="u-price">LKR 54.3M</div><span class="u-label">Available</span></div>
+          <div class="unit sold selected" data-unit="A-501"><div class="u-top"><span class="u-no">A-501</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price price" data-lkr="76400000">LKR 76.4M</div><span class="u-label">Sold</span></div>
+          <div class="unit sold"><div class="u-top"><span class="u-no">A-502</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price price" data-lkr="76400000">LKR 76.4M</div><span class="u-label">Sold</span></div>
+          <div class="unit reserved"><div class="u-top"><span class="u-no">A-503</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price price" data-lkr="76400000">LKR 76.4M</div><span class="u-label">Reserved</span></div>
+          <div class="unit available"><div class="u-top"><span class="u-no">A-504</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price price" data-lkr="76400000">LKR 76.4M</div><span class="u-label">Available</span></div>
+          <div class="unit sold"><div class="u-top"><span class="u-no">A-505</span><span class="u-status-dot"></span></div><div class="u-type">2BR · 1,320 sqft</div><div class="u-price price" data-lkr="54300000">LKR 54.3M</div><span class="u-label">Sold</span></div>
+          <div class="unit available"><div class="u-top"><span class="u-no">A-506</span><span class="u-status-dot"></span></div><div class="u-type">2BR · 1,320 sqft</div><div class="u-price price" data-lkr="54300000">LKR 54.3M</div><span class="u-label">Available</span></div>
         </div>
 
         <div class="floor-row">
           <div class="floor-label">F4</div>
-          <div class="unit available"><div class="u-top"><span class="u-no">A-401</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price">LKR 73.2M</div><span class="u-label">Available</span></div>
-          <div class="unit sold"><div class="u-top"><span class="u-no">A-402</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price">LKR 73.2M</div><span class="u-label">Sold</span></div>
-          <div class="unit available"><div class="u-top"><span class="u-no">A-403</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price">LKR 73.2M</div><span class="u-label">Available</span></div>
-          <div class="unit sold"><div class="u-top"><span class="u-no">A-404</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price">LKR 73.2M</div><span class="u-label">Sold</span></div>
-          <div class="unit available"><div class="u-top"><span class="u-no">A-405</span><span class="u-status-dot"></span></div><div class="u-type">2BR · 1,320 sqft</div><div class="u-price">LKR 51.9M</div><span class="u-label">Available</span></div>
-          <div class="unit hold"><div class="u-top"><span class="u-no">A-406</span><span class="u-status-dot"></span></div><div class="u-type">2BR · 1,320 sqft</div><div class="u-price">LKR 51.9M</div><span class="u-label">On Hold</span></div>
+          <div class="unit available"><div class="u-top"><span class="u-no">A-401</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price price" data-lkr="73200000">LKR 73.2M</div><span class="u-label">Available</span></div>
+          <div class="unit sold"><div class="u-top"><span class="u-no">A-402</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price price" data-lkr="73200000">LKR 73.2M</div><span class="u-label">Sold</span></div>
+          <div class="unit available"><div class="u-top"><span class="u-no">A-403</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price price" data-lkr="73200000">LKR 73.2M</div><span class="u-label">Available</span></div>
+          <div class="unit sold"><div class="u-top"><span class="u-no">A-404</span><span class="u-status-dot"></span></div><div class="u-type">3BR · 1,850 sqft</div><div class="u-price price" data-lkr="73200000">LKR 73.2M</div><span class="u-label">Sold</span></div>
+          <div class="unit available"><div class="u-top"><span class="u-no">A-405</span><span class="u-status-dot"></span></div><div class="u-type">2BR · 1,320 sqft</div><div class="u-price price" data-lkr="51900000">LKR 51.9M</div><span class="u-label">Available</span></div>
+          <div class="unit hold"><div class="u-top"><span class="u-no">A-406</span><span class="u-status-dot"></span></div><div class="u-type">2BR · 1,320 sqft</div><div class="u-price price" data-lkr="51900000">LKR 51.9M</div><span class="u-label">On Hold</span></div>
         </div>
 
       </div>
@@ -268,7 +285,10 @@
             <div class="dp-proj">Cinnamon Heights · Tower A · Floor 5</div>
           </div>
         </div>
-        <div class="dp-price">LKR 76.4M <span class="per">LKR 41,300 / sqft · 1,850 sqft · 3BR</span></div>
+        <div class="dp-price">
+          <span class="price" data-lkr="76400000">LKR 76.4M</span>
+          <span class="per"><span class="price" data-lkr="41300">LKR 41,300</span> / sqft · 1,850 sqft · 3BR</span>
+        </div>
 
         <div class="dp-actions">
           <button class="btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Site Visit</button>
@@ -297,8 +317,8 @@
         <div class="dp-section">
           <h4>Payment Plan</h4>
           <div class="dp-plan-row"><span>Progress</span><span><span class="mini-bar"><i style="width:48%"></i></span> 48%</span></div>
-          <div class="dp-plan-row"><span>Monthly Commitment</span><span style="font-weight:700;">LKR 3.06M</span></div>
-          <div class="dp-plan-row"><span>Pending</span><span style="font-weight:700; color:#16A34A;">LKR 0</span></div>
+          <div class="dp-plan-row"><span>Monthly Commitment</span><span class="price" data-lkr="3060000" style="font-weight:700;">LKR 3.06M</span></div>
+          <div class="dp-plan-row"><span>Pending</span><span class="price" data-lkr="0" style="font-weight:700; color:#16A34A;">LKR 0</span></div>
           <div class="dp-plan-row"><span>Next Due</span><span style="font-weight:700;">10 Jan 2027</span></div>
         </div>
       </div>
@@ -306,5 +326,50 @@
     </div>
   </div>
 </div>
+
+<script>
+(function () {
+  // LKR value of 1 unit of each currency — today's synced rate (open.er-api.com),
+  // matching apps/primeos/primeos/currency_sync.py's Currency Exchange records.
+  var RATES = { LKR: 1, USD: 332.8895, EUR: 359.8417, GBP: 431.2204, AUD: 217.2968, AED: 90.6290 };
+  var SYMBOLS = { LKR: 'LKR', USD: '$', EUR: '€', GBP: '£', AUD: 'A$', AED: 'AED' };
+
+  function abbreviate(value) {
+    var abs = Math.abs(value);
+    if (abs >= 1e9) return (value / 1e9).toFixed(2) + 'B';
+    if (abs >= 1e6) return (value / 1e6).toFixed(1) + 'M';
+    if (abs >= 1e3) return (value / 1e3).toFixed(1) + 'K';
+    return Math.round(value).toLocaleString('en-US');
+  }
+
+  function applyCurrency(code) {
+    var rate = RATES[code];
+    var symbol = SYMBOLS[code];
+
+    document.querySelectorAll('[data-lkr]').forEach(function (el) {
+      var lkr = parseFloat(el.getAttribute('data-lkr'));
+      var converted = lkr / rate;
+      el.textContent = symbol + ' ' + abbreviate(converted);
+    });
+
+    document.querySelectorAll('.currency-pill').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-code') === code);
+    });
+
+    var rateNote = document.getElementById('currency-bar-rate');
+    if (rateNote) {
+      rateNote.textContent = code === 'LKR' ? '1 LKR' : '1 ' + code + ' = ' + rate.toFixed(2) + ' LKR';
+    }
+  }
+
+  document.querySelectorAll('.currency-pill').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      applyCurrency(btn.getAttribute('data-code'));
+    });
+  });
+
+  applyCurrency('LKR');
+})();
+</script>
 </body>
 </html>
