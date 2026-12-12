@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Prime OS — Currency Exchange</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --color-primary:#2563EB; --color-on-primary:#FFFFFF;
+    --color-secondary:#3B82F6; --color-accent:#EA580C;
+    --color-background:#F8FAFC; --color-foreground:#1E293B;
+    --color-card:#FFFFFF; --color-card-foreground:#1E293B;
+    --color-muted:#E9EFF8; --color-muted-foreground:#475569;
+    --color-border:#E2E8F0; --color-destructive:#DC2626;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:'Plus Jakarta Sans',sans-serif; background:var(--color-background);
+    color:var(--color-foreground); font-size:14px; line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:inherit;text-decoration:none;}
+  .app{display:grid; grid-template-columns:240px 1fr; grid-template-rows:60px 1fr; height:100vh;}
+
+  .topbar{grid-column:1/3; grid-row:1; display:flex; align-items:center; gap:16px; background:var(--color-card); border-bottom:1px solid var(--color-border); padding:0 20px;}
+  .brand{display:flex; align-items:center; gap:10px; font-weight:800; font-size:16px; color:var(--color-primary); width:220px;}
+  .brand .mark{width:28px;height:28px;border-radius:8px;background:var(--color-primary);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:13px;}
+  .search{flex:1; max-width:460px; display:flex; align-items:center; gap:8px; background:var(--color-muted); border-radius:10px; padding:8px 12px; color:var(--color-muted-foreground);}
+  .search input{border:none;background:transparent;outline:none;font-size:13px;width:100%;color:var(--color-foreground);font-family:inherit;}
+  .topbar-right{display:flex; align-items:center; gap:14px; margin-left:auto;}
+  .pill{display:flex;align-items:center;gap:6px;background:var(--color-muted);border-radius:8px;padding:6px 10px;font-size:12.5px;font-weight:600;color:var(--color-foreground);}
+  .icon-btn{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:var(--color-muted);position:relative;color:var(--color-muted-foreground);}
+  .badge-dot{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--color-accent);border:2px solid var(--color-card);}
+  .avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#2563EB,#1E293B);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;}
+
+  .sidebar{grid-column:1; grid-row:2; background:var(--color-card); border-right:1px solid var(--color-border); overflow-y:auto; padding:14px 10px 20px;}
+  .nav-group-label{font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--color-muted-foreground);text-transform:uppercase;padding:14px 10px 6px;}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:600;color:var(--color-muted-foreground);margin-bottom:1px;}
+  .nav-item svg{width:17px;height:17px;flex-shrink:0;}
+  .nav-item.active{background:var(--color-primary);color:#fff;}
+  .nav-item:not(.active):hover{background:var(--color-muted);}
+
+  .main{grid-column:2; grid-row:2; overflow-y:auto; padding:20px 24px;}
+  .page-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:6px;}
+  .page-head h1{font-size:22px;font-weight:800;margin:0;}
+  .page-head .sub{color:var(--color-muted-foreground);font-size:13px;margin-top:2px;}
+  .head-actions{display:flex;gap:8px;align-items:center;}
+  .filter-chip{font-size:12.5px;font-weight:600;background:var(--color-card);border:1px solid var(--color-border);border-radius:8px;padding:7px 12px;color:var(--color-foreground);display:flex;align-items:center;gap:6px;}
+  .btn{font-size:12.5px;font-weight:700;padding:8px 14px;border-radius:8px;border:1px solid var(--color-border);background:var(--color-card);display:inline-flex;align-items:center;gap:6px;}
+  .btn.primary{background:var(--color-primary);color:#fff;border:none;}
+  .btn.sm{padding:5px 10px;font-size:11.5px;}
+
+  .sync-banner{display:flex; align-items:center; gap:10px; background:#F0FDF4; border:1px solid #BBF7D0; border-radius:10px; padding:10px 14px; margin:14px 0 18px; font-size:12.5px; color:#15803D;}
+  .sync-banner svg{width:16px;height:16px; flex-shrink:0;}
+  .sync-banner .src{color:#166534; font-weight:700;}
+
+  .rate-grid{display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin-bottom:20px;}
+  .rate-card{background:var(--color-card); border:1px solid var(--color-border); border-radius:12px; padding:14px;}
+  .rate-top{display:flex; align-items:center; justify-content:space-between;}
+  .rate-flag{width:30px;height:30px;border-radius:50%;background:var(--color-muted);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:var(--color-primary);}
+  .rate-code{font-size:13px; font-weight:800;}
+  .rate-delta{font-size:10.5px; font-weight:700; padding:2px 7px; border-radius:999px;}
+  .rate-delta.up{background:#DCFCE7;color:#15803D;}
+  .rate-delta.down{background:#FEE2E2;color:#B91C1C;}
+  .rate-value{font-size:19px; font-weight:800; margin-top:12px;}
+  .rate-value .u{font-size:11px; font-weight:600; color:var(--color-muted-foreground); display:block; margin-top:2px;}
+  .rate-reverse{font-size:11px; color:var(--color-muted-foreground); margin-top:8px; padding-top:8px; border-top:1px solid var(--color-border);}
+
+  .grid2{display:grid; grid-template-columns:1fr 360px; gap:16px; align-items:start;}
+  .card{background:var(--color-card); border:1px solid var(--color-border); border-radius:12px; overflow:hidden;}
+  .card-head{display:flex; align-items:center; justify-content:space-between; padding:14px 16px; border-bottom:1px solid var(--color-border);}
+  .card-head h3{font-size:14px; font-weight:800; margin:0;}
+  .card-head .meta{font-size:11.5px; color:var(--color-muted-foreground); margin-top:2px;}
+
+  table{width:100%; border-collapse:collapse; font-size:12.8px;}
+  thead th{text-align:left; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.03em; color:var(--color-muted-foreground); padding:10px 16px; border-bottom:1px solid var(--color-border); background:#FBFCFE;}
+  thead th.num{text-align:right;}
+  tbody tr{border-bottom:1px solid var(--color-border);}
+  tbody tr:last-child{border-bottom:none;}
+  tbody td{padding:10px 16px; vertical-align:middle;}
+  td.num{text-align:right; font-weight:700;}
+  .cur-pair{display:flex; align-items:center; gap:8px; font-weight:700;}
+  .cur-dot{width:8px;height:8px;border-radius:50%;background:var(--color-primary);}
+  .src-tag{font-size:10.5px; font-weight:700; color:var(--color-muted-foreground); background:var(--color-muted); padding:2px 7px; border-radius:999px;}
+
+  .card-body{padding:16px;}
+  .unit-example{background:var(--color-muted); border-radius:10px; padding:12px;}
+  .unit-example .ue-title{font-size:12px; font-weight:700; margin-bottom:10px; color:var(--color-muted-foreground); text-transform:uppercase; letter-spacing:.03em;}
+  .ue-row{display:flex; align-items:center; justify-content:space-between; padding:7px 0; border-bottom:1px solid var(--color-border);}
+  .ue-row:last-child{border-bottom:none;}
+  .ue-cur{font-size:12.5px; font-weight:700; color:var(--color-muted-foreground);}
+  .ue-amt{font-size:14px; font-weight:800;}
+  .ue-amt.base{color:var(--color-primary);}
+
+  .settings-row{display:flex; justify-content:space-between; align-items:center; padding:9px 0; border-bottom:1px solid var(--color-border); font-size:12.5px;}
+  .settings-row:last-child{border-bottom:none;}
+  .settings-row .k{color:var(--color-muted-foreground);}
+  .settings-row .v{font-weight:700;}
+  .toggle-pill{display:flex; align-items:center; gap:6px; font-size:11px; font-weight:700; color:#15803D; background:#DCFCE7; padding:3px 9px; border-radius:999px;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <div class="brand"><span class="mark">P</span>Prime OS</div>
+    <div class="search">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <input placeholder="Search projects, customers, properties, agreements..." />
+    </div>
+    <div class="topbar-right">
+      <div class="pill">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+        Prime Lands PLC
+      </div>
+      <div class="pill">All Projects</div>
+      <div class="icon-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg><span class="badge-dot"></span></div>
+      <div class="icon-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg></div>
+      <div class="avatar">AS</div>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Executive Dashboard</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>My Workspace</div>
+
+    <div class="nav-group-label">Development</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21l6-6 4 4L21 11"/></svg>Land Bank</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 7h6M9 11h6M9 15h3"/></svg>Projects</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V9l7-6 7 6v12M9 21v-6h6v6"/></svg>Construction</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a7.97 7.97 0 000-6l1.6-1.3-2-3.4-1.9.6a8 8 0 00-5.2-3L11 0H9L8.1 1.9a8 8 0 00-5.2 3l-1.9-.6-2 3.4L.6 9a8 8 0 000 6l-1.6 1.3 2 3.4 1.9-.6a8 8 0 005.2 3L9 24h2l.9-1.9a8 8 0 005.2-3l1.9.6 2-3.4z"/></svg>Engineering &amp; QS</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2l-4 6h20l-4-6"/><path d="M3 8v12a1 1 0 001 1h16a1 1 0 001-1V8"/><path d="M9 21v-6h6v6"/></svg>Procurement</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/></svg>Inventory</div>
+
+    <div class="nav-group-label">Sales &amp; Customers</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a6 6 0 0112 0v2"/><circle cx="18" cy="9" r="3"/><path d="M15 21v-1a4 4 0 014-4h1a4 4 0 014 4v1"/></svg>CRM</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg>Sales Pipeline</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M3 11h18M8 3v8M16 3v8"/></svg>Properties</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>Collections</div>
+
+    <div class="nav-group-label">Group Operations</div>
+    <div class="nav-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20"/><circle cx="12" cy="12" r="10"/></svg>Finance</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0116 0v1"/></svg>HR</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6l8-4z"/></svg>Legal</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>Documents</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>Customer Service</div>
+
+    <div class="nav-group-label">Intelligence</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a5 5 0 015 5c0 2-1 3-2 4l-1 2H10l-1-2c-1-1-2-2-2-4a5 5 0 015-5z"/><path d="M9 21h6M10 18h4"/></svg>AI Command Centre</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="8" width="3" height="10"/><rect x="17" y="5" width="3" height="13"/></svg>Reports</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a7.97 7.97 0 000-6"/></svg>Settings</div>
+  </div>
+
+  <div class="main">
+    <div class="page-head">
+      <div>
+        <h1>Currency Exchange</h1>
+        <div class="sub">Finance · Multi-currency rates — base currency LKR</div>
+      </div>
+      <div class="head-actions">
+        <div class="filter-chip">Base: LKR ▾</div>
+        <button class="btn primary">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 2v6h-6M3 22v-6h6M3.5 9a9 9 0 0114.8-4M20.5 15a9 9 0 01-14.8 4"/></svg>
+          Sync Now
+        </button>
+      </div>
+    </div>
+
+    <div class="sync-banner">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg>
+      Last synced <strong>today at 00:02 UTC</strong> · Source: <span class="src">open.er-api.com</span> (free, daily-updated) · Next sync in 23h 58m
+    </div>
+
+    <div class="rate-grid">
+      <div class="rate-card">
+        <div class="rate-top"><div class="rate-flag">$</div><span class="rate-code">USD</span><span class="rate-delta up">▲ 0.4%</span></div>
+        <div class="rate-value">332.89<span class="u">LKR per 1 USD</span></div>
+        <div class="rate-reverse">1 LKR = 0.003004 USD</div>
+      </div>
+      <div class="rate-card">
+        <div class="rate-top"><div class="rate-flag">€</div><span class="rate-code">EUR</span><span class="rate-delta up">▲ 0.2%</span></div>
+        <div class="rate-value">359.84<span class="u">LKR per 1 EUR</span></div>
+        <div class="rate-reverse">1 LKR = 0.002779 EUR</div>
+      </div>
+      <div class="rate-card">
+        <div class="rate-top"><div class="rate-flag">£</div><span class="rate-code">GBP</span><span class="rate-delta down">▼ 0.1%</span></div>
+        <div class="rate-value">431.22<span class="u">LKR per 1 GBP</span></div>
+        <div class="rate-reverse">1 LKR = 0.002319 GBP</div>
+      </div>
+      <div class="rate-card">
+        <div class="rate-top"><div class="rate-flag">A$</div><span class="rate-code">AUD</span><span class="rate-delta up">▲ 0.3%</span></div>
+        <div class="rate-value">217.30<span class="u">LKR per 1 AUD</span></div>
+        <div class="rate-reverse">1 LKR = 0.004602 AUD</div>
+      </div>
+      <div class="rate-card">
+        <div class="rate-top"><div class="rate-flag">ر.إ</div><span class="rate-code">AED</span><span class="rate-delta flat">— 0.0%</span></div>
+        <div class="rate-value">90.63<span class="u">LKR per 1 AED</span></div>
+        <div class="rate-reverse">1 LKR = 0.011034 AED</div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>All Tracked Currencies</h3>
+            <div class="meta">10 enabled currencies · updated daily via scheduled job</div>
+          </div>
+          <button class="btn sm">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+            Export
+          </button>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Pair</th><th class="num">Rate</th><th class="num">Inverse</th><th>Last Updated</th><th>Source</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><div class="cur-pair"><span class="cur-dot"></span>LKR → USD</div></td><td class="num">0.003004</td><td class="num">332.8895</td><td>Today, 00:02</td><td><span class="src-tag">open.er-api.com</span></td></tr>
+            <tr><td><div class="cur-pair"><span class="cur-dot"></span>LKR → EUR</div></td><td class="num">0.002779</td><td class="num">359.8417</td><td>Today, 00:02</td><td><span class="src-tag">open.er-api.com</span></td></tr>
+            <tr><td><div class="cur-pair"><span class="cur-dot"></span>LKR → GBP</div></td><td class="num">0.002319</td><td class="num">431.2204</td><td>Today, 00:02</td><td><span class="src-tag">open.er-api.com</span></td></tr>
+            <tr><td><div class="cur-pair"><span class="cur-dot"></span>LKR → AUD</div></td><td class="num">0.004602</td><td class="num">217.2968</td><td>Today, 00:02</td><td><span class="src-tag">open.er-api.com</span></td></tr>
+            <tr><td><div class="cur-pair"><span class="cur-dot"></span>LKR → AED</div></td><td class="num">0.011034</td><td class="num">90.6290</td><td>Today, 00:02</td><td><span class="src-tag">open.er-api.com</span></td></tr>
+            <tr><td><div class="cur-pair"><span class="cur-dot"></span>LKR → JPY</div></td><td class="num">0.484621</td><td class="num">2.0635</td><td>Today, 00:02</td><td><span class="src-tag">open.er-api.com</span></td></tr>
+            <tr><td><div class="cur-pair"><span class="cur-dot"></span>LKR → INR</div></td><td class="num">0.277908</td><td class="num">3.5983</td><td>Today, 00:02</td><td><span class="src-tag">open.er-api.com</span></td></tr>
+            <tr><td><div class="cur-pair"><span class="cur-dot"></span>LKR → CNY</div></td><td class="num">0.020060</td><td class="num">49.8504</td><td>Today, 00:02</td><td><span class="src-tag">open.er-api.com</span></td></tr>
+            <tr><td><div class="cur-pair"><span class="cur-dot"></span>LKR → CHF</div></td><td class="num">0.002585</td><td class="num">386.8472</td><td>Today, 00:02</td><td><span class="src-tag">open.er-api.com</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div>
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-head">
+            <div>
+              <h3>Example: Unit A-12</h3>
+              <div class="meta">Cinnamon Heights · LKR 76.4M</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="unit-example">
+              <div class="ue-title">Price shown to buyer in</div>
+              <div class="ue-row"><span class="ue-cur">LKR (base)</span><span class="ue-amt base">76,400,000</span></div>
+              <div class="ue-row"><span class="ue-cur">USD</span><span class="ue-amt">229,541</span></div>
+              <div class="ue-row"><span class="ue-cur">GBP</span><span class="ue-amt">177,206</span></div>
+              <div class="ue-row"><span class="ue-cur">EUR</span><span class="ue-amt">212,318</span></div>
+              <div class="ue-row"><span class="ue-cur">AUD</span><span class="ue-amt">351,636</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>Sync Settings</h3></div>
+          <div class="card-body">
+            <div class="settings-row"><span class="k">Base currency</span><span class="v">LKR</span></div>
+            <div class="settings-row"><span class="k">Schedule</span><span class="v">Daily, automatic</span></div>
+            <div class="settings-row"><span class="k">Scheduler</span><span class="toggle-pill">● Enabled</span></div>
+            <div class="settings-row"><span class="k">Manual trigger</span><span class="v">System Manager only</span></div>
+            <div class="settings-row"><span class="k">Tracked currencies</span><span class="v">10 enabled</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
