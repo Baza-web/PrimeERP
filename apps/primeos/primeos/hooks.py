@@ -165,23 +165,11 @@ app_license = "mit"
 # Scheduled Tasks
 # ---------------
 
-# scheduler_events = {
-# 	"all": [
-# 		"primeos.tasks.all"
-# 	],
-# 	"daily": [
-# 		"primeos.tasks.daily"
-# 	],
-# 	"hourly": [
-# 		"primeos.tasks.hourly"
-# 	],
-# 	"weekly": [
-# 		"primeos.tasks.weekly"
-# 	],
-# 	"monthly": [
-# 		"primeos.tasks.monthly"
-# 	],
-# }
+scheduler_events = {
+	"daily": [
+		"primeos.currency_sync.sync_exchange_rates",
+	],
+}
 
 # Testing
 # -------

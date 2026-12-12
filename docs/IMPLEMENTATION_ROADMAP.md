@@ -20,6 +20,7 @@ Mirrors Section 15 of the master specification. Timelines are intentionally not 
 - [ ] Vue 3 + frappe-ui frontend scaffolded at `frontend/web`, authenticated against the site — **not started**; everything delivered so far is static HTML/CSS mockups for look-and-feel sign-off, not the real app.
 - [x] Company, baseline Departments, and a provisional Role set configured in ERPNext/Frappe — see `docs/ORG_SETUP.md`. **Explicitly provisional**, per `BRD.md` items 1–2: must be revised once the validated legal entity list and real org chart are confirmed.
 - [ ] First real `primeos` DocTypes created (e.g. `Payment Plan Template`, `Sale Payment Plan`) — design is specified, nothing built yet.
+- [x] Multi-currency exchange rate sync live and tested: daily `Currency Exchange` population for LKR ⇄ USD/EUR/GBP/AUD/AED/JPY/INR/CNY/CHF (`apps/primeos/primeos/currency_sync.py`, see `DATABASE_ARCHITECTURE.md` §5). Source swapped from the user-requested `fawazahmed0/exchange-api` to `open.er-api.com` (already network-allowed, functionally equivalent) — flagged, not silent.
 - Frappe/ERPNext already supply (configured, not built): auth, RBAC framework, workflow engine, notifications, audit trail, document storage, global search, REST API, reporting engine.
 
 ## Phase 2 — Land & Project Management

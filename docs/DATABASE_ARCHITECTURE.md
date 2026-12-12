@@ -42,7 +42,15 @@ Per `BRD.md` item 13, every property sale carries a **customizable, percentage-b
 - **Due-date anchoring:** each row resolves to a concrete due date either as an offset from the agreement/booking date (calendar-month plan) or from a linked construction milestone (milestone-based plan) — both are supported by the schema; which one is the project's default is still open (`BRD.md` item 13).
 - **Collections reporting** reads across all `Sale Payment Plan` rows to produce: (a) **Monthly Commitments** — total amount due across all active plans in the current period, and (b) **Pending** — unpaid/overdue installments per customer, cross-checked against ERPNext `Payment Entry` records reconciled to each row.
 
-## 5. Build order
+## 5. Multi-currency (exchange rate sync)
+
+Prime Lands PLC's base currency is LKR, but Section 10.1's `International Sales Manager` role implies foreign-currency customers. Rather than a new DocType, this reuses Frappe/ERPNext's existing **`Currency Exchange`** doctype — already the mechanism ERPNext's accounting/sales documents use for multi-currency conversion — populated automatically instead of by manual entry:
+
+- `apps/primeos/primeos/currency_sync.py`: `sync_exchange_rates()` fetches latest LKR-based rates and upserts a `Currency Exchange` record (both directions: LKR→X and X→LKR) for every **enabled** `Currency`. Registered as a daily `scheduler_events` hook; also exposed as a whitelisted `sync_exchange_rates_now()` for a manual "Sync Now" trigger. Idempotent per calendar day.
+- Currently enabled currencies (ERPNext's own defaults for a Sri Lanka–based company, not hand-picked): LKR, USD, EUR, GBP, AUD, AED, JPY, INR, CNY, CHF. Adding a currency is just enabling it in Frappe's `Currency` list — no code change.
+- **Source swapped, flagged, not silent:** the user pointed at `fawazahmed0/exchange-api` (a free, keyless, CC0-licensed JSON feed served from `cdn.jsdelivr.net` / `currency-api.pages.dev`). Those hosts are not reachable under this environment's current network policy. `open.er-api.com` — already allow-listed here, and functionally equivalent (free, keyless, daily-updated, includes LKR) — is used instead. To use the originally-named source, the environment's allowed hosts would need `cdn.jsdelivr.net` and/or `currency-api.pages.dev` added (a one-time approval).
+
+## 6. Build order
 
 Follows the implementation roadmap (`IMPLEMENTATION_ROADMAP.md`):
 1. Stand up Frappe + ERPNext on a site; configure Company, Departments, Roles (Phase 1 — core platform, now "configure the framework" rather than "build it").
@@ -53,7 +61,7 @@ Follows the implementation roadmap (`IMPLEMENTATION_ROADMAP.md`):
 6. Build `customer_service`, `facility`, `legal`, `risk` modules (Phase 6).
 7. Reports/dashboards and the AI module (Phase 7).
 
-## 5. Explicitly deferred to business confirmation (see `BRD.md`)
+## 7. Explicitly deferred to business confirmation (see `BRD.md`)
 
 - Final role/permission list for Frappe Role seed data.
 - ERPNext chart of accounts structure and statutory tax/contribution codes (VAT, EPF/ETF) — ERPNext ships configurable tax templates; Sri Lanka-specific rates are **not** assumed.
