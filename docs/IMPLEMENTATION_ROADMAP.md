@@ -12,11 +12,14 @@ Mirrors Section 15 of the master specification. Timelines are intentionally not 
 ## Phase 1 — Core Platform — **in progress**
 - [x] Dev stack running: Docker Compose (MariaDB, Redis cache/queue, `frappe/bench` dev container) at `infra/docker/docker-compose.dev.yml`.
 - [x] `bench` initialized with Frappe framework (version-15 branch).
-- [ ] ERPNext app fetched into the bench.
-- [ ] Site created, ERPNext installed, developer mode enabled.
-- [ ] `primeos` custom app scaffolded (`bench new-app`), linked into this repo at `apps/primeos`.
-- [ ] Vue 3 + frappe-ui frontend scaffolded at `frontend/web`, authenticated against the site.
-- [ ] Company (Prime Lands PLC), baseline Departments, and a provisional Role set configured — can start with a provisional role set and extend non-destructively once `BRD.md` items 1–2 are confirmed.
+- [x] ERPNext app fetched into the bench and installed on site `primeos.localhost` (`erpnext 15.129.0`).
+- [x] `primeos` custom app scaffolded (`bench new-app`), linked into this repo at `apps/primeos`, installed on the site (`primeos 0.0.1`). All three apps (`frappe`, `erpnext`, `primeos`) confirmed present via `bench list-apps`.
+- [x] Design system selected and validated against 3 look-and-feel mockups (Executive Dashboard, Sales Pipeline Kanban, CRM) plus a Collections/Payment Plans mockup — see `docs/design/`.
+- [x] Customizable installment payment-plan data model specified (`DATABASE_ARCHITECTURE.md` §4, `BRD.md` item 13) — confirmed default: Month 1 10% / Month 2 10% / Month 3 5% / remainder equal (e.g. 4%) until 100%, overridable per customer.
+- [ ] Site developer mode / app-level config review (confirm dev-mode flags, scheduler, backups are set sanely for ongoing dev work).
+- [ ] Vue 3 + frappe-ui frontend scaffolded at `frontend/web`, authenticated against the site — **not started**; everything delivered so far is static HTML/CSS mockups for look-and-feel sign-off, not the real app.
+- [ ] Company (Prime Lands PLC), baseline Departments, and a provisional Role set configured in ERPNext/Frappe — **not started**; can use a provisional role set and extend non-destructively once `BRD.md` items 1–2 are confirmed.
+- [ ] First real `primeos` DocTypes created (e.g. `Payment Plan Template`, `Sale Payment Plan`) — design is specified, nothing built yet.
 - Frappe/ERPNext already supply (configured, not built): auth, RBAC framework, workflow engine, notifications, audit trail, document storage, global search, REST API, reporting engine.
 
 ## Phase 2 — Land & Project Management
