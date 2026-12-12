@@ -71,6 +71,10 @@ More companies can be added at any time — this is explicitly an ongoing capabi
 - Adding a company in Frappe is a single `Company` doctype insert (same pattern used for Prime Lands Public Limited — see `ORG_SETUP.md` §1); no code change is needed to add further entities.
 - Prime Melwa (Pvt) Ltd now carries three projects: Lotus Grove (Kandy, under construction) and two new ones confirmed by the client — **Prime Marina 1** and **Prime Marina 2**, both in Port City, Colombo. A group-wide **Projects** list screen (`docs/design/projects-mockup.html`) rolls up every project across all companies with company/status filters, so a new project is discoverable the moment it's added, not just from inside its own company's context.
 
+## 6a. Sign-in
+
+Mocked and tested (`docs/design/login-mockup.html`): a single sign-in screen for every role — Super Admin, Director and Staff all use the same form, since which companies a user sees is resolved after authentication via `User Permission` (§7), not chosen at login. Frappe's own session/auth (`frappe.auth`) is the real implementation target — no custom auth system is being built. Wrong credentials show an inline error rather than a native browser validation popup (deliberately: the first draft used `type="email"` with `required`, which silently blocked the custom error-state demo — fixed by switching to `type="text"` with the format check done in JS, since the real app's error state is server-driven, not a native browser constraint).
+
 ## 7. Access control: Super Admin, Directors, Staff
 
 Confirmed requirement: a Super Admin sees every company's data; Directors and Staff are restricted to the company/companies they're assigned to. This maps directly onto two Frappe/ERPNext primitives already used elsewhere in this spec (§6) — no new permission engine needed:

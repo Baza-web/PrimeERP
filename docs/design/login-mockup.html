@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Prime OS — Sign In</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --color-primary:#2563EB; --color-on-primary:#FFFFFF;
+    --color-secondary:#3B82F6; --color-accent:#EA580C;
+    --color-background:#F8FAFC; --color-foreground:#1E293B;
+    --color-card:#FFFFFF; --color-card-foreground:#1E293B;
+    --color-muted:#E9EFF8; --color-muted-foreground:#475569;
+    --color-border:#E2E8F0; --color-destructive:#DC2626;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0; font-family:'Plus Jakarta Sans',sans-serif; background:var(--color-background); color:var(--color-foreground); font-size:14px; line-height:1.5; -webkit-font-smoothing:antialiased;}
+  a{color:inherit;text-decoration:none;}
+  button{cursor:pointer;font-family:inherit;}
+  .screen{display:grid;grid-template-columns:1.1fr 1fr;min-height:100vh;}
+
+  .brand-panel{background:linear-gradient(145deg,#1E293B 0%,#1D4ED8 55%,#2563EB 100%);color:#fff;padding:56px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden;}
+  .brand-panel::before{content:'';position:absolute;inset:0;background:
+    radial-gradient(circle at 15% 20%, rgba(255,255,255,.08) 0, transparent 40%),
+    radial-gradient(circle at 85% 80%, rgba(255,255,255,.08) 0, transparent 40%);}
+  .brand-top{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;position:relative;}
+  .brand-top .mark{width:32px;height:32px;border-radius:9px;background:#fff;color:#1D4ED8;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;}
+  .brand-mid{position:relative;}
+  .brand-mid h1{font-size:34px;font-weight:800;line-height:1.25;margin:0 0 14px;}
+  .brand-mid p{font-size:14.5px;color:rgba(255,255,255,.78);max-width:420px;margin:0;}
+  .company-chip-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:28px;position:relative;}
+  .co-chip{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:6px 13px;font-size:12px;font-weight:700;display:flex;align-items:center;gap:7px;}
+  .co-chip .dot{width:7px;height:7px;border-radius:50%;}
+  .brand-foot{position:relative;font-size:12px;color:rgba(255,255,255,.6);}
+
+  .form-panel{display:flex;align-items:center;justify-content:center;padding:40px;}
+  .form-card{width:100%;max-width:380px;}
+  .form-head h2{font-size:22px;font-weight:800;margin:0 0 6px;}
+  .form-head p{font-size:13px;color:var(--color-muted-foreground);margin:0 0 28px;}
+  .field{margin-bottom:16px;}
+  .field label{display:block;font-size:12px;font-weight:700;margin-bottom:6px;color:var(--color-foreground);}
+  .input-wrap{position:relative;}
+  .input-wrap input{width:100%;padding:11px 13px;border:1.5px solid var(--color-border);border-radius:9px;font-size:13.5px;font-family:inherit;outline:none;color:var(--color-foreground);}
+  .input-wrap input:focus{border-color:var(--color-primary);}
+  .input-wrap .toggle-eye{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--color-muted-foreground);padding:4px;display:flex;}
+  .row-between{display:flex;align-items:center;justify-content:space-between;margin:4px 0 22px;}
+  .remember{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--color-muted-foreground);font-weight:600;}
+  .remember input{width:14px;height:14px;}
+  .forgot-link{font-size:12.5px;font-weight:700;color:var(--color-primary);}
+  .btn-signin{width:100%;background:var(--color-primary);color:#fff;border:none;border-radius:9px;padding:12px;font-size:13.5px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;}
+  .btn-signin:disabled{opacity:.7;}
+  .error-banner{display:none;background:#FEF2F2;border:1px solid #FECACA;color:#B91C1C;font-size:12.5px;font-weight:600;border-radius:8px;padding:10px 12px;margin-bottom:16px;align-items:center;gap:8px;}
+  .error-banner.show{display:flex;}
+  .access-note{display:flex;gap:10px;align-items:flex-start;background:var(--color-muted);border-radius:10px;padding:12px 14px;margin-top:26px;font-size:11.5px;color:var(--color-muted-foreground);}
+  .access-note svg{flex-shrink:0;margin-top:1px;color:var(--color-primary);}
+  .form-foot{text-align:center;font-size:12px;color:var(--color-muted-foreground);margin-top:28px;}
+  .spinner{width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;animation:spin .7s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  @media (max-width:860px){.screen{grid-template-columns:1fr;}.brand-panel{display:none;}}
+</style>
+</head>
+<body>
+<div class="screen">
+
+  <div class="brand-panel">
+    <div class="brand-top"><span class="mark">P</span>Prime OS</div>
+    <div class="brand-mid">
+      <h1>One system.<br>Five companies.<br>Total control.</h1>
+      <p>Prime Group's enterprise ERP — projects, sales, finance and operations for every entity in the group, in one place. Your access is scoped automatically to the companies you're assigned to.</p>
+      <div class="company-chip-row">
+        <span class="co-chip"><span class="dot" style="background:#60A5FA;"></span>Prime Lands Public Limited</span>
+        <span class="co-chip"><span class="dot" style="background:#38BDF8;"></span>Prime Lands Private Limited</span>
+        <span class="co-chip"><span class="dot" style="background:#34D399;"></span>Bhoomi Private Limited</span>
+        <span class="co-chip"><span class="dot" style="background:#FBBF24;"></span>Prime Melwa (Pvt) Ltd</span>
+        <span class="co-chip"><span class="dot" style="background:#F472B6;"></span>Muse</span>
+      </div>
+    </div>
+    <div class="brand-foot">© 2026 Prime Group · Internal use only</div>
+  </div>
+
+  <div class="form-panel">
+    <div class="form-card">
+      <div class="form-head">
+        <h2>Sign in to Prime OS</h2>
+        <p>Use your Prime Group work email</p>
+      </div>
+
+      <div class="error-banner" id="error-banner">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+        Incorrect email or password. Try again, or reset your password.
+      </div>
+
+      <form id="login-form">
+        <div class="field">
+          <label for="email">Work email</label>
+          <div class="input-wrap">
+            <input type="text" id="email" placeholder="you@primelands.lk" autocomplete="username" required>
+          </div>
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <div class="input-wrap">
+            <input type="password" id="password" placeholder="••••••••••" autocomplete="current-password" required>
+            <button type="button" class="toggle-eye" id="toggle-eye">
+              <svg id="eye-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="row-between">
+          <label class="remember"><input type="checkbox" checked> Remember me</label>
+          <a class="forgot-link" href="#">Forgot password?</a>
+        </div>
+        <button type="submit" class="btn-signin" id="signin-btn">Sign In</button>
+      </form>
+
+      <div class="access-note">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15a3 3 0 100-6 3 3 0 000 6z"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 008.6 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H2a2 2 0 010-4h.09A1.65 1.65 0 003.6 8.6a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H8a1.65 1.65 0 001-1.51V2a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V8a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+        <div><strong>Super Admins</strong> see every company by default. <strong>Directors &amp; Staff</strong> see only the companies an administrator has assigned them to — set in Admin Panel → Company Access.</div>
+      </div>
+
+      <div class="form-foot">Having trouble signing in? Contact your Group IT Administrator.</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  var pwd = document.getElementById('password');
+  var toggle = document.getElementById('toggle-eye');
+  var eyeIcon = document.getElementById('eye-icon');
+  toggle.addEventListener('click', function () {
+    if (pwd.type === 'password') {
+      pwd.type = 'text';
+      eyeIcon.innerHTML = '<path d="M17 17.5A11.9 11.9 0 0112 19c-7 0-11-7-11-7a20.3 20.3 0 015.1-5.6M9.9 4.6A10.6 10.6 0 0112 4c7 0 11 7 11 7a20.4 20.4 0 01-3.1 4M1 1l22 22"/>';
+    } else {
+      pwd.type = 'password';
+      eyeIcon.innerHTML = '<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/>';
+    }
+  });
+
+  var form = document.getElementById('login-form');
+  var btn = document.getElementById('signin-btn');
+  var errorBanner = document.getElementById('error-banner');
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    errorBanner.classList.remove('show');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Signing in…';
+    setTimeout(function () {
+      var email = document.getElementById('email').value;
+      if (email.indexOf('@') === -1) {
+        errorBanner.classList.add('show');
+        btn.disabled = false;
+        btn.innerHTML = 'Sign In';
+      } else {
+        btn.innerHTML = 'Signed in ✓';
+      }
+    }, 700);
+  });
+})();
+</script>
+</body>
+</html>
