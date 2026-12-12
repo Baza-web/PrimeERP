@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Prime OS — Admin Panel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --color-primary:#2563EB; --color-on-primary:#FFFFFF;
+    --color-secondary:#3B82F6; --color-accent:#EA580C;
+    --color-background:#F8FAFC; --color-foreground:#1E293B;
+    --color-card:#FFFFFF; --color-card-foreground:#1E293B;
+    --color-muted:#E9EFF8; --color-muted-foreground:#475569;
+    --color-border:#E2E8F0; --color-destructive:#DC2626;
+    --space-1:8px; --space-2:12px; --space-3:16px; --space-4:24px; --space-5:32px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:'Plus Jakarta Sans',sans-serif; background:var(--color-background);
+    color:var(--color-foreground); font-size:14px; line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:inherit;text-decoration:none;}
+  button{cursor:pointer;}
+  .app{display:grid; grid-template-columns:240px 1fr; grid-template-rows:60px 1fr; height:100vh;}
+
+  /* ---------- Top bar ---------- */
+  .topbar{
+    grid-column:1/3; grid-row:1; display:flex; align-items:center; gap:16px;
+    background:var(--color-card); border-bottom:1px solid var(--color-border);
+    padding:0 20px;
+  }
+  .brand{display:flex; align-items:center; gap:10px; font-weight:800; font-size:16px; color:var(--color-primary); width:220px;}
+  .brand .mark{width:28px;height:28px;border-radius:8px;background:var(--color-primary);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:13px;}
+  .search{flex:1; max-width:460px; display:flex; align-items:center; gap:8px; background:var(--color-muted); border-radius:10px; padding:8px 12px; color:var(--color-muted-foreground);}
+  .search input{border:none;background:transparent;outline:none;font-size:13px;width:100%;color:var(--color-foreground);font-family:inherit;}
+  .topbar-right{display:flex; align-items:center; gap:14px; margin-left:auto;}
+  .pill{display:flex;align-items:center;gap:6px;background:var(--color-muted);border-radius:8px;padding:6px 10px;font-size:12.5px;font-weight:600;color:var(--color-foreground);border:none;font-family:inherit;}
+  .icon-btn{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:var(--color-muted);position:relative;color:var(--color-muted-foreground);}
+  .badge-dot{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--color-accent);border:2px solid var(--color-card);}
+  .avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#2563EB,#1E293B);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0;}
+  .avatar.sm{width:30px;height:30px;font-size:11.5px;}
+  .avatar.lg{width:56px;height:56px;font-size:19px;}
+
+  /* ---------- Sidebar ---------- */
+  .sidebar{grid-column:1; grid-row:2; background:var(--color-card); border-right:1px solid var(--color-border); overflow-y:auto; padding:14px 10px 20px;}
+  .nav-group-label{font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--color-muted-foreground);text-transform:uppercase;padding:14px 10px 6px;}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:600;color:var(--color-muted-foreground);margin-bottom:1px;}
+  .nav-item svg{width:17px;height:17px;flex-shrink:0;}
+  .nav-item.active{background:var(--color-primary);color:#fff;}
+  .nav-item:not(.active):hover{background:var(--color-muted);}
+
+  /* ---------- Main ---------- */
+  .main{grid-column:2; grid-row:2; overflow-y:auto; padding:24px 28px;}
+  .page-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:20px;}
+  .page-head h1{font-size:22px;font-weight:800;margin:0;}
+  .page-head .sub{color:var(--color-muted-foreground);font-size:13px;margin-top:2px;}
+  .btn{font-size:12.5px;font-weight:700;padding:9px 14px;border-radius:8px;border:1px solid var(--color-border);background:var(--color-card);display:inline-flex;align-items:center;gap:7px;font-family:inherit;color:var(--color-foreground);}
+  .btn.primary{background:var(--color-primary);color:#fff;border:none;}
+  .btn.sm{font-size:11.5px;padding:5px 10px;}
+  .btn.ghost{border:none;background:transparent;color:var(--color-muted-foreground);}
+  .btn.danger{color:var(--color-destructive);}
+
+  .kpi-row{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:20px;}
+  .kpi{background:var(--color-card);border:1px solid var(--color-border);border-radius:12px;padding:14px 16px;}
+  .kpi .label{font-size:11.5px;color:var(--color-muted-foreground);font-weight:700;text-transform:uppercase;letter-spacing:.03em;}
+  .kpi .value{font-size:21px;font-weight:800;margin-top:6px;}
+  .kpi .delta{font-size:12px;font-weight:700;margin-top:4px;color:var(--color-muted-foreground);}
+
+  .card{background:var(--color-card);border:1px solid var(--color-border);border-radius:12px;padding:0;overflow:hidden;}
+  .card-head{display:flex;align-items:center;justify-content:space-between;padding:4px 20px 0;}
+
+  .tabs{display:flex;gap:4px;padding:16px 20px 0;}
+  .tab{font-size:13px;font-weight:700;padding:10px 6px;border:none;background:none;color:var(--color-muted-foreground);border-bottom:2.5px solid transparent;font-family:inherit;}
+  .tab.active{color:var(--color-primary);border-bottom-color:var(--color-primary);}
+
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--color-muted-foreground);font-weight:700;padding:10px 20px;border-bottom:1px solid var(--color-border);background:#FBFCFE;}
+  td{padding:12px 20px;border-bottom:1px solid var(--color-border);vertical-align:middle;}
+  tbody tr:last-child td{border-bottom:none;}
+  tbody tr:hover{background:#FBFCFE;}
+  .user-cell{display:flex;align-items:center;gap:10px;}
+  .user-name{font-weight:700;}
+  .user-email{font-size:11.5px;color:var(--color-muted-foreground);}
+
+  .access-pills{display:flex;flex-wrap:wrap;gap:5px;max-width:220px;}
+  .access-pill{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;}
+  .access-pill .dot{width:6px;height:6px;border-radius:50%;}
+  .access-pill.all{background:#F3E8FF;color:#7C3AED;}
+  .access-pill.company{background:#EFF4FE;color:#1D4ED8;}
+  .access-pill.pending{background:#F1F5F9;color:#64748B;font-style:italic;}
+
+  .status-badge{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;}
+  .status-badge .dot{width:6px;height:6px;border-radius:50%;}
+  .status-badge.active{background:#DCFCE7;color:#15803D;}
+  .status-badge.invited{background:#FEF3C7;color:#B45309;}
+  .status-badge.suspended{background:#FEE2E2;color:#B91C1C;}
+
+  .row-actions{display:flex;gap:4px;justify-content:flex-end;}
+  .icon-action{width:28px;height:28px;border-radius:7px;border:1px solid var(--color-border);background:var(--color-card);display:flex;align-items:center;justify-content:center;color:var(--color-muted-foreground);}
+  .icon-action:hover{background:var(--color-muted);}
+  .icon-action.danger:hover{background:#FEE2E2;color:var(--color-destructive);border-color:#FECACA;}
+
+  /* ---------- Drawer ---------- */
+  .scrim{display:none;position:fixed;inset:0;background:rgba(15,23,42,.35);z-index:90;}
+  .scrim.open{display:block;}
+  .drawer{position:fixed;top:0;right:-440px;width:420px;height:100vh;background:var(--color-card);box-shadow:-12px 0 40px rgba(15,23,42,.18);z-index:100;transition:right .2s ease;display:flex;flex-direction:column;}
+  .drawer.open{right:0;}
+  .drawer-head{display:flex;align-items:center;justify-content:space-between;padding:18px 22px;border-bottom:1px solid var(--color-border);}
+  .drawer-head h2{font-size:16px;font-weight:800;margin:0;}
+  .drawer-body{flex:1;overflow-y:auto;padding:20px 22px;}
+  .drawer-foot{padding:16px 22px;border-top:1px solid var(--color-border);display:flex;gap:10px;justify-content:flex-end;}
+  .field{margin-bottom:16px;}
+  .field label{display:block;font-size:11.5px;font-weight:700;color:var(--color-muted-foreground);text-transform:uppercase;letter-spacing:.03em;margin-bottom:6px;}
+  .field input[type=text], .field input[type=email], .field input[type=tel], .field select{
+    width:100%;padding:9px 11px;border:1px solid var(--color-border);border-radius:8px;font-size:13px;font-family:inherit;background:var(--color-background);color:var(--color-foreground);
+  }
+  .field-row{display:flex;gap:12px;}
+  .field-row .field{flex:1;}
+  .segmented{display:flex;background:var(--color-muted);border-radius:9px;padding:3px;}
+  .segmented button{flex:1;border:none;background:none;padding:8px;border-radius:7px;font-size:12.5px;font-weight:700;font-family:inherit;color:var(--color-muted-foreground);}
+  .segmented button.active{background:var(--color-card);color:var(--color-primary);box-shadow:0 1px 3px rgba(15,23,42,.1);}
+
+  .toggle-row{display:flex;align-items:center;justify-content:space-between;background:#F3E8FF;border:1px solid #E9D5FF;border-radius:10px;padding:12px 14px;margin-bottom:12px;}
+  .toggle-row .t-label{font-size:12.5px;font-weight:700;color:#6D28D9;}
+  .toggle-row .t-sub{font-size:11px;color:#8B5CF6;font-weight:500;margin-top:1px;}
+  .switch{position:relative;width:38px;height:22px;background:#CBD5E1;border-radius:999px;flex-shrink:0;border:none;}
+  .switch .knob{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 2px rgba(0,0,0,.2);}
+  .switch.on{background:#7C3AED;}
+  .switch.on .knob{left:18px;}
+
+  .company-check{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--color-border);border-radius:9px;margin-bottom:8px;}
+  .company-check input{width:16px;height:16px;accent-color:var(--color-primary);flex-shrink:0;}
+  .company-check .cc-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+  .company-check .cc-name{flex:1;font-weight:700;font-size:12.5px;}
+  .company-check .cc-sub{font-size:10.5px;color:var(--color-muted-foreground);font-weight:500;}
+  .company-check.disabled{opacity:.55;}
+  .company-check.locked{background:var(--color-background);}
+
+  .status-toggle{display:flex;align-items:center;justify-content:space-between;padding:4px 0;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <div class="brand"><span class="mark">P</span>Prime OS</div>
+    <div class="search">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <input placeholder="Search projects, customers, properties, agreements..." />
+    </div>
+    <div class="topbar-right">
+      <div class="pill"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>Prime Lands PLC</div>
+      <div class="icon-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>
+        <span class="badge-dot"></span>
+      </div>
+      <div class="icon-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg>
+      </div>
+      <div class="avatar">AS</div>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <div class="nav-item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+      Executive Dashboard
+    </div>
+    <div class="nav-item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>
+      My Workspace
+    </div>
+
+    <div class="nav-group-label">Development</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21l6-6 4 4L21 11"/></svg>Land Bank</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 7h6M9 11h6M9 15h3"/></svg>Projects</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V9l7-6 7 6v12M9 21v-6h6v6"/></svg>Construction</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2l-4 6h20l-4-6"/><path d="M3 8v12a1 1 0 001 1h16a1 1 0 001-1V8"/></svg>Procurement</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/></svg>Inventory</div>
+
+    <div class="nav-group-label">Sales &amp; Customers</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a6 6 0 0112 0v2"/><circle cx="18" cy="9" r="3"/><path d="M15 21v-1a4 4 0 014-4h1a4 4 0 014 4v1"/></svg>CRM</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg>Sales Pipeline</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="7" r="4"/><path d="M5.5 21a6.5 6.5 0 0113 0"/><path d="M12 11v3M12 14l-2 2M12 14l2 2"/></svg>Sales Agents</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M3 11h18M8 3v8M16 3v8"/></svg>Properties</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>Collections</div>
+
+    <div class="nav-group-label">Group Operations</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20"/><circle cx="12" cy="12" r="10"/></svg>Finance</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0116 0v1"/></svg>HR</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6l8-4z"/></svg>Legal</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>Documents</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>Customer Service</div>
+
+    <div class="nav-group-label">Intelligence</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a5 5 0 015 5c0 2-1 3-2 4l-1 2H10l-1-2c-1-1-2-2-2-4a5 5 0 015-5z"/><path d="M9 21h6M10 18h4"/></svg>AI Command Centre</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="8" width="3" height="10"/><rect x="17" y="5" width="3" height="13"/></svg>Reports</div>
+
+    <div class="nav-group-label">System</div>
+    <div class="nav-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15a3 3 0 100-6 3 3 0 000 6z"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 008.6 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H2a2 2 0 010-4h.09A1.65 1.65 0 003.6 8.6a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H8a1.65 1.65 0 001-1.51V2a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V8a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>Admin Panel</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a7.97 7.97 0 000-6"/></svg>Settings</div>
+  </div>
+
+  <div class="main">
+    <div class="page-head">
+      <div>
+        <h1>Admin Panel — Users &amp; Access</h1>
+        <div class="sub">Manage directors and staff, and which companies each one can access</div>
+      </div>
+      <button class="btn primary" id="add-user-btn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+        Add Director / Staff
+      </button>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi"><div class="label">Total Directors</div><div class="value">6</div><div class="delta">1 is Super Admin-level ×2</div></div>
+      <div class="kpi"><div class="label">Total Staff</div><div class="value">142</div><div class="delta">8 shown below (sample)</div></div>
+      <div class="kpi"><div class="label">Companies</div><div class="value">2</div><div class="delta">1 confirmed · 1 pending name</div></div>
+      <div class="kpi"><div class="label">Super Admins</div><div class="value">2</div><div class="delta">Full access, all companies</div></div>
+      <div class="kpi"><div class="label">Pending Invitations</div><div class="value">2</div><div class="delta">Awaiting first login</div></div>
+    </div>
+
+    <div class="card">
+      <div class="tabs">
+        <button class="tab active" data-tab="directors">Directors (6)</button>
+        <button class="tab" data-tab="staff">Staff (8 of 142)</button>
+      </div>
+
+      <div class="tab-panel" id="panel-directors">
+        <table>
+          <thead><tr><th>User</th><th>Title</th><th>Company Access</th><th>Department</th><th>Status</th><th>Last Login</th><th></th></tr></thead>
+          <tbody>
+            <tr>
+              <td><div class="user-cell"><div class="avatar sm">AS</div><div><div class="user-name">Anjali Senanayake</div><div class="user-email">a.senanayake@primelands.lk</div></div></div></td>
+              <td>Group CEO · Super Admin</td>
+              <td><div class="access-pills"><span class="access-pill all"><i class="dot" style="background:#7C3AED"></i>All Companies</span></div></td>
+              <td>Executive &amp; Group Management</td>
+              <td><span class="status-badge active"><i class="dot" style="background:#15803D"></i>Active</span></td>
+              <td>2 min ago</td>
+              <td><div class="row-actions"><button class="icon-action edit-btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-action danger"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0l-1 14a2 2 0 01-2 2H7a2 2 0 01-2-2L4 6"/></svg></button></div></td>
+            </tr>
+            <tr>
+              <td><div class="user-cell"><div class="avatar sm">NF</div><div><div class="user-name">Nuwan Fernando</div><div class="user-email">n.fernando@primelands.lk</div></div></div></td>
+              <td>Group CFO · Super Admin</td>
+              <td><div class="access-pills"><span class="access-pill all"><i class="dot" style="background:#7C3AED"></i>All Companies</span></div></td>
+              <td>Finance &amp; Accounts</td>
+              <td><span class="status-badge active"><i class="dot" style="background:#15803D"></i>Active</span></td>
+              <td>1 hour ago</td>
+              <td><div class="row-actions"><button class="icon-action edit-btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-action danger"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0l-1 14a2 2 0 01-2 2H7a2 2 0 01-2-2L4 6"/></svg></button></div></td>
+            </tr>
+            <tr>
+              <td><div class="user-cell"><div class="avatar sm">RD</div><div><div class="user-name">Ruwan De Silva</div><div class="user-email">r.desilva@primelands.lk</div></div></div></td>
+              <td>Company Sales Director</td>
+              <td><div class="access-pills"><span class="access-pill company"><i class="dot" style="background:#2563EB"></i>Prime Lands PLC</span></div></td>
+              <td>Sales &amp; Marketing</td>
+              <td><span class="status-badge active"><i class="dot" style="background:#15803D"></i>Active</span></td>
+              <td>Yesterday</td>
+              <td><div class="row-actions"><button class="icon-action edit-btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-action danger"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0l-1 14a2 2 0 01-2 2H7a2 2 0 01-2-2L4 6"/></svg></button></div></td>
+            </tr>
+            <tr>
+              <td><div class="user-cell"><div class="avatar sm">FR</div><div><div class="user-name">Fathima Rizvi</div><div class="user-email">f.rizvi@primelands.lk</div></div></div></td>
+              <td>Legal &amp; Compliance Director</td>
+              <td><div class="access-pills"><span class="access-pill all"><i class="dot" style="background:#7C3AED"></i>All Companies</span></div></td>
+              <td>Legal &amp; Compliance</td>
+              <td><span class="status-badge active"><i class="dot" style="background:#15803D"></i>Active</span></td>
+              <td>3 days ago</td>
+              <td><div class="row-actions"><button class="icon-action edit-btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-action danger"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0l-1 14a2 2 0 01-2 2H7a2 2 0 01-2-2L4 6"/></svg></button></div></td>
+            </tr>
+            <tr>
+              <td><div class="user-cell"><div class="avatar sm">CW</div><div><div class="user-name">Chamika Wickrama</div><div class="user-email">c.wickrama@ (pending)</div></div></div></td>
+              <td>Director, 2nd Prime Group entity</td>
+              <td><div class="access-pills"><span class="access-pill pending"><i class="dot" style="background:#94A3B8"></i>2nd entity — pending name</span></div></td>
+              <td>— awaiting company confirmation</td>
+              <td><span class="status-badge invited"><i class="dot" style="background:#B45309"></i>Invited</span></td>
+              <td>Never logged in</td>
+              <td><div class="row-actions"><button class="icon-action edit-btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-action danger"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0l-1 14a2 2 0 01-2 2H7a2 2 0 01-2-2L4 6"/></svg></button></div></td>
+            </tr>
+            <tr>
+              <td><div class="user-cell"><div class="avatar sm">PK</div><div><div class="user-name">Priyantha Kumara</div><div class="user-email">p.kumara@primelands.lk</div></div></div></td>
+              <td>Regional Sales Manager</td>
+              <td><div class="access-pills"><span class="access-pill company"><i class="dot" style="background:#2563EB"></i>Prime Lands PLC</span></div></td>
+              <td>Sales &amp; Marketing</td>
+              <td><span class="status-badge suspended"><i class="dot" style="background:#B91C1C"></i>Suspended</span></td>
+              <td>2 weeks ago</td>
+              <td><div class="row-actions"><button class="icon-action edit-btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-action danger"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0l-1 14a2 2 0 01-2 2H7a2 2 0 01-2-2L4 6"/></svg></button></div></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="tab-panel" id="panel-staff" style="display:none;">
+        <table>
+          <thead><tr><th>User</th><th>Title</th><th>Company Access</th><th>Department</th><th>Status</th><th>Last Login</th><th></th></tr></thead>
+          <tbody>
+            <tr><td><div class="user-cell"><div class="avatar sm">SP</div><div><div class="user-name">S. Perera</div><div class="user-email">s.perera@primelands.lk</div></div></div></td><td>Sales Executive</td><td><div class="access-pills"><span class="access-pill company"><i class="dot" style="background:#2563EB"></i>Prime Lands PLC</span></div></td><td>Sales &amp; Marketing</td><td><span class="status-badge active"><i class="dot" style="background:#15803D"></i>Active</span></td><td>5 min ago</td><td><div class="row-actions"><button class="icon-action edit-btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-action danger"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0l-1 14a2 2 0 01-2 2H7a2 2 0 01-2-2L4 6"/></svg></button></div></td></tr>
+            <tr><td><div class="user-cell"><div class="avatar sm">KA</div><div><div class="user-name">K. Abeysinghe</div><div class="user-email">k.abeysinghe@primelands.lk</div></div></div></td><td>Site Engineer</td><td><div class="access-pills"><span class="access-pill company"><i class="dot" style="background:#2563EB"></i>Prime Lands PLC</span></div></td><td>Engineering &amp; QS</td><td><span class="status-badge active"><i class="dot" style="background:#15803D"></i>Active</span></td><td>20 min ago</td><td><div class="row-actions"><button class="icon-action edit-btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-action danger"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0l-1 14a2 2 0 01-2 2H7a2 2 0 01-2-2L4 6"/></svg></button></div></td></tr>
+            <tr><td><div class="user-cell"><div class="avatar sm">TJ</div><div><div class="user-name">T. Jayawardena</div><div class="user-email">t.jayawardena@primelands.lk</div></div></div></td><td>Finance Officer</td><td><div class="access-pills"><span class="access-pill company"><i class="dot" style="background:#2563EB"></i>Prime Lands PLC</span></div></td><td>Finance &amp; Accounts</td><td><span class="status-badge active"><i class="dot" style="background:#15803D"></i>Active</span></td><td>1 hour ago</td><td><div class="row-actions"><button class="icon-action edit-btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-action danger"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0l-1 14a2 2 0 01-2 2H7a2 2 0 01-2-2L4 6"/></svg></button></div></td></tr>
+            <tr><td><div class="user-cell"><div class="avatar sm">MG</div><div><div class="user-name">M. Gunasekara</div><div class="user-email">m.gunasekara@primelands.lk</div></div></div></td><td>HR Officer</td><td><div class="access-pills"><span class="access-pill company"><i class="dot" style="background:#2563EB"></i>Prime Lands PLC</span></div></td><td>Human Resources</td><td><span class="status-badge active"><i class="dot" style="background:#15803D"></i>Active</span></td><td>Yesterday</td><td><div class="row-actions"><button class="icon-action edit-btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-action danger"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0l-1 14a2 2 0 01-2 2H7a2 2 0 01-2-2L4 6"/></svg></button></div></td></tr>
+            <tr><td><div class="user-cell"><div class="avatar sm">RB</div><div><div class="user-name">R. Bandara</div><div class="user-email">r.bandara@primelands.lk</div></div></div></td><td>Procurement Officer</td><td><div class="access-pills"><span class="access-pill company"><i class="dot" style="background:#2563EB"></i>Prime Lands PLC</span></div></td><td>Procurement &amp; Supply Chain</td><td><span class="status-badge active"><i class="dot" style="background:#15803D"></i>Active</span></td><td>2 days ago</td><td><div class="row-actions"><button class="icon-action edit-btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-action danger"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0l-1 14a2 2 0 01-2 2H7a2 2 0 01-2-2L4 6"/></svg></button></div></td></tr>
+            <tr><td><div class="user-cell"><div class="avatar sm">NR</div><div><div class="user-name">N. Rathnayake</div><div class="user-email">n.rathnayake@primelands.lk</div></div></div></td><td>Customer Service Officer</td><td><div class="access-pills"><span class="access-pill company"><i class="dot" style="background:#2563EB"></i>Prime Lands PLC</span></div></td><td>CRM &amp; Customer Service</td><td><span class="status-badge active"><i class="dot" style="background:#15803D"></i>Active</span></td><td>3 days ago</td><td><div class="row-actions"><button class="icon-action edit-btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-action danger"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0l-1 14a2 2 0 01-2 2H7a2 2 0 01-2-2L4 6"/></svg></button></div></td></tr>
+            <tr><td><div class="user-cell"><div class="avatar sm">DW</div><div><div class="user-name">D. Wijesekara</div><div class="user-email">d.wijesekara@ (pending)</div></div></div></td><td>Call Centre Executive</td><td><div class="access-pills"><span class="access-pill company"><i class="dot" style="background:#2563EB"></i>Prime Lands PLC</span></div></td><td>Sales &amp; Marketing</td><td><span class="status-badge invited"><i class="dot" style="background:#B45309"></i>Invited</span></td><td>Never logged in</td><td><div class="row-actions"><button class="icon-action edit-btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-action danger"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0l-1 14a2 2 0 01-2 2H7a2 2 0 01-2-2L4 6"/></svg></button></div></td></tr>
+            <tr><td><div class="user-cell"><div class="avatar sm">AS</div><div><div class="user-name">A. Senaratne</div><div class="user-email">a.senaratne@primelands.lk</div></div></div></td><td>IT Administrator</td><td><div class="access-pills"><span class="access-pill all"><i class="dot" style="background:#7C3AED"></i>All Companies</span></div></td><td>IT &amp; Systems</td><td><span class="status-badge active"><i class="dot" style="background:#15803D"></i>Active</span></td><td>4 hours ago</td><td><div class="row-actions"><button class="icon-action edit-btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-action danger"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0l-1 14a2 2 0 01-2 2H7a2 2 0 01-2-2L4 6"/></svg></button></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<div class="drawer" id="drawer">
+  <div class="drawer-head">
+    <h2>Add Director / Staff</h2>
+    <button class="icon-action" id="drawer-close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+  </div>
+  <div class="drawer-body">
+    <div class="field-row">
+      <div class="field"><label>Full Name</label><input type="text" placeholder="e.g. Dilani Rajapaksa"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Email</label><input type="email" placeholder="name@primelands.lk"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Phone</label><input type="tel" placeholder="+94 7X XXX XXXX"></div>
+    </div>
+
+    <div class="field">
+      <label>User Type</label>
+      <div class="segmented">
+        <button type="button" class="seg-btn active" data-type="director">Director</button>
+        <button type="button" class="seg-btn" data-type="staff">Staff</button>
+      </div>
+    </div>
+
+    <div class="field-row">
+      <div class="field"><label>Title / Position</label><input type="text" placeholder="e.g. Regional Sales Manager"></div>
+    </div>
+    <div class="field">
+      <label>Department</label>
+      <select>
+        <option>Executive &amp; Group Management</option>
+        <option selected>Sales &amp; Marketing</option>
+        <option>CRM &amp; Customer Service</option>
+        <option>Land &amp; Project Development</option>
+        <option>Construction</option>
+        <option>Engineering &amp; Quantity Surveying</option>
+        <option>Procurement &amp; Supply Chain</option>
+        <option>Inventory &amp; Warehouse</option>
+        <option>Finance &amp; Accounts</option>
+        <option>Human Resources</option>
+        <option>Legal &amp; Compliance</option>
+        <option>IT &amp; Systems</option>
+        <option>Facilities Management</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>Company Access</label>
+      <div class="toggle-row">
+        <div><div class="t-label">Super Admin</div><div class="t-sub">Access to all companies in the group</div></div>
+        <button class="switch" id="superadmin-switch"><span class="knob"></span></button>
+      </div>
+      <div class="company-check">
+        <input type="checkbox" checked class="company-cb">
+        <span class="cc-dot" style="background:#2563EB"></span>
+        <span class="cc-name">Prime Lands PLC<div class="cc-sub">Confirmed entity</div></span>
+      </div>
+      <div class="company-check disabled locked">
+        <input type="checkbox" disabled class="company-cb">
+        <span class="cc-dot" style="background:#CBD5E1"></span>
+        <span class="cc-name">2nd Prime Group entity<div class="cc-sub">Cannot assign until legal name is confirmed — BRD.md item 1</div></span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Status</label>
+      <div class="status-toggle">
+        <span style="font-weight:700;font-size:12.5px;">Active (can log in immediately)</span>
+        <button class="switch on" id="status-switch"><span class="knob"></span></button>
+      </div>
+    </div>
+  </div>
+  <div class="drawer-foot">
+    <button class="btn" id="drawer-cancel">Cancel</button>
+    <button class="btn primary">Save User</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  // Tabs
+  document.querySelectorAll('.tab').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      document.querySelectorAll('.tab').forEach(function (t) { t.classList.remove('active'); });
+      tab.classList.add('active');
+      document.getElementById('panel-directors').style.display = tab.dataset.tab === 'directors' ? '' : 'none';
+      document.getElementById('panel-staff').style.display = tab.dataset.tab === 'staff' ? '' : 'none';
+    });
+  });
+
+  // Segmented control (User Type)
+  document.querySelectorAll('.seg-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.seg-btn').forEach(function (b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+    });
+  });
+
+  // Status switch
+  document.getElementById('status-switch').addEventListener('click', function () {
+    this.classList.toggle('on');
+  });
+
+  // Super Admin switch: checks + locks the company checkboxes
+  var superSwitch = document.getElementById('superadmin-switch');
+  superSwitch.addEventListener('click', function () {
+    var on = this.classList.toggle('on');
+    document.querySelectorAll('.company-check:not(.locked)').forEach(function (row) {
+      var cb = row.querySelector('.company-cb');
+      cb.checked = true;
+      cb.disabled = on;
+      row.classList.toggle('disabled', on);
+    });
+  });
+
+  // Drawer open/close
+  var drawer = document.getElementById('drawer');
+  var scrim = document.getElementById('scrim');
+  function openDrawer() { drawer.classList.add('open'); scrim.classList.add('open'); }
+  function closeDrawer() { drawer.classList.remove('open'); scrim.classList.remove('open'); }
+  document.getElementById('add-user-btn').addEventListener('click', openDrawer);
+  document.querySelectorAll('.edit-btn').forEach(function (b) { b.addEventListener('click', openDrawer); });
+  document.getElementById('drawer-close').addEventListener('click', closeDrawer);
+  document.getElementById('drawer-cancel').addEventListener('click', closeDrawer);
+  scrim.addEventListener('click', closeDrawer);
+})();
+</script>
+</body>
+</html>

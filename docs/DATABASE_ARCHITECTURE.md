@@ -60,7 +60,26 @@ Prime Group operates more than one legal entity (confirmed: Prime Lands PLC plus
 - **UI pattern**: a company switcher in the app's topbar (mocked in `docs/design/executive-dashboard-mockup.html`) lets a user swap their working company context without leaving the page; an "Add Company" action is the entry point for onboarding a new entity once its legal details are confirmed.
 - Adding a company in Frappe is a single `Company` doctype insert (same pattern used for Prime Lands PLC — see `ORG_SETUP.md` §1); no code change is needed to add Prime Group's remaining entities once they are named.
 
-## 7. Build order
+## 7. Access control: Super Admin, Directors, Staff
+
+Confirmed requirement: a Super Admin sees every company's data; Directors and Staff are restricted to the company/companies they're assigned to. This maps directly onto two Frappe/ERPNext primitives already used elsewhere in this spec (§6) — no new permission engine needed:
+
+- **`Role`** (already seeded, see `ORG_SETUP.md` §4) sets *what a user can do* (e.g. `Sales Manager`, `Finance Officer`). A new `Super Admin` role is added with Frappe's `System Manager`-equivalent scope.
+- **`User Permission`** (Frappe's stock doctype, one row per user × allowed `Company` value) sets *which company's data a user can see*. A Super Admin simply has no `User Permission` restriction row — every company is visible by default once no row narrows it. A Director/Staff member gets one `User Permission` row per company they're allowed to access, so multi-company access is just multiple rows, not a special case.
+- The **Admin Panel** (`docs/design/admin-panel-mockup.html`) is the UI for this: a Directors/Staff list showing each user's role, department and a "Company Access" column (an "All Companies" badge for Super Admins, specific company pills otherwise), with add/edit/delete actions. The add/edit form's "Super Admin" toggle checks and locks every company checkbox (since a Super Admin's access can't be narrowed); turning it off hands control back to the per-company checkboxes. The still-unconfirmed second company appears as a visibly disabled checkbox, not a selectable option, consistent with §6/`BRD.md` item 1.
+- Deleting a user here maps to disabling the Frappe `User` record (not a hard delete), so historical documents they created/approved keep a valid reference — standard Frappe practice.
+- This is the `rbac permission matrix` placeholder flagged in `BRD.md` item 2; the exact role → permission mapping beyond "company scoping" (e.g. which roles can approve discounts, see payroll, etc.) is still open per that item.
+
+## 8. Sales Agent profiles, commission & performance
+
+A dedicated `Sales Agent` doctype (extends/links to the `Employee` or stands alone for external brokers — both Section 10.1 roles include internal executives and external channel partners/brokers):
+
+- **Profile**: name, photo, contact details, company, team/project assignment, reporting manager, join date — mirrors the left-hand agent list / right-hand profile panel in `docs/design/sales-agents-mockup.html`.
+- **Commission Structure**: a child table of `(tier, condition, rate)` rows per agent or per role-default (e.g. standard unit sale, premium unit threshold, self-sourced-lead bonus, fast-close bonus) — same "configurable, not hard-coded" principle as the Payment Plan Template (§4), since commission rules are confirmed to vary and are not yet given fixed company-wide values (see `BRD.md` item 4, which already flags commission parameters as unconfirmed).
+- **Performance tracking**: units sold (MTD/YTD) and sales value roll up from the agent's linked Sales Orders/Opportunities in the `sales_pipeline` module; commission earned/paid/pending is computed from confirmed sales against the agent's commission structure, reconciled against `Payment Entry` records for the "paid" vs. "pending" split shown in the mockup's Recent Deals table.
+- A performance badge (Top Performer / On Target / Below Target / New) is a computed, threshold-based classification (not a stored field), so thresholds can be tuned without a schema change.
+
+## 9. Build order
 
 Follows the implementation roadmap (`IMPLEMENTATION_ROADMAP.md`):
 1. Stand up Frappe + ERPNext on a site; configure Company, Departments, Roles (Phase 1 — core platform, now "configure the framework" rather than "build it").
@@ -71,7 +90,7 @@ Follows the implementation roadmap (`IMPLEMENTATION_ROADMAP.md`):
 6. Build `customer_service`, `facility`, `legal`, `risk` modules (Phase 6).
 7. Reports/dashboards and the AI module (Phase 7).
 
-## 8. Explicitly deferred to business confirmation (see `BRD.md`)
+## 10. Explicitly deferred to business confirmation (see `BRD.md`)
 
 - Final role/permission list for Frappe Role seed data.
 - ERPNext chart of accounts structure and statutory tax/contribution codes (VAT, EPF/ETF) — ERPNext ships configurable tax templates; Sri Lanka-specific rates are **not** assumed.

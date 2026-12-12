@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Prime OS — Sales Agents</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --color-primary:#2563EB; --color-on-primary:#FFFFFF;
+    --color-secondary:#3B82F6; --color-accent:#EA580C;
+    --color-background:#F8FAFC; --color-foreground:#1E293B;
+    --color-card:#FFFFFF; --color-card-foreground:#1E293B;
+    --color-muted:#E9EFF8; --color-muted-foreground:#475569;
+    --color-border:#E2E8F0; --color-destructive:#DC2626;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0; font-family:'Plus Jakarta Sans',sans-serif; background:var(--color-background); color:var(--color-foreground); font-size:14px; line-height:1.5; -webkit-font-smoothing:antialiased;}
+  a{color:inherit;text-decoration:none;}
+  button{cursor:pointer;font-family:inherit;}
+  .app{display:grid; grid-template-columns:240px 1fr; grid-template-rows:60px 1fr; height:100vh;}
+
+  .topbar{grid-column:1/3; grid-row:1; display:flex; align-items:center; gap:16px; background:var(--color-card); border-bottom:1px solid var(--color-border); padding:0 20px;}
+  .brand{display:flex; align-items:center; gap:10px; font-weight:800; font-size:16px; color:var(--color-primary); width:220px;}
+  .brand .mark{width:28px;height:28px;border-radius:8px;background:var(--color-primary);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:13px;}
+  .search{flex:1; max-width:460px; display:flex; align-items:center; gap:8px; background:var(--color-muted); border-radius:10px; padding:8px 12px; color:var(--color-muted-foreground);}
+  .search input{border:none;background:transparent;outline:none;font-size:13px;width:100%;color:var(--color-foreground);font-family:inherit;}
+  .topbar-right{display:flex; align-items:center; gap:14px; margin-left:auto;}
+  .pill{display:flex;align-items:center;gap:6px;background:var(--color-muted);border-radius:8px;padding:6px 10px;font-size:12.5px;font-weight:600;color:var(--color-foreground);border:none;}
+  .icon-btn{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:var(--color-muted);position:relative;color:var(--color-muted-foreground);}
+  .badge-dot{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--color-accent);border:2px solid var(--color-card);}
+  .avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#2563EB,#1E293B);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0;}
+  .avatar.sm{width:32px;height:32px;font-size:11.5px;}
+  .avatar.lg{width:60px;height:60px;font-size:20px;}
+
+  .sidebar{grid-column:1; grid-row:2; background:var(--color-card); border-right:1px solid var(--color-border); overflow-y:auto; padding:14px 10px 20px;}
+  .nav-group-label{font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--color-muted-foreground);text-transform:uppercase;padding:14px 10px 6px;}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:600;color:var(--color-muted-foreground);margin-bottom:1px;}
+  .nav-item svg{width:17px;height:17px;flex-shrink:0;}
+  .nav-item.active{background:var(--color-primary);color:#fff;}
+  .nav-item:not(.active):hover{background:var(--color-muted);}
+
+  .main{grid-column:2; grid-row:2; overflow-y:auto; padding:24px 28px;}
+  .page-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:20px;}
+  .page-head h1{font-size:22px;font-weight:800;margin:0;}
+  .page-head .sub{color:var(--color-muted-foreground);font-size:13px;margin-top:2px;}
+  .filters{display:flex;gap:8px;}
+  .filter-chip{font-size:12.5px;font-weight:600;background:var(--color-card);border:1px solid var(--color-border);border-radius:8px;padding:7px 12px;color:var(--color-foreground);display:flex;align-items:center;gap:6px;}
+
+  .kpi-row{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:18px;}
+  .kpi{background:var(--color-card);border:1px solid var(--color-border);border-radius:12px;padding:14px 16px;}
+  .kpi .label{font-size:11.5px;color:var(--color-muted-foreground);font-weight:700;text-transform:uppercase;letter-spacing:.03em;}
+  .kpi .value{font-size:19px;font-weight:800;margin-top:6px;}
+  .kpi .delta{font-size:12px;font-weight:700;margin-top:4px;}
+  .delta.up{color:#16A34A;} .delta.down{color:var(--color-destructive);} .delta.flat{color:var(--color-muted-foreground);}
+
+  .layout{display:grid;grid-template-columns:350px 1fr;gap:16px;align-items:start;}
+  .card{background:var(--color-card);border:1px solid var(--color-border);border-radius:12px;padding:16px 18px;}
+  .card h3{font-size:14px;font-weight:700;margin:0 0 2px;}
+  .card .card-sub{font-size:11.5px;color:var(--color-muted-foreground);margin-bottom:12px;}
+
+  .agent-search{display:flex;align-items:center;gap:8px;background:var(--color-background);border:1px solid var(--color-border);border-radius:8px;padding:8px 10px;margin-bottom:12px;color:var(--color-muted-foreground);}
+  .agent-search input{border:none;background:transparent;outline:none;font-size:12.5px;width:100%;font-family:inherit;color:var(--color-foreground);}
+
+  .agent-list{display:flex;flex-direction:column;gap:3px;max-height:600px;overflow-y:auto;}
+  .agent-row{display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;border:1px solid transparent;}
+  .agent-row:hover{background:var(--color-background);}
+  .agent-row.selected{background:#EFF4FE;border-color:#BFDBFE;}
+  .agent-row .ar-name{font-weight:700;font-size:12.5px;}
+  .agent-row .ar-team{font-size:11px;color:var(--color-muted-foreground);}
+  .agent-row .ar-right{margin-left:auto;text-align:right;}
+  .agent-row .ar-units{font-size:12px;font-weight:800;}
+  .perf-badge{display:inline-block;margin-top:3px;font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.03em;padding:2px 6px;border-radius:5px;}
+  .perf-badge.top{background:#DCFCE7;color:#15803D;}
+  .perf-badge.ontarget{background:#EFF4FE;color:#1D4ED8;}
+  .perf-badge.below{background:#FEF3C7;color:#B45309;}
+  .perf-badge.new{background:#F1F5F9;color:#64748B;}
+
+  .profile-head{display:flex;gap:16px;align-items:flex-start;}
+  .profile-info h2{font-size:18px;font-weight:800;margin:0;}
+  .profile-info .role{font-size:12.5px;color:var(--color-muted-foreground);font-weight:600;margin-top:2px;}
+  .profile-meta{display:flex;gap:18px;margin-top:10px;flex-wrap:wrap;}
+  .profile-meta .pm-item{font-size:11.5px;color:var(--color-muted-foreground);}
+  .profile-meta .pm-item strong{display:block;color:var(--color-foreground);font-size:12.5px;font-weight:700;}
+  .profile-badges{margin-left:auto;display:flex;gap:8px;align-items:flex-start;}
+
+  .stat-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0;}
+  .stat-box{background:var(--color-background);border:1px solid var(--color-border);border-radius:10px;padding:12px 14px;}
+  .stat-box .s-label{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--color-muted-foreground);}
+  .stat-box .s-value{font-size:17px;font-weight:800;margin-top:4px;}
+
+  table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--color-muted-foreground);font-weight:700;padding:7px 8px;border-bottom:1px solid var(--color-border);}
+  td{padding:9px 8px;border-bottom:1px solid var(--color-border);}
+  tr:last-child td{border-bottom:none;}
+  .rate-chip{font-size:12px;font-weight:800;color:var(--color-primary);}
+
+  .bars{display:flex;align-items:flex-end;gap:12px;height:120px;padding-top:10px;}
+  .bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;}
+  .bar-track{width:100%;height:90px;display:flex;flex-direction:column;justify-content:flex-end;position:relative;}
+  .bar{width:60%;margin:0 auto;border-radius:4px 4px 0 0;background:var(--color-primary);}
+  .target-line{position:absolute;left:0;right:0;border-top:2px dashed var(--color-accent);}
+  .bar-col .lbl{font-size:10px;color:var(--color-muted-foreground);font-weight:600;}
+  .legend{display:flex;gap:16px;margin-top:8px;font-size:11px;color:var(--color-muted-foreground);font-weight:600;}
+  .legend span{display:inline-flex;align-items:center;gap:6px;}
+  .dot{width:8px;height:8px;border-radius:2px;display:inline-block;}
+
+  .status-badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;}
+  .status-badge .dot{width:6px;height:6px;border-radius:50%;}
+  .status-badge.paid{background:#DCFCE7;color:#15803D;}
+  .status-badge.pending{background:#FEF3C7;color:#B45309;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <div class="brand"><span class="mark">P</span>Prime OS</div>
+    <div class="search">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <input placeholder="Search projects, customers, properties, agreements..." />
+    </div>
+    <div class="topbar-right">
+      <div class="pill"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>Prime Lands PLC</div>
+      <div class="icon-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg><span class="badge-dot"></span></div>
+      <div class="icon-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg></div>
+      <div class="avatar">AS</div>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Executive Dashboard</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>My Workspace</div>
+
+    <div class="nav-group-label">Development</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21l6-6 4 4L21 11"/></svg>Land Bank</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 7h6M9 11h6M9 15h3"/></svg>Projects</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V9l7-6 7 6v12M9 21v-6h6v6"/></svg>Construction</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2l-4 6h20l-4-6"/><path d="M3 8v12a1 1 0 001 1h16a1 1 0 001-1V8"/></svg>Procurement</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/></svg>Inventory</div>
+
+    <div class="nav-group-label">Sales &amp; Customers</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a6 6 0 0112 0v2"/><circle cx="18" cy="9" r="3"/><path d="M15 21v-1a4 4 0 014-4h1a4 4 0 014 4v1"/></svg>CRM</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg>Sales Pipeline</div>
+    <div class="nav-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="7" r="4"/><path d="M5.5 21a6.5 6.5 0 0113 0"/><path d="M12 11v3M12 14l-2 2M12 14l2 2"/></svg>Sales Agents</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M3 11h18M8 3v8M16 3v8"/></svg>Properties</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>Collections</div>
+
+    <div class="nav-group-label">Group Operations</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20"/><circle cx="12" cy="12" r="10"/></svg>Finance</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0116 0v1"/></svg>HR</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6l8-4z"/></svg>Legal</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>Documents</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>Customer Service</div>
+
+    <div class="nav-group-label">Intelligence</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a5 5 0 015 5c0 2-1 3-2 4l-1 2H10l-1-2c-1-1-2-2-2-4a5 5 0 015-5z"/><path d="M9 21h6M10 18h4"/></svg>AI Command Centre</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="8" width="3" height="10"/><rect x="17" y="5" width="3" height="13"/></svg>Reports</div>
+
+    <div class="nav-group-label">System</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15a3 3 0 100-6 3 3 0 000 6z"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 008.6 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H2a2 2 0 010-4h.09A1.65 1.65 0 003.6 8.6a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H8a1.65 1.65 0 001-1.51V2a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V8a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>Admin Panel</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a7.97 7.97 0 000-6"/></svg>Settings</div>
+  </div>
+
+  <div class="main">
+    <div class="page-head">
+      <div>
+        <h1>Sales Agents</h1>
+        <div class="sub">Prime Lands PLC · Individual agent profiles, commission structure &amp; performance</div>
+      </div>
+      <div class="filters">
+        <div class="filter-chip">This Month ▾</div>
+        <div class="filter-chip">All Teams ▾</div>
+      </div>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi"><div class="label">Active Agents</div><div class="value">34</div><div class="delta flat">Prime Lands PLC</div></div>
+      <div class="kpi"><div class="label">MTD Sales Value</div><div class="value">LKR 412M</div><div class="delta up">▲ 8.2%</div></div>
+      <div class="kpi"><div class="label">Commission Payable (MTD)</div><div class="value">LKR 9.8M</div><div class="delta flat">LKR 7.1M pending</div></div>
+      <div class="kpi"><div class="label">Top Performer</div><div class="value">S. Perera</div><div class="delta up">11 units MTD</div></div>
+      <div class="kpi"><div class="label">Avg. Conversion Rate</div><div class="value">18.4%</div><div class="delta up">▲ 1.1 pt</div></div>
+    </div>
+
+    <div class="layout">
+      <div class="card">
+        <h3>All Agents</h3>
+        <div class="card-sub">34 active · tap an agent to view their profile</div>
+        <div class="agent-search">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+          <input placeholder="Search agents...">
+        </div>
+        <div class="agent-list" id="agent-list">
+          <div class="agent-row selected" data-name="S. Perera" data-email="s.perera@primelands.lk" data-role="Senior Sales Executive — Cinnamon Heights Team" data-join="Mar 2022" data-mgr="Ruwan De Silva" data-units-mtd="11" data-units-ytd="68" data-sales="LKR 742M" data-commission="LKR 18.9M" data-pending="LKR 1.4M" data-conv="24%">
+            <div class="avatar sm">SP</div>
+            <div><div class="ar-name">S. Perera</div><div class="ar-team">Cinnamon Heights Team</div></div>
+            <div class="ar-right"><div class="ar-units">11 units</div><span class="perf-badge top">Top Performer</span></div>
+          </div>
+          <div class="agent-row" data-name="W. Dissanayake" data-email="w.dissanayake@primelands.lk" data-role="Sales Executive — Harbour View Team" data-join="Jul 2023" data-mgr="Priyantha Kumara" data-units-mtd="8" data-units-ytd="46" data-sales="LKR 519M" data-commission="LKR 12.6M" data-pending="LKR 0.9M" data-conv="19%">
+            <div class="avatar sm">WD</div>
+            <div><div class="ar-name">W. Dissanayake</div><div class="ar-team">Harbour View Team</div></div>
+            <div class="ar-right"><div class="ar-units">8 units</div><span class="perf-badge ontarget">On Target</span></div>
+          </div>
+          <div class="agent-row" data-name="H. Ratnayake" data-email="h.ratnayake@primelands.lk" data-role="Sales Executive — Cinnamon Heights Team" data-join="Jan 2021" data-mgr="Ruwan De Silva" data-units-mtd="7" data-units-ytd="59" data-sales="LKR 601M" data-commission="LKR 15.1M" data-pending="LKR 0.6M" data-conv="21%">
+            <div class="avatar sm">HR</div>
+            <div><div class="ar-name">H. Ratnayake</div><div class="ar-team">Cinnamon Heights Team</div></div>
+            <div class="ar-right"><div class="ar-units">7 units</div><span class="perf-badge ontarget">On Target</span></div>
+          </div>
+          <div class="agent-row" data-name="C. Mendis" data-email="c.mendis@primelands.lk" data-role="Sales Executive — Orchid Terraces Team" data-join="Sep 2023" data-mgr="Priyantha Kumara" data-units-mtd="6" data-units-ytd="31" data-sales="LKR 298M" data-commission="LKR 7.2M" data-pending="LKR 1.1M" data-conv="16%">
+            <div class="avatar sm">CM</div>
+            <div><div class="ar-name">C. Mendis</div><div class="ar-team">Orchid Terraces Team</div></div>
+            <div class="ar-right"><div class="ar-units">6 units</div><span class="perf-badge ontarget">On Target</span></div>
+          </div>
+          <div class="agent-row" data-name="A. Gunawardena" data-email="a.gunawardena@primelands.lk" data-role="Digital Sales Executive — Online Leads Team" data-join="Nov 2022" data-mgr="Ruwan De Silva" data-units-mtd="5" data-units-ytd="37" data-sales="LKR 355M" data-commission="LKR 8.4M" data-pending="LKR 0.4M" data-conv="14%">
+            <div class="avatar sm">AG</div>
+            <div><div class="ar-name">A. Gunawardena</div><div class="ar-team">Online Leads Team</div></div>
+            <div class="ar-right"><div class="ar-units">5 units</div><span class="perf-badge ontarget">On Target</span></div>
+          </div>
+          <div class="agent-row" data-name="L. Seneviratne" data-email="l.seneviratne@primelands.lk" data-role="Sales Executive — Harbour View Team" data-join="Feb 2024" data-mgr="Priyantha Kumara" data-units-mtd="2" data-units-ytd="9" data-sales="LKR 88M" data-commission="LKR 1.9M" data-pending="LKR 1.9M" data-conv="9%">
+            <div class="avatar sm">LS</div>
+            <div><div class="ar-name">L. Seneviratne</div><div class="ar-team">Harbour View Team</div></div>
+            <div class="ar-right"><div class="ar-units">2 units</div><span class="perf-badge below">Below Target</span></div>
+          </div>
+          <div class="agent-row" data-name="V. Jayasuriya" data-email="v.jayasuriya@primelands.lk" data-role="Sales Executive — Lotus Grove Team" data-join="Oct 2025" data-mgr="Priyantha Kumara" data-units-mtd="1" data-units-ytd="2" data-sales="LKR 17M" data-commission="LKR 0.4M" data-pending="LKR 0.4M" data-conv="6%">
+            <div class="avatar sm">VJ</div>
+            <div><div class="ar-name">V. Jayasuriya</div><div class="ar-team">Lotus Grove Team</div></div>
+            <div class="ar-right"><div class="ar-units">1 unit</div><span class="perf-badge new">New</span></div>
+          </div>
+          <div class="agent-row" data-name="P. Herath" data-email="p.herath@primelands.lk" data-role="Broker Relationship Manager — Channel Team" data-join="May 2020" data-mgr="Ruwan De Silva" data-units-mtd="4" data-units-ytd="52" data-sales="LKR 487M" data-commission="LKR 11.8M" data-pending="LKR 0.5M" data-conv="17%">
+            <div class="avatar sm">PH</div>
+            <div><div class="ar-name">P. Herath</div><div class="ar-team">Channel Team</div></div>
+            <div class="ar-right"><div class="ar-units">4 units</div><span class="perf-badge ontarget">On Target</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <div class="card">
+          <div class="profile-head">
+            <div class="avatar lg" id="p-avatar">SP</div>
+            <div class="profile-info">
+              <h2 id="p-name">S. Perera</h2>
+              <div class="role" id="p-role">Senior Sales Executive — Cinnamon Heights Team</div>
+              <div class="profile-meta">
+                <div class="pm-item">Company<strong>Prime Lands PLC</strong></div>
+                <div class="pm-item">Joined<strong id="p-join">Mar 2022</strong></div>
+                <div class="pm-item">Reports To<strong id="p-mgr">Ruwan De Silva</strong></div>
+                <div class="pm-item">Email<strong id="p-email">s.perera@primelands.lk</strong></div>
+              </div>
+            </div>
+            <div class="profile-badges"><span class="perf-badge top" id="p-badge">Top Performer</span></div>
+          </div>
+
+          <div class="stat-strip">
+            <div class="stat-box"><div class="s-label">Units (MTD / YTD)</div><div class="s-value"><span id="p-units-mtd">11</span> / <span id="p-units-ytd">68</span></div></div>
+            <div class="stat-box"><div class="s-label">Sales Value (YTD)</div><div class="s-value" id="p-sales">LKR 742M</div></div>
+            <div class="stat-box"><div class="s-label">Commission Earned (YTD)</div><div class="s-value" id="p-commission">LKR 18.9M</div></div>
+            <div class="stat-box"><div class="s-label">Commission Pending</div><div class="s-value" id="p-pending">LKR 1.4M</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Commission Structure</h3>
+          <div class="card-sub">Applies to this agent's role tier · configurable per role/project</div>
+          <table>
+            <thead><tr><th>Tier</th><th>Condition</th><th>Rate</th></tr></thead>
+            <tbody>
+              <tr><td>Standard unit sale</td><td>Any confirmed sale agreement</td><td class="rate-chip">2.00%</td></tr>
+              <tr><td>Premium unit sale</td><td>Unit value &gt; LKR 50M</td><td class="rate-chip">2.75%</td></tr>
+              <tr><td>Self-sourced lead bonus</td><td>Lead not from marketing/CRM assignment</td><td class="rate-chip">+0.50%</td></tr>
+              <tr><td>Fast-close milestone bonus</td><td>Agreement signed within 30 days of booking</td><td class="rate-chip">+0.25%</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3>Monthly Performance — Units Sold vs. Target</h3>
+          <div class="card-sub">Last 6 months</div>
+          <div class="bars">
+            <div class="bar-col"><div class="bar-track"><div class="target-line" style="bottom:55%"></div><div class="bar" style="height:48%"></div></div><div class="lbl">Jul</div></div>
+            <div class="bar-col"><div class="bar-track"><div class="target-line" style="bottom:55%"></div><div class="bar" style="height:62%"></div></div><div class="lbl">Aug</div></div>
+            <div class="bar-col"><div class="bar-track"><div class="target-line" style="bottom:55%"></div><div class="bar" style="height:70%"></div></div><div class="lbl">Sep</div></div>
+            <div class="bar-col"><div class="bar-track"><div class="target-line" style="bottom:55%"></div><div class="bar" style="height:58%"></div></div><div class="lbl">Oct</div></div>
+            <div class="bar-col"><div class="bar-track"><div class="target-line" style="bottom:55%"></div><div class="bar" style="height:81%"></div></div><div class="lbl">Nov</div></div>
+            <div class="bar-col"><div class="bar-track"><div class="target-line" style="bottom:55%"></div><div class="bar" style="height:100%"></div></div><div class="lbl">Dec</div></div>
+          </div>
+          <div class="legend"><span><i class="dot" style="background:#2563EB"></i>Units sold</span><span><i class="dot" style="background:transparent;border-top:2px dashed #EA580C;height:0;width:12px;border-radius:0;"></i>Monthly target</span></div>
+        </div>
+
+        <div class="card">
+          <h3>Recent Deals</h3>
+          <div class="card-sub">Last 5 confirmed sales</div>
+          <table>
+            <thead><tr><th>Unit / Project</th><th>Customer</th><th>Sale Value</th><th>Commission</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td>A-12, Cinnamon Heights</td><td>K. Abeysinghe</td><td>LKR 76.4M</td><td>LKR 1.53M</td><td><span class="status-badge paid"><i class="dot" style="background:#15803D"></i>Paid</span></td></tr>
+              <tr><td>B-05, Cinnamon Heights</td><td>N. Wickramasinghe</td><td>LKR 68.2M</td><td>LKR 1.36M</td><td><span class="status-badge paid"><i class="dot" style="background:#15803D"></i>Paid</span></td></tr>
+              <tr><td>C-21, Cinnamon Heights</td><td>S. Fernando</td><td>LKR 82.0M</td><td>LKR 2.26M</td><td><span class="status-badge pending"><i class="dot" style="background:#B45309"></i>Pending</span></td></tr>
+              <tr><td>A-04, Cinnamon Heights</td><td>D. Peries</td><td>LKR 71.5M</td><td>LKR 1.43M</td><td><span class="status-badge paid"><i class="dot" style="background:#15803D"></i>Paid</span></td></tr>
+              <tr><td>D-18, Cinnamon Heights</td><td>M. Rathnayake</td><td>LKR 79.8M</td><td>LKR 2.20M</td><td><span class="status-badge pending"><i class="dot" style="background:#B45309"></i>Pending</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  function initials(name) {
+    return name.split('. ').join('').split(' ').map(function(p){return p[0];}).join('').slice(0,2).toUpperCase();
+  }
+  document.querySelectorAll('.agent-row').forEach(function (row) {
+    row.addEventListener('click', function () {
+      document.querySelectorAll('.agent-row').forEach(function (r) { r.classList.remove('selected'); });
+      row.classList.add('selected');
+      var d = row.dataset;
+      document.getElementById('p-name').textContent = d.name;
+      document.getElementById('p-role').textContent = d.role;
+      document.getElementById('p-join').textContent = d.join;
+      document.getElementById('p-mgr').textContent = d.mgr;
+      document.getElementById('p-email').textContent = d.email;
+      document.getElementById('p-units-mtd').textContent = d.unitsMtd;
+      document.getElementById('p-units-ytd').textContent = d.unitsYtd;
+      document.getElementById('p-sales').textContent = d.sales;
+      document.getElementById('p-commission').textContent = d.commission;
+      document.getElementById('p-pending').textContent = d.pending;
+      document.getElementById('p-avatar').textContent = row.querySelector('.avatar').textContent;
+      var badgeEl = row.querySelector('.perf-badge');
+      var pBadge = document.getElementById('p-badge');
+      pBadge.textContent = badgeEl.textContent;
+      pBadge.className = badgeEl.className;
+    });
+  });
+})();
+</script>
+</body>
+</html>
