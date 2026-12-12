@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Prime OS — Executive Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --color-primary:#2563EB; --color-on-primary:#FFFFFF;
+    --color-secondary:#3B82F6; --color-accent:#EA580C;
+    --color-background:#F8FAFC; --color-foreground:#1E293B;
+    --color-card:#FFFFFF; --color-card-foreground:#1E293B;
+    --color-muted:#E9EFF8; --color-muted-foreground:#475569;
+    --color-border:#E2E8F0; --color-destructive:#DC2626;
+    --space-1:8px; --space-2:12px; --space-3:16px; --space-4:24px; --space-5:32px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:'Plus Jakarta Sans',sans-serif; background:var(--color-background);
+    color:var(--color-foreground); font-size:14px; line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:inherit;text-decoration:none;}
+  .app{display:grid; grid-template-columns:240px 1fr; grid-template-rows:60px 1fr; height:100vh;}
+
+  /* ---------- Top bar ---------- */
+  .topbar{
+    grid-column:1/3; grid-row:1; display:flex; align-items:center; gap:16px;
+    background:var(--color-card); border-bottom:1px solid var(--color-border);
+    padding:0 20px;
+  }
+  .brand{display:flex; align-items:center; gap:10px; font-weight:800; font-size:16px; color:var(--color-primary); width:220px;}
+  .brand .mark{width:28px;height:28px;border-radius:8px;background:var(--color-primary);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:13px;}
+  .search{flex:1; max-width:460px; display:flex; align-items:center; gap:8px; background:var(--color-muted); border-radius:10px; padding:8px 12px; color:var(--color-muted-foreground);}
+  .search input{border:none;background:transparent;outline:none;font-size:13px;width:100%;color:var(--color-foreground);font-family:inherit;}
+  .topbar-right{display:flex; align-items:center; gap:14px; margin-left:auto;}
+  .pill{display:flex;align-items:center;gap:6px;background:var(--color-muted);border-radius:8px;padding:6px 10px;font-size:12.5px;font-weight:600;color:var(--color-foreground);}
+  .icon-btn{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:var(--color-muted);position:relative;color:var(--color-muted-foreground);}
+  .badge-dot{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--color-accent);border:2px solid var(--color-card);}
+  .avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#2563EB,#1E293B);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;}
+
+  /* ---------- Sidebar ---------- */
+  .sidebar{grid-column:1; grid-row:2; background:var(--color-card); border-right:1px solid var(--color-border); overflow-y:auto; padding:14px 10px 20px;}
+  .nav-group-label{font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--color-muted-foreground);text-transform:uppercase;padding:14px 10px 6px;}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:600;color:var(--color-muted-foreground);margin-bottom:1px;}
+  .nav-item svg{width:17px;height:17px;flex-shrink:0;}
+  .nav-item.active{background:var(--color-primary);color:#fff;}
+  .nav-item:not(.active):hover{background:var(--color-muted);}
+
+  /* ---------- Main ---------- */
+  .main{grid-column:2; grid-row:2; overflow-y:auto; padding:24px 28px;}
+  .page-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:20px;}
+  .page-head h1{font-size:22px;font-weight:800;margin:0;}
+  .page-head .sub{color:var(--color-muted-foreground);font-size:13px;margin-top:2px;}
+  .filters{display:flex;gap:8px;}
+  .filter-chip{font-size:12.5px;font-weight:600;background:var(--color-card);border:1px solid var(--color-border);border-radius:8px;padding:7px 12px;color:var(--color-foreground);display:flex;align-items:center;gap:6px;}
+
+  .kpi-row{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:20px;}
+  .kpi{background:var(--color-card);border:1px solid var(--color-border);border-radius:12px;padding:14px 16px;}
+  .kpi .label{font-size:11.5px;color:var(--color-muted-foreground);font-weight:700;text-transform:uppercase;letter-spacing:.03em;}
+  .kpi .value{font-size:21px;font-weight:800;margin-top:6px;}
+  .kpi .delta{font-size:12px;font-weight:700;margin-top:4px;}
+  .delta.up{color:#16A34A;} .delta.down{color:var(--color-destructive);} .delta.flat{color:var(--color-muted-foreground);}
+
+  .grid-2{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;margin-bottom:16px;}
+  .card{background:var(--color-card);border:1px solid var(--color-border);border-radius:12px;padding:18px 20px;}
+  .card h3{font-size:14px;font-weight:700;margin:0 0 2px;}
+  .card .card-sub{font-size:12px;color:var(--color-muted-foreground);margin-bottom:14px;}
+
+  .bars{display:flex;align-items:flex-end;gap:14px;height:150px;padding-top:10px;}
+  .bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;}
+  .bar-track{width:100%;height:110px;display:flex;flex-direction:column;justify-content:flex-end;}
+  .bar{width:100%;border-radius:5px 5px 0 0;background:var(--color-primary);}
+  .bar.alt{background:var(--color-accent);}
+  .bar-col .lbl{font-size:10.5px;color:var(--color-muted-foreground);font-weight:600;text-align:center;}
+
+  .legend{display:flex;gap:16px;margin-top:10px;font-size:11.5px;color:var(--color-muted-foreground);font-weight:600;}
+  .legend span{display:inline-flex;align-items:center;gap:6px;}
+  .dot{width:8px;height:8px;border-radius:2px;display:inline-block;}
+
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--color-muted-foreground);font-weight:700;padding:8px 10px;border-bottom:1px solid var(--color-border);}
+  td{padding:10px 10px;border-bottom:1px solid var(--color-border);}
+  tr:last-child td{border-bottom:none;}
+  .status{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;}
+  .status .dot{width:6px;height:6px;border-radius:50%;}
+  .status.ontrack{background:#DCFCE7;color:#15803D;}
+  .status.atrisk{background:#FEF3C7;color:#B45309;}
+  .status.delayed{background:#FEE2E2;color:#B91C1C;}
+  .mini-progress{width:80px;height:6px;background:var(--color-muted);border-radius:4px;overflow:hidden;display:inline-block;vertical-align:middle;margin-right:8px;}
+  .mini-progress > div{height:100%;background:var(--color-primary);}
+
+  .approvals-list{display:flex;flex-direction:column;gap:12px;}
+  .approval-item{display:flex;align-items:flex-start;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--color-border);}
+  .approval-item:last-child{border-bottom:none;padding-bottom:0;}
+  .approval-icon{width:30px;height:30px;border-radius:8px;background:var(--color-muted);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--color-primary);}
+  .approval-title{font-size:13px;font-weight:700;}
+  .approval-meta{font-size:11.5px;color:var(--color-muted-foreground);margin-top:2px;}
+  .btn{font-size:11.5px;font-weight:700;padding:5px 10px;border-radius:6px;border:1px solid var(--color-border);background:var(--color-card);margin-left:auto;flex-shrink:0;}
+  .btn.primary{background:var(--color-primary);color:#fff;border:none;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <div class="brand"><span class="mark">P</span>Prime OS</div>
+    <div class="search">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <input placeholder="Search projects, customers, properties, agreements..." />
+    </div>
+    <div class="topbar-right">
+      <div class="pill">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+        Prime Lands PLC
+      </div>
+      <div class="pill">All Projects</div>
+      <div class="icon-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>
+        <span class="badge-dot"></span>
+      </div>
+      <div class="icon-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg>
+      </div>
+      <div class="avatar">AS</div>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <div class="nav-item active">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+      Executive Dashboard
+    </div>
+    <div class="nav-item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>
+      My Workspace
+    </div>
+
+    <div class="nav-group-label">Development</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21l6-6 4 4L21 11"/></svg>Land Bank</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 7h6M9 11h6M9 15h3"/></svg>Projects</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V9l7-6 7 6v12M9 21v-6h6v6"/></svg>Construction</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a7.97 7.97 0 000-6l1.6-1.3-2-3.4-1.9.6a8 8 0 00-5.2-3L11 0H9L8.1 1.9a8 8 0 00-5.2 3l-1.9-.6-2 3.4L.6 9a8 8 0 000 6l-1.6 1.3 2 3.4 1.9-.6a8 8 0 005.2 3L9 24h2l.9-1.9a8 8 0 005.2-3l1.9.6 2-3.4z"/></svg>Engineering &amp; QS</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2l-4 6h20l-4-6"/><path d="M3 8v12a1 1 0 001 1h16a1 1 0 001-1V8"/><path d="M9 21v-6h6v6"/></svg>Procurement</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/></svg>Inventory</div>
+
+    <div class="nav-group-label">Sales &amp; Customers</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a6 6 0 0112 0v2"/><circle cx="18" cy="9" r="3"/><path d="M15 21v-1a4 4 0 014-4h1a4 4 0 014 4v1"/></svg>CRM</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg>Sales Pipeline</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M3 11h18M8 3v8M16 3v8"/></svg>Properties</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>Collections</div>
+
+    <div class="nav-group-label">Group Operations</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20"/><circle cx="12" cy="12" r="10"/></svg>Finance</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0116 0v1"/></svg>HR</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6l8-4z"/></svg>Legal</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>Documents</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>Customer Service</div>
+
+    <div class="nav-group-label">Intelligence</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a5 5 0 015 5c0 2-1 3-2 4l-1 2H10l-1-2c-1-1-2-2-2-4a5 5 0 015-5z"/><path d="M9 21h6M10 18h4"/></svg>AI Command Centre</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="8" width="3" height="10"/><rect x="17" y="5" width="3" height="13"/></svg>Reports</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a7.97 7.97 0 000-6"/></svg>Settings</div>
+  </div>
+
+  <div class="main">
+    <div class="page-head">
+      <div>
+        <h1>Executive Dashboard</h1>
+        <div class="sub">Group-wide view · Prime Lands PLC · All active projects · Updated 2 min ago</div>
+      </div>
+      <div class="filters">
+        <div class="filter-chip">FY 2026 ▾</div>
+        <div class="filter-chip">All Companies ▾</div>
+        <div class="filter-chip">All Regions ▾</div>
+      </div>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi"><div class="label">Group Revenue (YTD)</div><div class="value">LKR 4.82B</div><div class="delta up">▲ 12.4% vs LY</div></div>
+      <div class="kpi"><div class="label">Sales Pipeline Value</div><div class="value">LKR 2.14B</div><div class="delta up">▲ 6.1%</div></div>
+      <div class="kpi"><div class="label">Active Projects</div><div class="value">11</div><div class="delta flat">2 nearing completion</div></div>
+      <div class="kpi"><div class="label">Unsold Inventory</div><div class="value">186 units</div><div class="delta down">▼ 4.2%</div></div>
+      <div class="kpi"><div class="label">Outstanding Collections</div><div class="value">LKR 318M</div><div class="delta down">▲ overdue +3%</div></div>
+      <div class="kpi"><div class="label">Pending Approvals</div><div class="value">23</div><div class="delta flat">7 over SLA</div></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>Sales vs. Target by Project</h3>
+        <div class="card-sub">Actual contract value against quarterly target — LKR millions</div>
+        <div class="bars">
+          <div class="bar-col"><div class="bar-track"><div class="bar" style="height:72%"></div></div><div class="lbl">Prime<br>Residencia</div></div>
+          <div class="bar-col"><div class="bar-track"><div class="bar alt" style="height:45%"></div></div><div class="lbl">Harbour<br>View</div></div>
+          <div class="bar-col"><div class="bar-track"><div class="bar" style="height:91%"></div></div><div class="lbl">Cinnamon<br>Heights</div></div>
+          <div class="bar-col"><div class="bar-track"><div class="bar alt" style="height:38%"></div></div><div class="lbl">Lotus<br>Grove</div></div>
+          <div class="bar-col"><div class="bar-track"><div class="bar" style="height:63%"></div></div><div class="lbl">Orchid<br>Terraces</div></div>
+          <div class="bar-col"><div class="bar-track"><div class="bar alt" style="height:27%"></div></div><div class="lbl">Palm<br>Court</div></div>
+        </div>
+        <div class="legend"><span><i class="dot" style="background:#2563EB"></i>On/above target</span><span><i class="dot" style="background:#EA580C"></i>Below target</span></div>
+      </div>
+
+      <div class="card">
+        <h3>Pending Approvals</h3>
+        <div class="card-sub">Awaiting your action</div>
+        <div class="approvals-list">
+          <div class="approval-item">
+            <div class="approval-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg></div>
+            <div><div class="approval-title">Discount approval — Unit A-12, Cinnamon Heights</div><div class="approval-meta">Requested by S. Perera · 9.5% over standard limit</div></div>
+            <button class="btn primary">Review</button>
+          </div>
+          <div class="approval-item">
+            <div class="approval-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2l-4 6h20l-4-6"/><path d="M3 8v12a1 1 0 001 1h16a1 1 0 001-1V8"/></svg></div>
+            <div><div class="approval-title">Purchase Order PO-2026-0341</div><div class="approval-meta">Rebar supply · LKR 8.4M · Harbour View</div></div>
+            <button class="btn">View</button>
+          </div>
+          <div class="approval-item">
+            <div class="approval-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6l8-4z"/></svg></div>
+            <div><div class="approval-title">Land acquisition agreement — Galle Rd parcel</div><div class="approval-meta">Legal review complete · awaiting director sign-off</div></div>
+            <button class="btn">View</button>
+          </div>
+          <div class="approval-item">
+            <div class="approval-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/></svg></div>
+            <div><div class="approval-title">Commission payout batch — March brokers</div><div class="approval-meta">14 brokers · LKR 6.1M total</div></div>
+            <button class="btn">View</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Active Projects — Construction &amp; Sales Status</h3>
+      <div class="card-sub">Across all companies</div>
+      <table>
+        <thead><tr><th>Project</th><th>Company</th><th>Construction Progress</th><th>Status</th><th>Units Sold</th><th>Budget Variance</th><th></th></tr></thead>
+        <tbody>
+          <tr><td><strong>Cinnamon Heights</strong><br><span style="color:var(--color-muted-foreground);font-size:11.5px;">Colombo 05 · Apartments</span></td><td>Prime Lands PLC</td><td><span class="mini-progress"><div style="width:82%"></div></span>82%</td><td><span class="status ontrack"><i class="dot" style="background:#15803D"></i>On Track</span></td><td>91 / 120</td><td style="color:#15803D;font-weight:700;">-1.2%</td><td><a style="color:var(--color-primary);font-weight:700;">Open →</a></td></tr>
+          <tr><td><strong>Harbour View</strong><br><span style="color:var(--color-muted-foreground);font-size:11.5px;">Colombo 02 · Mixed-use</span></td><td>Prime Lands PLC</td><td><span class="mini-progress"><div style="width:54%"></div></span>54%</td><td><span class="status atrisk"><i class="dot" style="background:#B45309"></i>At Risk</span></td><td>38 / 96</td><td style="color:#B45309;font-weight:700;">+4.8%</td><td><a style="color:var(--color-primary);font-weight:700;">Open →</a></td></tr>
+          <tr><td><strong>Lotus Grove</strong><br><span style="color:var(--color-muted-foreground);font-size:11.5px;">Kandy · Housing</span></td><td>Prime Residencia (JV)</td><td><span class="mini-progress"><div style="width:29%"></div></span>29%</td><td><span class="status delayed"><i class="dot" style="background:#B91C1C"></i>Delayed</span></td><td>12 / 64</td><td style="color:#B91C1C;font-weight:700;">+9.1%</td><td><a style="color:var(--color-primary);font-weight:700;">Open →</a></td></tr>
+          <tr><td><strong>Orchid Terraces</strong><br><span style="color:var(--color-muted-foreground);font-size:11.5px;">Negombo · Apartments</span></td><td>Prime Lands PLC</td><td><span class="mini-progress"><div style="width:67%"></div></span>67%</td><td><span class="status ontrack"><i class="dot" style="background:#15803D"></i>On Track</span></td><td>54 / 80</td><td style="color:#15803D;font-weight:700;">-0.4%</td><td><a style="color:var(--color-primary);font-weight:700;">Open →</a></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+</div>
+</body>
+</html>
