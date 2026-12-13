@@ -81,9 +81,10 @@ apps/primeos/primeos/
   collections/        # Customer payment schedules, instalments, ageing (on top of ERPNext AR) —
                       # no separate module: lives in prime_os's Sale Payment Plan / Payment Plan
                       # Installment Row plus a report API, collections_report.py (Phase 3, done)
-  legal/              # Agreements, litigation, compliance calendar
-  customer_service/   # Tickets, snag lists, handover checklists, warranty
-  facility/           # Asset register, maintenance schedules, service contracts
+  legal/              # Agreements, litigation, compliance calendar — not yet built (Phase 6)
+  # no customer_service/ module — reuses ERPNext's own Issue doctype (Support module) instead;
+  # handover lives in property/ as Property Handover, anchored on Sales Agreement (Phase 6, done)
+  facility/           # Asset register, maintenance schedules, service contracts — not yet built
   marketing/          # Campaigns, lead attribution, ROI
   risk/               # Risk register, internal audit
   ai/                 # AI query logging/context, permission-aware assistant endpoints
@@ -96,6 +97,8 @@ Each module's DocTypes link to ERPNext's master data (Customer, Item, Employee, 
 **Phase 3 applied this lesson:** before creating the new `property` and `sales_pipeline` modules, `create_doctypes_phase3.py`'s own docstring records the check against ERPNext's full `modules.txt` (`Accounts, CRM, Buying, Projects, Selling, Setup, Manufacturing, Stock, Support, Utilities, Assets, Portal, Maintenance, Regional, ...`) — neither name collides, and `bench migrate` ran clean with no orphan warning. **No `crm_extensions` module was created**, also revised from the original plan: a real-estate lead's extra fields (project of interest, unit type of interest) are two `Custom Field` records on ERPNext's own `Lead` doctype, and Custom Fields don't need (or get) an owning module at all — there was nothing for a `crm_extensions` module to hold. If a genuine new CRM-specific DocType is ever needed (not just fields on an existing one), it still belongs in a dedicated module checked the same way first.
 
 **Phase 4 applied the same lesson twice over, once for real this time.** The two new `construction`/`engineering` modules were checked against both ERPNext's and Frappe's own `modules.txt` before creation (`create_doctypes_phase4.py`'s own docstring records both lists) — no collision. **No `procurement`/`inventory` module exists either**, by design, not by omission: per `DATABASE_ARCHITECTURE.md` §4a, these map to ERPNext's own Purchase Order/Receipt/Invoice/RFQ/Supplier/Warehouse/Stock Entry, extended only where a real-estate-specific field was actually missing. This was checked empirically, not just assumed: a first attempt to add a `project` Custom Field to `Purchase Order` failed outright with a real `ValidationError`, because ERPNext's `Purchase Order` already ships that field natively as core — caught before it shipped, not after. Only `Warehouse` genuinely needed the field added. The module dependency map below's "construction → engineering → procurement → inventory" is a *data flow*, not a list of `primeos` modules to build — procurement and inventory are ERPNext's own Buying/Stock, same as finance and HR further down that chain are ERPNext's own Accounts/HR.
+
+**Phase 6 revised the plan again, same lesson, a new shape.** Per the user's own scoping choice ("Customer service + handover" — the other three of this phase's five original sub-domains, facility/legal/risk, remain unbuilt), **no `customer_service` module was created at all**: ERPNext already ships a full support-ticket doctype, `Issue` (module Support, not listed in the module map above because it isn't new), extended with one `Custom Field` (`prime_property_unit`) exactly the same way Phase 3 extended `Lead` and Phase 2 extended `Project` — Custom Fields don't need an owning module. `Property Handover` (the real new DocType this phase produced) was **not** given its own module either: it lives in the existing `property` module alongside `Property Unit`, since it's an extension of that same unit's lifecycle, not a new domain — so there was nothing new to check against `modules.txt` this time; the only genuinely new name introduced, the DocType `Property Handover` itself, is not a module name and carries no collision risk.
 
 ## 5. Module dependency map (text form)
 

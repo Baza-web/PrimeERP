@@ -66,7 +66,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Status",
-   "options": "Available\nReserved\nSold"
+   "options": "Available\nReserved\nSold\nHanded Over"
   },
   {
    "fieldname": "section_break_1",
@@ -89,7 +89,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-13 09:29:55.790513",
+ "modified": "2026-12-13 14:12:16.319481",
  "modified_by": "Administrator",
  "module": "Property",
  "name": "Property Unit",

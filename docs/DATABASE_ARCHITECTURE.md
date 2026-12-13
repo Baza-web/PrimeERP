@@ -20,7 +20,9 @@
 | `notifications` | Frappe's `Notification` doctype + Email Queue — **built-in**. |
 | `audit` | Frappe's `Version` doctype — **built-in**, automatic. |
 | `documents` | Frappe's `File` doctype + attachments, folder-like linking via `Document Type`/`Attach` fields — **built-in**. |
-| `land`, `projects` (real-estate-specific parts), `construction`, `engineering`, `property`, `sales` pipeline, `collections` (real-estate-specific parts), `customer-service`/handover, `facility`, `legal`, `marketing`, `risk`, `ai` | **New `primeos` app** — custom DocTypes, one module per domain (see `ARCHITECTURE.md` §4). |
+| `land`, `projects` (real-estate-specific parts), `construction`, `engineering`, `property`, `sales` pipeline, `collections` (real-estate-specific parts), `facility`, `legal`, `marketing`, `risk`, `ai` | **New `primeos` app** — custom DocTypes, one module per domain (see `ARCHITECTURE.md` §4). |
+| `customer-service` | **ERPNext's own `Issue` doctype** (module Support), not a new `primeos` doctype — extended with one `Custom Field` (`prime_property_unit`) per the "single master, no duplication" rule above (Phase 6). |
+| handover | **New `primeos` DocType** (`Property Handover`, module `Property`), anchored on `Sales Agreement` (Phase 6). |
 | `procurement`, `inventory` | **ERPNext**: Purchase Order/Receipt/Invoice, Request for Quotation, Supplier, Warehouse, Stock Entry, etc. — extended with real-estate-specific fields/doctypes only where ERPNext's generic manufacturing/retail model doesn't fit construction materials tracking. |
 | `crm` (customer master) | **ERPNext's `Customer`/`Contact`/`Address`** doctypes are the single customer master; `primeos` adds real-estate-specific fields/child tables via Customize Form rather than a parallel customer table. |
 | `finance` | **ERPNext**: Chart of Accounts, GL Entry, Payment Entry, Bank Account, Fixed Asset, Budget, Project (for project accounting). |

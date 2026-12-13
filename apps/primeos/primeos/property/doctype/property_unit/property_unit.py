@@ -5,7 +5,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
-TERMINAL_STATUSES = {"Sold"}
+TERMINAL_STATUSES = {"Sold", "Handed Over"}
 
 
 class PropertyUnit(Document):

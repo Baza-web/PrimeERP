@@ -79,6 +79,11 @@ const routes = [
     name: 'Collections',
     component: () => import('../pages/Collections.vue'),
   },
+  {
+    path: '/prime-os/handover',
+    name: 'Handover',
+    component: () => import('../pages/Handover.vue'),
+  },
   // Group Operations
   {
     path: '/prime-os/finance',
@@ -103,7 +108,7 @@ const routes = [
   {
     path: '/prime-os/customer-service',
     name: 'CustomerService',
-    ...placeholder('Customer Service', 'Phase 6'),
+    component: () => import('../pages/CustomerService.vue'),
   },
   // Intelligence
   {
