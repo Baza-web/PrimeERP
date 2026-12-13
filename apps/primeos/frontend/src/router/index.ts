@@ -83,12 +83,12 @@ const routes = [
   {
     path: '/prime-os/finance',
     name: 'Finance',
-    ...placeholder('Finance', 'Phase 5'),
+    component: () => import('../pages/Finance.vue'),
   },
   {
     path: '/prime-os/hr',
     name: 'HR',
-    ...placeholder('HR', 'Phase 5'),
+    component: () => import('../pages/HR.vue'),
   },
   {
     path: '/prime-os/legal',
