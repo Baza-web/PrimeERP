@@ -3,7 +3,7 @@
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
-from frappe.utils import add_days, today
+from frappe.utils import add_days, add_months, getdate, today
 
 
 class TestSalesAgreement(FrappeTestCase):
@@ -154,6 +154,11 @@ class TestSalesAgreement(FrappeTestCase):
 			self.assertEqual(plan.customer, self.customer.name)
 			self.assertEqual(plan.total_price, 10_000_000)
 			self.assertEqual(len(plan.installments), 2)
+			# create_payment_plan() anchors and resolves due dates automatically for a
+			# template-sourced plan (BRD.md item 13), rather than leaving that to a separate call.
+			self.assertEqual(plan.anchor_date, getdate(agreement.agreement_date))
+			self.assertEqual(plan.installments[0].amount, 5_000_000)
+			self.assertEqual(plan.installments[1].due_date, add_months(getdate(agreement.agreement_date), 1))
 
 			agreement.reload()
 			self.assertEqual(agreement.sale_payment_plan, plan_name)

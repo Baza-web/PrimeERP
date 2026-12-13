@@ -27,6 +27,11 @@ const routes = [
     name: 'SalesPipeline',
     component: () => import('../pages/SalesPipeline.vue'),
   },
+  {
+    path: '/prime-os/collections',
+    name: 'Collections',
+    component: () => import('../pages/Collections.vue'),
+  },
 ]
 
 const router = createRouter({

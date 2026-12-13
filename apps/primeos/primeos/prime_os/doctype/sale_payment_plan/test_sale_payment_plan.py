@@ -1,9 +1,139 @@
 # Copyright (c) 2026, Prime Lands PLC and Contributors
 # See license.txt
 
-# import frappe
+import frappe
 from frappe.tests.utils import FrappeTestCase
+from frappe.utils import add_months, today
+
+from primeos.prime_os.payment_plan_utils import installment_status
 
 
 class TestSalePaymentPlan(FrappeTestCase):
-	pass
+	def setUp(self):
+		self.company = frappe.get_all("Company", limit=1)[0].name
+		self.project = frappe.get_all("Project", limit=1)[0].name
+		self.customer = frappe.get_doc({
+			"doctype": "Customer", "customer_name": "Test SPP Customer", "customer_type": "Individual",
+		}).insert()
+		self.unit_type = frappe.get_doc({
+			"doctype": "Unit Type", "type_name": "Test SPP Type", "project": self.project,
+			"kind": "Apartment", "size_sqft": 600, "unit_count": 1,
+		}).insert()
+		self.unit = frappe.get_doc({
+			"doctype": "Property Unit", "unit_code": f"TSPP-{frappe.generate_hash(length=6)}", "project": self.project,
+			"company": self.company, "unit_type": self.unit_type.name, "list_price": 1_000_000,
+		}).insert()
+		self.cash_account = frappe.get_all(
+			"Account", filters={"account_type": "Cash", "company": self.company, "is_group": 0}, limit=1
+		)[0].name
+
+	def tearDown(self):
+		for name in frappe.get_all("Payment Entry", filters={"party": self.customer.name}, pluck="name"):
+			doc = frappe.get_doc("Payment Entry", name)
+			if doc.docstatus == 1:
+				doc.cancel()
+			frappe.delete_doc("Payment Entry", name, force=True, ignore_permissions=True)
+		for name in frappe.get_all("Sale Payment Plan", filters={"customer": self.customer.name}, pluck="name"):
+			frappe.delete_doc("Sale Payment Plan", name, force=True, ignore_permissions=True)
+		frappe.delete_doc("Property Unit", self.unit.name, force=True, ignore_permissions=True)
+		frappe.delete_doc("Unit Type", self.unit_type.name, force=True, ignore_permissions=True)
+		frappe.delete_doc("Customer", self.customer.name, force=True, ignore_permissions=True)
+		frappe.db.commit()
+
+	def make_plan(self, **kwargs):
+		data = {
+			"doctype": "Sale Payment Plan",
+			"customer": self.customer.name,
+			"property_unit": self.unit.name,
+			"company": self.company,
+			"total_price": 1_000_000,
+			"anchor_date": today(),
+			"installments": [
+				{"installment_no": 1, "period_label": "Booking", "percent_of_price": 20,
+					"due_date_basis": "Calendar Month from Agreement Date"},
+				{"installment_no": 2, "period_label": "Month 2", "percent_of_price": 30,
+					"due_date_basis": "Calendar Month from Agreement Date"},
+				{"installment_no": 3, "period_label": "Milestone", "percent_of_price": 50,
+					"due_date_basis": "Construction Milestone"},
+			],
+		}
+		data.update(kwargs)
+		return frappe.get_doc(data).insert()
+
+	def test_resolve_due_dates_requires_anchor_date(self):
+		plan = self.make_plan(anchor_date=None)
+		with self.assertRaises(frappe.ValidationError):
+			plan.resolve_due_dates()
+
+	def test_resolve_due_dates_computes_amount_and_calendar_month_dates(self):
+		plan = self.make_plan()
+		plan.resolve_due_dates()
+		plan.reload()
+
+		self.assertEqual(plan.installments[0].amount, 200_000)
+		self.assertEqual(plan.installments[0].due_date, plan.anchor_date)
+		self.assertEqual(plan.installments[1].amount, 300_000)
+		self.assertEqual(plan.installments[1].due_date, add_months(plan.anchor_date, 1))
+
+	def test_construction_milestone_due_date_is_left_unset_not_guessed(self):
+		plan = self.make_plan()
+		plan.resolve_due_dates()
+		plan.reload()
+
+		self.assertEqual(plan.installments[2].amount, 500_000)
+		self.assertIsNone(plan.installments[2].due_date)
+
+	def test_record_payment_requires_submitted_payment_entry(self):
+		plan = self.make_plan()
+		plan.resolve_due_dates()
+		plan.reload()
+
+		pe = frappe.get_doc({
+			"doctype": "Payment Entry", "payment_type": "Receive", "party_type": "Customer",
+			"party": self.customer.name, "paid_amount": 200_000, "received_amount": 200_000,
+			"company": self.company, "posting_date": today(), "paid_to": self.cash_account,
+		}).insert()
+		with self.assertRaises(frappe.ValidationError):
+			plan.record_payment(plan.installments[0].name, pe.name)
+
+	def test_record_payment_reconciles_row_from_payment_entry_amount(self):
+		plan = self.make_plan()
+		plan.resolve_due_dates()
+		plan.reload()
+		row_name = plan.installments[0].name
+
+		pe = frappe.get_doc({
+			"doctype": "Payment Entry", "payment_type": "Receive", "party_type": "Customer",
+			"party": self.customer.name, "paid_amount": 200_000, "received_amount": 200_000,
+			"company": self.company, "posting_date": today(), "paid_to": self.cash_account,
+		}).insert()
+		pe.submit()
+
+		plan.record_payment(row_name, pe.name)
+		plan.reload()
+		row = next(r for r in plan.installments if r.name == row_name)
+		self.assertEqual(row.paid_amount, 200_000)
+		self.assertEqual(row.linked_payment_entry, pe.name)
+
+	def test_installment_status_transitions(self):
+		plan = self.make_plan()
+		plan.resolve_due_dates()
+		plan.reload()
+
+		# Booking row's amount is fully paid, nothing pending.
+		plan.installments[0].paid_amount = plan.installments[0].amount
+		self.assertEqual(installment_status(plan.installments[0]), "Paid")
+
+		# Partial payment against the same row.
+		plan.installments[0].paid_amount = 100_000
+		self.assertEqual(installment_status(plan.installments[0]), "Partially Paid")
+
+		# Unpaid Month 2 row, due in the future, is Pending not Overdue.
+		self.assertEqual(installment_status(plan.installments[1]), "Pending")
+
+		# Backdate it to force Overdue.
+		plan.installments[1].due_date = add_months(today(), -1)
+		self.assertEqual(installment_status(plan.installments[1]), "Overdue")
+
+		# Milestone row has no due_date yet — Pending, never Overdue (nothing to be overdue against).
+		self.assertEqual(installment_status(plan.installments[2]), "Pending")

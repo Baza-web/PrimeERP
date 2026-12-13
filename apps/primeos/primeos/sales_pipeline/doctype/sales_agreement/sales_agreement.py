@@ -79,6 +79,7 @@ class SalesAgreement(Document):
 			"property_unit": self.property_unit,
 			"company": self.company,
 			"total_price": net_price,
+			"anchor_date": self.agreement_date,
 		})
 		if template:
 			template_doc = frappe.get_doc("Payment Plan Template", template)
@@ -90,5 +91,9 @@ class SalesAgreement(Document):
 					"due_date_basis": row.due_date_basis,
 				})
 		plan.insert(ignore_permissions=False)
+		if template:
+			# only a template-sourced plan already has rows to resolve; a blank plan is filled in
+			# and resolved later, once its installments are entered
+			plan.resolve_due_dates()
 		self.db_set("sale_payment_plan", plan.name)
 		return plan.name

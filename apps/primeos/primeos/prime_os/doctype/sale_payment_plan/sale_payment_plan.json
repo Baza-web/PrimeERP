@@ -14,7 +14,8 @@
   "template",
   "total_price",
   "section_break_1",
-  "installments"
+  "installments",
+  "anchor_date"
  ],
  "fields": [
   {
@@ -70,12 +71,18 @@
    "label": "Installments",
    "options": "Payment Plan Installment Row",
    "reqd": 1
+  },
+  {
+   "description": "The booking/agreement date calendar-month installments are counted from (Month 1 = this date). Set automatically by Sales Agreement's create_payment_plan(); required before due dates can be resolved.",
+   "fieldname": "anchor_date",
+   "fieldtype": "Date",
+   "label": "Anchor Date"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-13 00:46:57.652132",
+ "modified": "2026-12-13 11:20:19.431633",
  "modified_by": "Administrator",
  "module": "Prime OS",
  "name": "Sale Payment Plan",

@@ -9,7 +9,11 @@
   "installment_no",
   "period_label",
   "percent_of_price",
-  "due_date_basis"
+  "due_date_basis",
+  "amount",
+  "due_date",
+  "paid_amount",
+  "linked_payment_entry"
  ],
  "fields": [
   {
@@ -46,13 +50,43 @@
    "in_list_view": 1,
    "label": "Due Date Basis",
    "options": "Calendar Month from Agreement Date\nConstruction Milestone"
+  },
+  {
+   "description": "percent_of_price % of the plan's total_price \u2014 computed, not entered.",
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Amount",
+   "read_only": 1
+  },
+  {
+   "description": "Set by Sale Payment Plan.resolve_due_dates(). Left blank for a Construction Milestone row until a milestone data model exists (Phase 4) \u2014 never guessed.",
+   "fieldname": "due_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Due Date",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "paid_amount",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Paid Amount"
+  },
+  {
+   "description": "Set by record_payment() when a receipt is reconciled against this installment.",
+   "fieldname": "linked_payment_entry",
+   "fieldtype": "Link",
+   "label": "Reconciled Payment Entry",
+   "options": "Payment Entry"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-12-13 00:38:07.098296",
+ "modified": "2026-12-13 11:20:21.105088",
  "modified_by": "Administrator",
  "module": "Prime OS",
  "name": "Payment Plan Installment Row",

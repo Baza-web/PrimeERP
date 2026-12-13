@@ -10,6 +10,7 @@ const navItems = [
   { to: '/prime-os/land-parcels', label: 'Land Parcels' },
   { to: '/prime-os/properties', label: 'Properties' },
   { to: '/prime-os/sales-pipeline', label: 'Sales Pipeline' },
+  { to: '/prime-os/collections', label: 'Collections' },
 ]
 
 async function onLogout() {

@@ -74,7 +74,8 @@ apps/primeos/primeos/
                       # Lead doctype via Custom Fields, so no separate crm_extensions module was
                       # needed for that; see the note below.
   collections/        # Customer payment schedules, instalments, ageing (on top of ERPNext AR) —
-                      # still open; see IMPLEMENTATION_ROADMAP.md's Phase 3 entry
+                      # no separate module: lives in prime_os's Sale Payment Plan / Payment Plan
+                      # Installment Row plus a report API, collections_report.py (Phase 3, done)
   legal/              # Agreements, litigation, compliance calendar
   customer_service/   # Tickets, snag lists, handover checklists, warranty
   facility/           # Asset register, maintenance schedules, service contracts
@@ -119,7 +120,7 @@ The sales module is the largest in the spec and the one explicitly most detailed
 - **Collections/Finance** read `sales_orders`/`sales_agreements` to generate the customer ledger; `sales` never posts directly to the general ledger — it emits events the `finance` module's AR service consumes.
 - **Commission** calculation reads `sales` + `finance` payment-confirmation state before marking a commission "earned" — never on deal closure alone, per the spec's explicit rule that commercial close ≠ all obligations met.
 
-**As built (Phase 3):** `Property Unit.reserve()`'s `SELECT ... FOR UPDATE` row lock is that single atomic status/transaction path, proven by a test that fires a second reservation at an already-Reserved unit. One deviation from "commission earned only after payment confirmation" above: `Sales Agreement`'s `Commission Entry` is created and submitted at signing, with its own `paid_status` (Pending/Paid) tracked separately and reconciled against a `Payment Entry` once payout actually happens — i.e. "earned" (owed) and "paid" (settled) are two different fields on the same record, not one conflated status, so the spec's distinction is kept without blocking the commission record from existing until collections actually close out (which Phase 3 doesn't build yet — see `IMPLEMENTATION_ROADMAP.md`).
+**As built (Phase 3):** `Property Unit.reserve()`'s `SELECT ... FOR UPDATE` row lock is that single atomic status/transaction path, proven by a test that fires a second reservation at an already-Reserved unit. One deviation from "commission earned only after payment confirmation" above: `Sales Agreement`'s `Commission Entry` is created and submitted at signing, with its own `paid_status` (Pending/Paid) tracked separately and reconciled against a `Payment Entry` once payout actually happens — i.e. "earned" (owed) and "paid" (settled) are two different fields on the same record, not one conflated status, so the spec's distinction is kept without blocking the commission record from existing until collections actually close out — collections itself closes out the same way: a `Payment Entry` reconciled against a specific installment row via `record_payment()`, never a caller-supplied amount (`DATABASE_ARCHITECTURE.md` §4).
 
 ## 8. API design
 
