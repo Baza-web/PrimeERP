@@ -3,7 +3,7 @@
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
-from frappe.utils import add_months, today
+from frappe.utils import add_days, add_months, getdate, today
 
 from primeos.prime_os.payment_plan_utils import installment_status
 
@@ -12,6 +12,11 @@ class TestSalePaymentPlan(FrappeTestCase):
 	def setUp(self):
 		self.company = frappe.get_all("Company", limit=1)[0].name
 		self.project = frappe.get_all("Project", limit=1)[0].name
+		self.milestone = frappe.get_doc({
+			"doctype": "Construction Milestone", "project": self.project,
+			"milestone_name": "Test SPP Milestone — " + frappe.generate_hash(length=6),
+			"sequence": 1, "target_date": add_days(today(), 60),
+		}).insert()
 		self.customer = frappe.get_doc({
 			"doctype": "Customer", "customer_name": "Test SPP Customer", "customer_type": "Individual",
 			# Explicit, not left to the site's global "customer_group" default: that default can
@@ -42,6 +47,7 @@ class TestSalePaymentPlan(FrappeTestCase):
 		frappe.delete_doc("Property Unit", self.unit.name, force=True, ignore_permissions=True)
 		frappe.delete_doc("Unit Type", self.unit_type.name, force=True, ignore_permissions=True)
 		frappe.delete_doc("Customer", self.customer.name, force=True, ignore_permissions=True)
+		frappe.delete_doc("Construction Milestone", self.milestone.name, force=True, ignore_permissions=True)
 		frappe.db.commit()
 
 	def make_plan(self, **kwargs):
@@ -58,7 +64,7 @@ class TestSalePaymentPlan(FrappeTestCase):
 				{"installment_no": 2, "period_label": "Month 2", "percent_of_price": 30,
 					"due_date_basis": "Calendar Month from Agreement Date"},
 				{"installment_no": 3, "period_label": "Milestone", "percent_of_price": 50,
-					"due_date_basis": "Construction Milestone"},
+					"due_date_basis": "Construction Milestone", "milestone": self.milestone.name},
 			],
 		}
 		data.update(kwargs)
@@ -79,13 +85,31 @@ class TestSalePaymentPlan(FrappeTestCase):
 		self.assertEqual(plan.installments[1].amount, 300_000)
 		self.assertEqual(plan.installments[1].due_date, add_months(plan.anchor_date, 1))
 
-	def test_construction_milestone_due_date_is_left_unset_not_guessed(self):
+	def test_resolve_due_dates_requires_milestone_when_basis_is_construction_milestone(self):
+		plan = self.make_plan()
+		plan.installments[2].milestone = None
+		with self.assertRaises(frappe.ValidationError):
+			plan.resolve_due_dates()
+
+	def test_construction_milestone_due_date_resolves_from_target_date_when_not_complete(self):
 		plan = self.make_plan()
 		plan.resolve_due_dates()
 		plan.reload()
 
 		self.assertEqual(plan.installments[2].amount, 500_000)
-		self.assertIsNone(plan.installments[2].due_date)
+		self.assertEqual(getdate(plan.installments[2].due_date), getdate(self.milestone.target_date))
+
+	def test_construction_milestone_due_date_resolves_from_actual_completion_when_complete(self):
+		self.milestone.status = "Completed"
+		self.milestone.actual_completion_date = add_days(today(), 10)
+		self.milestone.save()
+
+		plan = self.make_plan()
+		plan.resolve_due_dates()
+		plan.reload()
+
+		self.assertEqual(getdate(plan.installments[2].due_date), getdate(self.milestone.actual_completion_date))
+		self.assertNotEqual(getdate(plan.installments[2].due_date), getdate(self.milestone.target_date))
 
 	def test_record_payment_requires_submitted_payment_entry(self):
 		plan = self.make_plan()
@@ -139,5 +163,5 @@ class TestSalePaymentPlan(FrappeTestCase):
 		plan.installments[1].due_date = add_months(today(), -1)
 		self.assertEqual(installment_status(plan.installments[1]), "Overdue")
 
-		# Milestone row has no due_date yet — Pending, never Overdue (nothing to be overdue against).
+		# Milestone row's due_date comes from the milestone's (future) target_date — Pending, not Overdue.
 		self.assertEqual(installment_status(plan.installments[2]), "Pending")

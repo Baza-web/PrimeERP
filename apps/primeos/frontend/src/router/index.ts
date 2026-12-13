@@ -36,12 +36,12 @@ const routes = [
   {
     path: '/prime-os/construction',
     name: 'Construction',
-    ...placeholder('Construction', 'Phase 4'),
+    component: () => import('../pages/Construction.vue'),
   },
   {
     path: '/prime-os/engineering',
     name: 'Engineering',
-    ...placeholder('Engineering & QS', 'Phase 4'),
+    component: () => import('../pages/Engineering.vue'),
   },
   {
     path: '/prime-os/procurement',

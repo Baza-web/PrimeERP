@@ -112,7 +112,7 @@ function money(value: number | string | undefined) {
             <td class="px-4 py-3 font-medium text-gray-900">{{ row.customer }}</td>
             <td class="px-4 py-3 text-gray-600">{{ row.property_unit }}</td>
             <td class="px-4 py-3 text-gray-600">{{ row.period_label }}</td>
-            <td class="px-4 py-3 text-gray-600">{{ row.due_date || '— (milestone-based)' }}</td>
+            <td class="px-4 py-3 text-gray-600">{{ row.due_date || '— (not yet resolved)' }}</td>
             <td class="px-4 py-3 text-gray-600">{{ money(row.outstanding) }}</td>
             <td class="px-4 py-3">
               <span

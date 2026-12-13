@@ -16,14 +16,20 @@ class SalePaymentPlan(Document):
 	@frappe.whitelist()
 	def resolve_due_dates(self):
 		"""DATABASE_ARCHITECTURE.md §4: compute each row's amount from percent_of_price, and its
-		due_date from anchor_date for calendar-month rows (Construction Milestone rows are left
-		unset — see resolve_installment_due_date)."""
+		due_date from anchor_date for calendar-month rows, or from the row's own milestone for
+		Construction Milestone rows (see resolve_installment_due_date)."""
 		if not self.anchor_date:
 			frappe.throw(_("Set Anchor Date before resolving due dates."))
 
 		for row in self.installments:
 			row.amount = flt(row.percent_of_price) / 100 * flt(self.total_price)
-			row.due_date = resolve_installment_due_date(self.anchor_date, row.installment_no, row.due_date_basis)
+			if row.due_date_basis == "Construction Milestone" and not row.milestone:
+				frappe.throw(
+					_("Row {0}: set Construction Milestone before resolving due dates.").format(row.idx)
+				)
+			row.due_date = resolve_installment_due_date(
+				self.anchor_date, row.installment_no, row.due_date_basis, row.milestone
+			)
 
 		self.save()
 		return self.installments

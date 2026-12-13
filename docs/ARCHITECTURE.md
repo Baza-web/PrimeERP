@@ -65,8 +65,13 @@ apps/primeos/primeos/
                      # holds Project Budget Line (Phase 2), rather than a separate "projects/"
                      # module. See the note below.
   land/              # Landowners, opportunities, due diligence, acquisition (Phase 2)
-  construction/      # WBS, progress reports, contractors, site records, inspections
-  engineering/        # BOQ, quantity take-offs, variations, IPCs
+  construction/      # Construction Milestone, Site Progress Report (Phase 4, done) — WBS,
+                     # contractors and inspections as sketched originally are not separate
+                     # doctypes: a contractor is an ERPNext Supplier (see below), and
+                     # site-record/inspection detail lives on Site Progress Report for now
+  engineering/        # BOQ + BOQ Item Row (Phase 4, done) — quantity take-offs, variations and
+                      # IPCs (Interim Payment Certificates) as sketched originally are not yet
+                      # built; flagged, not fabricated
   property/           # Unit Type, Property Unit, Plan Document, Discount Approval Threshold —
                       # atomic reservation logic lives on Property Unit itself (Phase 3, done)
   sales_pipeline/     # Site Visit, Property Quotation, Reservation, Sales Agreement, Sales Agent,
@@ -89,6 +94,8 @@ Each module's DocTypes link to ERPNext's master data (Customer, Item, Employee, 
 **No `projects/` module, revised from the original plan:** this section originally planned a dedicated `projects/` module for project registration/budgets/approvals. While building Phase 2, naming a primeos module literally "Projects" turned out to collide with ERPNext's own built-in "Projects" module (which owns Project/Task/Timesheet/...) — Frappe's module→app bookkeeping got confused by the duplicate name, and a routine `bench migrate` briefly deleted those 15 ERPNext doctypes as "orphaned" (caught immediately; the underlying data tables were untouched and everything was restored by re-migrating with the name removed — no data was lost). The fix: `Project Budget Line` stays in the existing `prime_os` module instead, and the custom fields it attaches to ERPNext's `Project` doctype are added via standard Frappe `Custom Field` records (`primeos/create_doctypes_phase2.py`), never by editing ERPNext's own `project.json`/`.py`. A module literally named "Projects" should not be (re-)created in this app.
 
 **Phase 3 applied this lesson:** before creating the new `property` and `sales_pipeline` modules, `create_doctypes_phase3.py`'s own docstring records the check against ERPNext's full `modules.txt` (`Accounts, CRM, Buying, Projects, Selling, Setup, Manufacturing, Stock, Support, Utilities, Assets, Portal, Maintenance, Regional, ...`) — neither name collides, and `bench migrate` ran clean with no orphan warning. **No `crm_extensions` module was created**, also revised from the original plan: a real-estate lead's extra fields (project of interest, unit type of interest) are two `Custom Field` records on ERPNext's own `Lead` doctype, and Custom Fields don't need (or get) an owning module at all — there was nothing for a `crm_extensions` module to hold. If a genuine new CRM-specific DocType is ever needed (not just fields on an existing one), it still belongs in a dedicated module checked the same way first.
+
+**Phase 4 applied the same lesson twice over, once for real this time.** The two new `construction`/`engineering` modules were checked against both ERPNext's and Frappe's own `modules.txt` before creation (`create_doctypes_phase4.py`'s own docstring records both lists) — no collision. **No `procurement`/`inventory` module exists either**, by design, not by omission: per `DATABASE_ARCHITECTURE.md` §4a, these map to ERPNext's own Purchase Order/Receipt/Invoice/RFQ/Supplier/Warehouse/Stock Entry, extended only where a real-estate-specific field was actually missing. This was checked empirically, not just assumed: a first attempt to add a `project` Custom Field to `Purchase Order` failed outright with a real `ValidationError`, because ERPNext's `Purchase Order` already ships that field natively as core — caught before it shipped, not after. Only `Warehouse` genuinely needed the field added. The module dependency map below's "construction → engineering → procurement → inventory" is a *data flow*, not a list of `primeos` modules to build — procurement and inventory are ERPNext's own Buying/Stock, same as finance and HR further down that chain are ERPNext's own Accounts/HR.
 
 ## 5. Module dependency map (text form)
 
