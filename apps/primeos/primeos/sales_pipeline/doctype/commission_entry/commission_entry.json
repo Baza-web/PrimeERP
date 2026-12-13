@@ -1,0 +1,175 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "format:COM-{YYYY}-{#####}",
+ "creation": "2026-12-13 09:29:56.147170",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "sales_agreement",
+  "sales_agent",
+  "company",
+  "column_break_1",
+  "sale_price",
+  "commission_tier",
+  "commission_rate_percent",
+  "commission_amount",
+  "section_break_1",
+  "paid_status",
+  "payment_entry",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "sales_agreement",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Sales Agreement",
+   "options": "Sales Agreement",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "sales_agent",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Sales Agent",
+   "options": "Sales Agent",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "sales_agreement.company",
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "sale_price",
+   "fieldtype": "Currency",
+   "label": "Sale Price",
+   "read_only": 1
+  },
+  {
+   "fieldname": "commission_tier",
+   "fieldtype": "Data",
+   "label": "Tier Applied",
+   "read_only": 1
+  },
+  {
+   "fieldname": "commission_rate_percent",
+   "fieldtype": "Percent",
+   "label": "Rate %",
+   "read_only": 1
+  },
+  {
+   "fieldname": "commission_amount",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Commission Amount",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_1",
+   "fieldtype": "Section Break"
+  },
+  {
+   "default": "Pending",
+   "fieldname": "paid_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Paid Status",
+   "options": "Pending\nPaid"
+  },
+  {
+   "description": "Set manually once the commission payout is reconciled against accounting (DATABASE_ARCHITECTURE.md \u00a78).",
+   "fieldname": "payment_entry",
+   "fieldtype": "Link",
+   "label": "Reconciled Payment Entry",
+   "options": "Payment Entry"
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "Commission Entry",
+   "print_hide": 1,
+   "read_only": 1,
+   "search_index": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2026-12-13 09:32:56.425730",
+ "modified_by": "Administrator",
+ "module": "Sales Pipeline",
+ "name": "Commission Entry",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "cancel": 1,
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Sales Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Finance Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Group Chief Financial Officer",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "sales_agent"
+}

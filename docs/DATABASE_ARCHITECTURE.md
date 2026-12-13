@@ -32,6 +32,8 @@
 
 Unchanged in intent: ERPNext's `Customer` is the single customer master, and `primeos`'s property/unit DocType is the single property master. Every `primeos` sales-pipeline DocType (Lead, Opportunity, Reservation, Agreement) references these via **Link fields**, never a second copy of name/contact/KYC or availability data. A property unit's availability state transition (Available → Reserved → Sold) is enforced through Frappe's document locking (`frappe.db.get_value(..., for_update=True)` inside a DB transaction) at the point of reservation, so two users cannot reserve the same unit — the hard database-level guarantee the master spec requires, implemented in Frappe's idiom rather than a raw SQL constraint.
 
+**As built (Phase 3):** `Property Unit.reserve()` (`apps/primeos/primeos/property/doctype/property_unit/property_unit.py`) locks with `frappe.db.sql("SELECT status FROM \`tabProperty Unit\` WHERE name=%s FOR UPDATE", ...)`, not `get_value(for_update=True)` exactly as sketched above — same locking primitive, called directly so the fetched value is used for the check rather than relying on the ORM's own caching. Proven with a test that attempts a second reservation against an already-Reserved unit and asserts rejection with zero orphaned `Reservation` records.
+
 ## 4. Payment / Installment Plans (`collections`)
 
 Per `BRD.md` item 13, every property sale carries a **customizable, percentage-based installment schedule**, not a fixed one. Modeled as two `primeos` DocTypes:
@@ -95,6 +97,8 @@ A dedicated `Sales Agent` doctype (extends/links to the `Employee` or stands alo
 - **Performance tracking**: units sold (MTD/YTD) and sales value roll up from the agent's linked Sales Orders/Opportunities in the `sales_pipeline` module; commission earned/paid/pending is computed from confirmed sales against the agent's commission structure, reconciled against `Payment Entry` records for the "paid" vs. "pending" split shown in the mockup's Recent Deals table.
 - A performance badge (Top Performer / On Target / Below Target / New) is a computed, threshold-based classification (not a stored field), so thresholds can be tuned without a schema change.
 
+**As built (Phase 3):** `Sales Agent` is a real DocType (`sales_pipeline` module), standing alone rather than extending `Employee` — brokers and channel partners don't have one, and an internal executive's `Sales Agent` record links to their `User` optionally, so nothing forces a login to exist first. Its `Commission Tier Row` child table is exactly the per-agent, per-tier structure above. The condition-matching engine (evaluating each tier's free-text `condition`, e.g. "first 5 units/month") is still open per `BRD.md` item 4 — `applicable_commission_rate()` uses the agent's first/standard row rather than guessing a higher tier applies, so a commission is never silently overpaid by an unverified condition. A `Sales Target` DocType (units/value per agent per period, rolled up from submitted `Sales Agreement`s) covers the "targets" entity from the Section 10 list; the performance-badge classification itself is not yet built.
+
 ## 9. Project plans — master plan, floor plans, house plans, unit types, client view
 
 Confirmed requirement: each project has defined unit types/sizes and needs its master site plan and floor plans uploaded, with a one-click way to show the client the master plan, floor plan(s) and everything else fed in when the project is updated.
@@ -105,6 +109,8 @@ Confirmed requirement: each project has defined unit types/sizes and needs its m
 - **Mixed-use projects** (apartments + standalone houses/villas in one project) keep the apartment floor plans and house plans as two distinct, separately-labeled galleries rather than one undifferentiated "floor plan" bucket — confirmed by the client's own phrasing ("apartment / house plan") and modeled for Prime Marina 1 (`docs/design/project-plans-marina1-mockup.html`): 4 apartment unit types (Studio 550 sqft, 1BR 850 sqft, 2BR 1,450 sqft, 3BR Sky Residence 2,100 sqft) plus 2 house unit types (Marina Villa 3BR 3,200 sqft, Marina Villa 4BR 4,100 sqft), every size exact, none vague.
 - **One-click client view**: a "Share with Client" action opens a read-only, branding-only view — master plan hero image, apartment floor plan gallery, and house plan gallery, no internal pricing/admin controls — exactly the single click the client described. Mocked in `docs/design/project-plans-mockup.html` (Cinnamon Heights, apartments only) and `docs/design/project-plans-marina1-mockup.html` (Prime Marina 1, apartments + houses). In the real app this is the same data rendered through a public/shareable link (or sent in-session to a customer-facing CRM view), not a separate copy of the content.
 - **Prime Marina 2** has been registered as a project under Prime Melwa (Pvt) Ltd (shown in the Projects list, `docs/design/projects-mockup.html`) but the client gave no unit/size details for it yet — it is deliberately shown as "Planning · No Plans Yet" rather than filled in with invented unit types, consistent with the anti-fabrication rule applied elsewhere in this spec.
+
+**As built (Phase 3), one deviation from the plan above:** Unit Type is a real, standalone DocType (`apps/primeos/primeos/property/doctype/unit_type/`), not a child table on `Project` as first sketched — a child table row can't itself hold `File`-attachment child rows cleanly for "one floor plan per Unit Type," so each Unit Type got its own `Plan Document` table instead, and a Custom Field (`plan_documents`, also a `Plan Document` table) was added to `Project` for the master site plan. The "Include in client view" flag and the apartment/house gallery split are exactly as planned. The one-click client view is implemented as a whitelisted API, `primeos.property.client_view.get_project_client_view(project)` — returns master plan + apartment/house galleries filtered to client-visible documents only — rather than a dedicated frontend screen yet; no Phase 3 frontend screen renders it, so "one click" is currently an API call away from being wired to a button, not yet a button itself.
 
 ## 10. Finance — group consolidated reporting
 
@@ -120,7 +126,7 @@ Confirmed requirement: a Finance screen showing the group's financial position, 
 Follows the implementation roadmap (`IMPLEMENTATION_ROADMAP.md`):
 1. Stand up Frappe + ERPNext on a site; configure Company, Departments, Roles (Phase 1 — core platform, now "configure the framework" rather than "build it").
 2. Scaffold `primeos` app; build `land` and `projects` modules (Phase 2).
-3. Build `property` and `sales_pipeline` modules on top of ERPNext's `Customer`/CRM (Phase 3) — the largest module, per the master spec's own emphasis.
+3. Build `property` and `sales_pipeline` modules on top of ERPNext's `Customer`/CRM (Phase 3) — the largest module, per the master spec's own emphasis. **Core done**: inventory, atomic reservation, and the full pipeline through signed agreements/commissions are real and tested; Customer Collections reporting (part of this same Phase 3 scope) is not yet built — see `IMPLEMENTATION_ROADMAP.md`.
 4. Build `construction`, `engineering` modules; configure/extend ERPNext's procurement and stock modules (Phase 4).
 5. Configure ERPNext's accounting (chart of accounts, tax templates) and HR/payroll modules (Phase 5).
 6. Build `customer_service`, `facility`, `legal`, `risk` modules (Phase 6).
@@ -130,4 +136,4 @@ Follows the implementation roadmap (`IMPLEMENTATION_ROADMAP.md`):
 
 - Final role/permission list for Frappe Role seed data.
 - ERPNext chart of accounts structure and statutory tax/contribution codes (VAT, EPF/ETF) — ERPNext ships configurable tax templates; Sri Lanka-specific rates are **not** assumed.
-- Discount-approval thresholds and commission rule parameters for the `sales_pipeline` module (the DocTypes are designed now; the values are configuration, confirmed before go-live, never hard-coded).
+- Discount-approval thresholds and commission rule parameters for the `sales_pipeline` module — as of Phase 3, this is now built and enforced in code (`Discount Approval Threshold`, zero authority by default), not just designed; the actual threshold values per role, and the commission tier condition-matching rules, remain business configuration to be confirmed before go-live, never hard-coded.

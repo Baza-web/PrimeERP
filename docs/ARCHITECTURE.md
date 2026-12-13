@@ -50,6 +50,7 @@ PrimeERP/
 ```
 bench --site <site> execute primeos.create_doctypes.run
 bench --site <site> execute primeos.create_doctypes_phase2.run
+bench --site <site> execute primeos.create_doctypes_phase3.run
 bench --site <site> migrate
 ```
 (`ORG_SETUP.md`'s company/department/role setup is a separate, likewise code-driven step — see that doc.)
@@ -66,11 +67,14 @@ apps/primeos/primeos/
   land/              # Landowners, opportunities, due diligence, acquisition (Phase 2)
   construction/      # WBS, progress reports, contractors, site records, inspections
   engineering/        # BOQ, quantity take-offs, variations, IPCs
-  property/           # Buildings/floors/units, pricing, availability (atomic reservation logic)
-  crm_extensions/     # Fields/DocTypes extending ERPNext's CRM for real-estate customer profiles
-  sales_pipeline/     # Leads, opportunities, site visits, quotations, reservations, agreements,
-                      # brokers, commissions, targets — the full Section 10 entity list
-  collections/        # Customer payment schedules, instalments, ageing (on top of ERPNext AR)
+  property/           # Unit Type, Property Unit, Plan Document, Discount Approval Threshold —
+                      # atomic reservation logic lives on Property Unit itself (Phase 3, done)
+  sales_pipeline/     # Site Visit, Property Quotation, Reservation, Sales Agreement, Sales Agent,
+                      # Commission Entry, Sales Target (Phase 3, done) — leads reuse ERPNext's own
+                      # Lead doctype via Custom Fields, so no separate crm_extensions module was
+                      # needed for that; see the note below.
+  collections/        # Customer payment schedules, instalments, ageing (on top of ERPNext AR) —
+                      # still open; see IMPLEMENTATION_ROADMAP.md's Phase 3 entry
   legal/              # Agreements, litigation, compliance calendar
   customer_service/   # Tickets, snag lists, handover checklists, warranty
   facility/           # Asset register, maintenance schedules, service contracts
@@ -82,6 +86,8 @@ apps/primeos/primeos/
 Each module's DocTypes link to ERPNext's master data (Customer, Item, Employee, Company, Cost Center, Project) via Link fields rather than duplicating it — this is what "do not duplicate master customer or property records unnecessarily" (Section 7) means in the Frappe idiom.
 
 **No `projects/` module, revised from the original plan:** this section originally planned a dedicated `projects/` module for project registration/budgets/approvals. While building Phase 2, naming a primeos module literally "Projects" turned out to collide with ERPNext's own built-in "Projects" module (which owns Project/Task/Timesheet/...) — Frappe's module→app bookkeeping got confused by the duplicate name, and a routine `bench migrate` briefly deleted those 15 ERPNext doctypes as "orphaned" (caught immediately; the underlying data tables were untouched and everything was restored by re-migrating with the name removed — no data was lost). The fix: `Project Budget Line` stays in the existing `prime_os` module instead, and the custom fields it attaches to ERPNext's `Project` doctype are added via standard Frappe `Custom Field` records (`primeos/create_doctypes_phase2.py`), never by editing ERPNext's own `project.json`/`.py`. A module literally named "Projects" should not be (re-)created in this app.
+
+**Phase 3 applied this lesson:** before creating the new `property` and `sales_pipeline` modules, `create_doctypes_phase3.py`'s own docstring records the check against ERPNext's full `modules.txt` (`Accounts, CRM, Buying, Projects, Selling, Setup, Manufacturing, Stock, Support, Utilities, Assets, Portal, Maintenance, Regional, ...`) — neither name collides, and `bench migrate` ran clean with no orphan warning. **No `crm_extensions` module was created**, also revised from the original plan: a real-estate lead's extra fields (project of interest, unit type of interest) are two `Custom Field` records on ERPNext's own `Lead` doctype, and Custom Fields don't need (or get) an owning module at all — there was nothing for a `crm_extensions` module to hold. If a genuine new CRM-specific DocType is ever needed (not just fields on an existing one), it still belongs in a dedicated module checked the same way first.
 
 ## 5. Module dependency map (text form)
 
@@ -103,7 +109,7 @@ risk, analytics, ai  ← read across all modules, permission-aware, write nothin
 - RBAC: permission = (action: view/create/edit/delete/approve/reject/export/...) × (scope: group/company/department/project/region/record-ownership). The concrete role list and permission matrix (Section 6.2 of the spec) require the organization's actual role list — tracked as an open item in `BRD.md`; the framework (tables, guards, decorators) is built now, the matrix content is filled once confirmed.
 - Separation of duties is enforced at the workflow-engine level (an approver role is never automatically also an initiator for restricted financial transactions), configurable per approval chain.
 
-## 7. Sales pipeline integration (Section 10) — design note
+## 7. Sales pipeline integration (Section 10) — design note, implemented in Phase 3
 
 The sales module is the largest in the spec and the one explicitly most detailed. It is designed to depend on, not duplicate, master data:
 
@@ -112,6 +118,8 @@ The sales module is the largest in the spec and the one explicitly most detailed
 - **Agreements, quotations, reservations** are `sales`-owned records that reference `crm.customer_id` and `property.unit_id`.
 - **Collections/Finance** read `sales_orders`/`sales_agreements` to generate the customer ledger; `sales` never posts directly to the general ledger — it emits events the `finance` module's AR service consumes.
 - **Commission** calculation reads `sales` + `finance` payment-confirmation state before marking a commission "earned" — never on deal closure alone, per the spec's explicit rule that commercial close ≠ all obligations met.
+
+**As built (Phase 3):** `Property Unit.reserve()`'s `SELECT ... FOR UPDATE` row lock is that single atomic status/transaction path, proven by a test that fires a second reservation at an already-Reserved unit. One deviation from "commission earned only after payment confirmation" above: `Sales Agreement`'s `Commission Entry` is created and submitted at signing, with its own `paid_status` (Pending/Paid) tracked separately and reconciled against a `Payment Entry` once payout actually happens — i.e. "earned" (owed) and "paid" (settled) are two different fields on the same record, not one conflated status, so the spec's distinction is kept without blocking the commission record from existing until collections actually close out (which Phase 3 doesn't build yet — see `IMPLEMENTATION_ROADMAP.md`).
 
 ## 8. API design
 
