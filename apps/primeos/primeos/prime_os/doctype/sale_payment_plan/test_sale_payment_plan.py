@@ -14,6 +14,10 @@ class TestSalePaymentPlan(FrappeTestCase):
 		self.project = frappe.get_all("Project", limit=1)[0].name
 		self.customer = frappe.get_doc({
 			"doctype": "Customer", "customer_name": "Test SPP Customer", "customer_type": "Individual",
+			# Explicit, not left to the site's global "customer_group" default: that default can
+			# point at the group-type tree root ("All Customer Groups") rather than a leaf, which
+			# ERPNext's own Customer.validate_customer_group() rejects.
+			"customer_group": "Individual" if frappe.db.exists("Customer Group", "Individual") else None,
 		}).insert()
 		self.unit_type = frappe.get_doc({
 			"doctype": "Unit Type", "type_name": "Test SPP Type", "project": self.project,

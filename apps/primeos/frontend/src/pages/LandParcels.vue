@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { createListResource } from 'frappe-ui'
-import AppHeader from '../components/AppHeader.vue'
+import AppShell from '../components/AppShell.vue'
 
 const parcels = createListResource({
   doctype: 'Land Parcel',
@@ -14,18 +14,15 @@ const statusStyles: Record<string, string> = {
   Prospecting: 'bg-gray-100 text-gray-700',
   'Due Diligence': 'bg-blue-100 text-blue-700',
   Negotiation: 'bg-amber-100 text-amber-700',
-  'Agreement Signed': 'bg-indigo-100 text-indigo-700',
+  'Agreement Signed': 'bg-violet-100 text-violet-700',
   Acquired: 'bg-green-100 text-green-700',
   Rejected: 'bg-red-100 text-red-700',
 }
 </script>
 
 <template>
-  <div class="min-h-screen bg-gray-50">
-    <AppHeader />
-
-    <main class="mx-auto max-w-4xl p-6">
-      <h2 class="mb-1 text-base font-medium text-gray-900">Land Parcels</h2>
+  <AppShell>
+      <h2 class="mb-1 text-base font-medium text-gray-900">Land Bank</h2>
       <p class="mb-4 text-sm text-gray-500">
         Live from the real backend — the land acquisition pipeline, Phase 2.
       </p>
@@ -67,6 +64,5 @@ const statusStyles: Record<string, string> = {
           </tr>
         </tbody>
       </table>
-    </main>
-  </div>
+  </AppShell>
 </template>
