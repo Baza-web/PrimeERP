@@ -119,7 +119,7 @@ const routes = [
   {
     path: '/prime-os/reports',
     name: 'Reports',
-    ...placeholder('Reports', 'Phase 7'),
+    component: () => import('../pages/Reports.vue'),
   },
   // System
   {

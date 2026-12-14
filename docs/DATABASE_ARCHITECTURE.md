@@ -17,17 +17,18 @@
 | `core`, `identity`, `rbac` | Frappe framework core (User, Role, Role Profile, Permission Manager, Session) — **built-in**, configured not built. |
 | `organization` | ERPNext's `Company`, `Department`, `Branch`, `Cost Center` — **built-in**, extended with any Prime Group–specific fields via Customize Form. |
 | `workflow` | Frappe's `Workflow` doctype (states, transitions, role-based actions) — **built-in**, configured per business process. |
-| `notifications` | Frappe's `Notification` doctype + Email Queue — **built-in**. |
+| `notifications` | Frappe's `Notification` doctype + Email Queue — **built-in**. Phase 7's automation engine (`primeos/automation.py`) is built entirely on this: Frappe's `Notification Log`/`enqueue_create_notification()` plus `scheduler_events["daily"]`, no new infrastructure. |
 | `audit` | Frappe's `Version` doctype — **built-in**, automatic. |
 | `documents` | Frappe's `File` doctype + attachments, folder-like linking via `Document Type`/`Attach` fields — **built-in**. |
-| `land`, `projects` (real-estate-specific parts), `construction`, `engineering`, `property`, `sales` pipeline, `collections` (real-estate-specific parts), `facility`, `legal`, `marketing`, `risk`, `ai` | **New `primeos` app** — custom DocTypes, one module per domain (see `ARCHITECTURE.md` §4). |
+| `land`, `projects` (real-estate-specific parts), `construction`, `engineering`, `property`, `sales` pipeline, `collections` (real-estate-specific parts), `facility`, `legal`, `marketing`, `risk` | **New `primeos` app** — custom DocTypes, one module per domain (see `ARCHITECTURE.md` §4). |
+| `ai` | **Deferred, not built (Phase 7 decision).** An "AI Command Centre" was in this phase's original scope, but no spec described what it should do, and the only honest options were a real LLM-backed assistant with genuine tool-calling (needs a real API key and new infrastructure, never authorized) or a fake "AI" printing canned text (ruled out by this project's anti-fabrication rule). The user chose to scope this round to real reports + automation instead (see `IMPLEMENTATION_ROADMAP.md` Phase 7). |
 | `customer-service` | **ERPNext's own `Issue` doctype** (module Support), not a new `primeos` doctype — extended with one `Custom Field` (`prime_property_unit`) per the "single master, no duplication" rule above (Phase 6). |
 | handover | **New `primeos` DocType** (`Property Handover`, module `Property`), anchored on `Sales Agreement` (Phase 6). |
 | `procurement`, `inventory` | **ERPNext**: Purchase Order/Receipt/Invoice, Request for Quotation, Supplier, Warehouse, Stock Entry, etc. — extended with real-estate-specific fields/doctypes only where ERPNext's generic manufacturing/retail model doesn't fit construction materials tracking. |
 | `crm` (customer master) | **ERPNext's `Customer`/`Contact`/`Address`** doctypes are the single customer master; `primeos` adds real-estate-specific fields/child tables via Customize Form rather than a parallel customer table. |
 | `finance` | **ERPNext**: Chart of Accounts, GL Entry, Payment Entry, Bank Account, Fixed Asset, Budget, Project (for project accounting). |
 | `hr` | **ERPNext**: Employee, Attendance, Leave Application, Salary Structure, Salary Slip. |
-| `analytics` | Frappe's Query Report / Report Builder / Dashboard doctypes, plus `primeos` custom reports where needed. |
+| `analytics` | Frappe's Query Report / Report Builder / Dashboard doctypes, plus `primeos` custom reports where needed. **As built (Phase 7):** `primeos/prime_os/group_performance_report.py` — a cross-module report reusing existing, already-tested aggregation logic (Collections, Construction, Sales Pipeline, HR) rather than re-deriving it. |
 | `integrations` | Frappe's `Integration Request` log pattern + custom `primeos` DocTypes for credential storage where a third-party integration needs its own config. |
 
 ## 3. Master-data duplication rule
@@ -141,8 +142,8 @@ Follows the implementation roadmap (`IMPLEMENTATION_ROADMAP.md`):
 3. Build `property` and `sales_pipeline` modules on top of ERPNext's `Customer`/CRM (Phase 3) — the largest module, per the master spec's own emphasis. **Done**: inventory, atomic reservation, the full pipeline through signed agreements/commissions, and Customer Collections reporting are all real and tested — see `IMPLEMENTATION_ROADMAP.md`.
 4. Build `construction`, `engineering` modules; configure/extend ERPNext's procurement and stock modules (Phase 4). **Done**: Construction Milestone + Site Progress Report, a BOQ approval workflow, and contractor/project scoping on ERPNext's own Supplier/Purchase Order/Warehouse are all real and tested — see `IMPLEMENTATION_ROADMAP.md`.
 5. Configure ERPNext's accounting (chart of accounts, tax templates) and HR/payroll modules (Phase 5).
-6. Build `customer_service`, `facility`, `legal`, `risk` modules (Phase 6).
-7. Reports/dashboards and the AI module (Phase 7).
+6. Build `customer_service`, `facility`, `legal`, `risk` modules (Phase 6). **Done (partial, by explicit user choice)**: Customer Service (ERPNext's own `Issue` doctype, extended) and Property Handover (new DocType) are real and tested; `facility`, `legal`, `risk` remain deferred to a later phase — see `IMPLEMENTATION_ROADMAP.md`.
+7. Reports/dashboards and the AI module (Phase 7). **Done (partial, by explicit user choice)**: the Group Performance Report and the Collections/Construction-Milestone automation engine are real and tested; the AI Command Centre was deliberately not built (no spec, and no real LLM dependency was authorized) — see `IMPLEMENTATION_ROADMAP.md`.
 
 ## 12. Explicitly deferred to business confirmation (see `BRD.md`)
 

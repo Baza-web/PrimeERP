@@ -166,6 +166,7 @@ doc_events = {
 scheduler_events = {
 	"daily": [
 		"primeos.currency_sync.sync_exchange_rates",
+		"primeos.automation.run_daily_alerts",
 	],
 }
 
