@@ -125,7 +125,7 @@ const routes = [
   {
     path: '/prime-os/admin-panel',
     name: 'AdminPanel',
-    ...placeholder('Admin Panel', 'a later phase'),
+    component: () => import('../pages/AdminPanel.vue'),
   },
 ]
 

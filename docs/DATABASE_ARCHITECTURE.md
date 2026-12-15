@@ -101,6 +101,8 @@ Confirmed requirement: a Super Admin sees every company's data; Directors and St
 - Deleting a user here maps to disabling the Frappe `User` record (not a hard delete), so historical documents they created/approved keep a valid reference — standard Frappe practice.
 - This is the `rbac permission matrix` placeholder flagged in `BRD.md` item 2; the exact role → permission mapping beyond "company scoping" (e.g. which roles can approve discounts, see payroll, etc.) is still open per that item.
 
+**As built (Admin Panel, Phase 1 continuation):** exactly the two primitives above, no new doctype — `admin_panel.py`'s `list_users()`/`set_company_access()`/`toggle_user_enabled()`. The mockup's Directors/Staff tab split was not built (no confirmed seniority tier exists, per this section's own last line); a single unified user list is shown instead, derived only from real `Role`/`User Permission`/`Employee` data. "Delete" maps to disabling the `User` record, exactly as specified above. The role → permission matrix beyond company scoping remains open, as this section already flags.
+
 ## 8. Sales Agent profiles, commission & performance
 
 A dedicated `Sales Agent` doctype (extends/links to the `Employee` or stands alone for external brokers — both Section 10.1 roles include internal executives and external channel partners/brokers):
