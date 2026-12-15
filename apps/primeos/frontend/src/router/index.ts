@@ -46,12 +46,12 @@ const routes = [
   {
     path: '/prime-os/procurement',
     name: 'Procurement',
-    ...placeholder('Procurement', 'Phase 4'),
+    component: () => import('../pages/Procurement.vue'),
   },
   {
     path: '/prime-os/inventory',
     name: 'Inventory',
-    ...placeholder('Inventory', 'Phase 4'),
+    component: () => import('../pages/Inventory.vue'),
   },
   // Sales & Customers
   {
