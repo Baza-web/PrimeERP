@@ -57,7 +57,7 @@ const routes = [
   {
     path: '/prime-os/crm',
     name: 'CRM',
-    ...placeholder('CRM', 'a later phase'),
+    component: () => import('../pages/CRM.vue'),
   },
   {
     path: '/prime-os/sales-pipeline',

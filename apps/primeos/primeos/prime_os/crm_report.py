@@ -1,0 +1,116 @@
+# Copyright (c) 2026, Prime Lands PLC and contributors
+# For license information, please see license.txt
+
+"""CRM: a single contact master view over Leads and Customers (DATABASE_ARCHITECTURE.md §2's
+`crm (customer master)` row, BRD.md's general CRM scope).
+
+No new doctype -- ERPNext's own `Lead` (already extended with `prime_project`/
+`prime_unit_interest` Custom Fields in Phase 3) and `Customer` are the single customer master,
+exactly as §2 specifies; a parallel `primeos` contact table would duplicate that master.
+
+The approved mockup (`docs/design/crm-mockup.html`) also shows a "Lead Score" (0-100, a
+weighted-scoring model), "NPS (90d)", "Avg. Response Time", customer segments (High Net
+Worth/Repeat Buyer/Broker-sourced/...), an "At-Risk Accounts" KPI, and a call/email/schedule
+activity timeline per contact. None of these have a real data model anywhere in this project --
+no scoring weights, no satisfaction survey, no response-time tracking, no segment taxonomy, and
+no communication log have ever been confirmed -- so none of them are built. This mirrors the
+Executive Dashboard's own precedent exactly: show only what is actually computed from stored
+data, caption each figure with what backs it, and leave out what would otherwise have to be
+invented.
+
+What IS real and shown instead: each Lead's actual ERPNext `status` (the native Lead/Open/
+Replied/Opportunity/Quotation/Lost Quotation/Interested/Converted/Do Not Contact enum, not an
+invented one) plus a `pipeline_stage` derived live -- not stored, so it can never go stale --
+from whether a real Site Visit or Property Quotation exists for that lead (the same already-built
+Phase 3 sales pipeline `group_performance_report.py` reports on, reused here rather than
+re-derived with different logic). Each Customer's real linked units come from a live join against
+Reservation and submitted (docstatus=1) Sales Agreement records, the same "only show it if it is
+actually linked" discipline `documents_report.py` applies to attachments.
+"""
+
+import frappe
+
+OPEN_LEAD_STATUSES = {"Lead", "Open", "Replied", "Opportunity", "Quotation", "Interested"}
+
+
+@frappe.whitelist()
+def list_leads():
+	frappe.has_permission("Lead", "read", throw=True)
+
+	leads = frappe.get_all(
+		"Lead",
+		fields=[
+			"name", "lead_name", "status", "source", "lead_owner", "company",
+			"prime_project", "mobile_no", "email_id", "territory", "modified",
+		],
+		order_by="modified desc",
+		limit_page_length=0,
+	)
+	if not leads:
+		return []
+
+	names = [row.name for row in leads]
+	has_site_visit = set(frappe.get_all("Site Visit", filters={"lead": ["in", names]}, pluck="lead"))
+	has_quotation = set(
+		frappe.get_all("Property Quotation", filters={"lead": ["in", names]}, pluck="lead")
+	)
+
+	for row in leads:
+		if row.status == "Converted":
+			row["pipeline_stage"] = "Converted"
+		elif row.name in has_quotation:
+			row["pipeline_stage"] = "Quotation"
+		elif row.name in has_site_visit:
+			row["pipeline_stage"] = "Site Visit"
+		else:
+			row["pipeline_stage"] = "New"
+
+	return leads
+
+
+@frappe.whitelist()
+def list_customers():
+	frappe.has_permission("Customer", "read", throw=True)
+
+	customers = frappe.get_all(
+		"Customer",
+		fields=[
+			"name", "customer_name", "customer_group", "territory", "customer_type",
+			"mobile_no", "email_id", "lead_name", "modified",
+		],
+		order_by="modified desc",
+		limit_page_length=0,
+	)
+	if not customers:
+		return []
+
+	names = [row.name for row in customers]
+	reservations = frappe.get_all(
+		"Reservation", filters={"customer": ["in", names]}, fields=["customer", "property_unit"]
+	)
+	agreements = frappe.get_all(
+		"Sales Agreement",
+		filters={"customer": ["in", names], "docstatus": 1},
+		fields=["customer", "property_unit"],
+	)
+
+	units_by_customer = {}
+	for row in reservations + agreements:
+		units_by_customer.setdefault(row.customer, set()).add(row.property_unit)
+
+	for row in customers:
+		row["linked_units"] = sorted(units_by_customer.get(row.name, []))
+
+	return customers
+
+
+@frappe.whitelist()
+def summary():
+	leads = list_leads()
+	customers = list_customers()
+	return {
+		"total_leads": len(leads),
+		"open_leads": sum(1 for row in leads if row["status"] in OPEN_LEAD_STATUSES),
+		"converted": sum(1 for row in leads if row["status"] == "Converted"),
+		"total_customers": len(customers),
+	}
