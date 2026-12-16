@@ -60,7 +60,10 @@ const navGroups: { title: string; items: NavItem[] }[] = [
   },
   {
     title: 'System',
-    items: [{ label: 'Admin Panel', to: '/prime-os/admin-panel', icon: 'shield' }],
+    items: [
+      { label: 'Admin Panel', to: '/prime-os/admin-panel', icon: 'shield' },
+      { label: 'Currency Exchange', to: '/prime-os/currency-exchange', icon: 'coins' },
+    ],
   },
 ]
 

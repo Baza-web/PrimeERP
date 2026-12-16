@@ -127,6 +127,11 @@ const routes = [
     name: 'AdminPanel',
     component: () => import('../pages/AdminPanel.vue'),
   },
+  {
+    path: '/prime-os/currency-exchange',
+    name: 'CurrencyExchange',
+    component: () => import('../pages/CurrencyExchange.vue'),
+  },
 ]
 
 const router = createRouter({

@@ -107,5 +107,8 @@ def _upsert_currency_exchange(from_currency: str, to_currency: str, rate: float,
 def sync_exchange_rates_now():
 	"""Whitelisted manual trigger (e.g. a 'Sync Now' button), in addition
 	to the daily scheduled task registered in hooks.py."""
-	frappe.only_for("System Manager")
+	# Not frappe.only_for(): it returns early whenever flags.in_test is set, so the guard
+	# could never be covered by a test.
+	if "System Manager" not in frappe.get_roles():
+		frappe.throw(frappe._("Only a System Manager can trigger a currency sync."), frappe.PermissionError)
 	return sync_exchange_rates()
