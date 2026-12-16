@@ -9,9 +9,46 @@ from frappe.utils import flt
 from primeos.prime_os.payment_plan_utils import resolve_installment_due_date, validate_installments_sum_to_100
 
 
+# A row with money recorded against it is a financial record: these fields decide how much was due
+# and when, so changing them after the fact would silently rewrite history.
+PAID_ROW_LOCKED_FIELDS = ("installment_no", "percent_of_price", "due_date_basis", "milestone")
+
+
+def _normalized(field, value):
+	if field in ("installment_no", "percent_of_price"):
+		return flt(value, 6)
+	return value or None
+
+
 class SalePaymentPlan(Document):
 	def validate(self):
 		validate_installments_sum_to_100(self)
+		self.protect_paid_rows()
+
+	def protect_paid_rows(self):
+		before = self.get_doc_before_save()
+		if not before:
+			return
+
+		row_meta = frappe.get_meta("Payment Plan Installment Row")
+		current = {row.name: row for row in self.installments}
+		for old in before.installments:
+			if not (flt(old.paid_amount) > 0 or old.linked_payment_entry):
+				continue
+			new = current.get(old.name)
+			if not new:
+				frappe.throw(
+					_("Installment {0} ({1}) has a recorded payment and cannot be removed.").format(
+						old.installment_no, old.period_label
+					)
+				)
+			for field in PAID_ROW_LOCKED_FIELDS:
+				if _normalized(field, new.get(field)) != _normalized(field, old.get(field)):
+					frappe.throw(
+						_("Installment {0} ({1}) has a recorded payment, so its {2} cannot be changed.").format(
+							old.installment_no, old.period_label, row_meta.get_label(field)
+						)
+					)
 
 	@frappe.whitelist()
 	def resolve_due_dates(self):

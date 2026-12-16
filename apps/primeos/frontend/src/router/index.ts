@@ -80,6 +80,11 @@ const routes = [
     component: () => import('../pages/Collections.vue'),
   },
   {
+    path: '/prime-os/payment-plans',
+    name: 'PaymentPlans',
+    component: () => import('../pages/PaymentPlans.vue'),
+  },
+  {
     path: '/prime-os/handover',
     name: 'Handover',
     component: () => import('../pages/Handover.vue'),

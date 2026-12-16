@@ -38,6 +38,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
       { label: 'Sales Agents', to: '/prime-os/sales-agents', icon: 'user-round' },
       { label: 'Properties', to: '/prime-os/properties', icon: 'home' },
       { label: 'Collections', to: '/prime-os/collections', icon: 'wallet' },
+      { label: 'Payment Plans', to: '/prime-os/payment-plans', icon: 'calendar-range' },
       { label: 'Property Handover', to: '/prime-os/handover', icon: 'key' },
     ],
   },
