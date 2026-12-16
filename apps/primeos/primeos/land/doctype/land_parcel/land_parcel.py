@@ -61,6 +61,8 @@ class LandParcel(Document):
 		"""Ties the land-acquisition workflow to project registration (ARCHITECTURE.md §4 /
 		IMPLEMENTATION_ROADMAP.md Phase 2): a parcel must actually be Acquired before it can become
 		a Project, and each parcel can only spawn one Project."""
+		# run_doc_method only checks read; linking the project below uses db_set.
+		self.check_permission("write")
 		if self.status != "Acquired":
 			frappe.throw(_("Only an Acquired parcel can be registered as a project."))
 		if self.linked_project:

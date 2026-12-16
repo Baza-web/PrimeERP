@@ -8,12 +8,16 @@ Pending/Overdue rollups, read across all Sale Payment Plan installment rows.
 import frappe
 from frappe.utils import flt, get_first_day, get_last_day, getdate, nowdate
 
+from primeos.prime_os.access import company_scope, company_sql
 from primeos.prime_os.payment_plan_utils import installment_status
 
 
-def _all_installment_rows():
+def _all_installment_rows(scope=None):
 	"""Each row joined with its parent plan's customer/property_unit/company, since those live
-	on Sale Payment Plan, not on the child row itself."""
+	on Sale Payment Plan, not on the child row itself. `scope` is a company list from
+	access.company_scope(); None means every company (only for system jobs and unrestricted
+	users -- a whitelisted caller must always pass the session user's scope)."""
+	scope_clause, scope_params = company_sql(scope, "plan.company")
 	return frappe.db.sql(
 		"""
 		select
@@ -23,8 +27,9 @@ def _all_installment_rows():
 			plan.customer, plan.property_unit, plan.company
 		from `tabPayment Plan Installment Row` row
 		inner join `tabSale Payment Plan` plan on plan.name = row.parent
-		where row.parenttype = 'Sale Payment Plan'
-		""",
+		where row.parenttype = 'Sale Payment Plan' %s
+		""" % scope_clause,
+		scope_params,
 		as_dict=True,
 	)
 
@@ -46,7 +51,7 @@ def monthly_commitments(period=None):
 	period_end = get_last_day(anchor)
 
 	rows = [
-		r for r in _all_installment_rows()
+		r for r in _all_installment_rows(company_scope())
 		if r.due_date and period_start <= getdate(r.due_date) <= period_end
 	]
 	total_due = sum(flt(r.amount) for r in rows)
@@ -68,7 +73,7 @@ def pending(customer=None):
 	§4 (b). Construction Milestone rows with no due_date yet are included as Pending (never
 	Overdue, since there's no date to be overdue against)."""
 	_require_read_permission()
-	rows = _all_installment_rows()
+	rows = _all_installment_rows(company_scope())
 	if customer:
 		rows = [r for r in rows if r.customer == customer]
 

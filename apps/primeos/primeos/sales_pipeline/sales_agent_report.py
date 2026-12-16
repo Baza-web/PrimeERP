@@ -9,21 +9,26 @@ or "performance badge" the system has no data to back.
 import frappe
 from frappe.utils import flt
 
+from primeos.prime_os.access import company_filters, company_scope, company_sql
 
-def _agent_aggregates(agent_names):
+
+def _agent_aggregates(agent_names, scope=None):
+	"""Per-agent sales and commission totals, counting only records within `scope` (a company list
+	from access.company_scope(); None = every company)."""
 	if not agent_names:
 		return {}
 
-	placeholders = ", ".join(["%s"] * len(agent_names))
+	scope_clause, scope_params = company_sql(scope)
+	params = {"agents": tuple(agent_names), **scope_params}
 
 	sales = frappe.db.sql(
 		f"""
 		select sales_agent, count(name) as units_sold, coalesce(sum(sale_price - discount_amount), 0) as sales_value
 		from `tabSales Agreement`
-		where docstatus = 1 and sales_agent in ({placeholders})
+		where docstatus = 1 and sales_agent in %(agents)s {scope_clause}
 		group by sales_agent
 		""",
-		agent_names,
+		params,
 		as_dict=True,
 	)
 	commission = frappe.db.sql(
@@ -32,10 +37,10 @@ def _agent_aggregates(agent_names):
 			coalesce(sum(case when docstatus = 1 then commission_amount else 0 end), 0) as commission_earned,
 			coalesce(sum(case when docstatus = 1 and paid_status = 'Pending' then commission_amount else 0 end), 0) as commission_pending
 		from `tabCommission Entry`
-		where sales_agent in ({placeholders})
+		where sales_agent in %(agents)s {scope_clause}
 		group by sales_agent
 		""",
-		agent_names,
+		params,
 		as_dict=True,
 	)
 
@@ -55,14 +60,15 @@ def _agent_aggregates(agent_names):
 @frappe.whitelist()
 def list_agents(company=None):
 	frappe.has_permission("Sales Agent", "read", throw=True)
-	filters = {"company": company} if company else {}
+	scope = company_scope(company)
+	filters = company_filters(scope)
 	agents = frappe.get_all(
 		"Sales Agent",
 		filters=filters,
 		fields=["name", "agent_name", "agent_type", "company", "project", "is_active", "join_date"],
 		order_by="agent_name asc",
 	)
-	aggregates = _agent_aggregates([a.name for a in agents])
+	aggregates = _agent_aggregates([a.name for a in agents], scope)
 	for a in agents:
 		a.update(aggregates.get(a.name, {}))
 	return agents
@@ -70,9 +76,13 @@ def list_agents(company=None):
 
 @frappe.whitelist()
 def agent_detail(agent):
-	frappe.has_permission("Sales Agent", "read", throw=True)
 	doc = frappe.get_doc("Sales Agent", agent)
-	aggregates = _agent_aggregates([agent]).get(agent, {})
+	# Record-level check (respects Company User Permissions), not just doctype-level.
+	doc.check_permission("read")
+	scope = company_scope()
+	if scope is not None and doc.company not in scope:
+		frappe.throw(frappe._("You do not have access to company {0}.").format(doc.company), frappe.PermissionError)
+	aggregates = _agent_aggregates([agent], scope).get(agent, {})
 	return {
 		"name": doc.name,
 		"agent_name": doc.agent_name,

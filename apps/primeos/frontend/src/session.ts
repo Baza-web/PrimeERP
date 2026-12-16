@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import { call } from 'frappe-ui'
+import { resetCompanyContext } from './companyStore'
 
 interface SessionState {
   user: string | null
@@ -34,11 +35,13 @@ export function fetchSession() {
 
 export async function login(usr: string, pwd: string) {
   await call('login', { usr, pwd })
+  resetCompanyContext()
   fetchSession()
 }
 
 export async function logout() {
   await call('logout')
+  resetCompanyContext()
   session.user = null
   session.fullName = null
 }

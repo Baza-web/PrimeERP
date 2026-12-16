@@ -164,6 +164,22 @@ Mirrors Section 15 of the master specification. Timelines are intentionally not 
 - [x] Verified: `vue-tsc --noEmit` compiles clean; `vite build` succeeds. The full `primeos` suite (29 modules) was re-run module-by-module with zero regressions. **Verified live**: no new role grant was needed for the QA account. The real K. Abeysinghe plan was only viewed, not edited. Editing was exercised on a temporary plan, deleted afterwards along with the template it produced. That run confirmed the paid row rendered locked, Save stayed disabled at 90%, Fill added 4% rows plus a 2% final balance, the save resolved monthly due dates from the anchor, and Save as new template created and listed the template. Zero browser console errors.
 
 ## Phase 8 — Enterprise Testing & Rollout
+### Security review: company scoping and endpoint permissions — **done**
+- [x] **Leak found and confirmed live:** the Executive Dashboard, Collections, Group Performance, Finance, HR, CRM and Sales Agents reports read through `frappe.get_all`/raw SQL, which ignore Company `User Permission` rows. A user restricted to Prime Lands Private Limited saw Prime Lands Public's project, reserved unit, LKR 42.5M unsold value, and all 22 installment rows of K. Abeysinghe's plan. This breached `DATABASE_ARCHITECTURE.md` §7's confirmed rule.
+- [x] **Fix:** one shared helper, `primeos.prime_os.access` (`allowed_companies`, `company_scope`, `company_filters`, `company_sql`, `visible_companies`), applied to every report. An explicit other company is refused with `PermissionError`; "all companies" means *the user's* companies; per-company breakdowns list only those. See §7 "As built".
+- [x] **Record- and method-level gaps closed:** `agent_detail()` and the project client view now check the record itself (the client view had no check at all). Frappe's `run_doc_method` checks only read, so whitelisted controller methods that use `db_set` could be called by any reader:
+  - internal unit and reservation transitions (`reserve`, `release`, `mark_sold`, `mark_converted`) are no longer whitelisted;
+  - `cancel_reservation`, `mark_expired` and `create_project` require write;
+  - `reject_discount` needs the same authority as approving.
+- [x] **UI:** a restricted user's company switcher and page subtitles now say "All My Companies" / "Your companies — …" instead of "All Companies (Group)". A sign-in/sign-out reset stops a second user on the same tab inheriting the first user's selected company. The live run caught exactly that as a 403 before the fix.
+- [x] **Tests:** 14 new tests. `test_company_scoping.py` has 13, using a user restricted to company A with fixtures in company B. They cover every endpoint refusing an explicit company B and every all-companies view matching company A alone. They also cover CRM leads and linked units, agent detail, the client view, the de-whitelisted methods, and the write gate. Run against the pre-fix code, the same tests fail (18 failures, 1 error), so they catch the leak. One more test covers `reject_discount`'s authority check. Full suite (31 modules) re-run module-by-module: zero regressions, and no fixture data left behind.
+- [x] **Verified live** with a temporary user restricted to Prime Lands Private Limited, deleted afterwards:
+  - **Over HTTP:** `executive_summary?company=Prime Lands Public Limited` returns 403, and `run_doc_method` → `Property Unit.mark_sold` returns "not whitelisted"; A-12 is unchanged (still Reserved).
+  - **In the browser:** the QA account still sees the group view (1 project, 42.5M). After signing out and in as the restricted user on the same tab, the dashboard shows "Your companies — Prime Lands Private Limited" with zeros, the switcher lists only their company, and there are no API errors.
+- [ ] **Open, for business confirmation:** the automatic `Desk User` role can read Project/Lead, so every staff user can open the dashboard and group report for their own companies. Users with no company rows are unrestricted. See §7.
+- Remaining Phase 8 scope: data migration (if a legacy system exists — see `BRD.md`), UAT, performance testing, training, controlled rollout, production monitoring.
+
+### Original scope
 - Data migration (if a legacy system exists — see `BRD.md`), UAT, security assessment, performance testing, training, controlled rollout, production monitoring.
 
 ## Working method for every phase (non-negotiable, per Section 18)

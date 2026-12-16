@@ -2,7 +2,7 @@
 import { watch } from 'vue'
 import { createResource } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
-import { activeCompany } from '../companyStore'
+import { activeCompany, allCompaniesSubtitle } from '../companyStore'
 
 const summary = createResource({
   url: 'primeos.prime_os.finance_report.group_summary',
@@ -37,7 +37,7 @@ function maxAging(aging: Record<string, number> | undefined) {
   <AppShell>
     <h2 class="mb-1 text-base font-medium text-gray-900">Finance</h2>
     <p class="mb-4 text-sm text-gray-500">
-      {{ activeCompany ? activeCompany : 'Group-wide view — all companies' }} ·
+      {{ activeCompany ? activeCompany : allCompaniesSubtitle }} ·
       {{ summary.data?.fiscal_year ? `FY ${summary.data.fiscal_year}` : '' }} · live from the real
       General Ledger (DATABASE_ARCHITECTURE.md §10).
     </p>

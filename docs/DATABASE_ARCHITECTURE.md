@@ -108,6 +108,27 @@ Confirmed requirement: a Super Admin sees every company's data; Directors and St
 
 **As built (Admin Panel, Phase 1 continuation):** exactly the two primitives above, no new doctype — `admin_panel.py`'s `list_users()`/`set_company_access()`/`toggle_user_enabled()`. The mockup's Directors/Staff tab split was not built (no confirmed seniority tier exists, per this section's own last line); a single unified user list is shown instead, derived only from real `Role`/`User Permission`/`Employee` data. "Delete" maps to disabling the `User` record, exactly as specified above. The role → permission matrix beyond company scoping remains open, as this section already flags.
 
+**As built (company scoping of PRIME OS's own reports, Phase 8 security review):** Frappe applies `User Permission` rows automatically to `frappe.get_list` and to Desk forms/lists, but **not** to `frappe.get_all`, `frappe.db.count` or raw SQL, which is how every cross-module report aggregates. Before this review, those reports were gated only by a doctype-level permission check, so a user restricted to one company received every company's figures and records. This was confirmed live: a user limited to Prime Lands Private Limited saw Prime Lands Public's project, reserved unit, LKR 42.5M unsold value and all 22 installment rows of its payment plan. The fix is one shared helper, `primeos.prime_os.access`:
+- `allowed_companies()`: the user's Company `User Permission` values, or `None` when unrestricted. It fails closed: every Company row counts, including rows limited to specific doctypes.
+- `company_scope(company)`: an explicit company outside the user's scope raises `PermissionError`; no company means "all *of their* companies".
+- `company_filters`/`company_sql`: turn a scope into `get_all` filters or a SQL clause.
+
+It is applied to the Executive Dashboard, Collections (`monthly_commitments`, `pending`), Group Performance, Finance (including the per-company revenue breakdown), HR (including the per-company headcount), CRM and Sales Agents. The scheduler's own automation jobs still read every company, since they run as Administrator.
+
+Further rules from the review:
+- **Blank company:** a record with no company belongs to no company a restricted user is assigned, so only unrestricted users see it in these reports.
+- **Customer:** a group-wide master with no company field, so every Customer stays listed. Its `linked_units` show only units within the user's companies.
+- **Record-level checks:** `agent_detail()` and `get_project_client_view()` now check the record itself, not just the doctype. The client view previously loaded any Project for any logged-in user.
+- **Controller methods:** Frappe's `run_doc_method` checks only *read* on the document, and `db_set` skips write checks. So:
+  - `Property Unit.reserve/release/mark_sold` and `Reservation.mark_converted` (internal transitions driven by controllers) are no longer `@frappe.whitelist`;
+  - `Reservation.cancel_reservation/mark_expired` and `Land Parcel.create_project` now require write;
+  - `Property Quotation.reject_discount` requires the same discount authority as approving.
+- **UI:** the company switcher reads the user's scope (`access.my_company_scope`), so a restricted user sees "All My Companies" and "Your companies — …" rather than group-wide wording. The selected company is cleared at sign-in and sign-out.
+
+**Open, for business confirmation:**
+- ERPNext grants Project and Lead read to the automatic `Desk User` role. In practice every staff user can therefore open the Executive Dashboard and Group Performance report, for their own companies only.
+- A user with *no* Company `User Permission` rows is unrestricted. Everyone who isn't a Super Admin must be given at least one company in the Admin Panel.
+
 ## 8. Sales Agent profiles, commission & performance
 
 A dedicated `Sales Agent` doctype (extends/links to the `Employee` or stands alone for external brokers — both Section 10.1 roles include internal executives and external channel partners/brokers):

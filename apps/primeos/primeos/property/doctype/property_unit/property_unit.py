@@ -28,7 +28,9 @@ class PropertyUnit(Document):
 				"Record a correction as a remark instead, per PRIME OS's never-delete/reverse rule."
 			).format(old_status))
 
-	@frappe.whitelist()
+	# Not @frappe.whitelist: an internal state transition driven by the Reservation / Sales Agreement
+	# controllers. Frappe's run_doc_method only checks *read* on the doc, and db_set skips write checks,
+	# so whitelisting it would let any reader flip a unit's status over the API.
 	def reserve(self, reservation_name):
 		"""Atomic Available -> Reserved transition (DATABASE_ARCHITECTURE.md §3).
 
@@ -51,8 +53,7 @@ class PropertyUnit(Document):
 		self.db_set("status", "Reserved")
 		self.db_set("active_reservation", reservation_name)
 
-	@frappe.whitelist()
-	def release(self, expected_reservation_name):
+	def release(self, expected_reservation_name):  # internal only, see reserve()
 		"""Reserved -> Available, only by the Reservation that holds the lock (cancel/expiry)."""
 		if self.active_reservation != expected_reservation_name:
 			frappe.throw(_(
@@ -63,8 +64,7 @@ class PropertyUnit(Document):
 		self.db_set("status", "Available")
 		self.db_set("active_reservation", None)
 
-	@frappe.whitelist()
-	def mark_sold(self, expected_reservation_name):
+	def mark_sold(self, expected_reservation_name):  # internal only, see reserve()
 		"""Reserved -> Sold, only by the Reservation that holds the lock (agreement signed)."""
 		if self.active_reservation != expected_reservation_name:
 			frappe.throw(_(

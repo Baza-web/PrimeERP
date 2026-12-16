@@ -15,9 +15,7 @@ from frappe.utils import flt, getdate, nowdate
 
 from erpnext.accounts.utils import get_fiscal_year
 
-# ERPNext's own core test suite seeds and reuses these "_Test Company..." fixtures across
-# `bench run-tests` runs — not real Prime Group entities, so group-consolidated figures exclude them.
-_TEST_COMPANY_FILTER = ["name", "not like", "_Test%"]
+from primeos.prime_os.access import company_scope, company_sql, visible_companies
 
 
 def _require_read_permission():
@@ -32,15 +30,13 @@ def _fiscal_year_bounds(fiscal_year=None):
 	return fiscal_year, getdate(start), getdate(end)
 
 
-def _company_clause(company, alias="gl"):
-	if not company:
-		return "", {}
-	return f" and {alias}.company = %(company)s", {"company": company}
+# Every helper below takes `scope`: a company list from access.company_scope(), or None for an
+# unrestricted user's all-companies view.
 
 
-def _root_type_sum(root_type, start, end, company, credit_minus_debit=True):
+def _root_type_sum(root_type, start, end, scope, credit_minus_debit=True):
 	expr = "credit - debit" if credit_minus_debit else "debit - credit"
-	clause, params = _company_clause(company)
+	clause, params = company_sql(scope, "gl.company")
 	return flt(
 		frappe.db.sql(
 			f"""
@@ -58,8 +54,8 @@ def _root_type_sum(root_type, start, end, company, credit_minus_debit=True):
 	)
 
 
-def _cash_position(company):
-	clause, params = _company_clause(company)
+def _cash_position(scope):
+	clause, params = company_sql(scope, "gl.company")
 	return flt(
 		frappe.db.sql(
 			f"""
@@ -76,8 +72,8 @@ def _cash_position(company):
 	)
 
 
-def _accounts_receivable(company):
-	clause = " and company = %(company)s" if company else ""
+def _accounts_receivable(scope):
+	clause, params = company_sql(scope)
 	return flt(
 		frappe.db.sql(
 			f"""
@@ -85,13 +81,13 @@ def _accounts_receivable(company):
 			from `tabSales Invoice`
 			where docstatus = 1 {clause}
 			""",
-			{"company": company},
+			params,
 		)[0][0]
 	)
 
 
-def _overdue_payables(company):
-	clause = " and company = %(company)s" if company else ""
+def _overdue_payables(scope):
+	clause, params = company_sql(scope)
 	return flt(
 		frappe.db.sql(
 			f"""
@@ -99,22 +95,22 @@ def _overdue_payables(company):
 			from `tabPurchase Invoice`
 			where docstatus = 1 and outstanding_amount > 0 and due_date < %(today)s {clause}
 			""",
-			{"today": nowdate(), "company": company},
+			{"today": nowdate(), **params},
 		)[0][0]
 	)
 
 
-def _ar_aging(company):
+def _ar_aging(scope):
 	"""Current / 1-30 / 31-60 / 61-90 / 90+ days past due_date, reconciling to the same
 	accounts_receivable figure (DATABASE_ARCHITECTURE.md §10)."""
-	clause = " and company = %(company)s" if company else ""
+	clause, params = company_sql(scope)
 	rows = frappe.db.sql(
 		f"""
 		select due_date, outstanding_amount
 		from `tabSales Invoice`
 		where docstatus = 1 and outstanding_amount > 0 {clause}
 		""",
-		{"company": company},
+		params,
 		as_dict=True,
 	)
 	buckets = {"Current": 0.0, "1-30": 0.0, "31-60": 0.0, "61-90": 0.0, "90+": 0.0}
@@ -134,13 +130,13 @@ def _ar_aging(company):
 	return buckets
 
 
-def _revenue_by_company(start, end):
+def _revenue_by_company(start, end, scope):
 	"""Honest per DATABASE_ARCHITECTURE.md §10: a company with real activity shows a real figure
 	(even zero, e.g. only expense postings so far); a company with no GL activity at all in the
-	period shows "no activity yet" rather than an invented number."""
-	companies = frappe.get_all("Company", filters=[_TEST_COMPANY_FILTER], pluck="name", order_by="name asc")
+	period shows "no activity yet" rather than an invented number. Lists only companies within
+	the user's scope."""
 	out = []
-	for company in companies:
+	for company in visible_companies(scope):
 		gl_count = frappe.db.count(
 			"GL Entry",
 			filters={"company": company, "is_cancelled": 0, "posting_date": ["between", [start, end]]},
@@ -150,15 +146,15 @@ def _revenue_by_company(start, end):
 		else:
 			out.append({
 				"company": company,
-				"revenue": _root_type_sum("Income", start, end, company),
+				"revenue": _root_type_sum("Income", start, end, [company]),
 				"has_activity": True,
 			})
 	return out
 
 
-def _recent_transactions(company, limit=10):
-	clause = " and company = %(company)s" if company else ""
-	params = {"company": company, "limit": limit}
+def _recent_transactions(scope, limit=10):
+	clause, scope_params = company_sql(scope)
+	params = {**scope_params, "limit": limit}
 
 	payments = frappe.db.sql(
 		f"""
@@ -219,13 +215,14 @@ def _recent_transactions(company, limit=10):
 @frappe.whitelist()
 def group_summary(company=None, fiscal_year=None):
 	_require_read_permission()
+	scope = company_scope(company)
 	fiscal_year, start, end = _fiscal_year_bounds(fiscal_year)
 	today = getdate(nowdate())
 	period_end = min(end, today)
 
-	revenue_ytd = _root_type_sum("Income", start, period_end, company)
-	expenses_ytd = _root_type_sum("Expense", start, period_end, company)
-	accounts_receivable = _accounts_receivable(company)
+	revenue_ytd = _root_type_sum("Income", start, period_end, scope)
+	expenses_ytd = _root_type_sum("Expense", start, period_end, scope)
+	accounts_receivable = _accounts_receivable(scope)
 
 	return {
 		"company": company,
@@ -236,9 +233,9 @@ def group_summary(company=None, fiscal_year=None):
 		"expenses_ytd": expenses_ytd,
 		"net_profit_ytd": revenue_ytd - expenses_ytd,
 		"accounts_receivable": accounts_receivable,
-		"cash_position": _cash_position(company),
-		"overdue_payables": _overdue_payables(company),
-		"ar_aging": _ar_aging(company),
-		"revenue_by_company": _revenue_by_company(start, period_end) if not company else None,
-		"recent_transactions": _recent_transactions(company),
+		"cash_position": _cash_position(scope),
+		"overdue_payables": _overdue_payables(scope),
+		"ar_aging": _ar_aging(scope),
+		"revenue_by_company": _revenue_by_company(start, period_end, scope) if not company else None,
+		"recent_transactions": _recent_transactions(scope),
 	}

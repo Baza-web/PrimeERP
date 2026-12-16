@@ -67,6 +67,20 @@ class TestPropertyQuotation(FrappeTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			q.approve_discount()
 
+	def test_reject_discount_needs_the_same_authority_as_approving(self):
+		q = self.make(discount_amount=500_000)
+		with self.assertRaises(frappe.ValidationError):
+			q.reject_discount()
+		frappe.get_doc({
+			"doctype": "Discount Approval Threshold", "role": "System Manager", "max_discount_percent": 10,
+		}).insert()
+		try:
+			q.reject_discount()
+			q.reload()
+			self.assertEqual(q.discount_status, "Rejected")
+		finally:
+			frappe.delete_doc("Discount Approval Threshold", "System Manager", force=True, ignore_permissions=True)
+
 	def test_approve_discount_succeeds_once_role_has_threshold(self):
 		frappe.get_doc({
 			"doctype": "Discount Approval Threshold", "role": "System Manager", "max_discount_percent": 10,

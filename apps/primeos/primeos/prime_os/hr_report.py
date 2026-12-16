@@ -14,26 +14,25 @@ has not yet confirmed.
 import frappe
 from frappe.utils import flt, nowdate
 
-_TEST_COMPANY_FILTER = ["name", "not like", "_Test%"]
+from primeos.prime_os.access import company_filters, company_scope, company_sql, visible_companies
 
 
 def _require_read_permission():
     frappe.has_permission("Employee", "read", throw=True)
 
 
-def _company_filters(company, extra=None):
-    filters = dict(extra or {})
-    if company:
-        filters["company"] = company
-    return filters
+def _company_filters(scope, extra=None):
+    return {**(extra or {}), **company_filters(scope)}
 
 
 @frappe.whitelist()
 def headcount(company=None):
     _require_read_permission()
+    scope = company_scope(company)
+    scope_clause, scope_params = company_sql(scope)
 
-    active_filters = _company_filters(company, {"status": "Active"})
-    total_filters = _company_filters(company)
+    active_filters = _company_filters(scope, {"status": "Active"})
+    total_filters = _company_filters(scope)
 
     by_department = frappe.db.sql(
         """
@@ -42,12 +41,12 @@ def headcount(company=None):
         where status = 'Active' {company_clause}
         group by coalesce(department, 'Unassigned')
         order by headcount desc
-        """.format(company_clause=" and company = %(company)s" if company else ""),
-        {"company": company},
+        """.format(company_clause=scope_clause),
+        scope_params,
         as_dict=True,
     )
 
-    pending_leave_filters = _company_filters(company, {"status": "Open"})
+    pending_leave_filters = _company_filters(scope, {"status": "Open"})
 
     return {
         "company": company,
@@ -56,19 +55,18 @@ def headcount(company=None):
         "by_department": by_department,
         "pending_leave_applications": frappe.db.count("Leave Application", filters=pending_leave_filters),
         "present_today": frappe.db.count(
-            "Attendance", filters=_company_filters(company, {"status": "Present", "attendance_date": nowdate()})
+            "Attendance", filters=_company_filters(scope, {"status": "Present", "attendance_date": nowdate()})
         ),
         "on_leave_today": frappe.db.count(
-            "Attendance", filters=_company_filters(company, {"status": "On Leave", "attendance_date": nowdate()})
+            "Attendance", filters=_company_filters(scope, {"status": "On Leave", "attendance_date": nowdate()})
         ),
-        "headcount_by_company": _headcount_by_company() if not company else None,
+        "headcount_by_company": _headcount_by_company(scope) if not company else None,
     }
 
 
-def _headcount_by_company():
-    companies = frappe.get_all("Company", filters=[_TEST_COMPANY_FILTER], pluck="name", order_by="name asc")
+def _headcount_by_company(scope):
     out = []
-    for company_name in companies:
+    for company_name in visible_companies(scope):
         count = frappe.db.count("Employee", filters={"company": company_name, "status": "Active"})
         out.append({"company": company_name, "active_employees": count})
     return out
@@ -77,7 +75,7 @@ def _headcount_by_company():
 @frappe.whitelist()
 def employee_directory(company=None):
     _require_read_permission()
-    filters = _company_filters(company, {"status": "Active"})
+    filters = _company_filters(company_scope(company), {"status": "Active"})
     return frappe.get_all(
         "Employee",
         filters=filters,
@@ -90,7 +88,7 @@ def employee_directory(company=None):
 @frappe.whitelist()
 def pending_leave_applications(company=None):
     _require_read_permission()
-    filters = _company_filters(company, {"status": "Open"})
+    filters = _company_filters(company_scope(company), {"status": "Open"})
     rows = frappe.get_all(
         "Leave Application",
         filters=filters,

@@ -2,7 +2,7 @@
 import { watch } from 'vue'
 import { createResource } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
-import { activeCompany } from '../companyStore'
+import { activeCompany, allCompaniesSubtitle } from '../companyStore'
 
 const summary = createResource({
   url: 'primeos.prime_os.dashboard.executive_summary',
@@ -24,7 +24,7 @@ function money(value: number | string | undefined) {
   <AppShell>
     <h2 class="mb-1 text-base font-medium text-gray-900">Executive Dashboard</h2>
     <p class="mb-4 text-sm text-gray-500">
-      {{ activeCompany ? activeCompany : 'Group-wide view — all companies' }} · live from the
+      {{ activeCompany ? activeCompany : allCompaniesSubtitle }} · live from the
       real backend.
     </p>
 

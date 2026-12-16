@@ -36,10 +36,13 @@ class Reservation(Document):
 
 	@frappe.whitelist()
 	def cancel_reservation(self):
+		# run_doc_method only checks read, and _release() uses db_set (no write check of its own).
+		self.check_permission("write")
 		self._release("Cancelled")
 
 	@frappe.whitelist()
 	def mark_expired(self):
+		self.check_permission("write")
 		self._release("Expired")
 
 	def _release(self, new_status):
@@ -49,9 +52,9 @@ class Reservation(Document):
 		unit.release(self.name)
 		self.db_set("status", new_status)
 
-	@frappe.whitelist()
 	def mark_converted(self):
-		"""Called by Sales Agreement on submit — not meant to be invoked directly by a user."""
+		"""Called by Sales Agreement on submit — not meant to be invoked directly by a user, so it is
+		deliberately not @frappe.whitelist (that would let any reader mark a reservation Converted)."""
 		if self.status not in OPEN_STATUSES:
 			frappe.throw(_("Reservation {0} is already {1}.").format(self.name, self.status))
 		self.db_set("status", "Converted")

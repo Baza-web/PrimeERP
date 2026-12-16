@@ -2,7 +2,7 @@
 import { watch } from 'vue'
 import { createResource } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
-import { activeCompany } from '../companyStore'
+import { activeCompany, allCompaniesSubtitle } from '../companyStore'
 
 const summary = createResource({
   url: 'primeos.prime_os.group_performance_report.summary',
@@ -28,7 +28,7 @@ function pct(value: number | null | undefined) {
   <AppShell>
     <h2 class="mb-1 text-base font-medium text-gray-900">Group Performance Report</h2>
     <p class="mb-4 text-sm text-gray-500">
-      {{ activeCompany ? activeCompany : 'Group-wide view — all companies' }} · a cross-module
+      {{ activeCompany ? activeCompany : allCompaniesSubtitle }} · a cross-module
       view over data that already exists elsewhere in PRIME OS — nothing forecast or invented.
     </p>
 

@@ -43,5 +43,8 @@ class PropertyQuotation(Document):
 
 	@frappe.whitelist()
 	def reject_discount(self):
+		# Rejecting is the same decision as approving, so it needs the same authority; without
+		# this, any user who could read the quotation could reject its discount over the API.
+		check_discount_authority(frappe.session.user, self.quoted_price, self.discount_amount)
 		self.db_set("discount_status", "Rejected")
 		self.db_set("discount_approved_by", None)

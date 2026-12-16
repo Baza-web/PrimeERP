@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { Dropdown } from 'frappe-ui'
 import { session, logout } from '../session'
-import { activeCompany, companies } from '../companyStore'
+import { activeCompany, allCompaniesLabel, companies, loadCompanyContext } from '../companyStore'
 
 const router = useRouter()
 
@@ -74,11 +74,13 @@ const initials = computed(() => {
   return (parts[0]?.[0] || '') + (parts[1]?.[0] || '')
 })
 
-const companySwitcherLabel = computed(() => activeCompany.value || 'All Companies (Group)')
+loadCompanyContext(session.user)
+
+const companySwitcherLabel = computed(() => activeCompany.value || allCompaniesLabel.value)
 
 const companyOptions = computed(() => {
   const opts: { label: string; onClick: () => void }[] = [
-    { label: 'All Companies (Group)', onClick: () => (activeCompany.value = null) },
+    { label: allCompaniesLabel.value, onClick: () => (activeCompany.value = null) },
   ]
   for (const c of companies.data || []) {
     opts.push({ label: c.name, onClick: () => (activeCompany.value = c.name) })

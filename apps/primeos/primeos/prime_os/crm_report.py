@@ -26,9 +26,17 @@ Phase 3 sales pipeline `group_performance_report.py` reports on, reused here rat
 re-derived with different logic). Each Customer's real linked units come from a live join against
 Reservation and submitted (docstatus=1) Sales Agreement records, the same "only show it if it is
 actually linked" discipline `documents_report.py` applies to attachments.
+
+Company scoping (DATABASE_ARCHITECTURE.md §7): Leads carry a `company`, so a company-restricted
+user sees only their companies' Leads (a Lead with no company is not attributable to any
+company, so -- like every PRIME OS report -- only unrestricted users see it). Customer is a
+group-wide master with no company field, so every Customer stays listed, but `linked_units` only
+shows units within the user's companies.
 """
 
 import frappe
+
+from primeos.prime_os.access import company_filters, company_scope
 
 OPEN_LEAD_STATUSES = {"Lead", "Open", "Replied", "Opportunity", "Quotation", "Interested"}
 
@@ -39,6 +47,7 @@ def list_leads():
 
 	leads = frappe.get_all(
 		"Lead",
+		filters=company_filters(company_scope()),
 		fields=[
 			"name", "lead_name", "status", "source", "lead_owner", "company",
 			"prime_project", "mobile_no", "email_id", "territory", "modified",
@@ -85,12 +94,19 @@ def list_customers():
 		return []
 
 	names = [row.name for row in customers]
+	scope = company_scope()
+	reservation_filters = {"customer": ["in", names]}
+	if scope is not None:
+		# Reservation has no company of its own; it inherits its unit's.
+		reservation_filters["property_unit"] = [
+			"in", frappe.get_all("Property Unit", filters=company_filters(scope), pluck="name") or [""]
+		]
 	reservations = frappe.get_all(
-		"Reservation", filters={"customer": ["in", names]}, fields=["customer", "property_unit"]
+		"Reservation", filters=reservation_filters, fields=["customer", "property_unit"]
 	)
 	agreements = frappe.get_all(
 		"Sales Agreement",
-		filters={"customer": ["in", names], "docstatus": 1},
+		filters={"customer": ["in", names], "docstatus": 1, **company_filters(scope)},
 		fields=["customer", "property_unit"],
 	)
 

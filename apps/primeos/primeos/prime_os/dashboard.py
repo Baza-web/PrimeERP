@@ -9,15 +9,15 @@ Approvals" or "Budget Variance %" that nothing in the system actually computes y
 import frappe
 from frappe.utils import flt
 
-
-def _company_filter(company):
-	return {"company": company} if company else {}
+from primeos.prime_os.access import company_filters, company_scope, company_sql
 
 
 @frappe.whitelist()
 def executive_summary(company=None):
 	frappe.has_permission("Project", "read", throw=True)
-	filters = _company_filter(company)
+	scope = company_scope(company)
+	filters = company_filters(scope)
+	scope_clause, scope_params = company_sql(scope)
 
 	total_projects = frappe.db.count("Project", filters=filters)
 	active_projects = frappe.db.count("Project", filters={**filters, "status": "Open"})
@@ -34,8 +34,8 @@ def executive_summary(company=None):
 			"""
 			select coalesce(sum(list_price), 0) from `tabProperty Unit`
 			where status in ('Available', 'Reserved') %s
-			""" % ("and company = %(company)s" if company else ""),
-			{"company": company},
+			""" % scope_clause,
+			scope_params,
 		)[0][0]
 	)
 
@@ -44,8 +44,8 @@ def executive_summary(company=None):
 			"""
 			select coalesce(sum(final_price), 0) from `tabProperty Quotation`
 			where status not in ('Rejected', 'Expired') %s
-			""" % ("and company = %(company)s" if company else ""),
-			{"company": company},
+			""" % scope_clause,
+			scope_params,
 		)[0][0]
 	)
 
@@ -54,8 +54,8 @@ def executive_summary(company=None):
 			"""
 			select coalesce(sum(sale_price - discount_amount), 0) from `tabSales Agreement`
 			where docstatus = 1 %s
-			""" % ("and company = %(company)s" if company else ""),
-			{"company": company},
+			""" % scope_clause,
+			scope_params,
 		)[0][0]
 	)
 

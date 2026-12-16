@@ -10,16 +10,19 @@ headcount. Every figure here is a real aggregate over real records, same discipl
 `dashboard.py`'s executive_summary() and every other report in this project — never an invented
 insight, score or prediction.
 
-Permission model mirrors `dashboard.py`'s executive_summary(): one broad gate (Project read,
-which only management-tier roles hold) rather than a separate check per doctype touched, since
-this report deliberately reads across modules a single role would not otherwise have combined
-access to -- the same reasoning `collections_report.py` already documents for its own raw-SQL
-joins.
+Permission model mirrors `dashboard.py`'s executive_summary(): one broad gate (Project read)
+rather than a separate check per doctype touched, since this report deliberately reads across
+modules a single role would not otherwise have combined access to -- the same reasoning
+`collections_report.py` already documents for its own raw-SQL joins. Note that ERPNext grants
+Project read to the automatic `Desk User` role, so in practice every staff user passes this gate;
+what limits them is the company scoping (`access.company_scope`), which confines every figure
+to the companies they are assigned (DATABASE_ARCHITECTURE.md §7).
 """
 
 import frappe
 from frappe.utils import flt, getdate, nowdate
 
+from primeos.prime_os.access import company_filters, company_scope
 from primeos.prime_os.collections_report import _all_installment_rows
 from primeos.prime_os.payment_plan_utils import installment_status
 
@@ -34,26 +37,27 @@ def _percent(numerator, denominator):
 	return round(100.0 * numerator / denominator, 1)
 
 
-def _scoped_names(doctype, company):
-	"""None means "no company filter" (every record); a list (possibly empty) scopes to one
-	company. Needed because Site Visit/Reservation/Construction Milestone have no company field
-	of their own — only Project/Property Unit do."""
-	if not company:
+def _scoped_names(doctype, scope):
+	"""None means "no company filter" (every record); a list (possibly empty) scopes to the
+	companies in `scope`. Needed because Site Visit/Reservation/Construction Milestone have no
+	company field of their own — only Project/Property Unit do."""
+	if scope is None:
 		return None
-	return frappe.get_all(doctype, filters={"company": company}, pluck="name")
+	return frappe.get_all(doctype, filters=company_filters(scope), pluck="name")
 
 
 @frappe.whitelist()
 def summary(company=None):
 	_require_read_permission()
+	scope = company_scope(company)
 
-	project_names = _scoped_names("Project", company)
-	unit_names = _scoped_names("Property Unit", company)
+	project_names = _scoped_names("Project", scope)
+	unit_names = _scoped_names("Property Unit", scope)
 
 	site_visit_filters = {"project": ["in", project_names]} if project_names is not None else {}
 	reservation_filters = {"property_unit": ["in", unit_names]} if unit_names is not None else {}
-	quotation_filters = {"company": company} if company else {}
-	agreement_filters = {"docstatus": 1, **({"company": company} if company else {})}
+	quotation_filters = company_filters(scope)
+	agreement_filters = {"docstatus": 1, **company_filters(scope)}
 
 	site_visits = frappe.db.count("Site Visit", filters=site_visit_filters)
 	quotations = frappe.db.count("Property Quotation", filters=quotation_filters)
@@ -73,9 +77,7 @@ def summary(company=None):
 	# Reuses collections_report's own row-fetch and status logic directly (not its whitelisted
 	# pending() wrapper, which carries its own Sale Payment Plan permission gate) so this report
 	# stays behind the single top-level gate above, same reasoning as the module docstring.
-	overdue_rows = [r for r in _all_installment_rows() if installment_status(r) == "Overdue"]
-	if company:
-		overdue_rows = [r for r in overdue_rows if r.company == company]
+	overdue_rows = [r for r in _all_installment_rows(scope) if installment_status(r) == "Overdue"]
 	collections = {
 		"overdue_count": len(overdue_rows),
 		"overdue_amount": sum(flt(r.amount) - flt(r.paid_amount) for r in overdue_rows),
@@ -97,7 +99,7 @@ def summary(company=None):
 		"overdue_milestones": len(overdue_milestones),
 	}
 
-	employee_filters = {"status": "Active", **({"company": company} if company else {})}
+	employee_filters = {"status": "Active", **company_filters(scope)}
 	headcount = frappe.db.count("Employee", filters=employee_filters)
 
 	return {

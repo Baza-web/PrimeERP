@@ -13,6 +13,9 @@ from frappe import _
 @frappe.whitelist(allow_guest=False)
 def get_project_client_view(project):
 	proj = frappe.get_doc("Project", project)
+	# Record-level read check (respects Company User Permissions); without it any logged-in
+	# user, website users included, could pull any project's client-view plans by name.
+	proj.check_permission("read")
 
 	master_plans = [
 		{"title": row.title, "attachment": row.attachment}
