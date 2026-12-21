@@ -6,7 +6,7 @@ import AppShell from '../components/AppShell.vue'
 const contracts = createListResource({
   doctype: 'Contract',
   fields: [
-    'name', 'party_type', 'party_name', 'status', 'fulfilment_status',
+    'name', 'party_type', 'party_name', 'company', 'status', 'fulfilment_status',
     'start_date', 'end_date', 'fulfilment_deadline', 'document_type', 'document_name',
   ],
   orderBy: 'modified desc',
@@ -81,6 +81,7 @@ const counts = computed(() => {
       <thead class="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
         <tr>
           <th class="px-4 py-2 font-medium">Party</th>
+          <th class="px-4 py-2 font-medium">Company</th>
           <th class="px-4 py-2 font-medium">Linked To</th>
           <th class="px-4 py-2 font-medium">Status</th>
           <th class="px-4 py-2 font-medium">Fulfilment</th>
@@ -94,6 +95,7 @@ const counts = computed(() => {
             {{ row.party_name }}
             <span class="block text-xs font-normal text-gray-400">{{ row.party_type }}</span>
           </td>
+          <td class="px-4 py-3 text-gray-700">{{ row.company || '—' }}</td>
           <td class="px-4 py-3 text-gray-700">
             <span v-if="row.document_name">{{ row.document_type }}: {{ row.document_name }}</span>
             <span v-else class="text-gray-400">—</span>

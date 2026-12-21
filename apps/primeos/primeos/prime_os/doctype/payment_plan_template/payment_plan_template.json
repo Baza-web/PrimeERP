@@ -9,6 +9,7 @@
  "field_order": [
   "template_name",
   "project",
+  "company",
   "is_default",
   "column_break_1",
   "installments"
@@ -29,6 +30,16 @@
    "in_list_view": 1,
    "label": "Project",
    "options": "Project"
+  },
+  {
+   "description": "Set automatically from the Project; it is what restricts this record to users assigned to that company.",
+   "fetch_from": "project.company",
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Company",
+   "options": "Company",
+   "read_only": 1
   },
   {
    "default": "0",
@@ -52,7 +63,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-13 00:46:56.743662",
+ "modified": "2026-12-21 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Prime OS",
  "name": "Payment Plan Template",

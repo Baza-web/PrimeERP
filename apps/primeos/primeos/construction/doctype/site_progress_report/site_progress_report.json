@@ -8,6 +8,7 @@
  "engine": "InnoDB",
  "field_order": [
   "project",
+  "company",
   "report_date",
   "column_break_1",
   "overall_percent_complete",
@@ -24,6 +25,16 @@
    "label": "Project",
    "options": "Project",
    "reqd": 1
+  },
+  {
+   "description": "Set automatically from the Project; it is what restricts this record to users assigned to that company.",
+   "fetch_from": "project.company",
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Company",
+   "options": "Company",
+   "read_only": 1
   },
   {
    "default": "Today",
@@ -64,7 +75,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-13 12:50:39.079300",
+ "modified": "2026-12-21 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Construction",
  "name": "Site Progress Report",

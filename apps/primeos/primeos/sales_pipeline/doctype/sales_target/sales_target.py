@@ -6,9 +6,12 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import flt, getdate
 
+from primeos.prime_os.access import set_derived_company
+
 
 class SalesTarget(Document):
 	def validate(self):
+		set_derived_company(self, "sales_agent", "Sales Agent")
 		if getdate(self.period_end) < getdate(self.period_start):
 			frappe.throw(_("Period End cannot be before Period Start."))
 		self.refresh_achieved()

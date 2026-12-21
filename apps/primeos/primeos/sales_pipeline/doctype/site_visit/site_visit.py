@@ -5,9 +5,12 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from primeos.prime_os.access import set_derived_company
+
 
 class SiteVisit(Document):
 	def validate(self):
+		set_derived_company(self, "project", "Project")
 		if self.property_unit:
 			unit_project = frappe.db.get_value("Property Unit", self.property_unit, "project")
 			if unit_project and unit_project != self.project:

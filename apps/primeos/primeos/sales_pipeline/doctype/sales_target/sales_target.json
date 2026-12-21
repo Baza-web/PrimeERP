@@ -8,6 +8,7 @@
  "engine": "InnoDB",
  "field_order": [
   "sales_agent",
+  "company",
   "period_start",
   "period_end",
   "column_break_1",
@@ -25,6 +26,16 @@
    "label": "Sales Agent",
    "options": "Sales Agent",
    "reqd": 1
+  },
+  {
+   "description": "Set automatically from the Sales Agent; it is what restricts this record to users assigned to that company.",
+   "fetch_from": "sales_agent.company",
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Company",
+   "options": "Company",
+   "read_only": 1
   },
   {
    "fieldname": "period_start",
@@ -76,7 +87,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-13 09:29:56.310767",
+ "modified": "2026-12-21 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Pipeline",
  "name": "Sales Target",

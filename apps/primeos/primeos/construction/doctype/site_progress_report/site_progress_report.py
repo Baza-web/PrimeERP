@@ -4,6 +4,9 @@
 # import frappe
 from frappe.model.document import Document
 
+from primeos.prime_os.access import set_derived_company
+
 
 class SiteProgressReport(Document):
-	pass
+	def validate(self):
+		set_derived_company(self, "project", "Project")

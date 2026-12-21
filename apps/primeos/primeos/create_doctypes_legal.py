@@ -67,5 +67,26 @@ def grant_contract_custom_permissions():
         frappe.db.commit()
 
 
+def add_contract_company_field():
+    """Contract is the one doctype PRIME OS lists that has no Company link at all, so Frappe's
+    Company User Permissions (DATABASE_ARCHITECTURE.md §7) had nothing to restrict it by: every
+    Legal user saw every company's contracts. A contract always has one of the group's companies
+    as a party, so the field is mandatory -- a blank one would be visible to every company's users.
+    (Mandatory is a conservative default, flagged for business confirmation.)"""
+    if frappe.db.exists("Custom Field", {"dt": "Contract", "fieldname": "company"}):
+        print("already exists: Custom Field Contract company")
+        return
+    frappe.get_doc({
+        "doctype": "Custom Field", "dt": "Contract", "fieldname": "company", "label": "Company",
+        "fieldtype": "Link", "options": "Company", "insert_after": "party_name", "reqd": 1,
+        "in_list_view": 1, "in_standard_filter": 1,
+        "description": "The Prime Group company that is party to this contract. It restricts the "
+        "contract to users assigned to that company.",
+    }).insert(ignore_permissions=True)
+    frappe.db.commit()
+    print("created Custom Field: Contract company")
+
+
 def run():
     grant_contract_custom_permissions()
+    add_contract_company_field()

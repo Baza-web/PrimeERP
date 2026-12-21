@@ -9,6 +9,7 @@
  "field_order": [
   "type_name",
   "project",
+  "company",
   "kind",
   "column_break_1",
   "size_sqft",
@@ -35,7 +36,17 @@
    "reqd": 1
   },
   {
-   "description": "Mixed-use projects keep apartment and house plans in separate galleries (DATABASE_ARCHITECTURE.md \u00a79).",
+   "description": "Set automatically from the Project; it is what restricts this record to users assigned to that company.",
+   "fetch_from": "project.company",
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Company",
+   "options": "Company",
+   "read_only": 1
+  },
+  {
+   "description": "Mixed-use projects keep apartment and house plans in separate galleries (DATABASE_ARCHITECTURE.md §9).",
    "fieldname": "kind",
    "fieldtype": "Select",
    "in_list_view": 1,
@@ -81,7 +92,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-13 09:29:35.048213",
+ "modified": "2026-12-21 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Property",
  "name": "Unit Type",

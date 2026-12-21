@@ -6,11 +6,14 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import getdate
 
+from primeos.prime_os.access import set_derived_company
+
 OPEN_STATUSES = {"Active"}
 
 
 class Reservation(Document):
 	def validate(self):
+		set_derived_company(self, "property_unit", "Property Unit")
 		if getdate(self.expiry_date) < getdate(self.reserved_on):
 			frappe.throw(_("Expiry Date cannot be before Reserved On."))
 		if self.quotation:

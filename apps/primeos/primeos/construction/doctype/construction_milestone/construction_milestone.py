@@ -5,11 +5,14 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from primeos.prime_os.access import set_derived_company
+
 TERMINAL_STATUSES = {"Completed"}
 
 
 class ConstructionMilestone(Document):
 	def validate(self):
+		set_derived_company(self, "project", "Project")
 		self.validate_completion_fields()
 		self.validate_status_is_not_reversed()
 

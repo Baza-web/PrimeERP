@@ -5,9 +5,12 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from primeos.prime_os.access import set_derived_company
+
 
 class UnitType(Document):
 	def validate(self):
+		set_derived_company(self, "project", "Project")
 		if self.size_sqft is not None and self.size_sqft <= 0:
 			frappe.throw(_("Size (sqft) must be greater than 0."))
 		if self.unit_count is not None and self.unit_count <= 0:

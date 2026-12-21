@@ -125,7 +125,15 @@ Further rules from the review:
   - `Property Quotation.reject_discount` requires the same discount authority as approving.
 - **UI:** the company switcher reads the user's scope (`access.my_company_scope`), so a restricted user sees "All My Companies" and "Your companies — …" rather than group-wide wording. The selected company is cleared at sign-in and sign-out.
 
+**As built (doctypes with no company of their own, Phase 8 security review, part 2):** Frappe matches Company `User Permission` rows against a doctype's own Link to Company. Seven PRIME OS doctypes had none, so their ordinary list and form access (which the screens use directly) could not be restricted by company at all: **Reservation, Site Visit, Construction Milestone, Site Progress Report, Unit Type, Sales Target** and **Payment Plan Template**. No live records existed in the first six yet, so nothing had leaked.
+- Each now stores a read-only `company`, derived from its parent: a Reservation's unit, a visit/milestone/report/unit type/template's project, a target's agent.
+- `access.set_derived_company()` sets it in `validate()` on every save, so it cannot drift from the parent or be chosen by the caller, and refuses a save into a company the user is not assigned to.
+- The patch `primeos.patches.backfill_derived_company` fills it on rows saved before the field existed.
+- A Payment Plan Template with no project stays group-wide (blank company, visible to everyone).
+- ERPNext's **Contract** (the Legal screen) had the same gap and nothing to derive a company from. It now has a mandatory Company custom field (`create_doctypes_legal.add_contract_company_field`). Mandatory is a conservative default: a blank one would be visible to every company's users.
+
 **Open, for business confirmation:**
+- Contract's Company is mandatory (see above); confirm, or name the contracts that genuinely belong to the whole group.
 - ERPNext grants Project and Lead read to the automatic `Desk User` role. In practice every staff user can therefore open the Executive Dashboard and Group Performance report, for their own companies only.
 - A user with *no* Company `User Permission` rows is unrestricted. Everyone who isn't a Super Admin must be given at least one company in the Admin Panel.
 

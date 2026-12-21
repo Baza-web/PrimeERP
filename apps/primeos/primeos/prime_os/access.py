@@ -41,6 +41,27 @@ def company_scope(company=None):
 	return allowed
 
 
+def set_derived_company(doc, source_field, source_doctype, allow_blank=False):
+	"""Controller helper for doctypes whose company comes from a parent record (a Reservation's
+	unit, a milestone's project, a target's agent). Sets `doc.company` from that parent on every
+	save, so the stored value -- which is what Frappe's User Permissions match on for lists, forms
+	and link pickers -- can never drift from it or be chosen by the caller, and refuses a save into
+	a company the session user is not assigned to.
+
+	`allow_blank` is for records that may legitimately belong to no company (a group-wide Payment
+	Plan Template with no project)."""
+	source = doc.get(source_field)
+	doc.company = frappe.db.get_value(source_doctype, source, "company") if source else None
+	if not doc.company and allow_blank:
+		return
+	allowed = allowed_companies()
+	if allowed is not None and doc.company not in allowed:
+		frappe.throw(
+			_("You do not have access to company {0}.").format(doc.company or _("(none)")),
+			frappe.PermissionError,
+		)
+
+
 def company_filters(scope, fieldname="company"):
 	"""frappe.get_all / frappe.db.count filters for a scope from company_scope()."""
 	return {fieldname: ["in", scope]} if scope is not None else {}
