@@ -2,6 +2,9 @@
 // The building as its own picture shows it, with every level clickable on the facade. The areas
 // (one for each face of a tower or wing, marked on the photo) say where the floors are; the levels
 // are spaced evenly up each face. Choosing a level here opens that level, as the levels list does.
+// With `split`, the picture itself opens at the chosen level like a book: the part of the building
+// above it lifts, the part below drops, and the level (whatever the parent puts in the slot) shows
+// between the two. Closing it brings the whole building back.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { StackFloor } from './Building3D.vue'
 
@@ -20,12 +23,14 @@ const props = defineProps<{
   floors: StackFloor[]
   selected?: { tower: string; floor: number } | null
   aiGenerated?: boolean
+  split?: boolean
 }>()
-const emit = defineEmits<{ pick: [floor: StackFloor] }>()
+const emit = defineEmits<{ pick: [floor: StackFloor]; close: [] }>()
 
 const host = ref<HTMLDivElement | null>(null)
 const natural = ref({ w: 16, h: 9 })
 const box = ref({ w: 0, h: 0 })
+const view = ref({ w: 0, h: 0 })
 // A finger cannot hit one storey of a tall building: a tap chooses a level, which can then be
 // stepped up or down before it is opened.
 const coarse = window.matchMedia('(pointer: coarse)').matches
@@ -38,6 +43,7 @@ function fit() {
   const aspect = natural.value.w / natural.value.h
   const w = el.clientWidth
   const h = el.clientHeight
+  view.value = { w, h }
   // An upright screen would leave a wide picture tiny: fill the height and let it move sideways.
   if (w / h < aspect * 0.7) box.value = { w: Math.round(h * aspect), h }
   else if (w / h > aspect) box.value = { w: Math.round(h * aspect), h }
@@ -88,6 +94,58 @@ const label = (f: StackFloor) => {
   return `${f.tower ? f.tower + ' · ' : ''}${level} · ${free} of ${f.units.length} available`
 }
 
+// ---- the picture open at a level ------------------------------------------------------------
+const chosen = computed(() => (props.split && props.selected ? props.floors.find((f) => same(f, props.selected)) || null : null))
+const opened = computed(() => !!chosen.value)
+// where the picture parts: the middle of the chosen level on it, % down. It stays where it was
+// while the picture closes, so the two parts meet where they left.
+const cutAt = ref(50)
+watch(
+  [chosen, bands],
+  () => {
+    if (!chosen.value) return
+    const ys = bands.value
+      .filter((b) => same(b.floor, chosen.value))
+      .flatMap((b) => b.points.split(' ').map((p) => Number(p.split(',')[1])))
+    cutAt.value = ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : 50
+    active.value = null
+  },
+  { immediate: true },
+)
+const TILT = 9
+const geo = computed(() => {
+  const H = view.value.h
+  const P = box.value.h
+  const cut = (cutAt.value / 100) * P
+  const y = Math.max(0, (H - P) / 2) + cut // the parting line, down the stage
+  const strip = Math.min(120, Math.max(48, H * 0.17)) // how much of each part stays in view
+  const top = Math.min(y, strip)
+  const bottom = Math.min(H - y, strip)
+  return { P, cut, y, top, bottom, up: y - top, down: H - bottom - y, floor: Math.max(0, H - top - bottom) }
+})
+const topStyle = computed(() => ({
+  clipPath: `inset(0 0 ${Math.max(0, geo.value.P - geo.value.cut - 0.5)}px 0)`,
+  transformOrigin: `50% ${geo.value.cut}px`,
+  transform: opened.value ? `translateY(${-geo.value.up}px) rotateX(${TILT}deg)` : 'none',
+}))
+const bottomStyle = computed(() => ({
+  clipPath: `inset(${geo.value.cut}px 0 0 0)`,
+  transformOrigin: `50% ${geo.value.cut}px`,
+  transform: opened.value ? `translateY(${geo.value.down}px) rotateX(${-TILT}deg)` : 'none',
+}))
+const floorStyle = computed(() => ({
+  top: `${geo.value.top}px`,
+  height: `${geo.value.floor}px`,
+  clipPath: opened.value ? 'inset(0 0 0 0)' : `inset(${geo.value.up}px 0 ${Math.max(0, geo.value.floor - geo.value.up)}px 0)`,
+}))
+// the level above or below the open one, in the same tower
+function stepOpen(by: number) {
+  if (!chosen.value) return
+  const own = props.floors.filter((f) => f.tower === chosen.value!.tower).sort((a, b) => a.floor - b.floor)
+  const next = own[own.findIndex((f) => f.floor === chosen.value!.floor) + by]
+  if (next) emit('pick', next)
+}
+
 function choose(floor: StackFloor) {
   if (coarse) active.value = floor
   else emit('pick', floor)
@@ -106,27 +164,47 @@ watch(
 </script>
 
 <template>
-  <div class="po-facade">
+  <div class="po-facade" :class="{ 'is-open': opened }">
     <div ref="host" class="po-facade-scroll">
-      <div class="po-facade-box" :style="{ width: box.w + 'px', height: box.h + 'px' }">
-        <img :src="src" :alt="title" draggable="false" @load="loaded" />
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <polygon
-            v-for="b in bands"
-            :key="b.key"
-            :points="b.points"
-            class="po-facade-band"
-            :class="{ 'po-facade-on': same(b.floor, active), 'po-facade-chosen': same(b.floor, selected) }"
-            @pointerenter="!coarse && (active = b.floor)"
-            @pointerleave="!coarse && (active = null)"
-            @click="choose(b.floor)"
-          />
-        </svg>
+      <div class="po-facade-box" :style="{ width: box.w + 'px', height: box.h + 'px', perspectiveOrigin: `50% ${geo.cut}px` }">
+        <!-- the picture twice, each showing one side of the parting line -->
+        <div v-for="part in ['top', 'bottom']" :key="part" class="po-facade-half" :style="part === 'top' ? topStyle : bottomStyle" @click="opened && emit('close')">
+          <img v-if="part === 'top'" :src="src" :alt="title" draggable="false" @load="loaded" />
+          <img v-else :src="src" alt="" draggable="false" />
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <polygon
+              v-for="b in bands"
+              :key="b.key"
+              :points="b.points"
+              class="po-facade-band"
+              :class="{ 'po-facade-on': same(b.floor, active), 'po-facade-chosen': same(b.floor, selected) }"
+              @pointerenter="!coarse && (active = b.floor)"
+              @pointerleave="!coarse && (active = null)"
+              @click.stop="choose(b.floor)"
+            />
+          </svg>
+        </div>
       </div>
     </div>
-    <span v-if="aiGenerated" class="po-ai-tag po-facade-ai">AI concept visual</span>
+    <div v-if="split" class="po-facade-floor" :style="floorStyle" :inert="!opened || undefined" role="region" :aria-label="chosen ? label(chosen) : undefined">
+      <slot />
+      <button v-if="opened" type="button" class="po-stage-back" @click="emit('close')">
+        <span class="lucide-arrow-left size-4" aria-hidden="true" /> Whole building
+      </button>
+    </div>
+    <span v-if="aiGenerated && !opened" class="po-ai-tag po-facade-ai">AI concept visual</span>
     <div class="po-facade-bar" :class="{ 'po-facade-bar-touch': coarse }" aria-live="polite">
-      <template v-if="active">
+      <template v-if="chosen">
+        <span class="po-facade-label font-semibold">{{ label(chosen) }}</span>
+        <button type="button" class="po-facade-step" aria-label="One level down" @click="stepOpen(-1)">
+          <span class="lucide-chevron-down size-5" aria-hidden="true" />
+        </button>
+        <button type="button" class="po-facade-step" aria-label="One level up" @click="stepOpen(1)">
+          <span class="lucide-chevron-up size-5" aria-hidden="true" />
+        </button>
+        <button type="button" class="po-facade-open" @click="emit('close')">Whole building</button>
+      </template>
+      <template v-else-if="active">
         <span class="po-facade-label font-semibold">{{ label(active) }}</span>
         <template v-if="coarse">
           <button type="button" class="po-facade-step" aria-label="One level down" @click="step(-1)">

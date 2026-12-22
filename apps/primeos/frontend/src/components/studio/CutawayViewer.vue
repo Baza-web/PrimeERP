@@ -36,6 +36,8 @@ const props = defineProps<{
   nightSrc?: string | null
   // what the pins are, for the list under the picture: Rooms or Homes
   listLabel?: string
+  // a short stage: the pins on the picture are enough, without the same list under it
+  compact?: boolean
 }>()
 const emit = defineEmits<{ open: [target: string]; save: [pins: RoomPin[]]; cancel: [] }>()
 
@@ -175,7 +177,7 @@ function place(event: MouseEvent) {
     <!-- below the picture: every room as a plain list, and the controls -->
     <div v-if="phase === 'picture'" class="po-cutaway-bar">
       <template v-if="!editing">
-        <div class="flex flex-wrap gap-1.5" role="list" :aria-label="listLabel || 'Rooms'">
+        <div v-if="!compact" class="flex flex-wrap gap-1.5" role="list" :aria-label="listLabel || 'Rooms'">
           <button
             v-for="(pin, i) in pins"
             :key="i"

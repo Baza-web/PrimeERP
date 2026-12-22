@@ -100,6 +100,10 @@ More companies can be added at any time — this is explicitly an ongoing capabi
 
 Mocked and tested (`docs/design/login-mockup.html`): a single sign-in screen for every role — Super Admin, Director and Staff all use the same form, since which companies a user sees is resolved after authentication via `User Permission` (§7), not chosen at login. Frappe's own session/auth (`frappe.auth`) is the real implementation target — no custom auth system is being built. Wrong credentials show an inline error rather than a native browser validation popup (deliberately: the first draft used `type="email"` with `required`, which silently blocked the custom error-state demo — fixed by switching to `type="text"` with the format check done in JS, since the real app's error state is server-driven, not a native browser constraint).
 
+## 6b. Tenants (separate businesses)
+
+Companies of one group share a site and are kept apart by the company rules above. A **different business** that buys the system gets a site of its own: a separate database (and files) on the same server and code, reached at its own address. No table, user or permission is shared between two sites, so isolation does not depend on any filter. `tenant_setup.py` gives a new site its company and its owner accounts (every role, no company restriction). See `DEPLOYMENT.md`, "Tenants".
+
 ## 7. Access control: Super Admin, Directors, Staff
 
 Confirmed requirement: a Super Admin sees every company's data; Directors and Staff are restricted to the company/companies they're assigned to. This maps directly onto two Frappe/ERPNext primitives already used elsewhere in this spec (§6) — no new permission engine needed:

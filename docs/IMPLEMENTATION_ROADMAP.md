@@ -253,6 +253,16 @@ Until this stage every PRIME OS screen was read-only: records were entered in th
 - Mock mix across the four wings: 182 sold, 53 reserved, 213 available.
 - Released to primeos.baza-boutique.com together with the cutaways, phone layout, project timeline and Construction actions.
 
+### The picture opens at the chosen floor; a drawn floor plan — **done**
+- Choosing a floor parts the building's picture at that level: the upper part lifts, the lower drops, the level shows between them, and "Whole building" closes it. Up and down step one level.
+- The level's homes are drawn as a sample floor plan (rooms, walls, doors, corridor, lifts) instead of coloured blocks, tinted by live status; marked as a sample until the architect's plan is uploaded.
+- The four floor pictures ("Residences", "Sky residences", "Duplexes", "Penthouses from above") have night views for the day and night slider. They are the day pictures graded to night, not new renders.
+- Fixed: on Arrival, Rooftop and Amenities the next picture took 18 seconds to appear (the fade waited for the slow zoom on the picture to end).
+
+### Tenants: one site per business; Prime Holdings — **in progress**
+- Done: the live server routes by address; `primeholdings.baza-boutique.com` is a separate site (own database) with the company Prime Holdings and five owner accounts. `tenant_setup.py` (company setup without the wizard, owners) with 3 tests.
+- Still to build: the Platform console (list of tenants, open a new one, Platform Admin role), registering the first site as a tenant, daily backups for each tenant.
+
 ### First deployment: primeos.baza-boutique.com — **done**
 - Runs on the group's Hostinger VPS beside the sites already there, which were left untouched: its own Docker containers (official `frappe_docker` layout with ERPNext, HR and PRIME OS in one image), listening only on the server itself, with Caddy (already the server's web front) adding HTTPS. DNS: an `A` record for `primeos` pointing at the VPS. How to release a new version and how to restore are in `DEPLOYMENT.md`.
 

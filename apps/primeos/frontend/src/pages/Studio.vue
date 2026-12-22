@@ -214,13 +214,20 @@ const floorPins = computed<RoomPin[]>(() => {
 })
 // Placing the home pins (whoever may edit the project): pin N stands for the Nth home of the floor.
 const pinningHomes = ref(false)
-// A level with a floor cutaway opens on it; leaving it (or a level without one) goes back to the tower.
+// Where the building has its own picture, choosing a level opens that picture at the level.
+// Otherwise a level with a floor cutaway opens on it; leaving it (or a level without one) goes
+// back to the tower.
 watch([floorKey, floorCutaway], ([f, cut], [oldF]) => {
   if (f !== oldF) pinningHomes.value = false
-  if (f && cut) {
+  const onPicture = !!facadePhoto.value && !choseDiagram
+  if (f && f !== oldF && onPicture) buildingView.value = 'picture'
+  else if (buildingView.value === 'picture') return
+  else if (f && cut) {
     if (f !== oldF) buildingView.value = 'floor'
-  } else if (buildingView.value === 'floor') buildingView.value = facadePhoto.value && !choseDiagram ? 'picture' : 'stack'
+  } else if (buildingView.value === 'floor') buildingView.value = onPicture ? 'picture' : 'stack'
 })
+// the plan of a level has room for its wings side by side on a wide stage
+const wideStage = window.matchMedia('(min-width: 1024px)').matches
 const homeSlots = computed(() =>
   (currentFloor.value?.units || []).map((u, i) => ({ row: String(i + 1), title: `Home ${i + 1} (${u.unit_code})`, view_type: 'Home' })),
 )
@@ -333,6 +340,7 @@ const plateWings = computed<PlateWing[]>(() => {
           status: u.status,
           size: (u as Unit).size_sqft || t?.size_sqft || null,
           label: t?.type_name || 'Type not set',
+          bedrooms: t?.bedrooms ?? null,
         }
       }),
     }))
@@ -768,7 +776,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                 <button v-if="fromHome && unitTab !== 'home' && cutaway" type="button" class="po-stage-back" @click="backToHome">
                   <span class="lucide-arrow-left size-4" aria-hidden="true" /> The whole home
                 </button>
-                <Transition name="po-fade" mode="out-in">
+                <Transition name="po-fade" mode="out-in" type="transition">
                   <div :key="unitTab + (onStage?.row || '')" class="size-full">
                     <template v-if="unitTab === 'home'">
                       <CutawayViewer
@@ -1045,8 +1053,29 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                     :floors="floors"
                     :selected="floorKey"
                     :ai-generated="facadePhoto.ai_generated"
+                    split
                     @pick="(f) => (floorKey = { tower: f.tower, floor: f.floor })"
-                  />
+                    @close="floorKey = null"
+                  >
+                    <template v-if="currentFloor">
+                      <template v-if="floorCutaway">
+                        <CutawayViewer
+                          :src="floorCutaway.url"
+                          :title="floorCutaway.title"
+                          :pins="floorPins"
+                          :targets="homeSlots"
+                          :night-src="floorCutaway.night_url || null"
+                          list-label="Homes"
+                          :compact="!wideStage"
+                          @open="openUnitByName"
+                        />
+                        <span v-if="floorCutaway.ai_generated" class="po-ai-tag"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> AI concept visual</span>
+                      </template>
+                      <div v-else class="po-facade-plan">
+                        <FloorPlate :wings="plateWings" :selected="hoverUnit" :columns="wideStage ? 2 : 1" @pick="openUnitByName" @hover="(n) => (hoverUnit = n)" />
+                      </div>
+                    </template>
+                  </BuildingPicture>
                   <template v-else-if="buildingView === 'stack'">
                     <Building3D
                       v-if="floors.length"
@@ -1093,7 +1122,8 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                     <span v-if="floorCutaway.ai_generated" class="po-ai-tag"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> AI concept visual</span>
                   </template>
                   <div v-else-if="openChapter && chapterShot" class="po-chapter">
-                    <Transition name="po-fade" mode="out-in">
+                    <!-- type: the fade alone decides when one picture gives way to the next, not the slow zoom on it -->
+                    <Transition name="po-fade" mode="out-in" type="transition">
                       <img :key="chapterShot.row" :src="chapterShot.url" :alt="chapterShot.title" class="po-kenburns size-full object-cover" />
                     </Transition>
                     <div class="po-chapter-title">{{ openChapter.name }}<span class="block text-sm font-semibold opacity-85">{{ chapterShot.title }}</span></div>
@@ -1159,7 +1189,12 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                         </div>
                         <div v-if="showPrices && hovered.list_price" class="text-sm font-semibold tabular-nums">{{ money(hovered.list_price) }}</div>
                       </template>
-                      <span v-else class="text-sm text-gray-500">Point at a home to see it; choose one to go inside. Plate drawn from the inventory, not to scale.</span>
+                      <span v-else class="text-sm text-gray-500">Choose a home to go inside. Sample floor plan, drawn from the home types and sizes, not to scale. The architect's plan takes its place once it is uploaded.</span>
+                    </div>
+                    <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-indigo-100">
+                      <span class="inline-flex items-center gap-1.5"><i class="size-2.5 rounded-full" style="background: #10b981" />Available</span>
+                      <span class="inline-flex items-center gap-1.5"><i class="size-2.5 rounded-full" style="background: #f59e0b" />Reserved</span>
+                      <span class="inline-flex items-center gap-1.5"><i class="size-2.5 rounded-full" style="background: #6366f1" />Sold</span>
                     </div>
                   </div>
                 </template>

@@ -264,6 +264,15 @@ FLOOR_CUTAWAYS = [
 	("pm-623.jpg", "27", "Penthouses from above", [(25, 55), (75, 55)]),
 ]
 
+# Each floor cutaway at night, for the same slider. These are the day pictures graded to night
+# (rooms lit warm, the outside in moonlight), not separate renders.
+FLOOR_NIGHT = {
+	"Residences from above": "pm-640.jpg",
+	"Sky residences from above": "pm-641.jpg",
+	"Duplexes from above": "pm-642.jpg",
+	"Penthouses from above": "pm-643.jpg",
+}
+
 # Project photos grouped into the Studio's chapters, by title.
 CHAPTERS = {
 	"Sky deck, level 28": "Rooftop",
@@ -462,6 +471,9 @@ def _floor_cutaways(project, media_dir):
 		doc.flags.ignore_permissions = True
 		doc.save()
 		added += 1
+	# the night pictures also reach floor cutaways added before there were any
+	for title, file_name in FLOOR_NIGHT.items():
+		_night_view("Project", project, "Floor Cutaway", title, media_dir, file_name)
 	return added
 
 

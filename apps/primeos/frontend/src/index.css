@@ -1327,20 +1327,112 @@ i.po-unit-sold {
   outline: none;
 }
 .po-plate-room {
-  opacity: 0.78;
-  transition: opacity 0.2s ease, filter 0.2s ease;
+  opacity: 0.16;
+  transition: opacity 0.2s ease;
 }
 .po-plate-unit.is-on .po-plate-room,
 .po-plate-unit:hover .po-plate-room {
-  opacity: 1;
-  filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.55));
+  opacity: 0.38;
+}
+.po-plate-dot {
+  stroke: #ffffff;
+  stroke-width: 2;
+  filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.35));
 }
 .po-plate-pin {
-  fill: #0f172a;
-  font-size: 13px;
+  fill: #ffffff;
+  font-size: 11px;
   font-weight: 800;
   text-anchor: middle;
   pointer-events: none;
+}
+.po-plate-note {
+  fill: rgba(199, 210, 254, 0.75);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-anchor: end;
+  text-transform: uppercase;
+}
+/* the drawn plan: rooms, walls, doors and fittings, on paper */
+.po-plan-corridor {
+  fill: #dfe4ee;
+}
+.po-plan-core rect {
+  fill: #f8fafc;
+  stroke: #475569;
+  stroke-width: 0.9;
+}
+.po-plan-core path {
+  fill: none;
+  stroke: #64748b;
+  stroke-width: 0.6;
+}
+.po-plan-living,
+.po-plan-bed,
+.po-plan-hall {
+  fill: #fbfcfe;
+}
+.po-plan-kitchen {
+  fill: #f6f1e7;
+}
+.po-plan-bath {
+  fill: #e6f1f8;
+}
+.po-plan-balcony {
+  fill: url(#po-plate-deck);
+  stroke: #7c8aa0;
+  stroke-width: 0.7;
+}
+.po-plan-fit {
+  fill: #eef1f6;
+  stroke: #94a3b8;
+  stroke-width: 0.7;
+}
+.po-plan-counter {
+  fill: #d9d2c3;
+  stroke: #8a8271;
+}
+.po-plan-pillow,
+.po-plan-tub {
+  fill: #ffffff;
+}
+.po-plan-wall {
+  fill: none;
+  stroke: #1e293b;
+  stroke-width: 1.7;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+.po-plan-gap {
+  fill: none;
+  stroke: #fbfcfe;
+  stroke-width: 2.6;
+}
+.po-plan-door {
+  fill: none;
+  stroke: #475569;
+  stroke-width: 0.7;
+}
+.po-plan-glass {
+  fill: none;
+  stroke: #38bdf8;
+  stroke-width: 2.4;
+}
+.po-plan-label {
+  fill: #475569;
+  font-size: 7.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-anchor: middle;
+  pointer-events: none;
+}
+.po-plan-label-start {
+  text-anchor: start;
+}
+.po-plate-unit.is-on .po-plan-wall {
+  stroke: #b45309;
+  stroke-width: 2.4;
 }
 .po-plate-card {
   margin-top: 12px;
@@ -2477,6 +2569,64 @@ i.po-unit-sold {
   flex: none;
   margin: 0 auto;
 }
+.po-facade-box {
+  perspective: 1400px;
+}
+/* The picture is drawn twice, one copy for each side of the line it parts on. Closed, the two
+   make one picture; open, the upper lifts and the lower drops, each tilting back like a cover. */
+.po-facade-half {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  transition:
+    transform 760ms cubic-bezier(0.22, 0.9, 0.24, 1),
+    filter 500ms ease;
+  will-change: transform;
+}
+.po-facade.is-open .po-facade-half {
+  cursor: pointer;
+  filter: brightness(0.74) saturate(0.9);
+}
+.po-facade.is-open .po-facade-band {
+  pointer-events: none;
+  fill: rgba(255, 255, 255, 0);
+  stroke: rgba(255, 255, 255, 0);
+}
+.po-facade-floor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  overflow: hidden;
+  background: #0b1120;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow:
+    0 -18px 40px -6px rgba(0, 0, 0, 0.75),
+    0 18px 40px -6px rgba(0, 0, 0, 0.75);
+  transition:
+    clip-path 760ms cubic-bezier(0.22, 0.9, 0.24, 1),
+    opacity 240ms ease,
+    top 400ms ease,
+    height 400ms ease;
+}
+.po-facade.is-open .po-facade-floor {
+  opacity: 1;
+  pointer-events: auto;
+}
+/* the level drawn as a plan, where it has no picture of its own */
+.po-facade-plan {
+  height: 100%;
+  overflow: auto;
+  padding: 56px 14px 14px;
+  background:
+    radial-gradient(500px 300px at 100% 0%, rgba(124, 58, 237, 0.3), transparent 70%),
+    linear-gradient(180deg, #0b1030 0%, #141a52 100%);
+}
+.po-facade-plan .po-plate {
+  margin: 0 auto;
+  max-width: 1100px;
+}
 .po-facade-box img {
   display: block;
   height: 100%;
@@ -2567,7 +2717,9 @@ i.po-unit-sold {
   outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .po-facade-band {
+  .po-facade-band,
+  .po-facade-half,
+  .po-facade-floor {
     transition: none;
   }
 }

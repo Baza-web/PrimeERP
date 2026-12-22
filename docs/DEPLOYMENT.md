@@ -38,7 +38,23 @@ Live site: **https://primeos.baza-boutique.com** (the app is at `/prime-os`).
 1. Push the code to the branch. Build the frontend locally (`npx vite build` in `apps/primeos/frontend`). Pack `primeos/public/frontend` and `primeos/www/prime-os.html` into `frontend.tar.gz`, then copy it to `/opt/primeos/`.
 2. Run `/opt/primeos/release.sh`. If `primeos-gitd` is not running, start it with `systemd-run --unit=primeos-gitd /usr/bin/git daemon --reuseaddr --listen=127.0.0.1 --port=9418 --base-path=/opt/primeos/gitsrv --export-all /opt/primeos/gitsrv`.
 3. Run `systemd-run --unit=primeos-build /opt/primeos/build.sh`. The build takes about 15 minutes; wait for `EXIT=0` at the end of `build.log`.
-4. Run `cd /opt/primeos && docker compose -f docker-compose.yml up -d`, then `docker compose -f docker-compose.yml exec backend bench --site primeos.baza-boutique.com migrate`.
+4. Run `cd /opt/primeos && docker compose -f docker-compose.yml up -d`, then `docker compose -f docker-compose.yml exec backend bench --site primeos.baza-boutique.com migrate`. Run `migrate` for each tenant site as well (see Tenants).
+
+## Tenants (one site per business)
+
+Each business has its own site on the same server and image: its own database, files and logins. The frontend container routes by the address asked for (`FRAPPE_SITE_NAME_HEADER: $$host` in `docker-compose.yml`; the single-site file is kept as `docker-compose.yml.bak-singlesite`).
+
+To add a tenant `<name>`:
+
+1. DNS: an A record `<name>.baza-boutique.com` to the server.
+2. Caddy: a block for `<name>.baza-boutique.com` in `/etc/caddy/Caddyfile`, the same as the `primeos` block, then `systemctl reload caddy`.
+3. `/opt/primeos/tenant_new.sh <name>.baza-boutique.com` makes the site with ERPNext, HR and PRIME OS (about 10 minutes). Its Administrator password is generated into `/opt/primeos/tenants/<site>.admin` (root-only).
+4. Company and owners: copy `apps/primeos/primeos/tenant_setup.py` into the backend container and run it with the tenant's details on standard input, from a root-only file that is deleted afterwards:
+   `docker compose -f docker-compose.yml exec -T -w /home/frappe/frappe-bench/sites backend ../env/bin/python /tmp/tenant_setup.py <site> < tenant.json`
+   with `{"company": "...", "abbr": "...", "owners": [{"email": "...", "first_name": "...", "password": "..."}]}`. Never put passwords in this repository or on a command line.
+5. A release (`migrate`) must be run for every site: `bench --site <site> migrate`.
+
+Tenants today: `primeos.baza-boutique.com` (the demonstration site) and `primeholdings.baza-boutique.com` (Prime Holdings, 2026-12-22).
 
 ## Backups and restore
 

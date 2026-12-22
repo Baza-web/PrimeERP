@@ -77,8 +77,11 @@ class TestSampleMarina(FrappeTestCase):
 	def test_night_views_chapters_and_files_do_not_clash(self):
 		names = [m[0] for m in sample_marina.MEDIA]
 		extra = list(sample_marina.NIGHT.values()) + [f[0] for f in sample_marina.FLOOR_CUTAWAYS]
+		extra += list(sample_marina.FLOOR_NIGHT.values())
 		self.assertFalse(set(names) & set(extra))
 		self.assertEqual(len(extra), len(set(extra)))
+		# every floor cutaway has a night picture
+		self.assertEqual(set(sample_marina.FLOOR_NIGHT), {f[2] for f in sample_marina.FLOOR_CUTAWAYS})
 		self.assertEqual(set(sample_marina.NIGHT), set(sample_marina.TYPES))
 		project_photos = {m[3] for m in sample_marina.MEDIA if m[1] == "project" and m[2] == "Photo"}
 		self.assertLessEqual(set(sample_marina.CHAPTERS), project_photos)
