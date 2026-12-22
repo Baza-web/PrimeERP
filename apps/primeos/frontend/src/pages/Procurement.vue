@@ -2,6 +2,13 @@
 import { computed, ref, watch } from 'vue'
 import { createListResource, createResource } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
+import DocForm, { type FieldDef } from '../components/DocForm.vue'
+import { submitDoc } from '../docActions'
+import { confirmAct } from '../confirm'
+import { can, loadPermissions } from '../permissions'
+import { activeCompany } from '../companyStore'
+
+loadPermissions(['Purchase Order', 'Supplier'])
 
 const orders = createListResource({
   doctype: 'Purchase Order',
@@ -67,6 +74,101 @@ function money(value: number | string | undefined) {
   return n.toLocaleString(undefined, { maximumFractionDigits: 0 })
 }
 
+const orderTotal = (rows: Record<string, any>[]) =>
+  `Total ${money(rows.reduce((sum, row) => sum + Number(row.qty || 0) * Number(row.rate || 0), 0))} before tax`
+
+const orderFields: FieldDef[] = [
+  { fieldname: 'supplier', label: 'Supplier', type: 'link', doctype: 'Supplier', reqd: true },
+  { fieldname: 'company', label: 'Company', type: 'link', doctype: 'Company', reqd: true },
+  { fieldname: 'schedule_date', label: 'Required by', type: 'date', reqd: true },
+  {
+    fieldname: 'project',
+    label: 'Project',
+    type: 'link',
+    doctype: 'Project',
+    filters: (v) => (v.company ? { company: v.company } : {}),
+    clearOn: ['company'],
+  },
+  {
+    fieldname: 'set_warehouse',
+    label: 'Deliver to',
+    type: 'link',
+    doctype: 'Warehouse',
+    filters: (v) => ({ is_group: 0, ...(v.company ? { company: v.company } : {}) }),
+    clearOn: ['company'],
+    help: 'The store the goods go to. Needed when an item is kept in stock.',
+  },
+  {
+    fieldname: 'items',
+    label: 'Items',
+    type: 'table',
+    reqd: true,
+    addLabel: 'Add an item',
+    summary: orderTotal,
+    help: 'An item must be in the item list first (Inventory, "New item"). The order is saved as a draft; submit it to place it.',
+    columns: [
+      { fieldname: 'item_code', label: 'Item', type: 'link', doctype: 'Item', reqd: true, filters: { is_purchase_item: 1, disabled: 0 } },
+      { fieldname: 'qty', label: 'Quantity', type: 'number', reqd: true },
+      { fieldname: 'rate', label: 'Rate', type: 'number', reqd: true },
+    ],
+  },
+]
+
+const supplierFields: FieldDef[] = [
+  { fieldname: 'supplier_name', label: 'Supplier name', type: 'text', reqd: true },
+  { fieldname: 'supplier_type', label: 'Type', type: 'select', reqd: true, options: ['Company', 'Individual', 'Partnership'] },
+  { fieldname: 'supplier_group', label: 'Group', type: 'link', doctype: 'Supplier Group' },
+  { fieldname: 'is_contractor', label: 'This supplier is a contractor', type: 'check' },
+  {
+    fieldname: 'trade',
+    label: 'Trade',
+    type: 'select',
+    options: ['Main Contractor', 'Civil', 'MEP', 'Electrical', 'Plumbing', 'Finishing', 'Other'],
+    help: 'For contractors.',
+  },
+  { fieldname: 'license_no', label: 'Licence no.', type: 'text' },
+]
+
+const orderForm = ref(false)
+const supplierForm = ref(false)
+const orderDefaults = computed(() => ({ company: activeCompany.value || '' }))
+
+// Each line is wanted by the order's own date, belongs to its project and goes to its store.
+function completeOrder(doc: Record<string, any>) {
+  return {
+    ...doc,
+    items: (doc.items || []).map((item: Record<string, any>) => ({
+      ...item,
+      schedule_date: doc.schedule_date,
+      project: doc.project || undefined,
+      warehouse: doc.set_warehouse || undefined,
+    })),
+  }
+}
+
+function reload() {
+  orders.reload()
+  contractorFlags.reload()
+  if (selected.value) detail.fetch({ doctype: 'Purchase Order', name: selected.value })
+}
+function saved(doc: { name?: string }) {
+  if (doc?.name) selected.value = doc.name
+  reload()
+}
+
+function placeOrder() {
+  const doc = detail.data
+  if (!doc) return
+  confirmAct({
+    title: 'Submit this purchase order',
+    message: `Place the order of ${money(doc.grand_total)} ${doc.currency || ''} with ${doc.supplier_name || doc.supplier}? A submitted order cannot be edited.`,
+    confirmLabel: 'Submit order',
+    done: 'Purchase order submitted',
+    action: () => submitDoc('Purchase Order', doc.name),
+    then: reload,
+  })
+}
+
 const statusColor: Record<string, string> = {
   Draft: 'bg-gray-100 text-gray-700',
   'To Receive and Bill': 'bg-amber-100 text-amber-700',
@@ -80,10 +182,20 @@ const statusColor: Record<string, string> = {
 
 <template>
   <AppShell>
-    <h2 class="po-page-title">Procurement</h2>
-    <p class="po-page-sub">
-      Purchase orders for materials and contractors, by project.
-    </p>
+    <div class="po-page-head">
+      <div>
+        <h2 class="po-page-title">Procurement</h2>
+        <p class="po-page-sub">Purchase orders for materials and contractors, by project.</p>
+      </div>
+      <div class="po-page-actions">
+        <button v-if="can('Supplier', 'create')" class="po-btn" @click="supplierForm = true">
+          <span class="lucide-user-plus" aria-hidden="true" />New supplier
+        </button>
+        <button v-if="can('Purchase Order', 'create')" class="po-btn-primary" @click="orderForm = true">
+          <span class="lucide-plus" aria-hidden="true" />New order
+        </button>
+      </div>
+    </div>
 
     <div class="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
       <div class="po-kpi po-tone-sky">
@@ -103,11 +215,18 @@ const statusColor: Record<string, string> = {
       </div>
     </div>
 
+    <div v-if="orders.error" class="po-alert">
+      Could not load purchase orders: {{ (orders.error as any).messages?.[0] || (orders.error as any).message }}
+    </div>
+    <div v-else-if="orders.loading && !orders.data" class="text-sm text-gray-500">Loading…</div>
     <div
-      v-if="!orders.data || orders.data.length === 0"
+      v-else-if="!orders.data || orders.data.length === 0"
       class="po-empty"
     >
-      No purchase orders yet.
+      <span>No purchase orders yet.</span>
+      <button v-if="can('Purchase Order', 'create')" class="po-btn-primary" @click="orderForm = true">
+        Add the first order
+      </button>
     </div>
     <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-3">
       <div class="po-card md:col-span-2">
@@ -161,9 +280,13 @@ const statusColor: Record<string, string> = {
           <div class="mb-1 text-sm font-medium text-gray-900">
             {{ detail.data.supplier_name || detail.data.supplier }}
           </div>
-          <div class="mb-3 text-xs text-gray-500">
-            {{ detail.data.project ? `Project: ${detail.data.project}` : 'No project linked' }}
+          <div class="text-xs text-gray-500">
+            {{ detail.data.name }} · {{ detail.data.project ? `Project: ${detail.data.project}` : 'No project linked' }}
           </div>
+          <div v-if="detail.data.docstatus === 0 && can('Purchase Order', 'submit')" class="po-panel-actions">
+            <button class="po-btn-primary" @click="placeOrder">Submit order</button>
+          </div>
+          <div v-else class="mb-3" />
           <div class="po-section-title">Items</div>
           <table class="w-full text-sm">
             <tbody class="divide-y divide-gray-100">
@@ -180,5 +303,23 @@ const statusColor: Record<string, string> = {
         </template>
       </div>
     </div>
+    <DocForm
+      v-model="orderForm"
+      title="New purchase order"
+      doctype="Purchase Order"
+      :fields="orderFields"
+      :defaults="orderDefaults"
+      :before-insert="completeOrder"
+      submit-label="Save draft"
+      @saved="saved"
+    />
+    <DocForm
+      v-model="supplierForm"
+      title="New supplier"
+      doctype="Supplier"
+      :fields="supplierFields"
+      :defaults="{ supplier_type: 'Company' }"
+      @saved="reload"
+    />
   </AppShell>
 </template>

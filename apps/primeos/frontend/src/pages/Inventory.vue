@@ -1,7 +1,56 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { createListResource } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
+import DocForm, { type FieldDef } from '../components/DocForm.vue'
+import { can, loadPermissions } from '../permissions'
+import { activeCompany } from '../companyStore'
+
+loadPermissions(['Item', 'Warehouse'])
+
+// The items that can be ordered and stocked. Shared by every company on this site.
+const items = createListResource({
+  doctype: 'Item',
+  fields: ['name', 'item_name', 'item_group', 'stock_uom', 'is_stock_item', 'disabled'],
+  orderBy: 'modified desc',
+  pageLength: 50,
+  auto: true,
+})
+
+const itemFields: FieldDef[] = [
+  { fieldname: 'item_code', label: 'Item code', type: 'text', reqd: true, help: 'A short code of your own, such as CEM-50KG. It cannot be changed later.' },
+  { fieldname: 'item_name', label: 'Item name', type: 'text', reqd: true },
+  { fieldname: 'item_group', label: 'Group', type: 'link', doctype: 'Item Group', reqd: true, filters: { is_group: 0 } },
+  { fieldname: 'stock_uom', label: 'Unit', type: 'link', doctype: 'UOM', reqd: true, help: 'The unit it is counted in: Nos, Kg, Bag, Cubic Meter.' },
+  { fieldname: 'is_stock_item', label: 'Kept in stock (untick for a service)', type: 'check' },
+  { fieldname: 'description', label: 'Description', type: 'textarea' },
+]
+
+const storeFields: FieldDef[] = [
+  { fieldname: 'warehouse_name', label: 'Store name', type: 'text', reqd: true },
+  { fieldname: 'company', label: 'Company', type: 'link', doctype: 'Company', reqd: true },
+  {
+    fieldname: 'project',
+    label: 'Project',
+    type: 'link',
+    doctype: 'Project',
+    filters: (v) => (v.company ? { company: v.company } : {}),
+    clearOn: ['company'],
+    help: 'Pick the project when this is a site store.',
+  },
+  {
+    fieldname: 'parent_warehouse',
+    label: 'Under',
+    type: 'link',
+    doctype: 'Warehouse',
+    filters: (v) => ({ is_group: 1, ...(v.company ? { company: v.company } : {}) }),
+    clearOn: ['company'],
+  },
+]
+
+const itemForm = ref(false)
+const storeForm = ref(false)
+const storeDefaults = computed(() => ({ company: activeCompany.value || '' }))
 
 const warehouses = createListResource({
   doctype: 'Warehouse',
@@ -46,10 +95,20 @@ function money(value: number | string | undefined) {
 
 <template>
   <AppShell>
-    <h2 class="po-page-title">Inventory</h2>
-    <p class="po-page-sub">
-      Site stores and stock movements for each project.
-    </p>
+    <div class="po-page-head">
+      <div>
+        <h2 class="po-page-title">Inventory</h2>
+        <p class="po-page-sub">Items, site stores and stock movements for each project.</p>
+      </div>
+      <div class="po-page-actions">
+        <button v-if="can('Warehouse', 'create')" class="po-btn" @click="storeForm = true">
+          <span class="lucide-warehouse" aria-hidden="true" />New store
+        </button>
+        <button v-if="can('Item', 'create')" class="po-btn-primary" @click="itemForm = true">
+          <span class="lucide-plus" aria-hidden="true" />New item
+        </button>
+      </div>
+    </div>
 
     <div class="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
       <div class="po-kpi po-tone-teal">
@@ -112,6 +171,39 @@ function money(value: number | string | undefined) {
       </table>
     </div>
 
+    <div class="po-section-title">Items</div>
+    <div v-if="items.error" class="po-alert">
+      Could not load items: {{ (items.error as any).messages?.[0] || (items.error as any).message }}
+    </div>
+    <div v-else-if="items.loading && !items.data" class="text-sm text-gray-500">Loading…</div>
+    <div v-else-if="!items.data || items.data.length === 0" class="po-empty mb-4">
+      <span>No items yet. Add what you buy and stock, then order it in Procurement.</span>
+      <button v-if="can('Item', 'create')" class="po-btn-primary" @click="itemForm = true">Add the first item</button>
+    </div>
+    <div v-else class="mb-4 po-card">
+      <table class="w-full text-sm">
+        <thead class="po-thead">
+          <tr>
+            <th class="px-4 py-2 font-medium">Item</th>
+            <th class="px-4 py-2 font-medium">Group</th>
+            <th class="px-4 py-2 font-medium">Unit</th>
+            <th class="px-4 py-2 font-medium">Kind</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100">
+          <tr v-for="row in items.data" :key="row.name">
+            <td class="px-4 py-2 text-gray-900">
+              {{ row.item_name }}
+              <span class="text-xs text-gray-500">{{ row.name }}</span>
+            </td>
+            <td class="px-4 py-2 text-gray-500">{{ row.item_group }}</td>
+            <td class="px-4 py-2 text-gray-500">{{ row.stock_uom }}</td>
+            <td class="px-4 py-2 text-gray-500">{{ row.is_stock_item ? 'Stock' : 'Service' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
     <div class="po-section-title">Recent Stock Movements</div>
     <div
       v-if="!stockEntries.data || stockEntries.data.length === 0"
@@ -143,5 +235,21 @@ function money(value: number | string | undefined) {
         </tbody>
       </table>
     </div>
+    <DocForm
+      v-model="itemForm"
+      title="New item"
+      doctype="Item"
+      :fields="itemFields"
+      :defaults="{ is_stock_item: 1, stock_uom: 'Nos' }"
+      @saved="items.reload()"
+    />
+    <DocForm
+      v-model="storeForm"
+      title="New store"
+      doctype="Warehouse"
+      :fields="storeFields"
+      :defaults="storeDefaults"
+      @saved="warehouses.reload()"
+    />
   </AppShell>
 </template>

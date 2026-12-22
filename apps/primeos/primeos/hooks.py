@@ -142,6 +142,15 @@ after_install = "primeos.install.after_install"
 # 	"Event": "frappe.desk.doctype.event.event.has_permission",
 # }
 
+# The platform's list of businesses: out of reach on a business's own site whatever roles a
+# person holds there, and on the platform's site for anyone but a platform admin.
+permission_query_conditions = {
+	"Tenant": "primeos.saas_platform.api.tenant_query_conditions",
+}
+has_permission = {
+	"Tenant": "primeos.saas_platform.api.tenant_has_permission",
+}
+
 # DocType Class
 # ---------------
 # Override standard doctype classes
@@ -199,7 +208,11 @@ doc_events = {
 		"before_validate": "primeos.prime_os.access.guard_company_scope",
 	},
 	"Project": {
-		"validate": "primeos.prime_os.project_budget.validate_project_budget",
+		"validate": [
+			"primeos.prime_os.project_budget.validate_project_budget",
+			"primeos.land.doctype.land_parcel.land_parcel.check_project_parcel",
+		],
+		"on_update": "primeos.land.doctype.land_parcel.land_parcel.link_project_parcel",
 	},
 	"Lead": {
 		"validate": "primeos.prime_os.crm_report.validate_lead",

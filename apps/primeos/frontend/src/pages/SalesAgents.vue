@@ -2,7 +2,62 @@
 import { computed, ref, watch } from 'vue'
 import { createResource } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
+import DocForm, { type FieldDef } from '../components/DocForm.vue'
+import { can, loadPermissions } from '../permissions'
 import { activeCompany } from '../companyStore'
+
+loadPermissions(['Sales Agent'])
+
+const agentFields: FieldDef[] = [
+  { fieldname: 'agent_name', label: 'Name', type: 'text', reqd: true },
+  {
+    fieldname: 'agent_type',
+    label: 'Type',
+    type: 'select',
+    options: ['Internal Executive', 'Broker', 'Channel Partner'],
+    reqd: true,
+  },
+  { fieldname: 'company', label: 'Company', type: 'link', doctype: 'Company', reqd: true },
+  {
+    fieldname: 'project',
+    label: 'Project',
+    type: 'link',
+    doctype: 'Project',
+    filters: (v) => (v.company ? { company: v.company } : {}),
+    clearOn: ['company'],
+    help: 'Leave empty for an agent who sells every project of the company.',
+  },
+  {
+    fieldname: 'reports_to',
+    label: 'Reports to',
+    type: 'link',
+    doctype: 'Sales Agent',
+    filters: (v) => (v.company ? { company: v.company } : {}),
+    clearOn: ['company'],
+  },
+  { fieldname: 'user', label: 'Their sign-in', type: 'link', doctype: 'User', filters: { enabled: 1 }, help: 'Only for staff who use PRIME OS.' },
+  { fieldname: 'join_date', label: 'Joined on', type: 'date' },
+  { fieldname: 'contact_phone', label: 'Phone', type: 'text' },
+  { fieldname: 'contact_email', label: 'Email', type: 'text' },
+  { fieldname: 'is_active', label: 'Active', type: 'check' },
+  {
+    fieldname: 'commission_structure',
+    label: 'Commission',
+    type: 'table',
+    addLabel: 'Add a tier',
+    columns: [
+      { fieldname: 'tier', label: 'Tier', type: 'text', reqd: true },
+      { fieldname: 'condition', label: 'When it applies', type: 'text' },
+      { fieldname: 'rate_percent', label: 'Rate %', type: 'number', reqd: true },
+    ],
+  },
+]
+const agentForm = ref<{ open: boolean; name: string | null }>({ open: false, name: null })
+const agentDefaults = computed(() => ({
+  company: activeCompany.value || '',
+  agent_type: 'Internal Executive',
+  is_active: 1,
+}))
 
 const agents = createResource({
   url: 'primeos.sales_pipeline.sales_agent_report.list_agents',
@@ -35,6 +90,14 @@ watch(
   },
 )
 
+function agentSaved(doc: any) {
+  agents.fetch({ company: activeCompany.value })
+  if (doc?.name) {
+    if (selected.value === doc.name) detail.fetch({ agent: doc.name })
+    else selected.value = doc.name
+  }
+}
+
 const totals = computed(() => {
   const rows = agents.data || []
   return {
@@ -56,10 +119,17 @@ function money(value: number | string | undefined) {
 
 <template>
   <AppShell>
-    <h2 class="po-page-title">Sales Agents</h2>
-    <p class="po-page-sub">
-      Agent profiles, commission rates and results from signed agreements.
-    </p>
+    <div class="po-page-head">
+      <div>
+        <h2 class="po-page-title">Sales Agents</h2>
+        <p class="po-page-sub">Agent profiles, commission rates and results from signed agreements.</p>
+      </div>
+      <div class="po-page-actions">
+        <button v-if="can('Sales Agent', 'create')" class="po-btn-primary" @click="agentForm = { open: true, name: null }">
+          <span class="lucide-plus" aria-hidden="true" />New agent
+        </button>
+      </div>
+    </div>
 
     <div v-if="agents.loading" class="text-sm text-gray-500">Loading…</div>
     <div v-else-if="agents.error" class="po-alert">
@@ -123,6 +193,14 @@ function money(value: number | string | undefined) {
                   <span v-if="detail.data.project"> · {{ detail.data.project }}</span>
                 </div>
               </div>
+              <button
+                v-if="can('Sales Agent', 'write')"
+                class="po-btn"
+                :aria-label="`Edit ${detail.data.agent_name}`"
+                @click="agentForm = { open: true, name: detail.data.name }"
+              >
+                Edit
+              </button>
             </div>
 
             <div class="mb-4 grid grid-cols-3 gap-3 text-sm">
@@ -163,5 +241,15 @@ function money(value: number | string | undefined) {
         </div>
       </div>
     </template>
+
+    <DocForm
+      v-model="agentForm.open"
+      :title="agentForm.name ? 'Edit agent' : 'New agent'"
+      doctype="Sales Agent"
+      :name="agentForm.name"
+      :fields="agentFields"
+      :defaults="agentDefaults"
+      @saved="agentSaved"
+    />
   </AppShell>
 </template>

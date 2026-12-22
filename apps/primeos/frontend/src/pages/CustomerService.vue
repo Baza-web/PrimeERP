@@ -1,7 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { createListResource } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
+import DocForm, { type FieldDef } from '../components/DocForm.vue'
+import { can, loadPermissions } from '../permissions'
+import { activeCompany } from '../companyStore'
+
+loadPermissions(['Issue'])
 
 const issues = createListResource({
   doctype: 'Issue',
@@ -21,6 +26,31 @@ const issues = createListResource({
   pageLength: 50,
   auto: true,
 })
+
+const ticketFields: FieldDef[] = [
+  { fieldname: 'subject', label: 'Subject', type: 'text', reqd: true },
+  { fieldname: 'company', label: 'Company', type: 'link', doctype: 'Company', reqd: true, readOnlyOnEdit: true },
+  { fieldname: 'customer', label: 'Customer', type: 'link', doctype: 'Customer' },
+  {
+    fieldname: 'prime_property_unit',
+    label: 'Home it concerns',
+    type: 'link',
+    doctype: 'Property Unit',
+    filters: (v) => (v.company ? { company: v.company } : {}),
+    clearOn: ['company'],
+  },
+  { fieldname: 'priority', label: 'Priority', type: 'link', doctype: 'Issue Priority' },
+  { fieldname: 'issue_type', label: 'Type', type: 'link', doctype: 'Issue Type' },
+  { fieldname: 'description', label: 'What the customer said', type: 'textarea' },
+]
+// A ticket that exists also carries how far it has got and how it was settled.
+const editFields: FieldDef[] = [
+  ...ticketFields,
+  { fieldname: 'status', label: 'Status', type: 'select', options: ['Open', 'Replied', 'On Hold', 'Resolved', 'Closed'] },
+  { fieldname: 'resolution_details', label: 'How it was settled', type: 'textarea' },
+]
+const ticketForm = ref<{ open: boolean; name: string | null }>({ open: false, name: null })
+const ticketDefaults = computed(() => ({ company: activeCompany.value || '' }))
 
 const statusStyles: Record<string, string> = {
   Open: 'bg-red-100 text-red-700',
@@ -43,10 +73,17 @@ const counts = computed(() => {
 
 <template>
   <AppShell>
-    <h2 class="po-page-title">Customer Service</h2>
-    <p class="po-page-sub">
-      Customer tickets, linked to the unit they concern.
-    </p>
+    <div class="po-page-head">
+      <div>
+        <h2 class="po-page-title">Customer Service</h2>
+        <p class="po-page-sub">Customer tickets, linked to the unit they concern.</p>
+      </div>
+      <div class="po-page-actions">
+        <button v-if="can('Issue', 'create')" class="po-btn-primary" @click="ticketForm = { open: true, name: null }">
+          <span class="lucide-plus" aria-hidden="true" />New ticket
+        </button>
+      </div>
+    </div>
 
     <div v-if="issues.data" class="mb-5 grid grid-cols-2 gap-4 md:grid-cols-4">
       <div class="po-kpi po-tone-rose">
@@ -79,7 +116,10 @@ const counts = computed(() => {
       v-else-if="!issues.data || issues.data.length === 0"
       class="po-empty"
     >
-      No customer service tickets yet.
+      <p>No customer service tickets yet.</p>
+      <button v-if="can('Issue', 'create')" class="po-btn-primary mt-3" @click="ticketForm = { open: true, name: null }">
+        <span class="lucide-plus" aria-hidden="true" />New ticket
+      </button>
     </div>
     <table v-else class="po-table">
       <thead class="po-thead">
@@ -91,6 +131,7 @@ const counts = computed(() => {
           <th class="px-4 py-2 font-medium">Priority</th>
           <th class="px-4 py-2 font-medium">Opened</th>
           <th class="px-4 py-2 font-medium">Status</th>
+          <th class="px-4 py-2 font-medium"><span class="sr-only">Actions</span></th>
         </tr>
       </thead>
       <tbody class="divide-y divide-gray-200">
@@ -108,8 +149,30 @@ const counts = computed(() => {
               >{{ row.status }}</span
             >
           </td>
+          <td class="px-4 py-3">
+            <div class="flex justify-end">
+              <button
+                v-if="can('Issue', 'write')"
+                class="po-btn"
+                :aria-label="`Update ticket ${row.name}`"
+                @click="ticketForm = { open: true, name: row.name }"
+              >
+                Update
+              </button>
+            </div>
+          </td>
         </tr>
       </tbody>
     </table>
+
+    <DocForm
+      v-model="ticketForm.open"
+      :title="ticketForm.name ? `Update ticket ${ticketForm.name}` : 'New ticket'"
+      doctype="Issue"
+      :name="ticketForm.name"
+      :fields="ticketForm.name ? editFields : ticketFields"
+      :defaults="ticketDefaults"
+      @saved="issues.reload()"
+    />
   </AppShell>
 </template>

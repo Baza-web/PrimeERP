@@ -43,31 +43,78 @@ PRIME_OS_ROLES = (
 def after_install():
 	ensure_roles()
 	raise_project_attachment_limit()
-	let_site_engineers_see_projects()
+	grant_erpnext_access()
 
 
 def after_migrate():
 	ensure_roles()
 	raise_project_attachment_limit()
-	let_site_engineers_see_projects()
+	grant_erpnext_access()
 
 
-def let_site_engineers_see_projects():
-	"""A Site Engineer updates a project's stages and files its site reports, so must be able to
-	see and pick the Project itself, which ERPNext gives only to its own project roles. Read only,
-	and still limited to the user's companies.
+# What PRIME OS's own roles may do on ERPNext's records. ERPNext gives these doctypes to its own
+# roles only (Projects User, Purchase User, Item Manager), so without this a Project Manager could
+# not register a project, finance could not open the budget it approves, and the procurement and
+# stores roles could do nothing. Every row is still limited to the user's companies.
+ERPNEXT_ACCESS = (
+	("Project", "Site Engineer", ("read",)),
+	("Project", "Project Manager", ("read", "write", "create")),
+	("Project", "Finance Manager", ("read",)),
+	("Project", "Group Chief Financial Officer", ("read",)),
+	("Project", "Group Chief Executive Officer", ("read",)),
+	("Project", "Land Manager", ("read",)),
+	("Project", "Quantity Surveyor", ("read",)),
+	("Project", "Procurement Officer", ("read",)),
+	("Project", "Inventory Controller", ("read",)),
+	("Purchase Order", "Procurement Officer", ("read", "write", "create", "submit")),
+	("Purchase Order", "Project Manager", ("read",)),
+	("Purchase Order", "Finance Manager", ("read",)),
+	("Purchase Order", "Group Chief Financial Officer", ("read",)),
+	("Supplier", "Procurement Officer", ("read", "write", "create")),
+	("Supplier Group", "Procurement Officer", ("read",)),
+	("Item", "Procurement Officer", ("read",)),
+	("Item", "Inventory Controller", ("read", "write", "create")),
+	("Item Group", "Inventory Controller", ("read",)),
+	("UOM", "Inventory Controller", ("read",)),
+	("Warehouse", "Procurement Officer", ("read",)),
+	("Warehouse", "Inventory Controller", ("read", "write", "create")),
+)
 
-	Frappe's own helper is used so that ERPNext's standard Project permissions are first copied
-	(the first custom rule on a doctype replaces all of its standard ones)."""
+
+# where the pairs already granted are remembered (a site-wide default)
+ERPNEXT_ACCESS_GRANTED = "primeos_erpnext_access_granted"
+
+
+def grant_erpnext_access():
+	"""Give each PRIME OS role its row on ERPNext's doctypes, once.
+
+	Frappe's own helper is used so that ERPNext's standard permissions are first copied (the first
+	custom rule on a doctype replaces all of its standard ones). Each pair is granted once and
+	remembered: a row an administrator later changes, narrows or deletes is never put back."""
+	import json
+
 	from frappe.permissions import add_permission, update_permission_property
 
-	role = "Site Engineer"
-	if frappe.db.exists("Custom DocPerm", {"parent": "Project", "role": role, "permlevel": 0, "if_owner": 0}):
-		return
-	add_permission("Project", role, 0, "read")
-	for ptype in ("select", "report", "print"):
-		update_permission_property("Project", role, 0, ptype, 1, validate=False)
-	frappe.clear_cache(doctype="Project")
+	granted = set(json.loads(frappe.db.get_global(ERPNEXT_ACCESS_GRANTED) or "[]"))
+	changed = set()
+	for doctype, role, ptypes in ERPNEXT_ACCESS:
+		pair = f"{doctype}|{role}"
+		if pair in granted:
+			continue
+		granted.add(pair)
+		# a row somebody already made for this role, of any kind, is theirs to keep
+		if frappe.db.exists("Custom DocPerm", {"parent": doctype, "role": role, "permlevel": 0}):
+			continue
+		add_permission(doctype, role, 0, "read")
+		for ptype in (*ptypes, "select", "report", "print"):
+			if ptype != "read":
+				update_permission_property(doctype, role, 0, ptype, 1, validate=False)
+		# a new rule may export by default; none of these roles was given that
+		update_permission_property(doctype, role, 0, "export", 0, validate=False)
+		changed.add(doctype)
+	frappe.db.set_global(ERPNEXT_ACCESS_GRANTED, json.dumps(sorted(granted)))
+	for doctype in changed:
+		frappe.clear_cache(doctype=doctype)
 
 
 def ensure_roles():

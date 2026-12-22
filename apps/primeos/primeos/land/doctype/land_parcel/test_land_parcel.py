@@ -98,3 +98,27 @@ class TestLandParcel(FrappeTestCase):
 		doc.reload()
 		self.assertEqual(doc.linked_project, project_name)
 		self.assertRaises(frappe.ValidationError, doc.create_project)
+
+	def test_a_new_project_can_only_take_land_that_is_acquired_and_free(self):
+		def project(parcel):
+			return frappe.get_doc({
+				"doctype": "Project", "project_name": "Test LP " + frappe.generate_hash(length=8),
+				"company": COMPANY, "land_parcel": parcel,
+			})
+
+		not_bought = self.make_parcel().insert()
+		self.assertRaises(frappe.ValidationError, project(not_bought.name).insert)
+
+		bought = self.make_parcel(
+			status="Acquired", acquisition_price=2_000_000, deed_reference="DEED-UT-4", acquisition_date=nowdate(),
+		).insert()
+		first = project(bought.name).insert()
+		# the parcel remembers its project, so neither the form nor "Register as project" reuses it
+		self.assertEqual(frappe.db.get_value("Land Parcel", bought.name, "linked_project"), first.name)
+		self.assertRaises(frappe.ValidationError, project(bought.name).insert)
+		bought.reload()
+		self.assertRaises(frappe.ValidationError, bought.create_project)
+		# saving the project again is not refused by its own parcel
+		first.reload()
+		first.notes = "saved again"
+		first.save()

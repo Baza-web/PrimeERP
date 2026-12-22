@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { Dialog, toast } from 'frappe-ui'
 import DialogActions from './DialogActions.vue'
 import LinkField from './LinkField.vue'
@@ -10,7 +10,7 @@ import { errorMessage, getDoc, insertDoc, setValues } from '../docActions'
 export interface FieldDef {
   fieldname: string
   label: string
-  type: 'text' | 'textarea' | 'number' | 'date' | 'datetime' | 'select' | 'link' | 'check'
+  type: 'text' | 'textarea' | 'number' | 'date' | 'datetime' | 'select' | 'link' | 'check' | 'table'
   options?: string[] // select
   doctype?: string // link
   filters?: Record<string, any> | ((values: Record<string, any>) => Record<string, any>)
@@ -19,6 +19,12 @@ export interface FieldDef {
   readOnlyOnEdit?: boolean
   /** Cleared whenever one of these fields changes (a project picked under another company). */
   clearOn?: string[]
+  /** table: the fields of each line (text, number, date, select or link). */
+  columns?: FieldDef[]
+  /** table: the label of the button that adds a line. */
+  addLabel?: string
+  /** table: a line under the lines, such as their total. */
+  summary?: (rows: Record<string, any>[]) => string
 }
 
 const props = defineProps<{
@@ -31,6 +37,8 @@ const props = defineProps<{
   submitLabel?: string
   /** Called after the user changes a field; may fill other fields in `values`. */
   onChange?: (fieldname: string, values: Record<string, any>) => void
+  /** Last look at a new record before it is sent (copy a date onto each line, say). */
+  beforeInsert?: (doc: Record<string, any>) => Record<string, any>
 }>()
 const emit = defineEmits<{ 'update:modelValue': [open: boolean]; saved: [doc: any] }>()
 
@@ -43,17 +51,54 @@ const error = ref('')
 let filling = false
 let openSeq = 0
 
-function blank(field: FieldDef) {
+function blank(field: FieldDef): any {
+  if (field.type === 'table') return field.reqd ? [blankRow(field)] : []
   return field.type === 'check' ? 0 : field.type === 'number' ? null : ''
 }
 
+// A table field holds its lines as plain objects, one per line, each with a key of its own so a
+// removed line does not hand its inputs to the next one.
+let rowKey = 0
+function blankRow(field: FieldDef) {
+  const row: Record<string, any> = { _k: ++rowKey }
+  for (const col of field.columns || []) row[col.fieldname] = blank(col)
+  return row
+}
+function emptyValue(value: any) {
+  return value === '' || value === null || value === undefined
+}
+function rowIsEmpty(field: FieldDef, row: Record<string, any>) {
+  return (field.columns || []).every((col) => emptyValue(row[col.fieldname]))
+}
+/** The lines as they are sent: lines left wholly blank are dropped. */
+function rowsFor(field: FieldDef, rows: Record<string, any>[]) {
+  return (rows || [])
+    .filter((row) => !rowIsEmpty(field, row))
+    .map((row) => Object.fromEntries((field.columns || []).map((col) => [col.fieldname, toServer(col, row[col.fieldname])])))
+}
+function addRow(field: FieldDef) {
+  values[field.fieldname].push(blankRow(field))
+}
+function removeRow(field: FieldDef, index: number) {
+  values[field.fieldname].splice(index, 1)
+  if (!saving.value) error.value = ''
+}
+
 // <input type="datetime-local"> speaks "YYYY-MM-DDTHH:mm"; Frappe speaks "YYYY-MM-DD HH:mm:ss".
-function toInput(field: FieldDef, value: any) {
+function toInput(field: FieldDef, value: any): any {
+  if (field.type === 'table') {
+    return (value || []).map((line: Record<string, any>) => {
+      const row: Record<string, any> = { _k: ++rowKey }
+      for (const col of field.columns || []) row[col.fieldname] = toInput(col, line[col.fieldname])
+      return row
+    })
+  }
   if (value === null || value === undefined) return blank(field)
   if (field.type === 'datetime') return String(value).replace(' ', 'T').slice(0, 16)
   return value
 }
-function toServer(field: FieldDef, value: any) {
+function toServer(field: FieldDef, value: any): any {
+  if (field.type === 'table') return rowsFor(field, value)
   if (value === '' || value === undefined) return null
   if (field.type === 'datetime') return `${String(value).replace('T', ' ')}:00`.slice(0, 19)
   return value
@@ -77,7 +122,7 @@ watch(
         // The dialog may have been closed, or reopened for another record, while this loaded.
         if (mine !== openSeq) return
         for (const field of props.fields) values[field.fieldname] = toInput(field, doc[field.fieldname])
-        original = { ...values }
+        original = snapshot()
         state.value = 'ready'
       } catch (e) {
         if (mine !== openSeq) return
@@ -110,6 +155,19 @@ watch(
   },
 )
 
+// What the record held, in the form it would be sent, so lines compare by content.
+function snapshot() {
+  const held: Record<string, any> = {}
+  for (const field of props.fields) {
+    held[field.fieldname] = field.type === 'table' ? JSON.stringify(rowsFor(field, values[field.fieldname])) : values[field.fieldname]
+  }
+  return held
+}
+function unchanged(field: FieldDef) {
+  if (field.type === 'table') return JSON.stringify(rowsFor(field, values[field.fieldname])) === original[field.fieldname]
+  return values[field.fieldname] === original[field.fieldname]
+}
+
 function filtersFor(field: FieldDef) {
   return typeof field.filters === 'function' ? field.filters(values) : field.filters
 }
@@ -133,17 +191,29 @@ function close() {
 async function save() {
   if (saving.value || state.value !== 'ready') return
   error.value = ''
-  const missing = props.fields.filter(
-    (f) => f.reqd && (values[f.fieldname] === '' || values[f.fieldname] === null || values[f.fieldname] === undefined),
+  const missing = props.fields.filter((f) =>
+    f.type === 'table' ? f.reqd && !rowsFor(f, values[f.fieldname]).length : f.reqd && emptyValue(values[f.fieldname]),
   )
   if (missing.length) {
     error.value = `Required: ${missing.map((f) => f.label).join(', ')}`
     return
   }
+  // A line that was started must be finished: name the line and what it lacks.
+  for (const field of props.fields) {
+    if (field.type !== 'table') continue
+    const rows = (values[field.fieldname] as Record<string, any>[]).filter((row) => !rowIsEmpty(field, row))
+    for (const [i, row] of rows.entries()) {
+      const lacking = (field.columns || []).filter((col) => col.reqd && emptyValue(row[col.fieldname]))
+      if (lacking.length) {
+        error.value = `${field.label}, line ${i + 1}: ${lacking.map((col) => col.label).join(', ')} required`
+        return
+      }
+    }
+  }
   const payload: Record<string, any> = {}
   for (const field of props.fields) {
     if (locked(field)) continue
-    if (props.name && values[field.fieldname] === original[field.fieldname]) continue
+    if (props.name && unchanged(field)) continue
     payload[field.fieldname] = toServer(field, values[field.fieldname])
   }
   if (props.name && Object.keys(payload).length === 0) {
@@ -158,7 +228,11 @@ async function save() {
   try {
     const doc = props.name
       ? await setValues(props.doctype, props.name, payload)
-      : await insertDoc({ doctype: props.doctype, ...(props.defaults || {}), ...payload })
+      : await insertDoc(
+          props.beforeInsert
+            ? props.beforeInsert({ doctype: props.doctype, ...(props.defaults || {}), ...payload })
+            : { doctype: props.doctype, ...(props.defaults || {}), ...payload },
+        )
     toast.success(props.name ? 'Saved' : `${props.doctype} created`)
     emit('saved', doc)
     if (mine === openSeq) close()
@@ -171,18 +245,77 @@ async function save() {
 }
 
 const inputClass = 'po-input'
+const hasTable = computed(() => props.fields.some((f) => f.type === 'table'))
 </script>
 
 <template>
-  <Dialog :model-value="modelValue" :title="title" :size="fields.length > 5 ? '2xl' : 'lg'" @update:model-value="(v: boolean) => !v && close()">
+  <Dialog :model-value="modelValue" :title="title" :size="hasTable ? '3xl' : fields.length > 5 ? '2xl' : 'lg'" @update:model-value="(v: boolean) => !v && close()">
     <template #default>
       <div v-if="state === 'loading'" class="py-6 text-center text-sm text-gray-500">Loading…</div>
       <p v-else-if="state === 'failed'" role="alert" class="po-alert">
         Could not open this record: {{ error }}
       </p>
       <form v-else class="grid grid-cols-1 gap-x-4 gap-y-4" :class="fields.length > 5 ? 'sm:grid-cols-2' : ''" @submit.prevent="save">
-        <div v-for="field in fields" :key="field.fieldname" :class="field.type === 'textarea' ? 'sm:col-span-full' : ''">
-          <label v-if="field.type === 'check'" class="flex cursor-pointer items-center gap-2 text-sm text-gray-800">
+        <div
+          v-for="field in fields"
+          :key="field.fieldname"
+          :class="field.type === 'textarea' || field.type === 'table' ? 'sm:col-span-full' : ''"
+        >
+          <fieldset v-if="field.type === 'table'" class="po-rows" :disabled="locked(field)">
+            <legend class="po-label">
+              {{ field.label }} <span v-if="field.reqd" class="text-red-500" aria-hidden="true">*</span>
+            </legend>
+            <p v-if="!values[field.fieldname]?.length" class="po-rows-none">None yet.</p>
+            <div v-for="(row, i) in values[field.fieldname]" :key="row._k" class="po-rows-row">
+              <div class="po-rows-cells">
+                <div v-for="col in field.columns" :key="col.fieldname" :class="col.type === 'link' || col.fieldname === 'description' ? 'po-rows-wide' : ''">
+                  <label :for="`f-${field.fieldname}-${row._k}-${col.fieldname}`" class="po-rows-label">
+                    {{ col.label }} <span v-if="col.reqd" class="text-red-500" aria-hidden="true">*</span>
+                  </label>
+                  <LinkField
+                    v-if="col.type === 'link'"
+                    v-model="row[col.fieldname]"
+                    :input-id="`f-${field.fieldname}-${row._k}-${col.fieldname}`"
+                    :doctype="col.doctype!"
+                    :filters="filtersFor(col)"
+                  />
+                  <select
+                    v-else-if="col.type === 'select'"
+                    :id="`f-${field.fieldname}-${row._k}-${col.fieldname}`"
+                    v-model="row[col.fieldname]"
+                    :class="inputClass"
+                  >
+                    <option value=""></option>
+                    <option v-for="option in col.options" :key="option" :value="option">{{ option }}</option>
+                  </select>
+                  <input
+                    v-else
+                    :id="`f-${field.fieldname}-${row._k}-${col.fieldname}`"
+                    v-model="row[col.fieldname]"
+                    :type="col.type"
+                    :step="col.type === 'number' ? 'any' : undefined"
+                    :inputmode="col.type === 'number' ? 'decimal' : undefined"
+                    :class="inputClass"
+                  />
+                </div>
+              </div>
+              <button
+                type="button"
+                class="po-rows-remove"
+                :aria-label="`Remove line ${i + 1} of ${field.label}`"
+                @click="removeRow(field, i)"
+              >
+                <span class="lucide-trash-2" aria-hidden="true" />
+              </button>
+            </div>
+            <div class="po-rows-foot">
+              <button type="button" class="po-btn" @click="addRow(field)">
+                <span class="lucide-plus mr-1" aria-hidden="true" />{{ field.addLabel || 'Add a line' }}
+              </button>
+              <span v-if="field.summary" class="po-rows-sum" aria-live="polite">{{ field.summary(rowsFor(field, values[field.fieldname])) }}</span>
+            </div>
+          </fieldset>
+          <label v-else-if="field.type === 'check'" class="flex cursor-pointer items-center gap-2 text-sm text-gray-800">
             <input
               type="checkbox"
               :checked="!!values[field.fieldname]"

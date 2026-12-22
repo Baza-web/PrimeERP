@@ -3103,8 +3103,16 @@ i.po-unit-sold {
   color: #1f2340;
 }
 @media (max-width: 479px) {
+  /* on a phone the cells take the whole width and the remove button sits under them */
+  .po-rows-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
   .po-rows-cells {
     grid-template-columns: 1fr 1fr;
+  }
+  .po-rows-remove {
+    align-self: flex-end;
   }
 }
 

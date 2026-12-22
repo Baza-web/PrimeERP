@@ -263,7 +263,7 @@ Until this stage every PRIME OS screen was read-only: records were entered in th
 
 ### Homes on both sides of every wing; the building in Availability; the walkthrough film — **done**
 - Each wing has homes on both sides of its corridor: the first half of a floor's homes on the court side (the water), the rest looking outwards (the city). The Availability building draws both rows on every wing, so every face shows its homes.
-- Each home says what it looks out on (`Property Unit.view`, free text). The Prime Marina sample sets Marina view, Sea view, Partial sea view or City view from the home's place; it shows on the home's card, on the level's floor plan (each side named) and when a home is pointed at on the building.
+- Each home says what it looks out on (`Property Unit.view`, free text). The Prime Marina sample sets Marina view (court side) or City view (outer side), the same in every wing; it shows on the home's card, on the level's floor plan (each side named) and when a home is pointed at on the building.
 - Availability looks like the building, not a diagram: glass homes with a balcony front in the status colour, sky and marina for the hour, the quay and palms. Choosing an available home opens it; any other home opens its level.
 - Walkthrough is one film per home made from what is already loaded: the building, up to the level, the picture opening at that level, the home on its floor, the home from above, each room (from its pin to its photo), the view, the walkthrough film, and an end card with price and "Book a viewing". Pause, step and replay; people who ask for reduced motion get the pictures without the camera moves and without films.
 - Review fixes: stepping quickly through the walkthrough no longer leaves the wrong picture under a caption; a film that will not start or stalls is passed over, and a browser that blocks autoplay leaves Play to start it; people who ask for less motion still get the films, started by hand; the end card stays when the phone locks, and says "Sample data"; a home with no floor on record gets a walkthrough of the home alone; a tap on a phone opens the level, not a home a few pixels wide; the podium and lift core no longer let a click through to a home behind them; a type's view picture is not captioned with this home's view; a sample test no longer leaves a project behind.
@@ -278,7 +278,28 @@ Until this stage every PRIME OS screen was read-only: records were entered in th
 - **Inventory**: New item, New store, and the list of items.
 - Each button shows only to a role that can use it; the server checks again. Roles and approvals: DECISIONS O2–O4. 18 tests in `test_role_access.py`.
 - Checked in the browser on a desktop and a 390px phone: every form created its record; the budget and the bill were approved; the order was submitted.
-- Still without "New" buttons: Properties, Sales Agents, Customer Service, Handover, Finance, HR, Legal; stock receipts and issues in Inventory.
+- Review fixes (2026-12-22):
+  - A bill of quantities always takes its project's company, so it cannot be put into a company the user is not in.
+  - Finance approves the budget total it was shown; a budget changed since is refused (as a bill already was).
+  - Approving, rejecting and reopening a budget need a finance role however the project is saved; who approved and when cannot be edited.
+  - Each role's access to ERPNext's records is granted once and remembered; nothing an administrator removes comes back. No export is given.
+  - The stores and procurement roles can pick item groups, units and supplier groups in their forms.
+  - A new project can only take land that is acquired, in its company and not already a project's; the parcel then remembers the project.
+  - "New parcel" shows only to those who can also pick landowners. A list that fails to load says so.
+- Known and left for later: a form opened by two people saves the later one's lines over the earlier one's; a draft purchase order cannot yet be edited or deleted on the screen; Procurement and Inventory lists do not follow the company switcher.
+
+### "New" buttons, second set: Properties, Sales Agents, Customer Service, Handover — **done**
+- **Properties**: New home and Edit (code, company, project, type, wing, floor, view, size, price), New home type. The four figures count every home, not only the page shown; search by home code; "Show more homes". Status is not editable here: reservations and sales set it.
+- **Sales Agents**: New agent and Edit, with commission tiers as lines.
+- **Customer Service**: New ticket (customer, home, priority, type) and Update (status, how it was settled).
+- **Handover**: New handover from a signed sales agreement (the home, customer and company come from it) and Update: inspection, snag list as lines, keys, certificate. The server refuses "Handed Over" while a defect is open or the keys are not issued, and the form shows why.
+- Checked in the browser on a desktop and a 390px phone: each form created and updated its record; the refusals show their reason.
+- Still without "New" buttons: Finance, HR, Legal; stock receipts and issues in Inventory; Sales Pipeline's remaining actions; Collections "Receive payment".
+
+### Prime Marina: the four wings are the same — **done**
+- Checked: each wing has 112 homes (32 one-bedroom, 32 two-bedroom, 32 three-bedroom, 6 four-bedroom, 8 duplexes, 2 penthouses), the same sizes, 179,460 ft² a wing, the same six homes at the same places on every level.
+- Found and corrected: wings B to D carried a 2–4% price premium and wings A and D a different view name. Every wing now has the same price for the same place and "Marina view" / "City view" by side (DECISIONS P36).
+- A test compares the wings home by home; the Studio is sent the same homes for each wing; the level view was checked for all four wings in the browser.
 
 ### Tenants: one site per business; Prime Holdings — **in progress**
 - Done: the live server routes by address; `primeholdings.baza-boutique.com` is a separate site (own database) with the company Prime Holdings and five owner accounts. `tenant_setup.py` (company setup without the wizard, owners) with 3 tests.
@@ -299,9 +320,17 @@ Until this stage every PRIME OS screen was read-only: records were entered in th
   - A link that has run out is not shown and a new one is offered; a new link is no longer wiped by the hourly count; an adopted site's links also last 7 days.
   - The failed card shows the real reason; one failed report no longer stops the run; one new site per run.
   - Console: a person without the role is told so; a failed refresh keeps the list; the link is shown when it cannot be copied; Enter submits the dialogs; the owner fields stack on a phone.
-- 9 tests (`saas_platform/test_platform.py`), 12 for the server's job without a server (`saas_platform/test_provisioner.py`), 4 in `test_tenant_setup.py`.
-- Not yet run on the live server: making a real site through the new path (`run_job new_site`) and clearing a real half-made one. Both were tried here only against stand-ins.
-- **Not switched on.** A second review (2026-12-22) found it is not yet safe to run on the live server. Must fix first: the clean-up of a half-made site must prove the database is its own before dropping anything (a "cannot tell" must refuse); a Platform Admin can issue a set-password link for any account of any listed business, which must be written down, confirmed on screen and logged; `migrate_all.sh` must fail when it migrated nothing; the install steps must create `/opt/primeos/tenants`. To follow: report a made site on every failure path, tag web-server entries, tie reports to their request, keep links out of Deleted Document, tests for the destructive paths. Until then no site carries the platform flag and the server's job is not installed.
+- Second review (2026-12-22) and its fixes:
+  - A database is dropped only when it is proved to be the half-made site's own and empty, asked as the database's root; "could not tell" removes nothing. An address is checked free (folder, database, other sites' settings) before anything is marked or made. DECISIONS D12.
+  - What a Platform Admin can do is written down plainly (D11). Every request, owner added, link, suspend, bring back, retry and withdrawal goes into a history the console shows ("History", for one business or all) and nobody can change. Adding an owner and making a link each state what they do and ask first; a link for an owner who already has a password is refused by the server unless asked for a second time.
+  - `migrate_all.sh` fails when it could not read the list of sites or migrated none. The server's job logs to the journal, so it needs no folder to start.
+  - A failed setting up that left a site behind says so; a withdrawn request leaves no copy (and no links) behind; every report names its request, so an old job cannot write to a new request for the same address; a suspend or bring-back is done only if still wanted when its turn comes.
+  - The web server: entries are tagged, an address another application already uses is refused, "live" needs the site's own answer, and a reload that fails puts the file back.
+  - Smaller: a platform that does not answer is "try later", not a failure; one owner the site will not take no longer holds up the others; an empty password file left by a crash is filled; a refusal by hand is one plain line.
+- 11 tests (`saas_platform/test_platform.py`), 30 without a server (`saas_platform/test_provisioner.py`: the provisioner's decisions, and `run_job`'s address check and clearing away against real folders with the database stood in), 4 in `test_tenant_setup.py`.
+- Tried for real on the development database server (2026-12-22): the address check and the clearing away of an empty Frappe site. It refused with a wrong root password, with a third person in the site, with another site naming the database and after the site's folder was moved; then dropped the empty database and its user and set the folder aside.
+- **Not switched on.** No site carries the platform flag and the server's job is not installed. Never yet run on a real server: a whole run of `tenant_provision.py` (Docker, markers, Caddy, DNS, the certificate check), making a site with all three apps through `run_job new_site`, `migrate_all.sh` and the systemd units. The console's dialogs (add an owner, new password link, suspend, withdraw, history) were checked in a browser on a desktop and a 390px phone against the development site. The first business made on the live server is the real test; make it with a throwaway address and watch `journalctl -u primeos-tenants -f`.
+- Known limits: an owner the site keeps refusing stays "Being added" and is tried every minute, with the reason on the card, and cannot be taken off from the console; the business's owners are not told when a link is made for one of them (needs email).
 - Still to do: emailed invitations, per-business backups to off-site storage, usage and billing, automatic DNS (see DECISIONS D9).
 
 ### First deployment: primeos.baza-boutique.com — **done**

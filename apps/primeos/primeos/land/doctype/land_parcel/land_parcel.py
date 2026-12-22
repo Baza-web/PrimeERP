@@ -84,3 +84,28 @@ class LandParcel(Document):
 		doc.db_set("linked_project", project.name)
 		self.linked_project = project.name
 		return project.name
+
+
+def check_project_parcel(doc, method=None):
+	"""Project validate hook: a project may only be put on land that is Acquired, in its own
+	company, and not already another project's. Checked when the parcel is first named or changed,
+	so projects registered before this rule are left as they are."""
+	parcel = doc.get("land_parcel")
+	if not parcel or (not doc.is_new() and frappe.db.get_value("Project", doc.name, "land_parcel") == parcel):
+		return
+	row = frappe.db.get_value("Land Parcel", parcel, ["status", "company", "linked_project"], as_dict=True)
+	if not row:
+		frappe.throw(_("Land Parcel {0} does not exist.").format(parcel))
+	if row.company != doc.company:
+		frappe.throw(_("Land Parcel {0} belongs to {1}, not to this project's company.").format(parcel, row.company))
+	if row.status != "Acquired":
+		frappe.throw(_("Only an Acquired parcel can carry a project; {0} is {1}.").format(parcel, row.status))
+	if row.linked_project and row.linked_project != doc.name:
+		frappe.throw(_("Land Parcel {0} is already the land of project {1}.").format(parcel, row.linked_project))
+
+
+def link_project_parcel(doc, method=None):
+	"""Project on_update hook: the parcel remembers its project, so it cannot be registered twice."""
+	parcel = doc.get("land_parcel")
+	if parcel and not frappe.db.get_value("Land Parcel", parcel, "linked_project"):
+		frappe.db.set_value("Land Parcel", parcel, "linked_project", doc.name, update_modified=False)
