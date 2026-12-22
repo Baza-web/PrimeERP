@@ -45,10 +45,9 @@ class TestSampleMarina(FrappeTestCase):
 
 	def test_prices_rise_with_the_floor_and_the_sea_facing_wing(self):
 		rate = 1.0
-		self.assertEqual(sample_marina.price("1BR", 1, "A", rate), round(780 * 480, -4))
-		self.assertGreater(sample_marina.price("1BR", 16, "A", rate), sample_marina.price("1BR", 1, "A", rate))
-		self.assertGreater(sample_marina.price("PH", 27, "B", rate), sample_marina.price("PH", 27, "A", rate))
-		self.assertLess(sample_marina.price("PH", 27, "B", rate), 5_400_000)
+		self.assertEqual(sample_marina.price("1BR", 1, rate), round(780 * 480, -4))
+		self.assertGreater(sample_marina.price("1BR", 16, rate), sample_marina.price("1BR", 1, rate))
+		self.assertLess(sample_marina.price("PH", 27, rate), 5_400_000)
 
 	def test_every_visual_is_assigned_once(self):
 		names = [m[0] for m in sample_marina.MEDIA]
@@ -102,15 +101,26 @@ class TestSampleMarina(FrappeTestCase):
 				first_city = seen.index(sample_marina.CITY)
 				self.assertTrue(all(v == sample_marina.CITY for v in seen[first_city:]))
 				self.assertEqual(first_city, -(-len(seen) // 2))
-		# across the back of the court: the marina; down its sides: the sea
-		self.assertEqual(sample_marina.view_of("B", 1, 6), sample_marina.MARINA)
-		self.assertEqual(sample_marina.view_of("C", 3, 6), sample_marina.MARINA)
-		self.assertEqual(sample_marina.view_of("A", 1, 6), sample_marina.PARTIAL_SEA)
-		self.assertEqual(sample_marina.view_of("D", 3, 6), sample_marina.SEA)
-		self.assertEqual(sample_marina.view_of("A", 4, 6), sample_marina.CITY)
+		self.assertEqual([sample_marina.view_of(p, 6) for p in (1, 3, 4, 6)], ["Marina view"] * 2 + ["City view"] * 2)
 		# a duplex or penthouse level has one home on each side
-		self.assertEqual([sample_marina.view_of("D", p, 2) for p in (1, 2)], [sample_marina.SEA, sample_marina.CITY])
-		self.assertEqual([sample_marina.view_of("B", p, 3) for p in (1, 2, 3)], [sample_marina.MARINA, sample_marina.MARINA, sample_marina.CITY])
+		self.assertEqual([sample_marina.view_of(p, 2) for p in (1, 2)], ["Marina view", "City view"])
+		self.assertEqual([sample_marina.view_of(p, 3) for p in (1, 2, 3)], ["Marina view", "Marina view", "City view"])
+
+	def test_the_four_wings_are_the_same(self):
+		"""The same homes at the same places, with the same size, view and price, in every wing."""
+		views = sample_marina.views()
+		wings = {}
+		for code, wing, floor, key in sample_marina.layout():
+			size = sample_marina.TYPES[key][3]
+			wings.setdefault(wing, []).append(
+				(floor, code[-2:], key, size, views[code], sample_marina.price(key, floor, 300))
+			)
+		self.assertEqual(set(wings), set(sample_marina.WINGS))
+		first = wings[sample_marina.WINGS[0]]
+		self.assertEqual(len(first), 112)
+		for wing, homes in wings.items():
+			with self.subTest(wing=wing):
+				self.assertEqual(homes, first)
 
 	def test_the_mock_sales_are_a_fixed_mix_on_every_level(self):
 		homes = sample_marina.layout()
@@ -209,6 +219,37 @@ class TestMockSales(FrappeTestCase):
 		self.assertEqual(view(self.units[0]), "Marina view")
 		self.assertEqual(view(typed), "Lake view")  # what somebody typed stays
 		self.assertFalse(view(real))  # not sample data: never touched
+
+	def test_homes_of_an_earlier_sample_are_made_the_same_in_every_wing(self):
+		frappe = self.frappe
+		# the test's own homes stand in for two places on one level of wings A, B and C
+		wings = ["A", "A", "B", "B", "C"]
+		by_code = {f"{wing}{n}": unit for n, (wing, unit) in enumerate(zip(wings, self.units))}
+		layout = [(unit.unit_code, code[0], 1, "1BR") for code, unit in by_code.items()]
+		for unit in by_code.values():
+			frappe.db.set_value("Property Unit", unit.name, "is_sample_data", 1)
+		set_ = lambda code, values: frappe.db.set_value("Property Unit", by_code[code].name, values)
+		set_("A0", {"list_price": 100, "view": "Sea view"})
+		set_("A1", {"list_price": 200, "view": "Lake view"})
+		set_("B2", {"list_price": 102, "peak_list_price": 102, "view": "Marina view"})
+		set_("B3", {"list_price": 204, "is_sample_data": 0})  # real figures: never touched
+		set_("C4", {"list_price": 104, "active_reservation": "RES-REAL", "view": "Partial sea view"})
+		plan = {unit.unit_code: "Marina view" for unit in by_code.values()}
+		with patch.object(sample_marina, "layout", return_value=layout), patch.object(sample_marina, "views", return_value=plan):
+			changed = sample_marina.same_in_every_wing(self.project.name)
+			again = sample_marina.same_in_every_wing(self.project.name)
+		get = lambda code: frappe.db.get_value(
+			"Property Unit", by_code[code].name, ["list_price", "peak_list_price", "view"], as_dict=True
+		)
+		self.assertEqual(changed, {"views": 2, "prices": 1})
+		self.assertEqual(again, {"views": 0, "prices": 0})
+		self.assertEqual((get("B2").list_price, get("B2").peak_list_price), (100, 100))
+		self.assertEqual(get("A0").view, "Marina view")
+		self.assertEqual(get("A1").view, "Lake view")  # a view somebody typed stays
+		self.assertEqual(get("B3").list_price, 204)
+		# a home a real reservation holds keeps its price; its view is brought in line
+		self.assertEqual((get("C4").list_price, get("C4").view), (104, "Marina view"))
+		frappe.db.set_value("Property Unit", by_code["C4"].name, "active_reservation", None)
 
 	def test_a_floor_outside_the_sample_building_is_simply_available(self):
 		self.assertEqual(sample_marina.mock_status("TMS-X", 40), "Available")

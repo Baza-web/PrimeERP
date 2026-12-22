@@ -54,25 +54,22 @@ TYPES = {
 	"PH": ("Penthouse", "Penthouse", 5, 5800, 900, 0, 27),
 }
 WINGS = ("A", "B", "C", "D")
-# the wings nearer the sea carry a little more; D is the tall tower at the water's edge
-WING_PREMIUM = {"A": 1.0, "B": 1.02, "C": 1.02, "D": 1.04}
 
-
+# The four wings are the same (the client: "All 4 wings have same apartment structures. And sizes
+# and inventory"): the same homes at the same places on every level, the same size, the same view
+# from the same side and the same price. Only what is sold differs from wing to wing.
+#
 # What a home looks out on. A wing has homes on both sides of its corridor: the first half of a
 # floor's homes are on the side of the court, which is open to the marina; the rest look outwards,
-# over the city. B and C stand across the back of the court and face the marina; A and D run
-# down its sides and see the sea along it, less of it from the corner by the lifts.
-MARINA, SEA, PARTIAL_SEA, CITY = "Marina view", "Sea view", "Partial sea view", "City view"
+# over the city.
+MARINA, CITY = "Marina view", "City view"
+# views an earlier version of this sample gave some wings; `same_in_every_wing` replaces them
+EARLIER_VIEWS = ("Sea view", "Partial sea view")
 
 
-def view_of(wing, position, per_wing):
-	"""The view of the home at `position` (from 1) among `per_wing` homes of a wing on a floor."""
-	court = -(-per_wing // 2)  # the first half, rounded up
-	if position > court:
-		return CITY
-	if wing in ("B", "C"):
-		return MARINA
-	return PARTIAL_SEA if position == 1 and court >= 3 else SEA
+def view_of(position, per_wing):
+	"""The view of the home at `position` (from 1) among the `per_wing` homes of a wing on a floor."""
+	return MARINA if position <= -(-per_wing // 2) else CITY  # the first half, rounded up
 
 
 def views():
@@ -80,7 +77,7 @@ def views():
 	per_floor = {}
 	for _code, wing, floor, _key in layout():
 		per_floor[(wing, floor)] = per_floor.get((wing, floor), 0) + 1
-	return {code: view_of(wing, int(code[-2:]), per_floor[(wing, floor)]) for code, wing, floor, _key in layout()}
+	return {code: view_of(int(code[-2:]), per_floor[(wing, floor)]) for code, wing, floor, _key in layout()}
 
 
 def set_views(project):
@@ -96,6 +93,49 @@ def set_views(project):
 			frappe.db.set_value("Property Unit", row.name, "view", view, update_modified=False)
 			done += 1
 	return done
+
+
+def same_in_every_wing(project):
+	"""Bring sample homes made by an earlier version in line: one view for each side and one price
+	for each place on a level, in every wing. Wing A's price is the one the others take.
+
+	Only sample homes are touched, and never one a reservation or a sale holds: its price is the
+	base its discount was approved on."""
+	plan = views()
+	rows = {
+		row.unit_code: row
+		for row in frappe.get_all(
+			"Property Unit", filters={"project": project, "is_sample_data": 1},
+			fields=["name", "unit_code", "view", "list_price", "active_reservation"],
+		)
+	}
+	# each home's place on its level, and the wing A home that stands at each place
+	place, seen, first = {}, {}, {}
+	for code, wing, floor, _key in layout():
+		seen[(wing, floor)] = seen.get((wing, floor), 0) + 1
+		place[code] = (floor, seen[(wing, floor)])
+		if wing == WINGS[0]:
+			first[place[code]] = rows.get(code)
+
+	changed = {"views": 0, "prices": 0}
+	for code, wing, _floor, _key in layout():
+		row = rows.get(code)
+		if not row:
+			continue
+		if row.view in EARLIER_VIEWS:
+			frappe.db.set_value("Property Unit", row.name, "view", plan[code], update_modified=False)
+			changed["views"] += 1
+		model = first.get(place[code])
+		if wing == WINGS[0] or not model or row.active_reservation:
+			continue
+		if frappe.utils.flt(row.list_price) != frappe.utils.flt(model.list_price):
+			# written straight to the table: this corrects sample data, it is not a price cut
+			frappe.db.set_value(
+				"Property Unit", row.name,
+				{"list_price": model.list_price, "peak_list_price": model.list_price}, update_modified=False,
+			)
+			changed["prices"] += 1
+	return changed
 
 
 def layout():
@@ -245,10 +285,10 @@ def clear_mock_sales(project=None):
 	return {"cleared": cleared}
 
 
-def price(key, floor, wing, rate):
+def price(key, floor, rate):
+	"""The list price of a home of this type on this floor: the same in every wing."""
 	_name, _cls, _beds, size, base, step, first = TYPES[key]
-	usd = size * (base + step * (floor - first)) * WING_PREMIUM[wing]
-	return round(usd * rate, -4)
+	return round(size * (base + step * (floor - first)) * rate, -4)
 
 
 # AI concept visuals: file name -> (attach to "project" or a type key, view type, title).
@@ -420,7 +460,7 @@ def create(media_dir=None, mock=0):
 			"doctype": "Property Unit", "unit_code": code, "project": project, "company": COMPANY,
 			"unit_type": type_names[key], "tower": f"Wing {wing}", "floor_no": str(floor),
 			"size_sqft": TYPES[key][3], "status": "Available", "view": view[code],
-			"list_price": price(key, floor, wing, rate), "is_sample_data": 1,
+			"list_price": price(key, floor, rate), "is_sample_data": 1,
 		}).insert(ignore_permissions=True)
 		made += 1
 
@@ -428,6 +468,7 @@ def create(media_dir=None, mock=0):
 	stages = milestones(project)
 	facade(project)
 	set_views(project)
+	same_in_every_wing(project)
 	sales = mock_sales(project) if frappe.utils.cint(mock) else {"Sold": 0, "Reserved": 0}
 	frappe.db.commit()
 	return {
