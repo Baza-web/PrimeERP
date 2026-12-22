@@ -277,6 +277,7 @@ def building(project):
 			"status": proj.status,
 			"currency": currency,
 			"usd_rate": _usd_rate(currency),
+			"rates": display_rates(currency),
 		},
 		"can_manage": {
 			"project": bool(frappe.has_permission("Project", "write", doc=proj.name)),
@@ -289,20 +290,49 @@ def building(project):
 	}
 
 
-def _usd_rate(currency):
-	"""The latest stored rate for one US dollar in this currency, with its date, or None.
+# Currencies a buyer can switch Studio prices into, besides the project's own.
+DISPLAY_CURRENCIES = ("USD", "INR", "CAD", "NZD", "AUD")
 
-	Only a rate somebody recorded in Currency Exchange is used; nothing is looked up or guessed."""
-	if not currency or currency == "USD":
-		return None
-	row = frappe.db.get_value(
+
+def _latest(from_currency, to_currency):
+	return frappe.db.get_value(
 		"Currency Exchange",
-		{"from_currency": "USD", "to_currency": currency, "date": ["<=", nowdate()]},
+		{"from_currency": from_currency, "to_currency": to_currency, "date": ["<=", nowdate()]},
 		["exchange_rate", "date"], order_by="date desc, modified desc", as_dict=True,
 	)
-	if not row or flt(row.exchange_rate) <= 0:
+
+
+def _rate_into(currency, base):
+	"""What one unit of `currency` is worth in `base`, from the latest recorded rate, with its date.
+
+	Only a rate somebody (or the daily sync) recorded in Currency Exchange is used, dated today or
+	earlier: the direct pair first, else the reverse pair turned over. Nothing is looked up or
+	guessed; with neither recorded the answer is None."""
+	if not currency or not base or currency == base:
 		return None
-	return {"rate": flt(row.exchange_rate), "date": str(row.date)}
+	direct, reverse = _latest(currency, base), _latest(base, currency)
+	candidates = []
+	if direct and flt(direct.exchange_rate) > 0:
+		candidates.append((direct.date, 1, flt(direct.exchange_rate)))
+	if reverse and flt(reverse.exchange_rate) > 0:
+		candidates.append((reverse.date, 0, 1 / flt(reverse.exchange_rate)))
+	if not candidates:
+		return None
+	date, _, rate = max(candidates, key=lambda c: (str(c[0]), c[1]))  # newest; direct wins a tie
+	return {"rate": rate, "date": str(date)}
+
+
+def _usd_rate(currency):
+	"""The latest recorded rate for one US dollar in this currency, with its date, or None."""
+	return _rate_into("USD", currency)
+
+
+def display_rates(base):
+	"""For each currency a buyer may view prices in: its recorded rate into `base`, or None."""
+	return [
+		{"currency": c, **(_rate_into(c, base) or {"rate": None, "date": None})}
+		for c in DISPLAY_CURRENCIES if c != base
+	]
 
 
 @frappe.whitelist(methods=["GET"])

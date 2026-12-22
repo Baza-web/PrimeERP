@@ -1166,6 +1166,50 @@ i.po-unit-sold {
   background: var(--po-brand);
   color: #ffffff;
 }
+.po-seg button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.po-seg-sm button {
+  min-width: 44px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.po-hero-currency {
+  margin-top: 18px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(8px);
+  padding: 4px 6px 4px 12px;
+  color: #fde68a;
+}
+.po-hero-currency button {
+  min-width: 44px;
+  min-height: 32px;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+}
+.po-hero-currency button[aria-pressed='true'] {
+  background: linear-gradient(135deg, #f5d27a, #d4a017);
+  color: #1f1300;
+}
+.po-hero-currency button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.po-hero-currency button:focus-visible {
+  outline: 2px solid #fde68a;
+  outline-offset: 2px;
+}
 .po-spec {
   border: 1px solid var(--po-line);
   border-radius: 12px;

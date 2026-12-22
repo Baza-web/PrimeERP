@@ -80,6 +80,7 @@ const data = computed(() => building.data as null | {
     company: string
     currency: string
     usd_rate?: { rate: number; date: string } | null
+    rates?: { currency: string; rate: number | null; date: string | null }[]
   }
   can_manage: { project: boolean; unit_type: boolean; unit: boolean }
   media: Media[]
@@ -311,8 +312,31 @@ const perArea = computed(() =>
 )
 const usd = (v: number | null | undefined) => {
   const rate = data.value?.project.usd_rate?.rate
-  return v && rate ? `≈ USD ${number(v / rate)}` : null
+  return v && rate && !converting.value ? `≈ USD ${number(v / rate)}` : null
 }
+
+// ---- the currency prices are shown in ----------------------------------------------------
+// Prices are recorded in the project's own currency. A buyer can view them in another one, at
+// the latest rate recorded in Currency Exchange; a currency with no recorded rate cannot be picked.
+const CURRENCY_KEY = 'po-studio-currency'
+const shownCurrency = ref<string>(localStorage.getItem(CURRENCY_KEY) || '')
+watch(shownCurrency, (v) => localStorage.setItem(CURRENCY_KEY, v))
+const baseCurrency = computed(() => data.value?.project.currency || '')
+const currencyChoices = computed(() => [
+  { currency: baseCurrency.value, rate: 1, date: null as string | null },
+  ...(data.value?.project.rates || []),
+])
+const shownRate = computed(() => {
+  const r = data.value?.project.rates?.find((x) => x.currency === shownCurrency.value)
+  return r && r.rate ? (r as { currency: string; rate: number; date: string }) : null
+})
+const converting = computed(() => !!shownRate.value)
+function pickCurrency(c: string) {
+  shownCurrency.value = c === baseCurrency.value ? '' : c
+}
+const isShown = (c: string) => (shownRate.value ? shownRate.value.currency === c : c === baseCurrency.value)
+const recorded = (v: number | null | undefined) =>
+  v === null || v === undefined || !v ? '—' : `${baseCurrency.value} ${number(v)}`.trim()
 const unitSpan = computed(() => (unit.value && classOf(unit.value) === 'Duplex' ? 2 : 1))
 function goScene(target: string) {
   const next = tours.value.find((t) => t.row === target || t.title === target)
@@ -335,8 +359,11 @@ const tile: Record<string, string> = {
 const statusLabel = (s: string) => (s === 'Handed Over' ? 'Handed over' : s)
 const number = (v: number | null | undefined, digits = 0) =>
   v === null || v === undefined ? '—' : new Intl.NumberFormat('en-US', { maximumFractionDigits: digits }).format(v)
-const money = (v: number | null | undefined, currency?: string) =>
-  v === null || v === undefined || !v ? '—' : `${currency || data.value?.project.currency || ''} ${number(v)}`.trim()
+const money = (v: number | null | undefined) => {
+  if (v === null || v === undefined || !v) return '—'
+  const r = shownRate.value
+  return r ? `${r.currency} ${number(v / r.rate)}` : recorded(v)
+}
 const typeLine = (t: UnitType | null | undefined) =>
   !t ? 'Type not set' : [t.type_name, t.bedrooms ? `${t.bedrooms} bedroom${t.bedrooms > 1 ? 's' : ''}` : null].filter(Boolean).join(' · ')
 
@@ -657,13 +684,30 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
               </dl>
 
               <div v-if="showPrices" class="po-price mt-5">
-                <div class="text-xs font-semibold uppercase tracking-wider text-indigo-700">List price</div>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="text-xs font-semibold uppercase tracking-wider text-indigo-700">List price</div>
+                  <div class="po-seg po-seg-sm" role="group" aria-label="Show prices in">
+                    <button
+                      v-for="c in currencyChoices"
+                      :key="c.currency"
+                      type="button"
+                      :aria-pressed="isShown(c.currency)"
+                      :disabled="!c.rate"
+                      :title="c.rate ? `Show prices in ${c.currency}` : `No ${c.currency} rate recorded yet`"
+                      @click="pickCurrency(c.currency)"
+                    >{{ c.currency }}</button>
+                  </div>
+                </div>
                 <div class="mt-1 text-2xl font-extrabold tabular-nums text-gray-900">{{ money(unit.list_price) }}</div>
                 <div v-if="usd(unit.list_price)" class="text-sm font-semibold tabular-nums text-gray-700">{{ usd(unit.list_price) }}</div>
+                <div v-else-if="converting && unit.list_price" class="text-sm font-semibold tabular-nums text-gray-700">{{ recorded(unit.list_price) }} recorded price</div>
                 <div class="mt-1 text-sm text-gray-600">
                   {{ perArea ? `${money(Math.round(perArea))} per ${areaUnit === 'ft' ? 'ft²' : 'm²'}` : 'Price per area needs a price and a size' }}
                 </div>
-                <div v-if="usd(unit.list_price) && data.project.usd_rate" class="mt-2 text-[11px] text-gray-500">
+                <div v-if="shownRate" class="mt-2 text-[11px] text-gray-500">
+                  Shown in {{ shownRate.currency }} at the recorded rate of 1 {{ shownRate.currency }} = {{ baseCurrency }} {{ number(shownRate.rate, 2) }} on {{ shownRate.date }}. The price is set in {{ baseCurrency }}.
+                </div>
+                <div v-else-if="usd(unit.list_price) && data.project.usd_rate" class="mt-2 text-[11px] text-gray-500">
                   US dollars at the recorded rate of {{ number(data.project.usd_rate.rate, 2) }} on {{ data.project.usd_rate.date }}.
                 </div>
               </div>
@@ -727,6 +771,18 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                   <div><dt>Sold</dt><dd class="text-indigo-200">{{ totals.sold }}</dd></div>
                   <div v-if="showPrices && fromPrice"><dt>From</dt><dd>{{ money(fromPrice) }}</dd></div>
                 </dl>
+                <div v-if="showPrices && currencyChoices.length > 1" class="po-hero-currency" role="group" aria-label="Show prices in">
+                  <span class="lucide-coins size-4" aria-hidden="true" />
+                  <button
+                    v-for="c in currencyChoices"
+                    :key="c.currency"
+                    type="button"
+                    :aria-pressed="isShown(c.currency)"
+                    :disabled="!c.rate"
+                    :title="c.rate ? `Show prices in ${c.currency}` : `No ${c.currency} rate recorded yet`"
+                    @click="pickCurrency(c.currency)"
+                  >{{ c.currency }}</button>
+                </div>
                 <div class="mt-6 flex flex-wrap gap-3">
                   <button type="button" class="po-btn-gold" @click="explore">
                     <span class="lucide-building-2 size-4" aria-hidden="true" /> Explore the tower

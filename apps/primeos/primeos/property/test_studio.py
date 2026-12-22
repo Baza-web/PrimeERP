@@ -287,6 +287,39 @@ class TestStudio(FrappeTestCase):
 				frappe.delete_doc("Currency Exchange", row.name, force=True, ignore_permissions=True)
 			frappe.delete_doc("Currency", "ZZT", force=True, ignore_permissions=True)
 
+	def test_display_rates_come_only_from_recorded_rates(self):
+		for code in ("ZZA", "ZZB"):
+			if not frappe.db.exists("Currency", code):
+				frappe.get_doc({"doctype": "Currency", "currency_name": code, "enabled": 1}).insert(ignore_permissions=True)
+		rows = []
+
+		def rate(frm, to, days, value):
+			rows.append(frappe.get_doc({
+				"doctype": "Currency Exchange", "from_currency": frm, "to_currency": to,
+				"date": add_days(nowdate(), days), "exchange_rate": value,
+			}).insert(ignore_permissions=True))
+
+		try:
+			# nothing recorded: no rate is assumed
+			self.assertIsNone(studio._rate_into("ZZA", "ZZB"))
+			# only the reverse pair recorded: it is turned over
+			rate("ZZB", "ZZA", -3, 0.25)
+			self.assertEqual(studio._rate_into("ZZA", "ZZB"), {"rate": 4.0, "date": str(add_days(nowdate(), -3))})
+			# a newer direct rate wins; a rate dated ahead is ignored
+			rate("ZZA", "ZZB", -1, 5.0)
+			rate("ZZA", "ZZB", 10, 50.0)
+			self.assertEqual(studio._rate_into("ZZA", "ZZB"), {"rate": 5.0, "date": str(add_days(nowdate(), -1))})
+			# the project's own currency is never listed, and each entry says if it has no rate
+			listed = studio.display_rates("USD")
+			self.assertNotIn("USD", [r["currency"] for r in listed])
+			self.assertEqual([r["currency"] for r in studio.display_rates("ZZB")], list(studio.DISPLAY_CURRENCIES))
+			self.assertTrue(all(r["rate"] is None and r["date"] is None for r in studio.display_rates("ZZB")))
+		finally:
+			for row in rows:
+				frappe.delete_doc("Currency Exchange", row.name, force=True, ignore_permissions=True)
+			for code in ("ZZA", "ZZB"):
+				frappe.delete_doc("Currency", code, force=True, ignore_permissions=True)
+
 	def test_rows_not_marked_for_clients_stay_out(self):
 		internal = self.upload("structural.png", "Project", self.project.name)
 		project = frappe.get_doc("Project", self.project.name)
