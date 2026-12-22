@@ -1,0 +1,26 @@
+{
+  "note": "What each subscription includes. The website draws its comparison from this file and the software opens and closes its screens by it. `from` is the smallest plan that has the feature; every larger plan has it too.",
+  "plans": ["House", "Street", "Tower", "Skyline"],
+  "features": [
+    { "key": "homes", "from": "House", "name": "Homes register", "text": "Every home with its size, price and status", "routes": ["properties"] },
+    { "key": "crm", "from": "House", "name": "Enquiries and customers", "text": "Who asked, about what, and who is looking after them", "routes": ["crm"] },
+    { "key": "visits", "from": "House", "name": "Viewings", "text": "Dates, homes and who shows them", "routes": ["sales-pipeline"], "doctypes": ["Site Visit"] },
+    { "key": "contracts", "from": "House", "name": "Contracts and documents", "text": "Signatures and end dates on record", "routes": ["legal", "documents"] },
+    { "key": "service", "from": "House", "name": "Customer requests", "text": "Followed until they are closed", "routes": ["customer-service"] },
+    { "key": "finance", "from": "House", "name": "Accounts", "text": "Income, costs and balances", "routes": ["finance"] },
+    { "key": "sales", "from": "Street", "name": "Quotations, reservations, agreements", "text": "A home can be reserved once; discounts wait for approval", "routes": [], "doctypes": ["Property Quotation", "Reservation", "Sales Agreement"] },
+    { "key": "agents", "from": "Street", "name": "Sales agents and commission", "text": "Results from signed agreements", "routes": ["sales-agents"], "doctypes": ["Sales Agent", "Commission Entry", "Sales Target"] },
+    { "key": "collections", "from": "Street", "name": "Payment plans and collections", "text": "What is due, paid and late", "routes": ["collections", "payment-plans"], "doctypes": ["Payment Plan Template", "Sale Payment Plan"] },
+    { "key": "handover", "from": "Street", "name": "Handover checklists", "text": "Item by item, on the day", "routes": ["handover"], "doctypes": ["Property Handover"] },
+    { "key": "currency", "from": "Street", "name": "Prices in a buyer's currency", "text": "At the rate on record", "routes": ["currency-exchange"] },
+    { "key": "studio", "from": "Tower", "name": "Studio", "text": "Open the building at a floor and show a buyer the plan", "routes": ["studio"] },
+    { "key": "projects", "from": "Tower", "name": "Projects and budgets", "text": "Budgets approved before they are spent", "routes": ["projects"] },
+    { "key": "construction", "from": "Tower", "name": "Construction stages and site reports", "text": "Payments can follow a finished stage", "routes": ["construction"], "doctypes": ["Construction Milestone", "Site Progress Report"] },
+    { "key": "engineering", "from": "Tower", "name": "Bills of quantities", "text": "Items, rates and totals by project", "routes": ["engineering"], "doctypes": ["BOQ"] },
+    { "key": "stores", "from": "Tower", "name": "Purchasing and site stores", "text": "Orders and stock for each project", "routes": ["procurement", "inventory"], "doctypes": ["Purchase Order", "Stock Entry"] },
+    { "key": "land", "from": "Skyline", "name": "Land bank", "text": "From first look to title transfer", "routes": ["land-parcels"], "doctypes": ["Land Parcel", "Landowner"] },
+    { "key": "companies", "from": "Skyline", "name": "Several companies", "text": "Together or one at a time, with access for each person", "routes": [] },
+    { "key": "people", "from": "Skyline", "name": "Staff records", "text": "Departments, roles and joining dates", "routes": ["hr"] },
+    { "key": "reports", "from": "Skyline", "name": "Group reports", "text": "Companies side by side", "routes": ["reports"] }
+  ]
+}

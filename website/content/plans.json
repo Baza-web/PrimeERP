@@ -1,11 +1,10 @@
 {
-  "note": "price is null until the owner gives one. The page then says \"Price on request\". Never fill in a price that did not come from the owner.",
+  "note": "price is null until the owner gives one. The page then says \"Price on request\". Never fill in a price that did not come from the owner. What each plan includes is in apps/primeos/primeos/plans.json, which the software obeys too.",
   "plans": [
     {
       "key": "House",
       "for": "Rentals and small landlords",
       "pitch": "You let a handful of homes and keep it all in your head, your phone and a notebook.",
-      "first": ["Every home listed, with what is free and what is taken", "Enquiries and viewings in one list", "Tenancy contracts, with signatures and end dates on record", "Tenants' requests followed until they are closed"],
       "next": "Being built next: monthly rent schedules and reminders.",
       "price": null
     },
@@ -13,23 +12,25 @@
       "key": "Street",
       "for": "Sales agencies and brokers",
       "pitch": "You sell for many owners, with several agents working the same homes.",
-      "first": ["A home can be reserved once, so two agents cannot sell it twice", "Visit, quotation, reservation and agreement as one path", "Discounts wait for a manager to approve them", "Each agent's results from signed agreements"],
       "price": null
     },
     {
       "key": "Tower",
       "for": "Developers with a project",
       "pitch": "You are building and selling at once, and buyers pay as the work moves.",
-      "first": ["Pick a floor in Studio, see the plan and show it to a buyer", "Payment plans by date or by building stage", "Stages, site reports and bills of quantities", "Purchase orders and site stores for each project"],
       "price": null
     },
     {
       "key": "Skyline",
       "for": "Builder groups, many companies",
       "pitch": "You run land, building, sales and finance across several companies.",
-      "first": ["All companies together, or one at a time", "People see only the companies they are given", "Land from first look to title transfer", "Group finance, people and reports in one place"],
       "price": null
     }
   ],
-  "sizes": ["1 to 10", "11 to 50", "51 to 300", "More than 300"]
+  "sizes": [
+    "1 to 10",
+    "11 to 50",
+    "51 to 300",
+    "More than 300"
+  ]
 }

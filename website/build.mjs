@@ -8,6 +8,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 const read = (f) => JSON.parse(readFileSync(join(here, 'content', f), 'utf8'))
 const esc = (s) => String(s).replace(/(\w)'/g, '$1’').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const { plans, sizes } = read('plans.json')
+const { features } = JSON.parse(readFileSync(join(here, '../apps/primeos/primeos/plans.json'), 'utf8'))
 const { floors } = read('floors.json')
 const { faq } = read('faq.json')
 const { updates } = read('updates.json')
@@ -40,7 +41,12 @@ const windows = (n) => {
   for (let i = 0; i < rows * 8; i++) out += `<i${(i * 7 + n) % 5 < 2 ? ' class="on"' : (i * 5 + n) % 11 === 0 ? ' class="co"' : ''}></i>`
   return rows ? `<span class="win" aria-hidden="true">${out}</span>` : ''
 }
-const plan = (p, i) => `<li class="plan">${windows(i)}<h3>${esc(p.key)}</h3><p class="for">${esc(p.for)}</p><p>${esc(p.pitch)}</p><ul>${p.first.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>${p.next ? `<p class="next">${esc(p.next)}</p>` : ''}<p class="price">${esc(p.price || 'Price on request')}</p><a class="btn${i === 3 ? ' lamp' : ''}" href="#talk" data-plan="${esc(p.key)}">Ask about ${esc(p.key)}</a></li>`
+const plan = (p, i) => `<li class="plan">${windows(i)}<h3>${esc(p.key)}</h3><p class="for">${esc(p.for)}</p><p>${esc(p.pitch)}</p><p class="adds">${i ? `Everything in ${esc(plans[i - 1].key)}, and:` : 'You get:'}</p><ul>${features.filter((f) => f.from === p.key).map((f) => `<li>${esc(f.name)}</li>`).join('')}</ul>${p.next ? `<p class="next">${esc(p.next)}</p>` : ''}<p class="price">${esc(p.price || 'Price on request')}</p><a class="btn${i === 3 ? ' lamp' : ''}" href="#talk" data-plan="${esc(p.key)}">Ask about ${esc(p.key)}</a></li>`
+const rank = (key) => plans.findIndex((p) => p.key === key)
+// a lit window is a feature you have
+const compare = `<div class="compare" tabindex="0" role="region" aria-labelledby="compare-title"><table><caption id="compare-title">What each plan includes</caption><thead><tr><td></td>${plans.map((p) => `<th scope="col">${esc(p.key)}</th>`).join('')}</tr></thead><tbody>${features
+  .map((f) => `<tr><th scope="row">${esc(f.name)}<small>${esc(f.text)}</small></th>${plans.map((_, i) => (i >= rank(f.from) ? '<td><i class="on"></i><span class="sr">Included</span></td>' : '<td><i></i><span class="sr">Not included</span></td>')).join('')}</tr>`)
+  .join('')}</tbody></table></div>`
 const news = (u) => `<li><time datetime="${esc(u.date)}">${day(u.date)}</time><h3>${esc(u.title)}</h3><p>${esc(u.text)}</p></li>`
 
 const html = `<!doctype html>
@@ -78,8 +84,9 @@ ${STEPS.map(step).join('\n')}
 <div><dt>Your name on the door</dt><dd>Your team signs in to your business, under your name.</dd></div>
 <div><dt>You decide who gets which key</dt><dd>Give each person the companies and screens their job needs, and take them back the same day.</dd></div></dl></div></section>
 
-<section id="plans" class="band"><header><h2>Take the size you are now.</h2><p>It is the same RealtyOS at every size. Grow into the next one without moving house.</p></header>
-<ul class="plans">${plans.map(plan).join('\n')}</ul></section>
+<section id="plans" class="band"><header><h2>Take the size you are now.</h2><p>Each plan opens the floors that size of business needs. When you outgrow one, the next opens and your data stays where it is.</p></header>
+<ul class="plans">${plans.map(plan).join('\n')}</ul>
+${compare}</section>
 
 <section id="news" class="band"><header><h2>What’s new</h2><p>What has changed in RealtyOS lately, in plain words.</p></header>
 <ul class="news">${updates.slice(0, 5).map(news).join('\n')}</ul>${updates.length > 5 ? `<details class="older"><summary>Earlier changes</summary><ul class="news">${updates.slice(5, 40).map(news).join('\n')}</ul></details>` : ''}</section>
