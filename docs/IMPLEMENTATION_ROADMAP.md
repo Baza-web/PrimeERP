@@ -247,6 +247,12 @@ Until this stage every PRIME OS screen was read-only: records were entered in th
 - Review fixes: mock sales only when asked (`create(mock=1)`), clearing works after a visit or issue, floors grow about their own wing, less redraw work.
 - Tests: sample Marina 11, Studio 30.
 
+### Prime Marina has four wings — **done**
+- The client: the building has four wings, not two. The sample now has Wings A to D with the same floor plates (448 homes); running the loader again added C and D beside the existing A and B.
+- The building picture has one clickable face for each wing; the diagram draws four wings as a U.
+- Mock mix across the four wings: 182 sold, 53 reserved, 213 available.
+- Released to primeos.baza-boutique.com together with the cutaways, phone layout, project timeline and Construction actions.
+
 ### First deployment: primeos.baza-boutique.com — **done**
 - Runs on the group's Hostinger VPS beside the sites already there, which were left untouched: its own Docker containers (official `frappe_docker` layout with ERPNext, HR and PRIME OS in one image), listening only on the server itself, with Caddy (already the server's web front) adding HTTPS. DNS: an `A` record for `primeos` pointing at the VPS. How to release a new version and how to restore are in `DEPLOYMENT.md`.
 

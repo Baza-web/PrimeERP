@@ -11,15 +11,18 @@ from primeos.property import sample_marina, studio
 
 
 class TestSampleMarina(FrappeTestCase):
-	def test_the_building_has_224_homes_in_two_wings(self):
+	def test_the_building_has_448_homes_in_four_wings(self):
 		homes = sample_marina.layout()
-		self.assertEqual(len(homes), 224)
-		self.assertEqual(len({code for code, *_ in homes}), 224)
-		self.assertEqual(Counter(wing for _c, wing, *_ in homes), {"A": 112, "B": 112})
+		self.assertEqual(len(homes), 448)
+		self.assertEqual(len({code for code, *_ in homes}), 448)
+		self.assertEqual(Counter(wing for _c, wing, *_ in homes), {"A": 112, "B": 112, "C": 112, "D": 112})
 		self.assertEqual(
 			Counter(key for *_rest, key in homes),
-			{"1BR": 64, "2BR": 64, "3BR": 64, "4BR": 12, "DUP": 16, "PH": 4},
+			{"1BR": 128, "2BR": 128, "3BR": 128, "4BR": 24, "DUP": 32, "PH": 8},
 		)
+		# every wing has the same floor plates, so one floor picture serves them all
+		plates = {wing: [(f, k) for _c, w, f, k in homes if w == wing] for wing in sample_marina.WINGS}
+		self.assertTrue(all(plate == plates["A"] for plate in plates.values()))
 
 	def test_each_band_sits_on_its_floors(self):
 		floors = {}
@@ -30,8 +33,8 @@ class TestSampleMarina(FrappeTestCase):
 		self.assertEqual(floors["DUP"], {19, 21, 23, 25})  # each on the lower floor of its pair
 		self.assertEqual(floors["PH"], {27})
 		per_floor = Counter(floor for _c, _w, floor, _k in sample_marina.layout())
-		self.assertEqual({per_floor[f] for f in range(1, 17)}, {12})
-		self.assertEqual((per_floor[17], per_floor[18], per_floor[27]), (6, 6, 4))
+		self.assertEqual({per_floor[f] for f in range(1, 17)}, {24})
+		self.assertEqual((per_floor[17], per_floor[18], per_floor[27]), (12, 12, 8))
 
 	def test_only_duplexes_and_penthouses_are_customisable_classes(self):
 		from primeos.property.doctype.unit_type.unit_type import CUSTOMISABLE_CLASSES
@@ -85,10 +88,10 @@ class TestSampleMarina(FrappeTestCase):
 		plan = {code: sample_marina.mock_status(code, floor) for code, _wing, floor, _key in homes}
 		self.assertEqual(plan, {code: sample_marina.mock_status(code, floor) for code, _w, floor, _k in homes})
 		counts = Counter(plan.values())
-		self.assertEqual(sum(counts.values()), 224)
+		self.assertEqual(sum(counts.values()), 448)
 		# a believable building on sale: most of it still to sell, a good share gone, some on hold
-		self.assertTrue(70 <= counts["Sold"] <= 110, counts)
-		self.assertTrue(20 <= counts["Reserved"] <= 45, counts)
+		self.assertTrue(140 <= counts["Sold"] <= 220, counts)
+		self.assertTrue(40 <= counts["Reserved"] <= 90, counts)
 		self.assertGreater(counts["Available"], counts["Sold"])
 		# the lower half has sold further than the upper
 		low = Counter(plan[c] for c, _w, floor, _k in homes if floor <= 8)
@@ -99,7 +102,7 @@ class TestSampleMarina(FrappeTestCase):
 			with self.subTest(floors=floors):
 				self.assertTrue({plan[c] for c, _w, floor, _k in homes if floor in floors} >= {"Sold", "Available"})
 		self.assertEqual(
-			Counter(plan[c] for c, _w, floor, _k in homes if floor == 27), {"Sold": 1, "Reserved": 1, "Available": 2}
+			Counter(plan[c] for c, _w, floor, _k in homes if floor == 27), {"Sold": 1, "Reserved": 1, "Available": 6}
 		)
 
 
@@ -165,8 +168,10 @@ class TestMockSales(FrappeTestCase):
 	def test_a_floor_outside_the_sample_building_is_simply_available(self):
 		self.assertEqual(sample_marina.mock_status("TMS-X", 40), "Available")
 
-	def test_the_facade_areas_cover_both_wings_and_stay_on_the_picture(self):
-		self.assertEqual({tower for tower, _points in sample_marina.FACADE}, {"Wing A", "Wing B"})
+	def test_the_facade_areas_cover_every_wing_and_stay_on_the_picture(self):
+		self.assertEqual(
+			[tower for tower, _points in sample_marina.FACADE], [f"Wing {w}" for w in sample_marina.WINGS]
+		)
 		for _tower, points in sample_marina.FACADE:
 			self.assertEqual(len(points), 4)
 			self.assertTrue(all(0 <= x <= 100 and 0 <= y <= 100 for x, y in points))

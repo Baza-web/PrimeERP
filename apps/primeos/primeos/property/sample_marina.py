@@ -12,12 +12,14 @@ and Finance stay empty until real sales are entered. `clear_mock_sales` puts the
 
 The building (sample design, DECISIONS.md):
 	Ground      arrival lobby, residents' club, gym (no homes)
-	L1-L16      12 homes a floor, 6 a wing: 1, 2 and 3 bedrooms
-	L17-L18     4-bedroom sky residences, 6 a floor
-	L19-L26     duplexes, 4 for each pair of floors (the unit sits on the lower floor of its pair)
-	L27         penthouses, 4
+	L1-L16      24 homes a floor, 6 a wing: 1, 2 and 3 bedrooms
+	L17-L18     4-bedroom sky residences, 3 a wing
+	L19-L26     duplexes, 2 a wing for each pair of floors (the unit sits on the lower floor of its pair)
+	L27         penthouses, 2 a wing
 	L28         roof: infinity pool and sky deck (no homes)
-	= 224 homes in two wings.
+	= 448 homes in four wings, A to D, round a court open to the marina (the client: "it's a U
+	shape building", "4 wings"). Every wing has the same floor plates, so one floor picture serves
+	all four. The sample began with Wings A and B; running `create` again adds C and D.
 
 Prices are designed in US dollars a square foot and stored in the company's own currency at the
 latest US dollar rate recorded in Currency Exchange; nothing is fetched from outside.
@@ -51,7 +53,9 @@ TYPES = {
 	"DUP": ("Sky Duplex", "Duplex", 4, 4200, 780, 8, 19),
 	"PH": ("Penthouse", "Penthouse", 5, 5800, 900, 0, 27),
 }
-WING_PREMIUM = {"A": 1.0, "B": 1.02}  # Wing B, the taller sea-facing wing, carries 2% more
+WINGS = ("A", "B", "C", "D")
+# the wings nearer the sea carry a little more; D is the tall tower at the water's edge
+WING_PREMIUM = {"A": 1.0, "B": 1.02, "C": 1.02, "D": 1.04}
 
 
 def layout():
@@ -68,7 +72,7 @@ def layout():
 			per_wing = ["DUP"] * 2
 		else:
 			per_wing = ["PH"] * 2
-		for wing in ("A", "B"):
+		for wing in WINGS:
 			for position, key in enumerate(per_wing, start=1):
 				homes.append((f"{CODE_PREFIX}{wing}{floor:02d}{position:02d}", wing, floor, key))
 	return homes
@@ -81,23 +85,36 @@ def layout():
 FACADE_PHOTO = "From the marina"
 FACADE = [
 	("Wing A", [(15.7, 72.0), (32.5, 71.8), (32.5, 40.4), (15.7, 37.7)]),
-	("Wing A", [(32.5, 71.8), (42.7, 73.0), (42.7, 36.0), (32.5, 40.4)]),
-	("Wing B", [(49.9, 74.0), (64.6, 75.0), (64.6, 26.8), (49.9, 32.2)]),
-	("Wing B", [(64.6, 75.0), (77.2, 75.5), (77.2, 9.0), (64.6, 13.0)]),
+	("Wing B", [(32.5, 71.8), (42.7, 73.0), (42.7, 36.0), (32.5, 40.4)]),
+	("Wing C", [(49.9, 74.0), (64.6, 75.0), (64.6, 26.8), (49.9, 32.2)]),
+	("Wing D", [(64.6, 75.0), (77.2, 75.5), (77.2, 9.0), (64.6, 13.0)]),
 ]
 
 
 def facade(project):
-	"""Mark the floors on the sample photo of the building. Areas somebody set stay."""
+	"""Mark the floors on the sample photo of the building. Areas somebody set stay; the sample's
+	own earlier areas (two wings, before C and D were added) are brought up to date."""
 	doc = frappe.get_doc("Project", project)
 	row = next((r for r in doc.plan_documents if r.view_type == "Photo" and r.title == FACADE_PHOTO), None)
-	if row is None or row.hotspots or not row.ai_generated:
+	if row is None or not row.ai_generated:
 		return 0
 	floors = [floor for _code, _wing, floor, _key in layout()]
-	row.hotspots = json.dumps([
+	areas = [
 		{"tower": tower, "floor_from": min(floors), "floor_to": max(floors), "points": [list(p) for p in points]}
 		for tower, points in FACADE
-	])
+	]
+	if row.hotspots:
+		try:
+			now = json.loads(row.hotspots)
+		except ValueError:
+			return 0
+		face = lambda points: tuple(tuple(p) for p in points or [])  # noqa: E731
+		ours = isinstance(now, list) and all(isinstance(a, dict) for a in now) and (
+			{face(a.get("points")) for a in now} == {face(points) for _tower, points in FACADE}
+		)
+		if not ours or now == areas:
+			return 0
+	row.hotspots = json.dumps(areas)
 	doc.flags.ignore_permissions = True
 	doc.save()
 	return len(FACADE)
@@ -113,7 +130,7 @@ MOCK_SALES = (
 	(range(19, 27), 19, 13),
 	(range(27, 28), 0, 0),
 )
-# The four penthouses are too few to leave to the spread: one sold, one on hold, two to sell.
+# The penthouses are too few to leave to the spread: one sold, one on hold, the rest to sell.
 MOCK_FIXED = {f"{CODE_PREFIX}A2702": "Sold", f"{CODE_PREFIX}B2701": "Reserved"}
 # every record that can name a home, and the field it names it in
 SALES_RECORDS = {

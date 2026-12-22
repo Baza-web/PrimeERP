@@ -29,8 +29,8 @@ const props = defineProps<{
   /** Hour of the day, 6-22: where the sun is over Colombo, and whether the windows are lit. */
   hour?: number
   /** The towers are wings of one building, one home deep with a corridor behind, joined at a
-   * lift core (not towers standing apart). Two wings make a U open to the front; more stand in
-   * a line. */
+   * lift core (not towers standing apart). Two wings or four make a U open to the front; any
+   * other number stand in a line. */
   joined?: boolean
   /** The roof is a deck with a pool and planting, as the project's pictures show. */
   roofGarden?: boolean
@@ -187,7 +187,55 @@ function shapes(towers: string[], most: number[]) {
     cores.push(0)
     return { out, cores, joined }
   }
-  // More wings than two: in a line, a lift core between each pair.
+  if (towers.length === 4) {
+    // Four wings: a U open to the front. The two middle wings run out from the lift core; the
+    // first and last come forward from their far ends. Corridors run round the outside.
+    const span = (i: number) => Math.max(1, most[i]) * WING_UNIT_W
+    ;[1, 2].forEach((i) => {
+      const dir = i === 1 ? -1 : 1
+      const inner = (dir * CORE_W) / 2
+      const far = inner + dir * span(i)
+      out.push({
+        tower: towers[i],
+        place: (units) => [{ strip: { x0: inner, z0: homesZ, x1: far, z1: homesZ, thick: WING_UNIT_D }, units }],
+        slabs: [{ x: (inner + far) / 2, z: BALCONY / 2, w: span(i) + 0.05, d: depth + BALCONY }],
+        corridors: [{ x: (inner + far) / 2, z: -depth / 2 + CORRIDOR / 2, w: span(i), d: CORRIDOR - 0.04 }],
+        pool: { x: (inner + far) / 2, z: front - 0.4, w: span(i) * 0.62, d: 0.7 },
+        palms: { x0: inner + dir * 0.45, z0: -depth / 2 + 0.55, x1: far - dir * 0.45, z1: -depth / 2 + 0.55, thick: 0 },
+        numbers: null,
+        name: { x: (inner + far) / 2, z: 0 },
+      })
+    })
+    ;[0, 3].forEach((i) => {
+      const dir = i === 0 ? -1 : 1
+      const turn = (dir * CORE_W) / 2 + dir * span(i === 0 ? 1 : 2) // the far end of the wing beside it
+      const outer = turn + dir * depth
+      const armEnd = front + span(i)
+      // homes face the court; the corridor is the outside wall
+      const homesX = turn + (dir * WING_UNIT_D) / 2
+      const mid = (armEnd - depth / 2) / 2
+      const length = armEnd + depth / 2
+      out.push({
+        tower: towers[i],
+        place: (units) => [{ strip: { x0: homesX, z0: front, x1: homesX, z1: armEnd, thick: WING_UNIT_D }, units }],
+        slabs: [{ x: (turn + outer) / 2 - (dir * BALCONY) / 2, z: mid, w: depth + BALCONY, d: length + 0.1 }],
+        corridors: [
+          { x: outer - (dir * CORRIDOR) / 2, z: mid, w: CORRIDOR - 0.04, d: length },
+          // the corner where the wings meet: stairs and services, no homes
+          { x: homesX, z: 0, w: WING_UNIT_D - 0.04, d: depth - 0.04 },
+        ],
+        pool: { x: homesX, z: (front + armEnd) / 2, w: 0.7, d: span(i) * 0.62 },
+        palms: { x0: outer - dir * 0.5, z0: -depth / 2 + 0.6, x1: outer - dir * 0.5, z1: armEnd - 0.6, thick: 0 },
+        numbers: i === 0 ? { x: outer - 0.75, z: armEnd + 0.3 } : null,
+        name: { x: (turn + outer) / 2, z: mid },
+      })
+    })
+    // back in the order the wings were given
+    out.sort((a, b) => towers.indexOf(a.tower) - towers.indexOf(b.tower))
+    cores.push(0)
+    return { out, cores, joined }
+  }
+  // Any other number of wings: in a line, a lift core between each pair.
   const widths = most.map((n) => Math.max(1, n) * WING_UNIT_W)
   const total = widths.reduce((a, w) => a + w, 0) + (towers.length - 1) * CORE_W
   let x0 = -total / 2
