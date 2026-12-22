@@ -143,8 +143,11 @@ def named_elsewhere(site, db_name):
 
 def _root(db_root_password):
 	import frappe
+	# named in full: `import frappe` alone does not load frappe.database (it is only there once
+	# something else has connected to a site in the same process)
+	from frappe.database import get_db
 
-	return frappe.database.get_db(
+	return get_db(
 		socket=frappe.conf.db_socket, host=frappe.conf.db_host, port=frappe.conf.db_port,
 		user="root", password=db_root_password, cur_db_name=None,
 	)
