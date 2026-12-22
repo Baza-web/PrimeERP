@@ -260,3 +260,9 @@ scheduler_events = {
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
+
+# The PRIME OS single-page app owns every path under /prime-os, so a bookmarked or
+# refreshed page (e.g. /prime-os/studio) loads the app instead of a 404.
+website_route_rules = [
+	{"from_route": "/prime-os/<path:app_path>", "to_route": "prime-os"},
+]
