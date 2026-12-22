@@ -1,6 +1,8 @@
 <script setup lang="ts">
-// The building, drawn from the real inventory: one slab per floor, one block per apartment,
-// coloured by availability. The number of floors and apartments is exactly what is in PRIME OS.
+// The building, drawn from the real inventory: one slab per floor, one glazed home per apartment,
+// its balcony front coloured by availability. The number of floors and apartments is exactly what
+// is in PRIME OS. It is dressed like the building in the project's pictures (blue glass, white
+// floor lines, the marina in front) so a visitor can walk round it and choose a home.
 // Around the homes it draws the structure a visitor recognises from the project's pictures, in
 // plain glass and concrete so it is never mistaken for inventory: the ground-floor podium, the
 // lift core that joins the wings of one building, and the roof deck.
@@ -14,6 +16,8 @@ export interface StackUnit {
   status: string
   /** Floor area, any unit: along a wing a larger home is drawn wider. */
   size?: number | null
+  /** What the home looks out on, when the inventory says. */
+  view?: string | null
 }
 export interface StackFloor {
   tower: string
@@ -28,14 +32,15 @@ const props = defineProps<{
   selected?: { tower: string; floor: number } | null
   /** Hour of the day, 6-22: where the sun is over Colombo, and whether the windows are lit. */
   hour?: number
-  /** The towers are wings of one building, one home deep with a corridor behind, joined at a
-   * lift core (not towers standing apart). Two wings or four make a U open to the front; any
-   * other number stand in a line. */
+  /** The towers are wings of one building, joined at a lift core (not towers standing apart).
+   * A wing has homes on both sides of a corridor down its middle: the first half of a floor's
+   * homes look into the court, the rest outwards. Two wings or four make a U open to the front;
+   * any other number stand in a line. */
   joined?: boolean
   /** The roof is a deck with a pool and planting, as the project's pictures show. */
   roofGarden?: boolean
 }>()
-const emit = defineEmits<{ pick: [floor: StackFloor] }>()
+const emit = defineEmits<{ pick: [floor: StackFloor]; open: [unit: StackUnit, floor: StackFloor] }>()
 
 const host = ref<HTMLDivElement | null>(null)
 const hint = ref<{ x: number; y: number; text: string } | null>(null)
@@ -60,12 +65,63 @@ const labels: THREE.Sprite[] = []
 let structure: THREE.Group | null = null
 let fit = { top: 0, width: 0 }
 let sun: THREE.DirectionalLight
+let water: THREE.Mesh | null = null
+let groundMesh: THREE.Mesh | null = null
 let sky: THREE.HemisphereLight
 let night = 0
 let introStart = 0
 const raycaster = new THREE.Raycaster()
 const pointer = new THREE.Vector2()
 let hovered: (typeof floorGroups)[number] | null = null
+let hoveredUnit: string | null = null
+let facade: { day: THREE.CanvasTexture; lit: THREE.CanvasTexture } | null = null
+let backdrop: THREE.CanvasTexture | null = null
+// the building's glass, before a home's status tints it
+const GLASS = new THREE.Color(0xc4d8f2)
+
+// One window bay, repeated along every home: glass between dark mullions over a white floor
+// edge. `lit` is the same bay after dark, the room behind it lit.
+function bayTextures() {
+  const draw = (lit: boolean) => {
+    const c = document.createElement('canvas')
+    c.width = 64
+    c.height = 128
+    const g = c.getContext('2d')!
+    if (lit) {
+      g.fillStyle = '#000'
+      g.fillRect(0, 0, 64, 128)
+      const glow = g.createLinearGradient(0, 14, 0, 112)
+      glow.addColorStop(0, '#ffd9a0')
+      glow.addColorStop(1, '#c98a45')
+      g.fillStyle = glow
+      g.fillRect(7, 16, 50, 92)
+    } else {
+      const pane = g.createLinearGradient(0, 0, 0, 128)
+      pane.addColorStop(0, '#ffffff')
+      pane.addColorStop(0.55, '#dce7f6')
+      pane.addColorStop(1, '#bccbe2')
+      g.fillStyle = pane
+      g.fillRect(0, 0, 64, 128)
+      g.fillStyle = 'rgba(255,255,255,0.35)'
+      g.fillRect(12, 18, 10, 86)
+      // mullions
+      g.fillStyle = '#56637a'
+      g.fillRect(0, 0, 5, 128)
+      g.fillRect(59, 0, 5, 128)
+      g.fillRect(30, 12, 3, 100)
+      // the floor above
+      g.fillStyle = '#eef2f8'
+      g.fillRect(0, 0, 64, 10)
+    }
+    const t = new THREE.CanvasTexture(c)
+    t.colorSpace = THREE.SRGBColorSpace
+    t.wrapS = THREE.RepeatWrapping
+    t.wrapT = THREE.RepeatWrapping
+    t.anisotropy = 4
+    return t
+  }
+  return { day: draw(false), lit: draw(true) }
+}
 let downAt = { x: 0, y: 0 }
 let touched = false
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -76,11 +132,19 @@ const FLOOR_H = 0.56
 const GAP = 0.09
 const CORE_W = 1.9
 const PODIUM_H = 1.0
-// a wing: homes a little wider than in a tower, and a corridor along the back
-const WING_UNIT_W = 1.85
-const WING_UNIT_D = 2.7
+// a wing: homes either side of a corridor down the middle, a little wider than in a tower
+const WING_UNIT_W = 2.25
+const WING_UNIT_D = 2.0
 const CORRIDOR = 0.5
-const BALCONY = 0.32
+const BALCONY = 0.3
+const WING_DEPTH = WING_UNIT_D * 2 + CORRIDOR
+
+// A wing floor's homes, split between its two sides: the first half look into the court, the
+// rest outwards, counted back along the corridor as the floor plan numbers them.
+function sides(units: StackUnit[]): [StackUnit[], StackUnit[]] {
+  const half = Math.ceil(units.length / 2)
+  return [units.slice(0, half), units.slice(half).reverse()]
+}
 
 // A strip of homes on a floor: its centre line on the ground, and how deep the homes are.
 interface Strip {
@@ -144,43 +208,69 @@ function shapes(towers: string[], most: number[]) {
     })
     return { out, cores, joined }
   }
-  const depth = WING_UNIT_D + CORRIDOR
+  const depth = WING_DEPTH
   const front = depth / 2
-  const homesZ = front - WING_UNIT_D / 2
+  // the middle of each row of homes, out from the corridor
+  const off = CORRIDOR / 2 + WING_UNIT_D / 2
+  // how long a wing is: the homes of its fuller side
+  const run = (n: number) => Math.max(1, Math.ceil(n / 2)) * WING_UNIT_W
+  // a wing along the back of the court, from x = a to x = b: the court side faces the front
+  const across = (a: number, b: number, dir: number): Pick<Shape, 'slabs' | 'corridors' | 'pool' | 'palms'> & { court: Strip; outside: Strip } => ({
+    court: { x0: a, z0: off, x1: b, z1: off, thick: WING_UNIT_D },
+    outside: { x0: a, z0: -off, x1: b, z1: -off, thick: WING_UNIT_D },
+    slabs: [{ x: (a + b) / 2, z: 0, w: Math.abs(b - a) + 0.05, d: depth + BALCONY * 2 }],
+    corridors: [{ x: (a + b) / 2, z: 0, w: Math.abs(b - a), d: CORRIDOR - 0.04 }],
+    pool: { x: (a + b) / 2, z: off, w: Math.abs(b - a) * 0.62, d: 0.7 },
+    palms: { x0: a + dir * 0.45, z0: -off, x1: b - dir * 0.45, z1: -off, thick: 0 },
+  })
+  // a wing coming forward from the corner at x = turn, as far as z = end: the court side is the
+  // one nearer the middle. Its outer row runs right back to the corner of the building; the
+  // inside of the corner, where it meets the wing beside it, is stairs and services.
+  const forward = (turn: number, end: number, dir: number): Pick<Shape, 'slabs' | 'corridors' | 'pool' | 'palms'> & { court: Strip; outside: Strip } => {
+    const mid = turn + (dir * depth) / 2
+    const centre = (end - depth / 2) / 2
+    return {
+      court: { x0: mid - dir * off, z0: front, x1: mid - dir * off, z1: end, thick: WING_UNIT_D },
+      outside: { x0: mid + dir * off, z0: -depth / 2, x1: mid + dir * off, z1: end, thick: WING_UNIT_D },
+      slabs: [{ x: mid, z: centre, w: depth + BALCONY * 2, d: end + depth / 2 + 0.1 }],
+      corridors: [
+        { x: mid, z: centre, w: CORRIDOR - 0.04, d: end + depth / 2 },
+        { x: mid - dir * off, z: 0, w: WING_UNIT_D - 0.04, d: depth - 0.04 },
+      ],
+      pool: { x: mid - dir * off, z: (front + end) / 2, w: 0.7, d: (end - front) * 0.62 },
+      palms: { x0: mid + dir * off, z0: -depth / 2 + 0.6, x1: mid + dir * off, z1: end - 0.6, thick: 0 },
+    }
+  }
   if (towers.length === 2) {
     // Two wings: a U open to the front. Each wing runs out from the lift core, then turns and
-    // comes forward. The corridor runs along the back.
+    // comes forward: the first half of its homes on the way out, the rest on the way forward.
     towers.forEach((tower, i) => {
       const dir = i === 0 ? -1 : 1
       const onBase = Math.max(1, Math.ceil(most[i] / 2))
-      const onArm = Math.max(1, most[i] - onBase)
       const inner = (dir * CORE_W) / 2
-      const turn = inner + dir * onBase * WING_UNIT_W // where the arm begins
-      const outer = turn + dir * depth
-      const armEnd = front + onArm * WING_UNIT_W
-      const base: Strip = { x0: inner, z0: homesZ, x1: turn, z1: homesZ, thick: WING_UNIT_D }
-      // an arm's homes run right through it, so they show from the court and from outside
-      const armX = (turn + outer) / 2
-      const arm: Strip = { x0: armX, z0: -depth / 2, x1: armX, z1: armEnd, thick: depth }
-      const armZ = (armEnd - depth / 2) / 2
-      const armLength = armEnd + depth / 2
+      const turn = inner + dir * run(onBase)
+      const end = front + run(Math.max(1, most[i] - onBase))
+      const base = across(inner, turn, dir)
+      const arm = forward(turn, end, dir)
       out.push({
         tower,
         place: (units) => {
-          const first = units.length < 2 ? units.length : Math.ceil(units.length / 2)
+          // Which side of the corridor a home is on comes first (the same rule as the floor
+          // plan); each side then runs out along the base and forward along the arm.
+          const [court, outside] = sides(units)
+          const onBase = (list: StackUnit[]) => (list.length < 2 ? list.length : Math.ceil(list.length / 2))
           return [
-            { strip: base, units: units.slice(0, first) },
-            { strip: arm, units: units.slice(first) },
+            { strip: base.court, units: court.slice(0, onBase(court)) },
+            { strip: base.outside, units: outside.slice(0, onBase(outside)) },
+            { strip: arm.court, units: court.slice(onBase(court)) },
+            { strip: arm.outside, units: outside.slice(onBase(outside)) },
           ]
         },
-        slabs: [
-          { x: (inner + turn) / 2, z: BALCONY / 2, w: onBase * WING_UNIT_W + 0.05, d: depth + BALCONY },
-          { x: (turn + outer) / 2 - (dir * BALCONY) / 2, z: armZ, w: depth + BALCONY, d: armLength + 0.1 },
-        ],
-        corridors: [{ x: (inner + turn) / 2, z: -depth / 2 + CORRIDOR / 2, w: onBase * WING_UNIT_W, d: CORRIDOR - 0.04 }],
-        pool: { x: (inner + turn) / 2, z: front - 0.4, w: onBase * WING_UNIT_W * 0.7, d: 0.7 },
-        palms: { x0: outer - dir * 0.5, z0: -depth / 2 + 0.6, x1: outer - dir * 0.5, z1: armEnd - 0.6, thick: 0 },
-        numbers: i === 0 ? { x: outer - 0.75, z: armEnd + 0.3 } : null,
+        slabs: [...base.slabs, ...arm.slabs],
+        corridors: [...base.corridors, ...arm.corridors],
+        pool: base.pool,
+        palms: arm.palms,
+        numbers: i === 0 ? { x: turn + dir * depth - 0.75, z: end + 0.3 } : null,
         name: { x: (inner + turn) / 2, z: 0 },
       })
     })
@@ -189,45 +279,49 @@ function shapes(towers: string[], most: number[]) {
   }
   if (towers.length === 4) {
     // Four wings: a U open to the front. The two middle wings run out from the lift core; the
-    // first and last come forward from their far ends. Corridors run round the outside.
-    const span = (i: number) => Math.max(1, most[i]) * WING_UNIT_W
+    // first and last come forward from their far ends.
     ;[1, 2].forEach((i) => {
       const dir = i === 1 ? -1 : 1
       const inner = (dir * CORE_W) / 2
-      const far = inner + dir * span(i)
+      const far = inner + dir * run(most[i])
+      const wing = across(inner, far, dir)
       out.push({
         tower: towers[i],
-        place: (units) => [{ strip: { x0: inner, z0: homesZ, x1: far, z1: homesZ, thick: WING_UNIT_D }, units }],
-        slabs: [{ x: (inner + far) / 2, z: BALCONY / 2, w: span(i) + 0.05, d: depth + BALCONY }],
-        corridors: [{ x: (inner + far) / 2, z: -depth / 2 + CORRIDOR / 2, w: span(i), d: CORRIDOR - 0.04 }],
-        pool: { x: (inner + far) / 2, z: front - 0.4, w: span(i) * 0.62, d: 0.7 },
-        palms: { x0: inner + dir * 0.45, z0: -depth / 2 + 0.55, x1: far - dir * 0.45, z1: -depth / 2 + 0.55, thick: 0 },
+        place: (units) => {
+          const [court, outside] = sides(units)
+          return [
+            { strip: wing.court, units: court },
+            { strip: wing.outside, units: outside },
+          ]
+        },
+        slabs: wing.slabs,
+        corridors: wing.corridors,
+        pool: wing.pool,
+        palms: wing.palms,
         numbers: null,
         name: { x: (inner + far) / 2, z: 0 },
       })
     })
     ;[0, 3].forEach((i) => {
       const dir = i === 0 ? -1 : 1
-      const turn = (dir * CORE_W) / 2 + dir * span(i === 0 ? 1 : 2) // the far end of the wing beside it
-      const outer = turn + dir * depth
-      const armEnd = front + span(i)
-      // homes face the court; the corridor is the outside wall
-      const homesX = turn + (dir * WING_UNIT_D) / 2
-      const mid = (armEnd - depth / 2) / 2
-      const length = armEnd + depth / 2
+      const turn = (dir * CORE_W) / 2 + dir * run(most[i === 0 ? 1 : 2]) // the far end of the wing beside it
+      const end = front + run(most[i])
+      const wing = forward(turn, end, dir)
       out.push({
         tower: towers[i],
-        place: (units) => [{ strip: { x0: homesX, z0: front, x1: homesX, z1: armEnd, thick: WING_UNIT_D }, units }],
-        slabs: [{ x: (turn + outer) / 2 - (dir * BALCONY) / 2, z: mid, w: depth + BALCONY, d: length + 0.1 }],
-        corridors: [
-          { x: outer - (dir * CORRIDOR) / 2, z: mid, w: CORRIDOR - 0.04, d: length },
-          // the corner where the wings meet: stairs and services, no homes
-          { x: homesX, z: 0, w: WING_UNIT_D - 0.04, d: depth - 0.04 },
-        ],
-        pool: { x: homesX, z: (front + armEnd) / 2, w: 0.7, d: span(i) * 0.62 },
-        palms: { x0: outer - dir * 0.5, z0: -depth / 2 + 0.6, x1: outer - dir * 0.5, z1: armEnd - 0.6, thick: 0 },
-        numbers: i === 0 ? { x: outer - 0.75, z: armEnd + 0.3 } : null,
-        name: { x: (turn + outer) / 2, z: mid },
+        place: (units) => {
+          const [court, outside] = sides(units)
+          return [
+            { strip: wing.court, units: court },
+            { strip: wing.outside, units: outside },
+          ]
+        },
+        slabs: wing.slabs,
+        corridors: wing.corridors,
+        pool: wing.pool,
+        palms: wing.palms,
+        numbers: i === 0 ? { x: turn + dir * depth - 0.75, z: end + 0.3 } : null,
+        name: { x: turn + (dir * depth) / 2, z: (end - depth / 2) / 2 },
       })
     })
     // back in the order the wings were given
@@ -236,19 +330,25 @@ function shapes(towers: string[], most: number[]) {
     return { out, cores, joined }
   }
   // Any other number of wings: in a line, a lift core between each pair.
-  const widths = most.map((n) => Math.max(1, n) * WING_UNIT_W)
+  const widths = most.map((n) => run(n))
   const total = widths.reduce((a, w) => a + w, 0) + (towers.length - 1) * CORE_W
   let x0 = -total / 2
   towers.forEach((tower, i) => {
     const w = widths[i]
-    const strip: Strip = { x0, z0: homesZ, x1: x0 + w, z1: homesZ, thick: WING_UNIT_D }
+    const wing = across(x0, x0 + w, 1)
     out.push({
       tower,
-      place: (units) => [{ strip, units }],
-      slabs: [{ x: x0 + w / 2, z: BALCONY / 2, w: w + 0.1, d: depth + BALCONY }],
-      corridors: [{ x: x0 + w / 2, z: -depth / 2 + CORRIDOR / 2, w, d: CORRIDOR - 0.04 }],
-      pool: { x: x0 + w / 2, z: front - 0.4, w: w * 0.62, d: 0.7 },
-      palms: { x0: x0 + 0.45, z0: -depth / 2 + 0.55, x1: x0 + w - 0.45, z1: -depth / 2 + 0.55, thick: 0 },
+      place: (units) => {
+        const [court, outside] = sides(units)
+        return [
+          { strip: wing.court, units: court },
+          { strip: wing.outside, units: outside },
+        ]
+      },
+      slabs: wing.slabs,
+      corridors: wing.corridors,
+      pool: wing.pool,
+      palms: wing.palms,
       numbers: i === 0 ? { x: x0 - 0.75, z: front + BALCONY + 0.2 } : null,
       name: { x: x0 + w / 2, z: 0 },
     })
@@ -276,6 +376,7 @@ function build() {
   }
   structure = new THREE.Group()
   scene.add(structure)
+  facade ||= bayTextures()
 
   const towers = [...new Set(props.floors.map((f) => f.tower))]
   const most = towers.map((t) => Math.max(1, ...props.floors.filter((f) => f.tower === t).map((f) => f.units.length)))
@@ -334,38 +435,58 @@ function build() {
         for (const unit of units) {
           const share = (length * (sized ? unit.size! : 1)) / sum
           const long = Math.max(0.05, Math.abs(share) - 0.07)
-          const color = STATUS_COLOR[unit.status] ?? 0x94a3b8
+          const status = new THREE.Color(STATUS_COLOR[unit.status] ?? 0x94a3b8)
+          const wide = alongX ? long : strip.thick - 0.07
+          const deep = alongX ? strip.thick - 0.07 : long
+          const geometry = new THREE.BoxGeometry(wide, height, deep)
+          // window bays along the home: about one every 0.55, on every wall
+          const uv = geometry.attributes.uv
+          for (let n = 0; n < uv.count; n++) {
+            const face = Math.floor(n / 4) // +x, -x, +y, -y, +z, -z
+            const run = face < 2 ? deep : wide
+            uv.setX(n, uv.getX(n) * Math.max(1, Math.round(run / 0.55)))
+            uv.setY(n, uv.getY(n) * span)
+          }
           const mesh = new THREE.Mesh(
-            alongX ? new THREE.BoxGeometry(long, height, strip.thick - 0.07) : new THREE.BoxGeometry(strip.thick - 0.07, height, long),
+            geometry,
             new THREE.MeshPhysicalMaterial({
-              color,
-              roughness: 0.25,
-              metalness: 0.05,
-              clearcoat: 0.6,
-              emissive: color,
-              emissiveIntensity: 0.12,
+              color: GLASS.clone().lerp(status, 0.14),
+              map: facade!.day,
+              roughness: 0.18,
+              metalness: 0.1,
+              clearcoat: 0.8,
+              emissive: 0xffc98a,
+              emissiveMap: facade!.lit,
+              emissiveIntensity: 0,
             }),
           )
           const mid = at + share / 2
-          mesh.position.set(alongX ? strip.x0 + mid : strip.x0, height / 2, alongX ? strip.z0 : strip.z0 + mid)
+          const x = alongX ? strip.x0 + mid : strip.x0
+          const z = alongX ? strip.z0 : strip.z0 + mid
+          mesh.position.set(x, height / 2, z)
           at += share
           mesh.castShadow = true
           mesh.receiveShadow = true
-          mesh.userData.unit = true
-          // a crisp outline, so each apartment reads as its own block
-          const edges = new THREE.LineSegments(
-            new THREE.EdgesGeometry(mesh.geometry),
-            new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.28 }),
-          )
-          mesh.add(edges)
+          mesh.userData.unit = unit
+          // not every home has its lights on
+          mesh.userData.lit = 0.35 + ((unit.unit_code.charCodeAt(unit.unit_code.length - 1) * 7 + floor.floor * 13) % 10) / 15
           group.add(mesh)
+          // The balcony front, all round the home: this is what says available, reserved or sold.
+          const band = new THREE.Mesh(
+            new THREE.BoxGeometry(alongX ? wide : wide + BALCONY * 0.9, FLOOR_H * 0.3, alongX ? deep + BALCONY * 0.9 : deep),
+            new THREE.MeshStandardMaterial({ color: status, roughness: 0.35, emissive: status, emissiveIntensity: 0.35 }),
+          )
+          band.position.set(x, FLOOR_H * 0.15, z)
+          band.userData.band = unit
+          band.userData.unit = unit
+          group.add(band)
         }
       }
-      // the corridor behind the homes
+      // the corridor between the homes (and, at a corner, the stairs and services)
       for (const r of shape.corridors) {
         const corridor = new THREE.Mesh(
           new THREE.BoxGeometry(r.w, height, r.d),
-          new THREE.MeshStandardMaterial({ color: 0xb9c8e2, roughness: 0.5, emissive: 0xffd9a0, emissiveIntensity: 0.05 }),
+          new THREE.MeshStandardMaterial({ color: 0xa9c0e4, roughness: 0.35, emissive: 0xffd9a0, emissiveIntensity: 0.05 }),
         )
         corridor.position.set(r.x, height / 2, r.z)
         corridor.userData.slab = true
@@ -423,8 +544,8 @@ function build() {
     mesh.position.set(r.x, y + h / 2, r.z)
     return mesh
   }
-  const coreFront = (WING_UNIT_D + CORRIDOR) / 2 + BALCONY + 0.25
-  const coreBack = -(WING_UNIT_D + CORRIDOR) / 2 - 1.1
+  const coreFront = WING_DEPTH / 2 + BALCONY + 0.25
+  const coreBack = -WING_DEPTH / 2 - BALCONY - 0.6
   if (cores.length) box.z0 = Math.min(box.z0, coreBack)
   if (base) {
     // The podium: arrival, club and gym behind glass, wider than the building and further out in
@@ -485,6 +606,21 @@ function build() {
     }
   })
 
+  // The quay in front of the court, its palms, and the marina beyond it.
+  const centre = (box.x0 + box.x1) / 2
+  const quay = box.z1 + (base ? 3.4 : 1.6)
+  if (water) water.position.set(centre, -0.045, quay + 300)
+  block({ x: centre, z: quay - 0.45, w: box.x1 - box.x0 + 16, d: 0.9 }, -0.06, 0.12, new THREE.MeshStandardMaterial({ color: 0xe7e2d6, roughness: 0.9 }))
+  const along = box.x1 - box.x0 + 12
+  for (let n = 0, count = Math.max(4, Math.round(along / 2.6)); n < count; n++) {
+    const px = centre - along / 2 + (along * n) / (count - 1)
+    const trunk = add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 1.3, 6), new THREE.MeshStandardMaterial({ color: 0x8b6b4a, roughness: 1 })))
+    trunk.position.set(px, 0.65, quay - 1.3)
+    const crown = add(new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshStandardMaterial({ color: 0x2f9e58, roughness: 0.9 })))
+    crown.scale.y = 0.5
+    crown.position.set(px, 1.4, quay - 1.3)
+  }
+
   const extra = (cores.length ? 1.0 : 0) + (props.roofGarden ? 0.8 : 0.2)
   const margin = base ? 2.5 : 0
   // seen from the corner, a deep building shows some of its depth as width
@@ -521,7 +657,12 @@ function textLabel(text: string, align: 'right' | 'center') {
   ctx.font = `600 ${wide ? 34 : 40}px Inter, system-ui, sans-serif`
   ctx.textAlign = align
   ctx.textBaseline = 'middle'
-  ctx.fillStyle = 'rgba(224, 231, 255, 0.92)'
+  // a dark edge, so the words read against a bright sky as well as a night one
+  ctx.lineWidth = 6
+  ctx.lineJoin = 'round'
+  ctx.strokeStyle = 'rgba(10, 14, 40, 0.85)'
+  ctx.strokeText(text, wide ? 128 : 120, 34, canvas.width - 8)
+  ctx.fillStyle = '#ffffff'
   ctx.fillText(text, wide ? 128 : 120, 34, canvas.width - 8)
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
@@ -551,16 +692,23 @@ function paint() {
     f.group.traverse((o) => {
       if (!o.userData.unit && !o.userData.slab) return
       const m = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial
-      // after dark the homes glow from inside, as lit windows do
-      if (o.userData.unit) m.emissiveIntensity = (isSelected ? 0.6 : f === hovered ? 0.35 : 0.12) + night * 0.55
+      const unit = o.userData.unit as StackUnit | undefined
+      const pointed = !!unit && unit.name === hoveredUnit
+      if (o.userData.band) {
+        // the balcony front glows a little, more on the floor or home in hand
+        m.emissiveIntensity = (pointed ? 1.1 : isSelected ? 0.75 : f === hovered ? 0.55 : 0.35) + night * 0.35
+      } else if (unit) {
+        // after dark the rooms are lit, some more than others
+        m.emissiveIntensity = night * (o.userData.lit || 0.6) * 0.9
+        m.color.copy(GLASS).lerp(new THREE.Color(STATUS_COLOR[unit.status] ?? 0x94a3b8), pointed ? 0.55 : isSelected ? 0.3 : 0.14)
+      }
       // and the corridor lights are on
       if (o.userData.corridor) m.emissiveIntensity = 0.05 + night * 0.4
       // the chosen floor stands out: the others step back
       if (m.transparent !== faded) m.needsUpdate = true
       m.transparent = faded
-      m.opacity = faded ? (o.userData.slab ? 0.12 : 0.34) : 1
+      m.opacity = faded ? (o.userData.slab ? 0.12 : 0.3) : 1
       m.depthWrite = !faded
-      for (const child of o.children) ((child as THREE.LineSegments).material as THREE.LineBasicMaterial).opacity = faded ? 0.1 : 0.28
     })
   }
   // The structure steps back with the other floors when one is chosen, and lights up after dark.
@@ -599,29 +747,34 @@ function floorAt(event: PointerEvent) {
   const rect = renderer.domElement.getBoundingClientRect()
   pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1)
   raycaster.setFromCamera(pointer, camera)
+  // The podium, the lift core and the roof hide the homes behind them, so they take the click too.
   const hit = raycaster
-    .intersectObjects(
-      floorGroups.map((f) => f.group),
-      true,
-    )
-    .find((h) => (h.object as THREE.Mesh).isMesh)
+    .intersectObjects([...floorGroups.map((f) => f.group), ...(structure ? [structure] : [])], true)
+    .find((h) => (h.object as THREE.Mesh).isMesh && h.object.visible && h.object.parent?.visible)
   if (!hit) return null
-  return floorGroups.find((f) => f.group === hit.object.parent) || null
+  const found = floorGroups.find((f) => f.group === hit.object.parent)
+  return found ? { ...found, found, unit: (hit.object.userData.unit as StackUnit | undefined) || null } : null
 }
 
 function onMove(event: PointerEvent) {
-  const f = floorAt(event)
-  if (f !== hovered) {
+  const at = floorAt(event)
+  const f = at?.found || null
+  const unit = at?.unit || null
+  if (f !== hovered || (unit?.name || null) !== hoveredUnit) {
     hovered = f
+    hoveredUnit = unit?.name || null
     paint()
   }
   if (f && host.value) {
     const rect = host.value.getBoundingClientRect()
     const free = f.floor.units.filter((u) => u.status === 'Available').length
+    const where = `${f.floor.tower ? f.floor.tower + ' · ' : ''}Floor ${f.floor.floor}`
     hint.value = {
-      x: event.clientX - rect.left,
-      y: event.clientY - rect.top,
-      text: `${f.floor.tower ? f.floor.tower + ' · ' : ''}Floor ${f.floor.floor} · ${free} of ${f.floor.units.length} available`,
+      x: Math.min(Math.max(event.clientX - rect.left, Math.min(150, rect.width / 2)), Math.max(rect.width - 150, rect.width / 2)),
+      y: Math.max(event.clientY - rect.top, 64),
+      text: unit
+        ? `${unit.unit_code} · ${where}${unit.view ? ' · ' + unit.view : ''} · ${unit.status}${unit.status === 'Available' ? ' · click to go inside' : ''}`
+        : `${where} · ${free} of ${f.floor.units.length} available`,
     }
     renderer!.domElement.style.cursor = 'pointer'
   } else {
@@ -632,9 +785,14 @@ function onMove(event: PointerEvent) {
 
 function onUp(event: PointerEvent) {
   // a click, not the end of a drag
-  if (Math.hypot(event.clientX - downAt.x, event.clientY - downAt.y) > 6) return
-  const f = floorAt(event)
-  if (f) emit('pick', f.floor)
+  if (event.button !== 0 || Math.hypot(event.clientX - downAt.x, event.clientY - downAt.y) > 6) return
+  const at = floorAt(event)
+  if (!at) return
+  // With a mouse the hint names the home under the pointer, so an available home opens straight
+  // away. A finger covers several homes at once: a tap opens the level, where the home is chosen
+  // on its floor plan.
+  if (event.pointerType === 'mouse' && at.unit && at.unit.status === 'Available') emit('open', at.unit, at.found.floor)
+  else emit('pick', at.found.floor)
 }
 
 onMounted(() => {
@@ -647,8 +805,8 @@ onMounted(() => {
   renderer.toneMappingExposure = 1.15
   el.appendChild(renderer.domElement)
   scene = new THREE.Scene()
-  scene.fog = new THREE.Fog(0x0b1030, 60, 220)
-  camera = new THREE.PerspectiveCamera(38, 1, 0.1, 600)
+  scene.fog = new THREE.Fog(0x0b1030, 60, 320)
+  camera = new THREE.PerspectiveCamera(38, 1, 0.1, 1500)
   sky = new THREE.HemisphereLight(0xdbe4ff, 0x1a1552, 1.15)
   scene.add(sky)
   sun = new THREE.DirectionalLight(0xffffff, 2.1)
@@ -657,19 +815,23 @@ onMounted(() => {
   sun.shadow.mapSize.set(2048, 2048)
   Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 60, bottom: -10 })
   scene.add(sun)
+  // The ground: paving round the building, and the marina in front of the court.
   const ground = new THREE.Mesh(
-    new THREE.CircleGeometry(90, 64),
-    new THREE.MeshStandardMaterial({ color: 0x161a4a, roughness: 1 }),
+    new THREE.CircleGeometry(600, 64),
+    new THREE.MeshStandardMaterial({ color: 0x8f9bb0, roughness: 1 }),
   )
   ground.rotation.x = -Math.PI / 2
   ground.position.y = -0.06
   ground.receiveShadow = true
   scene.add(ground)
-  const grid = new THREE.GridHelper(180, 90, 0x4f46e5, 0x272b6b)
-  ;(grid.material as THREE.Material).opacity = 0.35
-  ;(grid.material as THREE.Material).transparent = true
-  grid.position.y = -0.05
-  scene.add(grid)
+  groundMesh = ground
+  water = new THREE.Mesh(
+    new THREE.PlaneGeometry(1200, 600),
+    new THREE.MeshPhysicalMaterial({ color: 0x2f7fb5, roughness: 0.12, metalness: 0.2, clearcoat: 1, emissive: 0x0b3a63, emissiveIntensity: 0.25 }),
+  )
+  water.rotation.x = -Math.PI / 2
+  water.receiveShadow = true
+  scene.add(water)
   controls = new OrbitControls(camera, renderer.domElement)
   controls.enableDamping = true
   controls.enablePan = false
@@ -730,10 +892,39 @@ function sunAt(hour: number) {
   const azimuth = Math.atan2(-Math.sin(ha), Math.tan(decl) * Math.cos(LATITUDE) - Math.sin(LATITUDE) * Math.cos(ha))
   return { elevation, azimuth }
 }
+// The sky behind the building, the water and the paving, for the hour: blue by day, warm at the
+// horizon when the sun is low, deep blue with lit windows at night.
+const mix = (a: number, b: number, t: number) => new THREE.Color(a).lerp(new THREE.Color(b), t)
+function backdropFor(low: number) {
+  const top = mix(0x3f7fd6, 0x050818, night)
+  const horizon = mix(0xcfe3fb, 0x1a2150, night).lerp(new THREE.Color(0xf6b27a), low * (1 - night) * 0.65)
+  const canvas = backdrop?.image || document.createElement('canvas')
+  canvas.width = 4
+  canvas.height = 256
+  const g = canvas.getContext('2d')!
+  const fill = g.createLinearGradient(0, 0, 0, 256)
+  fill.addColorStop(0, '#' + top.getHexString())
+  fill.addColorStop(0.62, '#' + horizon.getHexString())
+  fill.addColorStop(1, '#' + horizon.getHexString())
+  g.fillStyle = fill
+  g.fillRect(0, 0, 4, 256)
+  if (!backdrop) {
+    backdrop = new THREE.CanvasTexture(canvas)
+    backdrop.colorSpace = THREE.SRGBColorSpace
+  }
+  backdrop.needsUpdate = true
+  scene.background = backdrop
+  ;(scene.fog as THREE.Fog).color.copy(horizon)
+  ;(groundMesh!.material as THREE.MeshStandardMaterial).color.copy(mix(0x8f9bb0, 0x1c2244, night))
+  const sea = water!.material as THREE.MeshPhysicalMaterial
+  sea.color.copy(mix(0x2f7fb5, 0x0a1c3a, night))
+  sea.emissiveIntensity = 0.25 - night * 0.15
+}
 function light() {
   if (!sun || !sky) return
   if (props.hour === undefined) {
     night = 0
+    backdropFor(0)
     paint()
     return
   }
@@ -752,6 +943,7 @@ function light() {
   night = Math.min(1, Math.max(0, (0.12 - Math.sin(elevation)) / 0.24))
   sky.intensity = 0.35 + 0.85 * (1 - night)
   sky.color.setRGB(0.86 - night * 0.45, 0.89 - night * 0.4, 1)
+  backdropFor(Math.max(0, 1 - Math.abs(Math.sin(elevation)) / 0.3))
   paint()
 }
 
@@ -761,17 +953,23 @@ onBeforeUnmount(() => {
   controls?.dispose()
   for (const l of labels) l.material.map?.dispose()
   if (scene) dispose(scene)
+  facade?.day.dispose()
+  facade?.lit.dispose()
+  backdrop?.dispose()
+  facade = null
+  backdrop = null
   renderer?.dispose()
+  renderer?.forceContextLoss()
   renderer?.domElement.remove()
   renderer = null
 })
 </script>
 
 <template>
-  <div ref="host" class="relative size-full select-none" role="img" aria-label="Building diagram. Use the floor list to choose a floor.">
+  <div ref="host" class="relative size-full select-none" role="img" aria-label="The building, drawn from the inventory. Use the floor list to choose a floor.">
     <div
       v-if="hint"
-      class="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-gray-900 shadow-lg"
+      class="pointer-events-none absolute z-10 w-max max-w-[280px] -translate-x-1/2 -translate-y-full rounded-lg bg-white px-3 py-1.5 text-center text-xs font-semibold text-gray-900 shadow-lg"
       :style="{ left: hint.x + 'px', top: hint.y - 12 + 'px' }"
     >
       {{ hint.text }}

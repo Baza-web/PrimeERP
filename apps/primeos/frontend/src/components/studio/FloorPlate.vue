@@ -12,6 +12,8 @@ export interface PlateUnit {
   size: number | null
   label: string
   bedrooms?: number | null
+  /** What the home looks out on (Marina view, City view…), when the inventory says. */
+  view?: string | null
 }
 export interface PlateWing {
   tower: string
@@ -27,6 +29,8 @@ const CORRIDOR = 32
 const GAP = 26
 const PAD = 14
 const TOP = 30
+// room under a wing for the name of the side its front row is on
+const FOOT = 16
 // depths inside a home, from its outside wall to the corridor
 const BALCONY = 13
 const SERVICE = 42
@@ -236,7 +240,9 @@ function pinOf(code: string, i: number) {
 }
 
 // Wings are stacked one above the other in a narrow panel, side by side where there is room.
-const WING_H = TOP + ROW_H * 2 + CORRIDOR
+const WING_H = TOP + ROW_H * 2 + CORRIDOR + FOOT
+// What one side of a wing looks out on: the views of its homes, each said once.
+const sideOf = (units: PlateUnit[]) => [...new Set(units.map((u) => u.view).filter(Boolean))].join(' · ')
 const layout = computed(() => {
   const cols = Math.max(1, Math.min(props.columns, props.wings.length || 1))
   const wings = props.wings.map((wing, wi) => {
@@ -253,11 +259,11 @@ const layout = computed(() => {
       ...rowHomes(front, x0, yFront, false, (i) => i),
       ...(back.length ? rowHomes(back, x0, yBack, true, (i) => wing.units.length - 1 - i) : []),
     ]
-    return { tower: wing.tower, x0, y0, yCorridor, homes, oneRow: !back.length }
+    return { tower: wing.tower, x0, y0, yCorridor, yFoot: yFront + ROW_H + 11, homes, oneRow: !back.length, sideFront: sideOf(front), sideBack: sideOf(back) }
   })
   const rows = Math.ceil((props.wings.length || 1) / cols)
   const width = PAD * 2 + cols * ROW_W + (cols - 1) * GAP
-  const height = rows * WING_H + (rows - 1) * GAP + PAD
+  const height = rows * WING_H + (rows - 1) * GAP + PAD - FOOT + (wings.some((w) => w.sideFront) ? FOOT : 0)
   return { wings, width, height }
 })
 
@@ -284,6 +290,9 @@ function keyPick(e: KeyboardEvent, name: string) {
     <g v-for="wing in layout.wings" :key="wing.tower">
       <text :x="wing.x0" :y="wing.y0 + TOP - 11" class="po-plate-wing">{{ wing.tower || 'Level' }}</text>
       <text :x="wing.x0 + ROW_W" :y="wing.y0 + TOP - 11" class="po-plate-note">Sample layout</text>
+      <!-- which way each side of the corridor looks -->
+      <text v-if="wing.sideBack" :x="wing.x0 + ROW_W / 2" :y="wing.y0 + TOP - 11" class="po-plate-side">{{ wing.sideBack }}</text>
+      <text v-if="wing.sideFront" :x="wing.x0 + ROW_W / 2" :y="wing.yFoot" class="po-plate-side">{{ wing.sideFront }}</text>
       <!-- the corridor with the lifts and the stairs -->
       <rect :x="wing.x0" :y="wing.yCorridor" :width="ROW_W" :height="CORRIDOR" class="po-plan-corridor" />
       <g class="po-plan-core">
@@ -305,7 +314,7 @@ function keyPick(e: KeyboardEvent, name: string) {
         :class="{ 'is-on': selected === home.unit.name || hovered === home.unit.name }"
         role="button"
         tabindex="0"
-        :aria-label="`${home.unit.unit_code}, ${home.unit.label}, ${home.unit.status}`"
+        :aria-label="`${home.unit.unit_code}, ${home.unit.label}${home.unit.view ? ', ' + home.unit.view : ''}, ${home.unit.status}`"
         :aria-pressed="selected === home.unit.name"
         @click="emit('pick', home.unit.name)"
         @keydown="keyPick($event, home.unit.name)"

@@ -14,6 +14,7 @@
   "unit_type",
   "tower",
   "floor_no",
+  "view",
   "size_sqft",
   "status",
   "section_break_1",
@@ -72,6 +73,13 @@
    "in_list_view": 0,
    "in_standard_filter": 1,
    "description": "Whole number: 21 for the 21st floor, 0 for the ground floor. Leave empty for a house or plot."
+  },
+  {
+   "fieldname": "view",
+   "fieldtype": "Data",
+   "label": "View",
+   "in_standard_filter": 1,
+   "description": "What the home looks out on, as the sales team says it: Marina view, Sea view, City view."
   },
   {
    "fieldname": "size_sqft",

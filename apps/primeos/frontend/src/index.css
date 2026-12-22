@@ -1354,6 +1354,14 @@ i.po-unit-sold {
   text-anchor: end;
   text-transform: uppercase;
 }
+.po-plate-side {
+  fill: #a5f3fc;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-anchor: middle;
+  text-transform: uppercase;
+}
 /* the drawn plan: rooms, walls, doors and fittings, on paper */
 .po-plan-corridor {
   fill: #dfe4ee;
@@ -2725,4 +2733,397 @@ i.po-unit-sold {
   .po-facade-floor {
     transition: none;
   }
+}
+
+/* ---- Studio: the walkthrough of one home, from the building to its last room ------------- */
+.po-journey {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  background: #070b24;
+  color: #ffffff;
+  outline: none;
+}
+.po-journey:focus-visible {
+  outline: 3px solid #fbbf24;
+  outline-offset: -3px;
+}
+.po-journey-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transition: opacity 0.7s ease;
+}
+.po-journey-layer.is-leaving {
+  opacity: 0;
+}
+/* the building opens at the level: the part above lifts, the part below drops */
+.po-journey-layer.is-opening {
+  transition: opacity 0.5s ease 1.9s;
+}
+.po-journey-part {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.po-journey-layer.is-opening .po-journey-part {
+  transition: transform 2.2s cubic-bezier(0.7, 0, 0.2, 1);
+}
+.po-journey-pic {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+  opacity: 0;
+}
+.po-journey-pic.is-ready {
+  opacity: 1;
+}
+.po-journey-pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+.po-journey-band {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.po-journey-band polygon {
+  fill: rgba(251, 191, 36, 0.3);
+  stroke: #fbbf24;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  animation: po-journey-glow 1.4s ease-in-out infinite alternate;
+}
+.po-journey-pin {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  border: 3px solid #ffffff;
+  border-radius: 999px;
+  background: #f59e0b;
+  transform: translate(-50%, -50%) scale(var(--unzoom, 1));
+  animation: po-journey-ring 1.6s ease-out infinite;
+}
+@keyframes po-journey-glow {
+  from {
+    fill-opacity: 0.45;
+  }
+  to {
+    fill-opacity: 1;
+  }
+}
+@keyframes po-journey-ring {
+  from {
+    box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.7);
+  }
+  to {
+    box-shadow: 0 0 0 22px rgba(251, 191, 36, 0);
+  }
+}
+.po-journey-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(7, 11, 36, 0.55) 0%, transparent 18%, transparent 52%, rgba(7, 11, 36, 0.86) 100%);
+  pointer-events: none;
+}
+.po-journey-bars {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  left: 12px;
+  z-index: 2;
+  display: flex;
+  gap: 3px;
+}
+.po-journey-bar {
+  height: 3px;
+  flex: 1;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+}
+.po-journey-bar i {
+  display: block;
+  height: 100%;
+  background: #ffffff;
+  transform-origin: left;
+}
+.po-journey-ai {
+  top: 24px;
+}
+.po-journey-wait {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.78);
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.po-journey-caption {
+  position: absolute;
+  right: 16px;
+  bottom: 76px;
+  left: 16px;
+  z-index: 2;
+  pointer-events: none;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55);
+}
+.po-journey-chapter {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #fcd34d;
+}
+.po-journey-title {
+  margin-top: 2px;
+  font-size: clamp(22px, 4.4vw, 38px);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+.po-journey-sub {
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #e0e7ff;
+}
+.po-journey-controls {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  left: 14px;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+.po-journey-ctl {
+  display: inline-flex;
+  width: 48px;
+  height: 48px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 999px;
+  background: rgba(11, 17, 32, 0.6);
+  color: #ffffff;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition:
+    background 0.15s ease,
+    transform 0.15s ease;
+}
+.po-journey-ctl:hover:not(:disabled) {
+  background: rgba(11, 17, 32, 0.85);
+}
+.po-journey-ctl:active:not(:disabled) {
+  transform: scale(0.95);
+}
+.po-journey-ctl:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.po-journey-ctl.is-main {
+  width: 56px;
+  border-color: transparent;
+  background: #ffffff;
+  color: #1e1b4b;
+}
+.po-journey-ctl.is-main:hover {
+  background: #e0e7ff;
+}
+.po-journey-ctl:focus-visible,
+.po-journey-btn:focus-visible {
+  outline: 3px solid #fbbf24;
+  outline-offset: 2px;
+}
+.po-journey-end {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  background: rgba(7, 11, 36, 0.74);
+  padding: 20px;
+  text-align: center;
+  backdrop-filter: blur(6px);
+}
+.po-journey-endcode {
+  margin-top: 4px;
+  font-size: clamp(30px, 6vw, 52px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.po-journey-price {
+  margin-top: 10px;
+  font-size: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.po-journey-status {
+  margin-top: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 999px;
+  padding: 3px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.po-journey-btn {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  padding: 0 18px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.po-journey-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+.po-journey-btn.is-gold {
+  border-color: transparent;
+  background: #f59e0b;
+  color: #1c1917;
+}
+.po-journey-btn.is-gold:hover {
+  background: #fbbf24;
+}
+@media (min-width: 768px) {
+  .po-journey-caption {
+    bottom: 24px;
+    left: 24px;
+    right: 220px;
+  }
+  .po-journey-controls {
+    right: 20px;
+    bottom: 20px;
+    left: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .po-journey-layer,
+  .po-journey-layer.is-opening,
+  .po-journey-layer.is-opening .po-journey-part {
+    transition: none;
+  }
+  .po-journey-band polygon,
+  .po-journey-pin {
+    animation: none;
+  }
+}
+
+/* ---- Lines inside a form (owners, budget lines, bill items, order items) -------------- */
+.po-rows {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.po-rows-none {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--po-muted);
+}
+.po-rows-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-bottom: 8px;
+  border: 1px solid #e3e5f1;
+  border-radius: 12px;
+  padding: 10px;
+  background: #fafaff;
+}
+.po-rows-cells {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}
+.po-rows-cells > .po-rows-wide {
+  grid-column: span 2;
+}
+.po-rows-label {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #4b5166;
+}
+.po-rows-remove {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  color: #b42318;
+  font-size: 18px;
+}
+.po-rows-remove:hover {
+  background: #fee4e2;
+}
+.po-rows-remove:focus-visible {
+  outline: 2px solid var(--po-brand);
+  outline-offset: 2px;
+}
+.po-rows-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.po-rows-sum {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1f2340;
+}
+@media (max-width: 479px) {
+  .po-rows-cells {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* A page's title with its buttons beside it; the buttons drop under the title on a phone. */
+.po-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+.po-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.po-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 14px;
 }

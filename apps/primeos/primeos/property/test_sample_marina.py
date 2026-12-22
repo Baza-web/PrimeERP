@@ -3,6 +3,7 @@
 
 """The Prime Marina sample building: its shape and its price design (no database writes)."""
 
+from unittest.mock import patch
 from collections import Counter
 
 from frappe.tests.utils import FrappeTestCase
@@ -86,6 +87,31 @@ class TestSampleMarina(FrappeTestCase):
 		project_photos = {m[3] for m in sample_marina.MEDIA if m[1] == "project" and m[2] == "Photo"}
 		self.assertLessEqual(set(sample_marina.CHAPTERS), project_photos)
 
+	def test_every_wing_has_homes_on_both_sides_of_its_corridor(self):
+		views = sample_marina.views()
+		self.assertEqual(len(views), 448)
+		by_wing_floor = {}
+		for code, wing, floor, _key in sample_marina.layout():
+			by_wing_floor.setdefault((wing, floor), []).append(views[code])
+		for (wing, floor), seen in by_wing_floor.items():
+			with self.subTest(wing=wing, floor=floor):
+				# one side looks at the water, the other over the city
+				self.assertIn(sample_marina.CITY, seen)
+				self.assertTrue(set(seen) - {sample_marina.CITY})
+				# the water side comes first, as the floor plan and the building draw it
+				first_city = seen.index(sample_marina.CITY)
+				self.assertTrue(all(v == sample_marina.CITY for v in seen[first_city:]))
+				self.assertEqual(first_city, -(-len(seen) // 2))
+		# across the back of the court: the marina; down its sides: the sea
+		self.assertEqual(sample_marina.view_of("B", 1, 6), sample_marina.MARINA)
+		self.assertEqual(sample_marina.view_of("C", 3, 6), sample_marina.MARINA)
+		self.assertEqual(sample_marina.view_of("A", 1, 6), sample_marina.PARTIAL_SEA)
+		self.assertEqual(sample_marina.view_of("D", 3, 6), sample_marina.SEA)
+		self.assertEqual(sample_marina.view_of("A", 4, 6), sample_marina.CITY)
+		# a duplex or penthouse level has one home on each side
+		self.assertEqual([sample_marina.view_of("D", p, 2) for p in (1, 2)], [sample_marina.SEA, sample_marina.CITY])
+		self.assertEqual([sample_marina.view_of("B", p, 3) for p in (1, 2, 3)], [sample_marina.MARINA, sample_marina.MARINA, sample_marina.CITY])
+
 	def test_the_mock_sales_are_a_fixed_mix_on_every_level(self):
 		homes = sample_marina.layout()
 		plan = {code: sample_marina.mock_status(code, floor) for code, _wing, floor, _key in homes}
@@ -133,6 +159,9 @@ class TestMockSales(FrappeTestCase):
 		for unit in self.units:
 			self.frappe.delete_doc("Property Unit", unit.name, ignore_permissions=True, force=True)
 		self.frappe.delete_doc("Project", self.project.name, ignore_permissions=True, force=True)
+		# mock_sales commits as it goes, so the clean-up has to be committed too: the rollback that
+		# ends the test class would otherwise bring the project and its homes back.
+		self.frappe.db.commit()
 
 	def status(self, unit):
 		return self.frappe.db.get_value("Property Unit", unit.name, "status")
@@ -167,6 +196,19 @@ class TestMockSales(FrappeTestCase):
 			self.assertEqual(self.status(unit), "Available")
 		self.assertEqual(self.status(held), "Reserved")  # the real one keeps its reservation
 		frappe.db.set_value("Property Unit", held.name, {"status": "Available", "active_reservation": None})
+
+	def test_a_view_is_filled_in_only_where_a_sample_home_has_none(self):
+		frappe = self.frappe
+		plan = {u.unit_code: "Marina view" for u in self.units}
+		typed, real = self.units[1], self.units[5]
+		frappe.db.set_value("Property Unit", typed.name, "view", "Lake view")
+		with patch.object(sample_marina, "views", return_value=plan):
+			self.assertEqual(sample_marina.set_views(self.project.name), 4)
+			self.assertEqual(sample_marina.set_views(self.project.name), 0)  # nothing left to fill
+		view = lambda unit: frappe.db.get_value("Property Unit", unit.name, "view")
+		self.assertEqual(view(self.units[0]), "Marina view")
+		self.assertEqual(view(typed), "Lake view")  # what somebody typed stays
+		self.assertFalse(view(real))  # not sample data: never touched
 
 	def test_a_floor_outside_the_sample_building_is_simply_available(self):
 		self.assertEqual(sample_marina.mock_status("TMS-X", 40), "Available")

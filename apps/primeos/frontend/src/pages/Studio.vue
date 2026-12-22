@@ -16,6 +16,7 @@ import BuildingPicture from '../components/studio/BuildingPicture.vue'
 import type { FloorArea } from '../components/studio/BuildingPicture.vue'
 import FloorPlate, { type PlateWing } from '../components/studio/FloorPlate.vue'
 import CutawayViewer, { type RoomPin } from '../components/studio/CutawayViewer.vue'
+import HomeJourney from '../components/studio/HomeJourney.vue'
 import ProjectTimeline, { type Timeline } from '../components/ProjectTimeline.vue'
 
 // three.js is only downloaded when someone opens a building, a tour or a model.
@@ -63,6 +64,7 @@ interface Unit {
   size_sqft: number | null
   status: string
   list_price: number | null
+  view?: string | null
   is_sample_data?: boolean
 }
 
@@ -343,6 +345,7 @@ const plateWings = computed<PlateWing[]>(() => {
           size: (u as Unit).size_sqft || t?.size_sqft || null,
           label: t?.type_name || 'Type not set',
           bedrooms: t?.bedrooms ?? null,
+          view: (u as Unit).view || null,
         }
       }),
     }))
@@ -381,6 +384,52 @@ const pinTargets = computed(() =>
   (unitType.value?.media || []).filter((m) => ['Photo', 'Panorama', '360 Tour', 'Video'].includes(m.view_type)),
 )
 
+// The walkthrough: one film from the building to the home's last room, made of the pictures the
+// project and the home's type already have. It needs something of the home itself to show.
+const hasJourney = computed(() => !!(cutaway.value || photos.value.length || views.value.length || films.value.length))
+const journey = computed(() => {
+  const u = unit.value
+  if (!u || !data.value) return null
+  const media = (unitType.value?.media || []).filter((m) => ['Photo', 'Panorama', 'Video'].includes(m.view_type))
+  const home = cutaway.value
+    ? { src: cutaway.value.url, ai: !!cutaway.value.ai_generated, pins: (cutaway.value.hotspots || []).filter((p) => p.target).map((p) => ({ x: p.x, y: p.y, label: p.label || '', target: p.target! })) }
+    : null
+  // A home with no floor on record (a house, a plot) has no way up the building to show: its
+  // walkthrough is the home itself.
+  if (u.floor_no == null) return { where: u.tower || '', building: null, floor: null, cutaway: home, media }
+  const tower = u.tower || ''
+  const photo = facadePhoto.value
+  const area = photo?.floor_areas?.find((a) => a.tower === tower && u.floor_no! >= a.floor_from && u.floor_no! <= a.floor_to)
+  let band: [number, number][] | null = null
+  if (area && area.points?.length === 4 && area.points.every((p) => Array.isArray(p) && p.length === 2)) {
+    // the level's strip of the face, as the picture of the building marks its floors
+    const [bl, br, tr, tl] = area.points
+    const count = area.floor_to - area.floor_from + 1
+    const at = (a: [number, number], b: [number, number], t: number): [number, number] => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+    const t0 = (u.floor_no - area.floor_from) / count
+    const t1 = Math.min(1, (u.floor_no - area.floor_from + unitSpan.value) / count)
+    band = [at(bl, tl, t0), at(br, tr, t0), at(br, tr, t1), at(bl, tl, t1)]
+  }
+  const level = currentFloor.value
+  const place = level ? level.units.findIndex((x) => x.name === u.name) + 1 : 0
+  const cut = floorCutaway.value
+  // A floor picture that shows its homes in one row cannot say where a home is on a floor that
+  // has homes on both sides of the corridor: it is shown as the level, without pointing at a home.
+  const spots = (cut?.hotspots || []).filter((p) => p.position)
+  const oneRow = spots.length > 1 && Math.max(...spots.map((p) => p.y)) - Math.min(...spots.map((p) => p.y)) < 8
+  const bothSides = !!tower && (level?.units.length || 0) > 1
+  const pin = oneRow && bothSides ? null : cut?.hotspots?.find((p) => p.position === place)
+  return {
+    where: [tower, levelLabel(u.floor_no, unitSpan.value)].filter(Boolean).join(' · '),
+    building: photo ? { src: photo.url, ai: !!photo.ai_generated, band, storeys: storeys.value, homes: data.value.units.length } : null,
+    floor:
+      cut && level
+        ? { src: cut.url, ai: !!cut.ai_generated, pin: pin ? { x: pin.x, y: pin.y } : null, homes: level.units.length, place, level: levelLabel(u.floor_no, unitSpan.value), wing: tower }
+        : null,
+    cutaway: home,
+    media,
+  }
+})
 type UnitTab = 'home' | 'views' | 'film' | 'photos' | 'tour' | 'plan' | 'model'
 const unitTab = ref<UnitTab>('photos')
 const sceneRow = ref<string | null>(null)
@@ -393,7 +442,7 @@ const allUnitTabs = computed(
       { key: 'home', label: 'The home', icon: 'lucide-house', n: cutaway.value ? 1 : 0 },
       { key: 'photos', label: 'Rooms', icon: 'lucide-images', n: photos.value.length },
       { key: 'views', label: 'The view', icon: 'lucide-sunset', n: views.value.length },
-      { key: 'film', label: 'Walkthrough', icon: 'lucide-clapperboard', n: films.value.length },
+      { key: 'film', label: 'Walkthrough', icon: 'lucide-clapperboard', n: hasJourney.value ? 1 : 0 },
       { key: 'tour', label: '360° tour', icon: 'lucide-rotate-3d', n: tours.value.length },
       { key: 'plan', label: 'Floor plan', icon: 'lucide-map', n: plans.value.length },
       { key: 'model', label: '3D model', icon: 'lucide-box', n: model.value ? 1 : 0 },
@@ -465,7 +514,7 @@ const openUnitByName = (name: string) => {
   if (u) openUnit(u)
 }
 // "Walk inside": the room views first, then a 360° tour, then the walkthrough film.
-const walkTarget = computed<UnitTab | null>(() => (views.value.length ? 'views' : tours.value.length ? 'tour' : films.value.length ? 'film' : null))
+const walkTarget = computed<UnitTab | null>(() => (hasJourney.value ? 'film' : views.value.length ? 'views' : tours.value.length ? 'tour' : null))
 function walkInside() {
   if (walkTarget.value) unitTab.value = walkTarget.value
 }
@@ -808,20 +857,27 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                     </template>
                     <template v-else-if="unitTab === 'views'">
                       <PanoramaViewer v-if="views[viewIndex]" :src="views[viewIndex].url" :title="views[viewIndex].title" />
-                      <div v-if="views[viewIndex]" class="po-stage-caption">{{ views[viewIndex].title }}</div>
+                      <div v-if="views[viewIndex]" class="po-stage-caption">{{ views[viewIndex].title }} · a view from this type of home</div>
                     </template>
                     <template v-else-if="unitTab === 'film'">
-                      <video
-                        v-if="films[0]"
-                        :src="films[0].url"
-                        :poster="photos[0]?.url"
-                        class="size-full object-cover"
-                        controls
-                        playsinline
-                        muted
-                        :autoplay="!reduceMotion"
-                        loop
-                        :aria-label="films[0].title"
+                      <HomeJourney
+                        v-if="journey"
+                        :project="data.project.project_name"
+                        :code="unit.unit_code"
+                        :line="[typeLine(unitType), size ? area(size) : ''].filter(Boolean).join(' · ')"
+                        :where="journey.where"
+                        :view="unit.view"
+                        :status="statusLabel(unit.status)"
+                        :price="showPrices && unit.list_price ? money(unit.list_price) : null"
+                        :can-book="unit.status === 'Available'"
+                        :building="journey.building"
+                        :floor="journey.floor"
+                        :cutaway="journey.cutaway"
+                        :fly-in="flyIn ? { src: flyIn.url, ai: !!flyIn.ai_generated } : null"
+                        :media="journey.media"
+                        :sample="!!unit.is_sample_data"
+                        @explore="unitTab = cutaway ? 'home' : 'photos'"
+                        @book="bookViewing"
                       />
                     </template>
                     <template v-else-if="unitTab === 'photos'">
@@ -848,7 +904,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                     </template>
                   </div>
                 </Transition>
-                <span v-if="onStage?.ai_generated" class="po-ai-tag">
+                <span v-if="onStage?.ai_generated && unitTab !== 'film'" class="po-ai-tag">
                   <span class="lucide-sparkles size-3.5" aria-hidden="true" /> AI concept visual
                 </span>
               </div>
@@ -889,6 +945,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                 <div class="po-spec"><dt>Bedrooms</dt><dd>{{ unitType?.bedrooms || '—' }}</dd></div>
                 <div class="po-spec"><dt>{{ unitSpan > 1 ? 'Levels' : 'Level' }}</dt><dd>{{ unit.floor_no == null ? '—' : unitSpan > 1 ? `${unit.floor_no}–${unit.floor_no + 1}` : unit.floor_no }}</dd></div>
                 <div class="po-spec"><dt>Wing</dt><dd>{{ unit.tower || '—' }}</dd></div>
+                <div v-if="unit.view" class="po-spec col-span-2"><dt>Looks out on</dt><dd>{{ unit.view }}</dd></div>
               </dl>
 
               <div v-if="showPrices" class="po-price mt-5">
@@ -930,7 +987,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
 
               <div class="mt-5 grid grid-cols-1 gap-2">
                 <button type="button" class="po-btn-primary min-h-11 justify-center" :disabled="!walkTarget" @click="walkInside">
-                  <span class="lucide-footprints size-4" aria-hidden="true" /> Walk inside
+                  <span :class="hasJourney ? 'lucide-clapperboard' : 'lucide-footprints'" class="size-4" aria-hidden="true" /> {{ hasJourney ? 'Play the walkthrough' : 'Walk inside' }}
                 </button>
                 <button type="button" class="po-btn-gold justify-center !rounded-[10px]" :disabled="unit.status !== 'Available'" @click="bookViewing">
                   <span class="lucide-calendar-check size-4" aria-hidden="true" /> Book a viewing
@@ -1086,7 +1143,8 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                       :hour="hour"
                       :joined="wingsOfOneBuilding"
                       :roof-garden="hasRoofDeck"
-                      @pick="(f) => (floorKey = { tower: f.tower, floor: f.floor })" />
+                      @pick="(f) => (floorKey = { tower: f.tower, floor: f.floor })"
+                      @open="(u) => openUnitByName(u.name)" />
                     <div v-else class="po-stage-empty">
                       <span class="lucide-layers size-10" aria-hidden="true" />
                       <div class="mt-3 font-semibold">No unit has a floor number yet</div>
@@ -1102,7 +1160,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                       <span><i style="background: #10b981" />Available</span>
                       <span><i style="background: #f59e0b" />Reserved</span>
                       <span><i style="background: #6366f1" />Sold</span>
-                      <span class="opacity-70">Diagram drawn from the inventory · drag to turn · click a floor</span>
+                      <span class="opacity-70">Drawn from the inventory · indicative layout · drag to walk round · choose a home</span>
                     </div>
                   </template>
                   <template v-else-if="buildingView === 'floor' && floorCutaway && currentFloor">

@@ -169,6 +169,12 @@ class TestStudio(FrappeTestCase):
 		self.assertEqual(data["project"]["currency"], frappe.db.get_value("Company", self.company_a, "default_currency"))
 		self.assertEqual(data["can_manage"], {"project": False, "unit_type": False, "unit": False})
 
+	def test_a_home_carries_what_it_looks_out_on(self):
+		frappe.db.set_value("Property Unit", self.u_21a.name, "view", " Marina view ")
+		units = {u["name"]: u for u in self.as_user(SALES_A, studio.building, self.project.name)["units"]}
+		self.assertEqual(units[self.u_21a.name]["view"], "Marina view")
+		self.assertIsNone(units[self.u_21b.name]["view"])  # not said is not made up
+
 	def test_floor_must_be_a_whole_number(self):
 		for bad in ("21st", "2.5", "top", "1234"):
 			with self.subTest(floor=bad), self.assertRaises(frappe.ValidationError):

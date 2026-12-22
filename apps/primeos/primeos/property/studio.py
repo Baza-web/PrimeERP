@@ -262,7 +262,7 @@ def building(project):
 		filters={"project": proj.name, "company": proj.company},
 		fields=[
 			"name", "unit_code", "tower", "floor_no", "unit_type", "size_sqft", "status", "list_price",
-			"is_sample_data",
+			"view", "is_sample_data",
 		],
 		order_by="unit_code asc",
 		limit_page_length=0,
@@ -270,6 +270,7 @@ def building(project):
 	for unit in units:
 		unit.floor_no = parse_floor(unit.floor_no)
 		unit.tower = (unit.tower or "").strip()
+		unit.view = (unit.view or "").strip() or None
 		unit.size_sqft = flt(unit.size_sqft) or None
 		unit.list_price = flt(unit.list_price) or None
 		unit.is_sample_data = bool(unit.is_sample_data)

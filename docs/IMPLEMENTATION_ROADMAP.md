@@ -261,9 +261,48 @@ Until this stage every PRIME OS screen was read-only: records were entered in th
 
 - Review fixes: opening a home no longer flips the stage back to the picture; the level opens from its own line on the first open; a home with no size on record is not drawn as a sliver; setting a tenant up again keeps an owner's changed password; owners get desk roles only; the tests leave no account behind.
 
+### Homes on both sides of every wing; the building in Availability; the walkthrough film — **done**
+- Each wing has homes on both sides of its corridor: the first half of a floor's homes on the court side (the water), the rest looking outwards (the city). The Availability building draws both rows on every wing, so every face shows its homes.
+- Each home says what it looks out on (`Property Unit.view`, free text). The Prime Marina sample sets Marina view, Sea view, Partial sea view or City view from the home's place; it shows on the home's card, on the level's floor plan (each side named) and when a home is pointed at on the building.
+- Availability looks like the building, not a diagram: glass homes with a balcony front in the status colour, sky and marina for the hour, the quay and palms. Choosing an available home opens it; any other home opens its level.
+- Walkthrough is one film per home made from what is already loaded: the building, up to the level, the picture opening at that level, the home on its floor, the home from above, each room (from its pin to its photo), the view, the walkthrough film, and an end card with price and "Book a viewing". Pause, step and replay; people who ask for reduced motion get the pictures without the camera moves and without films.
+- Review fixes: stepping quickly through the walkthrough no longer leaves the wrong picture under a caption; a film that will not start or stalls is passed over, and a browser that blocks autoplay leaves Play to start it; people who ask for less motion still get the films, started by hand; the end card stays when the phone locks, and says "Sample data"; a home with no floor on record gets a walkthrough of the home alone; a tap on a phone opens the level, not a home a few pixels wide; the podium and lift core no longer let a click through to a home behind them; a type's view picture is not captioned with this home's view; a sample test no longer leaves a project behind.
+- Not done: the four floor pictures (AI concept visuals) still show one row of homes. Redrawing them with both rows needs new renders, which wait for the client's approval of the credits.
+
+### "New" buttons to feed data: Land Bank, Projects, Engineering & QS, Procurement, Inventory — **done**
+- The shared form takes lines (owners and shares, budget lines, bill items, order items) with a running total, and names the line and field that is missing.
+- **Land Bank**: New landowner, New parcel (owners must add up to 100%), Edit, and "Register as project" once a parcel is Acquired. The list follows the chosen company.
+- **Projects**: New project with its budget lines, Edit, and the budget's steps as buttons (Submit for approval, Approve, Reject, Reopen, Back to draft). An approved budget's lines are not offered for editing.
+- **Engineering & QS**: New BOQ with its items, Edit while it is a draft, Approve (finance) and Reopen.
+- **Procurement**: New supplier, New order (saved as a draft), Submit order.
+- **Inventory**: New item, New store, and the list of items.
+- Each button shows only to a role that can use it; the server checks again. Roles and approvals: DECISIONS O2–O4. 18 tests in `test_role_access.py`.
+- Checked in the browser on a desktop and a 390px phone: every form created its record; the budget and the bill were approved; the order was submitted.
+- Still without "New" buttons: Properties, Sales Agents, Customer Service, Handover, Finance, HR, Legal; stock receipts and issues in Inventory.
+
 ### Tenants: one site per business; Prime Holdings — **in progress**
 - Done: the live server routes by address; `primeholdings.baza-boutique.com` is a separate site (own database) with the company Prime Holdings and five owner accounts. `tenant_setup.py` (company setup without the wizard, owners) with 3 tests.
 - Still to build: the Platform console (list of tenants, open a new one, Platform Admin role), registering the first site as a tenant, daily backups for each tenant.
+
+#### Platform console — **built** (2026-12-22)
+
+- A platform site lists every business with its address, state, number of people and last sign-in.
+- "New business" asks for the name, address, short name for the accounts and the owners. The server makes the site in about 10 minutes and the card shows how far it has got.
+- Owners get a set-password link (7 days) to choose their own password; a fresh link can be asked for; owners can be added later.
+- Suspend (nobody can sign in, data kept) and bring back. A failed setting up can be tried again. A request can be withdrawn until its business has gone live; nothing on the server is deleted by that. A business that has been live cannot be removed from the console.
+- The platform site shows only this screen. A business's own site has no console, cannot hold the list, and its owners never hold the `Platform Admin` role.
+- Review fixes (2026-12-22):
+  - The server's job never removes a site it did not start making for that request, never one with a business in it, and reads "the server did not answer" as "try later", not as "no site".
+  - Links and passwords are no longer on command lines or in `bench.log`: a site is asked through `run_job.py` with everything on standard input.
+  - No role can read or change a `Tenant` through the general document calls; changes are not tracked.
+  - A half-made site is cleared and made again on the next try; a site made but not set up is carried on from; a request whose site was made says so when withdrawn.
+  - A link that has run out is not shown and a new one is offered; a new link is no longer wiped by the hourly count; an adopted site's links also last 7 days.
+  - The failed card shows the real reason; one failed report no longer stops the run; one new site per run.
+  - Console: a person without the role is told so; a failed refresh keeps the list; the link is shown when it cannot be copied; Enter submits the dialogs; the owner fields stack on a phone.
+- 9 tests (`saas_platform/test_platform.py`), 12 for the server's job without a server (`saas_platform/test_provisioner.py`), 4 in `test_tenant_setup.py`.
+- Not yet run on the live server: making a real site through the new path (`run_job new_site`) and clearing a real half-made one. Both were tried here only against stand-ins.
+- **Not switched on.** A second review (2026-12-22) found it is not yet safe to run on the live server. Must fix first: the clean-up of a half-made site must prove the database is its own before dropping anything (a "cannot tell" must refuse); a Platform Admin can issue a set-password link for any account of any listed business, which must be written down, confirmed on screen and logged; `migrate_all.sh` must fail when it migrated nothing; the install steps must create `/opt/primeos/tenants`. To follow: report a made site on every failure path, tag web-server entries, tie reports to their request, keep links out of Deleted Document, tests for the destructive paths. Until then no site carries the platform flag and the server's job is not installed.
+- Still to do: emailed invitations, per-business backups to off-site storage, usage and billing, automatic DNS (see DECISIONS D9).
 
 ### First deployment: primeos.baza-boutique.com — **done**
 - Runs on the group's Hostinger VPS beside the sites already there, which were left untouched: its own Docker containers (official `frappe_docker` layout with ERPNext, HR and PRIME OS in one image), listening only on the server itself, with Caddy (already the server's web front) adding HTTPS. DNS: an `A` record for `primeos` pointing at the VPS. How to release a new version and how to restore are in `DEPLOYMENT.md`.

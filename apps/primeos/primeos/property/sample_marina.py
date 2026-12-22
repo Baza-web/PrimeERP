@@ -58,6 +58,46 @@ WINGS = ("A", "B", "C", "D")
 WING_PREMIUM = {"A": 1.0, "B": 1.02, "C": 1.02, "D": 1.04}
 
 
+# What a home looks out on. A wing has homes on both sides of its corridor: the first half of a
+# floor's homes are on the side of the court, which is open to the marina; the rest look outwards,
+# over the city. B and C stand across the back of the court and face the marina; A and D run
+# down its sides and see the sea along it, less of it from the corner by the lifts.
+MARINA, SEA, PARTIAL_SEA, CITY = "Marina view", "Sea view", "Partial sea view", "City view"
+
+
+def view_of(wing, position, per_wing):
+	"""The view of the home at `position` (from 1) among `per_wing` homes of a wing on a floor."""
+	court = -(-per_wing // 2)  # the first half, rounded up
+	if position > court:
+		return CITY
+	if wing in ("B", "C"):
+		return MARINA
+	return PARTIAL_SEA if position == 1 and court >= 3 else SEA
+
+
+def views():
+	"""Unit code → view, for every home of the sample."""
+	per_floor = {}
+	for _code, wing, floor, _key in layout():
+		per_floor[(wing, floor)] = per_floor.get((wing, floor), 0) + 1
+	return {code: view_of(wing, int(code[-2:]), per_floor[(wing, floor)]) for code, wing, floor, _key in layout()}
+
+
+def set_views(project):
+	"""Give each sample home its view. A view somebody typed in stays."""
+	plan = views()
+	rows = frappe.get_all(
+		"Property Unit", filters={"project": project, "is_sample_data": 1}, fields=["name", "unit_code", "view"]
+	)
+	done = 0
+	for row in rows:
+		view = plan.get(row.unit_code)
+		if view and not row.view:
+			frappe.db.set_value("Property Unit", row.name, "view", view, update_modified=False)
+			done += 1
+	return done
+
+
 def layout():
 	"""Every home as (unit code, wing, floor, type key), in building order."""
 	homes = []
@@ -368,6 +408,7 @@ def create(media_dir=None, mock=0):
 		type_names[key] = doc.name
 
 	rate = _usd_rate(frappe.db.get_value("Company", COMPANY, "default_currency"))
+	view = views()
 	made = 0
 	for code, wing, floor, key in homes:
 		elsewhere = frappe.db.get_value("Property Unit", code, "project")
@@ -378,7 +419,7 @@ def create(media_dir=None, mock=0):
 		frappe.get_doc({
 			"doctype": "Property Unit", "unit_code": code, "project": project, "company": COMPANY,
 			"unit_type": type_names[key], "tower": f"Wing {wing}", "floor_no": str(floor),
-			"size_sqft": TYPES[key][3], "status": "Available",
+			"size_sqft": TYPES[key][3], "status": "Available", "view": view[code],
 			"list_price": price(key, floor, wing, rate), "is_sample_data": 1,
 		}).insert(ignore_permissions=True)
 		made += 1
@@ -386,6 +427,7 @@ def create(media_dir=None, mock=0):
 	attached = attach_media(project, type_names, media_dir) if media_dir else 0
 	stages = milestones(project)
 	facade(project)
+	set_views(project)
 	sales = mock_sales(project) if frappe.utils.cint(mock) else {"Sold": 0, "Reserved": 0}
 	frappe.db.commit()
 	return {
