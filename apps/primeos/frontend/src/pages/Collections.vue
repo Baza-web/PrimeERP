@@ -38,13 +38,12 @@ function money(value: number | string | undefined) {
 
 <template>
   <AppShell>
-    <h2 class="mb-1 text-base font-medium text-gray-900">Payment Plans &amp; Collections</h2>
-    <p class="mb-4 text-sm text-gray-500">
-      Installment schedules, Monthly Commitments and Pending/Overdue — read live across every
-      Sale Payment Plan (DATABASE_ARCHITECTURE.md §4).
+    <h2 class="po-page-title">Payment Plans &amp; Collections</h2>
+    <p class="po-page-sub">
+      What customers owe this period, what has been collected, and what is overdue.
     </p>
 
-    <div class="mb-4 flex gap-1 border-b border-gray-200 text-sm">
+    <div class="po-tabs mb-5">
       <button
         v-for="tab in [
           { key: 'commitments', label: 'Commitments' },
@@ -52,8 +51,8 @@ function money(value: number | string | undefined) {
           { key: 'builder', label: 'Builder' },
         ]"
         :key="tab.key"
-        class="border-b-2 px-3 py-2"
-        :class="activeTab === tab.key ? 'border-blue-600 font-medium text-blue-700' : 'border-transparent text-gray-500 hover:text-gray-700'"
+        class="po-tab"
+        :class="activeTab === tab.key ? 'po-tab-active' : ''"
         @click="activeTab = tab.key as typeof activeTab"
       >
         {{ tab.label }}
@@ -62,21 +61,24 @@ function money(value: number | string | undefined) {
 
     <section v-if="activeTab === 'commitments'">
       <div v-if="commitments.loading" class="text-sm text-gray-500">Loading…</div>
-      <div v-else-if="commitments.error" class="text-sm text-red-600">
+      <div v-else-if="commitments.error" class="po-alert">
         Could not load: {{ (commitments.error as any)?.messages?.[0] || (commitments.error as any)?.message }}
       </div>
-      <div v-else-if="commitments.data" class="grid grid-cols-3 gap-4">
-        <div class="rounded-lg border border-gray-200 bg-white p-4">
-          <div class="text-xs uppercase tracking-wide text-gray-500">Total Due</div>
-          <div class="mt-1 text-xl font-semibold text-gray-900">{{ money(commitments.data.total_due) }}</div>
+      <div v-else-if="commitments.data" class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div class="po-kpi po-tone-indigo">
+          <span class="po-kpi-icon"><span class="lucide-banknote" aria-hidden="true" /></span>
+          <div class="po-kpi-label">Total Due</div>
+          <div class="po-kpi-value">{{ money(commitments.data.total_due) }}</div>
         </div>
-        <div class="rounded-lg border border-gray-200 bg-white p-4">
-          <div class="text-xs uppercase tracking-wide text-gray-500">Collected</div>
-          <div class="mt-1 text-xl font-semibold text-green-700">{{ money(commitments.data.total_collected) }}</div>
+        <div class="po-kpi po-tone-emerald">
+          <span class="po-kpi-icon"><span class="lucide-hand-coins" aria-hidden="true" /></span>
+          <div class="po-kpi-label">Collected</div>
+          <div class="po-kpi-value">{{ money(commitments.data.total_collected) }}</div>
         </div>
-        <div class="rounded-lg border border-gray-200 bg-white p-4">
-          <div class="text-xs uppercase tracking-wide text-gray-500">Outstanding</div>
-          <div class="mt-1 text-xl font-semibold text-red-700">{{ money(commitments.data.total_outstanding) }}</div>
+        <div class="po-kpi po-tone-rose">
+          <span class="po-kpi-icon"><span class="lucide-hourglass" aria-hidden="true" /></span>
+          <div class="po-kpi-label">Outstanding</div>
+          <div class="po-kpi-value">{{ money(commitments.data.total_outstanding) }}</div>
         </div>
       </div>
       <p class="mt-2 text-xs text-gray-400">
@@ -87,17 +89,17 @@ function money(value: number | string | undefined) {
 
     <section v-else-if="activeTab === 'overdue'">
       <div v-if="pending.loading" class="text-sm text-gray-500">Loading…</div>
-      <div v-else-if="pending.error" class="text-sm text-red-600">
+      <div v-else-if="pending.error" class="po-alert">
         Could not load: {{ (pending.error as any)?.messages?.[0] || (pending.error as any)?.message }}
       </div>
       <div
         v-else-if="!pending.data || pending.data.length === 0"
-        class="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-8 text-center text-sm text-gray-500"
+        class="po-empty"
       >
-        Nothing pending — every installment across all payment plans is fully paid.
+        Nothing pending. Every installment is fully paid.
       </div>
-      <table v-else class="w-full overflow-hidden rounded-lg border border-gray-200 bg-white text-sm">
-        <thead class="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+      <table v-else class="po-table">
+        <thead class="po-thead">
           <tr>
             <th class="px-4 py-2 font-medium">Customer</th>
             <th class="px-4 py-2 font-medium">Unit</th>
@@ -116,7 +118,7 @@ function money(value: number | string | undefined) {
             <td class="px-4 py-3 text-gray-600">{{ money(row.outstanding) }}</td>
             <td class="px-4 py-3">
               <span
-                class="rounded-full px-2 py-0.5 text-xs"
+                class="po-pill"
                 :class="statusStyles[row.status] || 'bg-gray-100 text-gray-700'"
                 >{{ row.status }}</span
               >
@@ -132,7 +134,7 @@ function money(value: number | string | undefined) {
         of these, then freely edited for that customer (never changes the template itself).
       </p>
       <div v-if="templates.loading" class="text-sm text-gray-500">Loading…</div>
-      <div v-else-if="templates.error" class="text-sm text-red-600">
+      <div v-else-if="templates.error" class="po-alert">
         Could not load templates: {{ templates.error.messages?.[0] || templates.error.message }}
       </div>
       <div
@@ -141,7 +143,7 @@ function money(value: number | string | undefined) {
       >
         No templates yet.
       </div>
-      <ul v-else class="divide-y divide-gray-200 rounded-lg border border-gray-200 bg-white">
+      <ul v-else class="divide-y divide-gray-200 po-card">
         <li
           v-for="row in templates.data"
           :key="row.name"
@@ -153,7 +155,7 @@ function money(value: number | string | undefined) {
           </div>
           <span
             v-if="row.is_default"
-            class="rounded-full bg-gray-900 px-2 py-0.5 text-xs text-white"
+            class="po-pill bg-violet-100 text-violet-700"
             >Default</span
           >
         </li>

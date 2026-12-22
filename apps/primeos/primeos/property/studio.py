@@ -1,0 +1,388 @@
+"""Studio: the presentation view a salesperson shows a client.
+
+Project -> building -> floor -> apartment -> a walk through its rooms. Every number is read from
+the live inventory (Property Unit, Unit Type) and every picture, plan, 360° view and 3D model is
+a file somebody uploaded against the Project or the Unit Type (their `plan_documents` rows marked
+"include in client view"). Nothing here is generated, estimated or assumed.
+
+Who may see it: anyone who may read the property inventory (Property Unit), within the companies
+they are allowed. Sales staff cannot read ERPNext's Project doctype, and private files attached to
+a Project follow that rule, so Studio media is served by `media_file` below, which applies the
+Studio rule instead and only ever serves a file that is attached to the record the row sits on.
+
+Who may change it: whoever may edit the Project (project-level media) or the Unit Type
+(apartment media and the tour's hotspots). Frappe's own write check decides; nothing is relaxed.
+"""
+
+import json
+import re
+
+import frappe
+from frappe import _
+from frappe.utils import cint, flt
+
+from primeos.prime_os.access import company_scope, company_sql
+
+VIEW_TYPES = ("Plan", "Photo", "360 Tour", "3D Model")
+# What each kind of parent may carry. A walk-through belongs to an apartment type.
+PARENT_VIEW_TYPES = {
+	"Project": ("Plan", "Photo", "3D Model"),
+	"Unit Type": VIEW_TYPES,
+}
+EXTENSIONS = {
+	"Plan": (".jpg", ".jpeg", ".png", ".webp", ".pdf"),
+	"Photo": (".jpg", ".jpeg", ".png", ".webp"),
+	"360 Tour": (".jpg", ".jpeg", ".png", ".webp"),
+	"3D Model": (".glb",),
+}
+MAX_HOTSPOTS = 20
+FLOOR_PATTERN = re.compile(r"^-?\d{1,3}$")
+
+
+# ---- floors -----------------------------------------------------------------------------------
+# Frappe's Int columns cannot be empty, and 0 is a real floor (ground), so a unit's floor is kept
+# as text: "" means "not placed in the building" (a house, a plot, or simply not entered yet).
+
+def parse_floor(value):
+	"""'21' -> 21, '0' -> 0, '' / None / anything that is not a whole number -> None."""
+	text = str(value).strip() if value is not None else ""
+	return int(text) if FLOOR_PATTERN.match(text) else None
+
+
+def clean_floor(value, label=None):
+	"""Normalise a floor entered by a person, or refuse it. Returns '' when left empty."""
+	text = str(value).strip() if value is not None else ""
+	if not text:
+		return ""
+	if not FLOOR_PATTERN.match(text):
+		frappe.throw(_(
+			"{0} must be a whole number: 21 for the 21st floor, 0 for the ground floor, -1 for a basement."
+		).format(label or _("Floor")))
+	return str(int(text))
+
+
+def parse_floors(value):
+	"""A plan row's floors: '21' -> (21, 21), '5-20' -> (5, 20), anything else -> (None, None)."""
+	text = (value or "").strip()
+	match = re.match(r"^(-?\d{1,3})(?:\s*(?:-|to)\s*(-?\d{1,3}))?$", text)
+	if not match:
+		return None, None
+	low = int(match.group(1))
+	high = int(match.group(2)) if match.group(2) is not None else low
+	return (low, high) if low <= high else (None, None)
+
+
+# ---- access -----------------------------------------------------------------------------------
+
+def _require_inventory_access():
+	if not frappe.has_permission("Property Unit", "read"):
+		frappe.throw(_("You do not have access to the property inventory."), frappe.PermissionError)
+
+
+def _studio_project(project):
+	"""The project's basic fields, after checking the caller may see its inventory."""
+	_require_inventory_access()
+	row = frappe.db.get_value(
+		"Project", project, ["name", "project_name", "company", "status"], as_dict=True
+	) if project else None
+	if not row:
+		frappe.throw(_("Project {0} was not found.").format(project), frappe.DoesNotExistError)
+	company_scope(row.company)  # PermissionError when the company is not one of the caller's
+	return row
+
+
+def _parent_project(parent_doctype, parent):
+	if parent_doctype == "Project":
+		return parent
+	if parent_doctype == "Unit Type":
+		return frappe.db.get_value("Unit Type", parent, "project")
+	frappe.throw(_("Studio media belongs to a Project or a Unit Type."))
+
+
+def _media_url(parent_doctype, parent, row):
+	"""Public files and links are used as they are; private files go through media_file."""
+	attachment = row.attachment or ""
+	if not attachment.startswith("/private/"):
+		return attachment
+	return "/api/method/primeos.property.studio.media_file?" + frappe.utils.cstr(
+		"&".join(
+			f"{key}={frappe.utils.quote(value)}"
+			for key, value in (("parent_doctype", parent_doctype), ("parent", parent), ("row", row.name))
+		)
+	)
+
+
+def _media_rows(parent_doctype, parents):
+	"""Client-view media rows for the given parents, as {parent: [row, ...]} in the order set."""
+	out = {parent: [] for parent in parents}
+	if not parents:
+		return out
+	rows = frappe.get_all(
+		"Plan Document",
+		filters={
+			"parenttype": parent_doctype, "parentfield": "plan_documents",
+			"parent": ["in", list(parents)], "include_in_client_view": 1,
+		},
+		fields=["name", "parent", "title", "attachment", "view_type", "floors", "hotspots", "idx"],
+		order_by="parent asc, idx asc",
+	)
+	for row in rows:
+		view_type = row.view_type if row.view_type in VIEW_TYPES else "Plan"
+		floor_from, floor_to = parse_floors(row.floors)
+		entry = {
+			"row": row.name,
+			"title": row.title,
+			"url": _media_url(parent_doctype, row.parent, row),
+			"view_type": view_type,
+			"floor_from": floor_from,
+			"floor_to": floor_to,
+		}
+		if view_type == "360 Tour":
+			entry["hotspots"] = _read_hotspots(row.hotspots)
+		out[row.parent].append(entry)
+	return out
+
+
+def _read_hotspots(raw):
+	try:
+		spots = json.loads(raw) if raw else []
+	except ValueError:
+		return []
+	return spots if isinstance(spots, list) else []
+
+
+# ---- reading ----------------------------------------------------------------------------------
+
+@frappe.whitelist()
+def projects(company=None):
+	"""Projects that have inventory in the caller's companies, with live unit counts.
+
+	A project with no units yet is listed too for people who may read projects, so whoever is
+	setting it up can see it is there and what is missing."""
+	_require_inventory_access()
+	scope = company_scope(company)
+	clause, params = company_sql(scope, "company")
+
+	counts = {}
+	for row in frappe.db.sql(
+		f"""select project, status, count(*) as n from `tabProperty Unit`
+			where company not like '_Test%%' {clause} group by project, status""",
+		params, as_dict=True,
+	):
+		counts.setdefault(row.project, {})[row.status] = row.n
+	floors = dict(frappe.db.sql(
+		f"""select project, count(distinct concat(ifnull(tower, ''), '|', floor_no)) from `tabProperty Unit`
+			where company not like '_Test%%' and ifnull(floor_no, '') != '' {clause} group by project""",
+		params,
+	))
+
+	names = set(counts)
+	if frappe.has_permission("Project", "read"):
+		filters = [["status", "!=", "Cancelled"], ["company", "not like", "_Test%"]]
+		if scope is not None:
+			filters.append(["company", "in", scope])
+		names.update(frappe.get_list("Project", filters=filters, pluck="name", limit_page_length=500))
+	if not names:
+		return []
+
+	covers = {}
+	for parent, rows in _media_rows("Project", sorted(names)).items():
+		photo = next((row for row in rows if row["view_type"] == "Photo"), None)
+		if photo:
+			covers[parent] = photo["url"]
+
+	out = []
+	for row in frappe.get_all(
+		"Project", filters={"name": ["in", sorted(names)]},
+		fields=["name", "project_name", "company", "status"], order_by="project_name asc",
+	):
+		if row.status == "Cancelled":
+			continue
+		by_status = counts.get(row.name, {})
+		out.append({
+			"name": row.name,
+			"project_name": row.project_name,
+			"company": row.company,
+			"status": row.status,
+			"cover": covers.get(row.name),
+			"total": sum(by_status.values()),
+			"available": by_status.get("Available", 0),
+			"reserved": by_status.get("Reserved", 0),
+			"sold": by_status.get("Sold", 0) + by_status.get("Handed Over", 0),
+			"floors": cint(floors.get(row.name)),
+		})
+	return out
+
+
+@frappe.whitelist()
+def building(project):
+	"""Everything the Studio shows for one project: its units, their types and the uploaded media."""
+	proj = _studio_project(project)
+
+	units = frappe.get_all(
+		"Property Unit",
+		filters={"project": proj.name, "company": proj.company},
+		fields=["name", "unit_code", "tower", "floor_no", "unit_type", "size_sqft", "status", "list_price"],
+		order_by="unit_code asc",
+		limit_page_length=0,
+	)
+	for unit in units:
+		unit.floor_no = parse_floor(unit.floor_no)
+		unit.tower = (unit.tower or "").strip()
+		unit.size_sqft = flt(unit.size_sqft) or None
+		unit.list_price = flt(unit.list_price) or None
+
+	types = frappe.get_all(
+		"Unit Type", filters={"project": proj.name},
+		fields=["name", "type_name", "kind", "bedrooms", "size_sqft"], order_by="type_name asc",
+	)
+	type_media = _media_rows("Unit Type", [t.name for t in types])
+	unit_types = {
+		t.name: {
+			"name": t.name, "type_name": t.type_name, "kind": t.kind,
+			"bedrooms": cint(t.bedrooms) or None, "size_sqft": flt(t.size_sqft) or None,
+			"media": type_media[t.name],
+		}
+		for t in types
+	}
+
+	return {
+		"project": {
+			"name": proj.name,
+			"project_name": proj.project_name,
+			"company": proj.company,
+			"status": proj.status,
+			"currency": frappe.db.get_value("Company", proj.company, "default_currency"),
+		},
+		"can_manage": {
+			"project": bool(frappe.has_permission("Project", "write", doc=proj.name)),
+			"unit_type": bool(frappe.has_permission("Unit Type", "write")),
+			"unit": bool(frappe.has_permission("Property Unit", "write")),
+		},
+		"media": _media_rows("Project", [proj.name])[proj.name],
+		"unit_types": unit_types,
+		"units": units,
+	}
+
+
+@frappe.whitelist(methods=["GET"])
+def media_file(parent_doctype, parent, row):
+	"""Send one private Studio file to someone who may see that project's inventory.
+
+	Only a client-view row of that record, and only a file that is attached to that same record:
+	a row pointed at some other private file serves nothing."""
+	_studio_project(_parent_project(parent_doctype, parent))
+	attachment = frappe.db.get_value(
+		"Plan Document",
+		{"name": row, "parenttype": parent_doctype, "parent": parent, "include_in_client_view": 1},
+		"attachment",
+	)
+	if (
+		not attachment or not attachment.startswith("/private/files/") or ".." in attachment
+		or not frappe.db.exists("File", {
+			"file_url": attachment, "attached_to_doctype": parent_doctype, "attached_to_name": parent,
+		})
+	):
+		frappe.throw(_("This file is not available."), frappe.PermissionError)
+
+	from frappe.utils.response import send_private_file
+
+	return send_private_file(attachment.split("/private", 1)[1])
+
+
+# ---- changing media ---------------------------------------------------------------------------
+
+def _editable_parent(parent_doctype, parent):
+	if parent_doctype not in PARENT_VIEW_TYPES:
+		frappe.throw(_("Studio media belongs to a Project or a Unit Type."))
+	doc = frappe.get_doc(parent_doctype, parent)
+	doc.check_permission("write")
+	return doc
+
+
+@frappe.whitelist(methods=["POST"])
+def add_media(parent_doctype, parent, title, view_type, attachment, floor_from=None, floor_to=None):
+	"""Add an uploaded plan, photo, 360° view or 3D model to a Project or Unit Type."""
+	doc = _editable_parent(parent_doctype, parent)
+	title = (title or "").strip()
+	if not title:
+		frappe.throw(_("Give this a title, such as Living room or Level 21 plan."))
+	if view_type not in PARENT_VIEW_TYPES[parent_doctype]:
+		frappe.throw(_("{0} cannot be added to a {1}.").format(view_type, _(parent_doctype)))
+
+	# The file must be one uploaded against this very record, so a row can never be used to reach
+	# somebody else's private file through media_file.
+	attachment = (attachment or "").strip()
+	if not attachment or not frappe.db.exists("File", {
+		"file_url": attachment, "attached_to_doctype": parent_doctype, "attached_to_name": parent,
+	}):
+		frappe.throw(_("Upload the file here first."))
+	if not attachment.lower().endswith(EXTENSIONS[view_type]):
+		frappe.throw(_("A {0} must be one of: {1}.").format(
+			_(view_type), ", ".join(ext.lstrip(".").upper() for ext in EXTENSIONS[view_type])
+		))
+
+	floors = ""
+	if parent_doctype == "Project" and view_type == "Plan":
+		low, high = clean_floor(floor_from, _("From floor")), clean_floor(floor_to, _("To floor"))
+		if high and not low:
+			frappe.throw(_("Enter the first floor this plan covers."))
+		if low and high and int(high) < int(low):
+			frappe.throw(_("To floor cannot be below From floor."))
+		floors = low if (not high or high == low) else f"{low}-{high}"
+
+	row = doc.append("plan_documents", {
+		"title": title, "attachment": attachment, "include_in_client_view": 1,
+		"view_type": view_type, "floors": floors,
+	})
+	doc.save()
+	return row.name
+
+
+@frappe.whitelist(methods=["POST"])
+def remove_media(parent_doctype, parent, row):
+	"""Take a media row off the record. The uploaded file itself stays attached to the record."""
+	doc = _editable_parent(parent_doctype, parent)
+	target = next((r for r in doc.plan_documents if r.name == row), None)
+	if not target:
+		frappe.throw(_("That item is no longer there. Reload and try again."))
+	# Hotspots in other views that led here would lead nowhere; drop them with the view.
+	for other in doc.plan_documents:
+		spots = _read_hotspots(other.get("hotspots"))
+		kept = [s for s in spots if s.get("target") != row]
+		if len(kept) != len(spots):
+			other.hotspots = json.dumps(kept)
+	doc.remove(target)
+	doc.save()
+
+
+@frappe.whitelist(methods=["POST"])
+def save_hotspots(unit_type, row, hotspots):
+	"""Replace the doorways ("go to the balcony") on one 360° view of a Unit Type."""
+	doc = _editable_parent("Unit Type", unit_type)
+	tours = {r.name: r for r in doc.plan_documents if r.get("view_type") == "360 Tour"}
+	if row not in tours:
+		frappe.throw(_("That 360° view is no longer there. Reload and try again."))
+
+	spots = frappe.parse_json(hotspots) or []
+	if not isinstance(spots, list) or len(spots) > MAX_HOTSPOTS:
+		frappe.throw(_("A view can hold up to {0} doorways.").format(MAX_HOTSPOTS))
+	clean = []
+	for spot in spots:
+		if not isinstance(spot, dict):
+			frappe.throw(_("That doorway could not be read."))
+		target = spot.get("target")
+		if target not in tours or target == row:
+			frappe.throw(_("A doorway must lead to another 360° view of this apartment type."))
+		try:
+			yaw, pitch = float(spot.get("yaw")), float(spot.get("pitch"))
+		except (TypeError, ValueError):
+			frappe.throw(_("That doorway could not be read."))
+		if not (-360 <= yaw <= 360 and -90 <= pitch <= 90):
+			frappe.throw(_("That doorway is outside the picture."))
+		label = str(spot.get("label") or "").strip()[:60] or tours[target].title
+		clean.append({"yaw": round(yaw, 2), "pitch": round(pitch, 2), "label": label, "target": target})
+
+	tours[row].hotspots = json.dumps(clean)
+	doc.save()
+	return clean

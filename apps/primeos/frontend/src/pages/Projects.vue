@@ -65,38 +65,39 @@ const statusColor: Record<string, string> = {
 
 <template>
   <AppShell>
-    <h2 class="mb-1 text-base font-medium text-gray-900">Projects</h2>
-    <p class="mb-4 text-sm text-gray-500">
-      Development projects and their budget approval workflow — live from ERPNext Project,
-      extended with Prime OS budget lines.
+    <h2 class="po-page-title">Projects</h2>
+    <p class="po-page-sub">
+      Development projects and their budget approvals.
     </p>
 
-    <div class="mb-4 grid grid-cols-3 gap-4">
-      <div class="rounded-lg border border-gray-200 bg-white p-4">
-        <div class="text-xs uppercase tracking-wide text-gray-500">Projects</div>
-        <div class="mt-1 text-xl font-semibold text-gray-900">{{ totals.count }}</div>
+    <div class="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div class="po-kpi po-tone-indigo">
+        <span class="po-kpi-icon"><span class="lucide-folder-kanban" aria-hidden="true" /></span>
+        <div class="po-kpi-label">Projects</div>
+        <div class="po-kpi-value">{{ totals.count }}</div>
       </div>
-      <div class="rounded-lg border border-gray-200 bg-white p-4">
-        <div class="text-xs uppercase tracking-wide text-gray-500">Budgets Approved</div>
-        <div class="mt-1 text-xl font-semibold text-green-700">{{ totals.approved }}</div>
+      <div class="po-kpi po-tone-emerald">
+        <span class="po-kpi-icon"><span class="lucide-badge-check" aria-hidden="true" /></span>
+        <div class="po-kpi-label">Budgets Approved</div>
+        <div class="po-kpi-value">{{ totals.approved }}</div>
       </div>
-      <div class="rounded-lg border border-gray-200 bg-white p-4">
-        <div class="text-xs uppercase tracking-wide text-gray-500">Total Budget</div>
-        <div class="mt-1 text-xl font-semibold text-gray-900">{{ money(totals.totalBudget) }}</div>
+      <div class="po-kpi po-tone-amber">
+        <span class="po-kpi-icon"><span class="lucide-receipt" aria-hidden="true" /></span>
+        <div class="po-kpi-label">Total Budget</div>
+        <div class="po-kpi-value">{{ money(totals.totalBudget) }}</div>
       </div>
     </div>
 
     <div
       v-if="!projects.data || projects.data.length === 0"
-      class="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-8 text-center text-sm text-gray-500"
+      class="po-empty"
     >
-      No projects yet — the budget approval workflow (Project Budget Line, Finance Manager
-      sign-off) is built and tested, waiting on real projects to be created.
+      No projects yet.
     </div>
     <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-3">
-      <div class="rounded-lg border border-gray-200 bg-white md:col-span-2">
+      <div class="po-card md:col-span-2">
         <table class="w-full text-sm">
-          <thead class="border-b border-gray-200 bg-gray-50 text-left text-xs text-gray-500">
+          <thead class="po-thead">
             <tr>
               <th class="px-4 py-2 font-medium">Project</th>
               <th class="px-4 py-2 font-medium">Company</th>
@@ -109,8 +110,8 @@ const statusColor: Record<string, string> = {
             <tr
               v-for="row in projects.data"
               :key="row.name"
-              class="cursor-pointer hover:bg-gray-50"
-              :class="{ 'bg-blue-50': selected === row.name }"
+              class="cursor-pointer"
+              :class="{ 'po-row-selected': selected === row.name }"
               @click="selected = row.name"
             >
               <td class="px-4 py-2 text-gray-900">{{ row.project_name }}</td>
@@ -119,7 +120,7 @@ const statusColor: Record<string, string> = {
               <td class="px-4 py-2 text-gray-900">{{ money(row.total_budget) }}</td>
               <td class="px-4 py-2">
                 <span
-                  class="rounded-full px-2 py-0.5 text-xs font-medium"
+                  class="po-pill"
                   :class="statusColor[row.budget_status] || 'bg-gray-100 text-gray-700'"
                 >
                   {{ row.budget_status }}
@@ -130,7 +131,7 @@ const statusColor: Record<string, string> = {
         </table>
       </div>
 
-      <div class="rounded-lg border border-gray-200 bg-white p-4 md:col-span-1">
+      <div class="po-card p-4 md:col-span-1">
         <div v-if="!selected" class="text-sm text-gray-500">Select a project to see its budget lines.</div>
         <div v-else-if="detail.loading" class="text-sm text-gray-500">Loading…</div>
         <template v-else-if="detail.data">
@@ -138,7 +139,7 @@ const statusColor: Record<string, string> = {
           <div class="mb-3 text-xs text-gray-500">
             {{ detail.data.expected_start_date || '—' }} → {{ detail.data.expected_end_date || '—' }}
           </div>
-          <div class="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500">Budget Lines</div>
+          <div class="po-section-title">Budget Lines</div>
           <table class="w-full text-sm">
             <tbody class="divide-y divide-gray-100">
               <tr v-for="(line, i) in detail.data.budget_lines" :key="i">

@@ -56,51 +56,53 @@ function money(value: number | string | undefined) {
 
 <template>
   <AppShell>
-    <h2 class="mb-1 text-base font-medium text-gray-900">Sales Agents</h2>
-    <p class="mb-4 text-sm text-gray-500">
-      Individual agent profiles, commission structure and performance — live from Sales
-      Agreement and Commission Entry.
+    <h2 class="po-page-title">Sales Agents</h2>
+    <p class="po-page-sub">
+      Agent profiles, commission rates and results from signed agreements.
     </p>
 
     <div v-if="agents.loading" class="text-sm text-gray-500">Loading…</div>
-    <div v-else-if="agents.error" class="text-sm text-red-600">
+    <div v-else-if="agents.error" class="po-alert">
       Could not load agents: {{ (agents.error as any)?.messages?.[0] || (agents.error as any)?.message }}
     </div>
     <template v-else>
-      <div class="mb-4 grid grid-cols-2 gap-4 md:grid-cols-4">
-        <div class="rounded-lg border border-gray-200 bg-white p-4">
-          <div class="text-xs uppercase tracking-wide text-gray-500">Active Agents</div>
-          <div class="mt-1 text-xl font-semibold text-gray-900">{{ totals.active }}</div>
+      <div class="mb-5 grid grid-cols-2 gap-4 md:grid-cols-4">
+        <div class="po-kpi po-tone-violet">
+          <span class="po-kpi-icon"><span class="lucide-users" aria-hidden="true" /></span>
+          <div class="po-kpi-label">Active Agents</div>
+          <div class="po-kpi-value">{{ totals.active }}</div>
         </div>
-        <div class="rounded-lg border border-gray-200 bg-white p-4">
-          <div class="text-xs uppercase tracking-wide text-gray-500">Total Sales Value</div>
-          <div class="mt-1 text-xl font-semibold text-gray-900">{{ money(totals.salesValue) }}</div>
+        <div class="po-kpi po-tone-indigo">
+          <span class="po-kpi-icon"><span class="lucide-banknote" aria-hidden="true" /></span>
+          <div class="po-kpi-label">Total Sales Value</div>
+          <div class="po-kpi-value">{{ money(totals.salesValue) }}</div>
         </div>
-        <div class="rounded-lg border border-gray-200 bg-white p-4">
-          <div class="text-xs uppercase tracking-wide text-gray-500">Commission Pending</div>
-          <div class="mt-1 text-xl font-semibold text-amber-700">{{ money(totals.commissionPending) }}</div>
+        <div class="po-kpi po-tone-amber">
+          <span class="po-kpi-icon"><span class="lucide-clock" aria-hidden="true" /></span>
+          <div class="po-kpi-label">Commission Pending</div>
+          <div class="po-kpi-value">{{ money(totals.commissionPending) }}</div>
         </div>
-        <div class="rounded-lg border border-gray-200 bg-white p-4">
-          <div class="text-xs uppercase tracking-wide text-gray-500">Top Performer</div>
-          <div class="mt-1 text-xl font-semibold text-green-700">{{ totals.topPerformer?.agent_name || '—' }}</div>
+        <div class="po-kpi po-tone-amber">
+          <span class="po-kpi-icon"><span class="lucide-trophy" aria-hidden="true" /></span>
+          <div class="po-kpi-label">Top Performer</div>
+          <div class="po-kpi-value">{{ totals.topPerformer?.agent_name || '—' }}</div>
         </div>
       </div>
 
       <div
         v-if="!agents.data || agents.data.length === 0"
-        class="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-8 text-center text-sm text-gray-500"
+        class="po-empty"
       >
-        No sales agents yet — profiles, commission tiers and performance tracking are built and
-        tested, waiting on real agents to be added.
+        No sales agents yet.
       </div>
       <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <div class="rounded-lg border border-gray-200 bg-white md:col-span-1">
+        <div class="po-card md:col-span-1">
           <ul class="divide-y divide-gray-200">
             <li
               v-for="row in agents.data"
               :key="row.name"
               class="cursor-pointer px-4 py-3 hover:bg-gray-50"
-              :class="{ 'bg-blue-50': selected === row.name }"
+              :class="{ 'po-row-selected': selected === row.name }"
               @click="selected = row.name"
             >
               <div class="text-sm font-medium text-gray-900">{{ row.agent_name }}</div>
@@ -110,7 +112,7 @@ function money(value: number | string | undefined) {
           </ul>
         </div>
 
-        <div class="rounded-lg border border-gray-200 bg-white p-4 md:col-span-2">
+        <div class="po-card p-4 md:col-span-2">
           <div v-if="detail.loading" class="text-sm text-gray-500">Loading…</div>
           <template v-else-if="detail.data">
             <div class="mb-4 flex items-start justify-between">
@@ -138,7 +140,7 @@ function money(value: number | string | undefined) {
               </div>
             </div>
 
-            <div class="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500">
+            <div class="po-section-title">
               Commission Structure
             </div>
             <table class="w-full text-sm">

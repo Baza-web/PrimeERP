@@ -73,53 +73,54 @@ const summary = computed(() => users.data?.summary)
 
 <template>
   <AppShell>
-    <div class="mb-4 flex items-baseline justify-between">
+    <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h2 class="mb-1 text-base font-medium text-gray-900">Admin Panel — Users &amp; Access</h2>
-        <p class="text-sm text-gray-500">
-          Who can log in, and which companies they can see — built on Frappe's own User Permission
-          layer (BRD item 2). No invented seniority tiers: every user here holds a real role.
-        </p>
+        <h2 class="po-page-title">Users &amp; Access</h2>
+        <p class="po-page-sub !mb-0">Who can sign in, and which companies each person can see.</p>
       </div>
       <button
-        class="rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
+        class="po-btn-primary"
         @click="openNewUserForm"
       >
         Add User
       </button>
     </div>
 
-    <div v-if="summary" class="mb-4 grid grid-cols-2 gap-4 md:grid-cols-4">
-      <div class="rounded-lg border border-gray-200 bg-white p-4">
-        <div class="text-xs uppercase tracking-wide text-gray-500">Total Users</div>
-        <div class="mt-1 text-xl font-semibold text-gray-900">{{ summary.total }}</div>
+    <div v-if="summary" class="mb-5 grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div class="po-kpi po-tone-indigo">
+        <span class="po-kpi-icon"><span class="lucide-shield-check" aria-hidden="true" /></span>
+        <div class="po-kpi-label">Total Users</div>
+        <div class="po-kpi-value">{{ summary.total }}</div>
       </div>
-      <div class="rounded-lg border border-gray-200 bg-white p-4">
-        <div class="text-xs uppercase tracking-wide text-gray-500">Super Admins</div>
-        <div class="mt-1 text-xl font-semibold text-purple-700">{{ summary.super_admins }}</div>
+      <div class="po-kpi po-tone-violet">
+        <span class="po-kpi-icon"><span class="lucide-crown" aria-hidden="true" /></span>
+        <div class="po-kpi-label">Super Admins</div>
+        <div class="po-kpi-value">{{ summary.super_admins }}</div>
       </div>
-      <div class="rounded-lg border border-gray-200 bg-white p-4">
-        <div class="text-xs uppercase tracking-wide text-gray-500">Companies</div>
-        <div class="mt-1 text-xl font-semibold text-gray-900">{{ summary.companies }}</div>
+      <div class="po-kpi po-tone-sky">
+        <span class="po-kpi-icon"><span class="lucide-building-2" aria-hidden="true" /></span>
+        <div class="po-kpi-label">Companies</div>
+        <div class="po-kpi-value">{{ summary.companies }}</div>
       </div>
-      <div class="rounded-lg border border-gray-200 bg-white p-4">
-        <div class="text-xs uppercase tracking-wide text-gray-500">Invited (never logged in)</div>
-        <div class="mt-1 text-xl font-semibold text-amber-700">{{ summary.invited }}</div>
+      <div class="po-kpi po-tone-amber">
+        <span class="po-kpi-icon"><span class="lucide-mail" aria-hidden="true" /></span>
+        <div class="po-kpi-label">Invited (never logged in)</div>
+        <div class="po-kpi-value">{{ summary.invited }}</div>
       </div>
     </div>
 
     <div v-if="users.loading" class="text-sm text-gray-500">Loading…</div>
-    <div v-else-if="users.error" class="text-sm text-red-600">
+    <div v-else-if="users.error" class="po-alert">
       Could not load users: {{ (users.error as any)?.messages?.[0] || (users.error as any)?.message }}
     </div>
     <div
       v-else-if="!users.data || users.data.users.length === 0"
-      class="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-8 text-center text-sm text-gray-500"
+      class="po-empty"
     >
       No users with a real role yet.
     </div>
-    <table v-else class="w-full overflow-hidden rounded-lg border border-gray-200 bg-white text-sm">
-      <thead class="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+    <table v-else class="po-table">
+      <thead class="po-thead">
         <tr>
           <th class="px-4 py-2 font-medium">User</th>
           <th class="px-4 py-2 font-medium">Department</th>
@@ -165,11 +166,11 @@ const summary = computed(() => users.data?.summary)
             </span>
           </td>
           <td class="px-4 py-3">
-            <span class="rounded-full px-2 py-0.5 text-xs font-medium" :class="statusStyles[row.status]">
+            <span class="po-pill" :class="statusStyles[row.status]">
               {{ row.status }}
             </span>
           </td>
-          <td class="px-4 py-3 text-gray-500">{{ row.last_login || 'Never' }}</td>
+          <td class="px-4 py-3 text-gray-500">{{ row.last_login ? String(row.last_login).slice(0, 16) : 'Never' }}</td>
           <td class="px-4 py-3">
             <div class="flex justify-end gap-2">
               <button

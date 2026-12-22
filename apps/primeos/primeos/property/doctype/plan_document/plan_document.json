@@ -7,8 +7,11 @@
  "engine": "InnoDB",
  "field_order": [
   "title",
+  "view_type",
   "attachment",
-  "include_in_client_view"
+  "floors",
+  "include_in_client_view",
+  "hotspots"
  ],
  "fields": [
   {
@@ -18,6 +21,15 @@
    "in_list_view": 1,
    "label": "Title",
    "reqd": 1
+  },
+  {
+   "fieldname": "view_type",
+   "fieldtype": "Select",
+   "label": "Shown As",
+   "options": "Plan\nPhoto\n360 Tour\n3D Model",
+   "default": "Plan",
+   "in_list_view": 1,
+   "columns": 2
   },
   {
    "fieldname": "attachment",
@@ -33,13 +45,27 @@
    "fieldtype": "Check",
    "in_list_view": 1,
    "label": "Include in Client View"
+  },
+  {
+   "fieldname": "floors",
+   "fieldtype": "Data",
+   "label": "Floors",
+   "description": "For a project floor plan: the floor or range it shows, such as 21 or 5-20."
+  },
+  {
+   "fieldname": "hotspots",
+   "fieldtype": "Small Text",
+   "label": "Tour Doorways",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 0
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-12-13 09:29:34.727377",
+ "modified": "2026-12-21 15:30:00.000000",
  "modified_by": "Administrator",
  "module": "Property",
  "name": "Plan Document",

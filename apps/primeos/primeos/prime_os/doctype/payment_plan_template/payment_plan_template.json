@@ -91,6 +91,13 @@
    "role": "Sales Manager",
    "share": 1,
    "write": 1
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "select": 1,
+   "export": 0,
+   "role": "Sales Executive"
   }
  ],
  "row_format": "Dynamic",

@@ -1,0 +1,333 @@
+# Copyright (c) 2026, Prime Lands PLC and Contributors
+# See license.txt
+
+"""Studio (property/studio.py): the inventory it shows, who may see it, and who may change it."""
+
+import hashlib
+import io
+import json
+
+import frappe
+from frappe.tests.utils import FrappeTestCase
+from PIL import Image
+from werkzeug.test import EnvironBuilder
+from werkzeug.wrappers import Request, Response
+
+from primeos.property import studio
+
+SALES_A = "test_studio_sales_a@primelands.test"
+SALES_B = "test_studio_sales_b@primelands.test"
+MANAGER = "test_studio_manager@primelands.test"
+NO_ROLE = "test_studio_norole@primelands.test"
+
+
+def _content(name):
+	"""A real (tiny) image for image names, since Frappe opens uploaded images; text otherwise."""
+	extension = name.rsplit(".", 1)[-1].lower()
+	if extension not in ("jpg", "jpeg", "png"):
+		return b"studio test " + name.encode()
+	out = io.BytesIO()
+	# A different picture per name: Frappe stores identical content once, under one URL.
+	colour = tuple(hashlib.md5(name.encode()).digest()[:3])
+	Image.new("RGB", (4, 2), colour).save(out, "PNG" if extension == "png" else "JPEG")
+	return out.getvalue()
+
+
+def _user(email, roles, company=None):
+	if not frappe.db.exists("User", email):
+		frappe.get_doc({
+			"doctype": "User", "email": email, "first_name": "Studio Test", "send_welcome_email": 0,
+		}).insert(ignore_permissions=True)
+	user = frappe.get_doc("User", email)
+	user.set("roles", [])
+	user.save(ignore_permissions=True)
+	if roles:
+		user.add_roles(*roles)
+	for name in frappe.get_all("User Permission", filters={"user": email}, pluck="name"):
+		frappe.delete_doc("User Permission", name, force=True, ignore_permissions=True)
+	if company:
+		frappe.get_doc({
+			"doctype": "User Permission", "user": email, "allow": "Company", "for_value": company,
+		}).insert(ignore_permissions=True)
+
+
+class TestStudio(FrappeTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		companies = frappe.get_all("Company", filters={"name": ["not like", "_Test%"]}, pluck="name")
+		cls.company_a, cls.company_b = companies[0], companies[1]
+
+	def setUp(self):
+		frappe.set_user("Administrator")
+		_user(SALES_A, ["Sales Executive"], self.company_a)
+		_user(SALES_B, ["Sales Executive"], self.company_b)
+		_user(MANAGER, ["Sales Manager", "Projects Manager"], self.company_a)
+		_user(NO_ROLE, [])
+		self.made = []
+		tag = frappe.generate_hash(length=6)
+		self.tag = tag
+		self.project = self.make({"doctype": "Project", "project_name": f"Test Studio A {tag}", "company": self.company_a})
+		self.project_b = self.make({"doctype": "Project", "project_name": f"Test Studio B {tag}", "company": self.company_b})
+		self.one_bed = self.make({
+			"doctype": "Unit Type", "type_name": f"Test Studio 1BR {tag}", "project": self.project.name,
+			"kind": "Apartment", "size_sqft": 650, "bedrooms": 1, "unit_count": 3,
+		})
+		self.penthouse = self.make({
+			"doctype": "Unit Type", "type_name": f"Test Studio Penthouse {tag}", "project": self.project.name,
+			"kind": "Apartment", "size_sqft": 2400, "bedrooms": 4, "unit_count": 1,
+		})
+		self.u_21a = self.unit("21A", floor_no="21", unit_type=self.one_bed.name, list_price=19_500_000)
+		self.u_21b = self.unit("21B", floor_no=" 21 ", unit_type=self.one_bed.name, list_price=20_000_000)
+		self.u_g = self.unit("G1", floor_no="0", unit_type=self.one_bed.name, list_price=15_000_000)
+		self.u_ph = self.unit("PH", floor_no="30", tower=" East ", unit_type=self.penthouse.name, list_price=96_000_000)
+		self.u_loose = self.unit("X1")
+		frappe.db.set_value("Property Unit", self.u_21b.name, "status", "Sold")
+		self.unit_b = self.make({
+			"doctype": "Property Unit", "unit_code": f"TSB-{tag}", "project": self.project_b.name,
+			"company": self.company_b, "floor_no": "3", "list_price": 1_000_000,
+		})
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.local.request = None
+		for doctype, name in [(d.doctype, d.name) for d in reversed(self.made)]:
+			if frappe.db.exists(doctype, name):
+				frappe.delete_doc(doctype, name, force=True, ignore_permissions=True)
+
+	def make(self, data, **kwargs):
+		doc = frappe.get_doc(data).insert(**kwargs)
+		self.made.append(doc)
+		return doc
+
+	def unit(self, code, **fields):
+		return self.make({
+			"doctype": "Property Unit", "unit_code": f"TS{self.tag}-{code}", "project": self.project.name,
+			"company": self.company_a, **fields,
+		})
+
+	def upload(self, name, doctype, docname, private=1):
+		return self.make({
+			"doctype": "File", "file_name": f"{self.tag}-{name}", "content": _content(name),
+			"is_private": private, "attached_to_doctype": doctype, "attached_to_name": docname,
+		}, ignore_permissions=True)
+
+	def as_user(self, user, fn, *args, **kwargs):
+		frappe.set_user(user)
+		try:
+			return fn(*args, **kwargs)
+		finally:
+			frappe.set_user("Administrator")
+
+	def mine(self, rows):
+		return next(r for r in rows if r["name"] == self.project.name)
+
+	# ---- reading -------------------------------------------------------------------------
+
+	def test_projects_counts_the_live_inventory(self):
+		# A salesperson cannot read ERPNext's Project doctype, and still sees the projects on sale.
+		self.assertFalse(frappe.has_permission("Project", "read", user=SALES_A))
+		row = self.mine(self.as_user(SALES_A, studio.projects))
+		self.assertEqual(
+			(row["total"], row["available"], row["reserved"], row["sold"], row["floors"]), (5, 4, 0, 1, 3)
+		)
+		self.assertEqual(row["project_name"], self.project.project_name)
+
+	def test_handed_over_units_count_as_sold(self):
+		frappe.db.set_value("Property Unit", self.u_g.name, "status", "Handed Over")
+		row = self.mine(self.as_user(SALES_A, studio.projects))
+		self.assertEqual((row["available"], row["sold"]), (3, 2))
+
+	def test_other_companys_projects_are_not_listed_or_opened(self):
+		names = [r["name"] for r in self.as_user(SALES_A, studio.projects)]
+		self.assertIn(self.project.name, names)
+		self.assertNotIn(self.project_b.name, names)
+		with self.assertRaises(frappe.PermissionError):
+			self.as_user(SALES_A, studio.building, self.project_b.name)
+		with self.assertRaises(frappe.PermissionError):
+			self.as_user(SALES_A, studio.projects, self.company_b)
+
+	def test_needs_access_to_the_inventory(self):
+		for call in (lambda: studio.projects(), lambda: studio.building(self.project.name)):
+			with self.assertRaises(frappe.PermissionError):
+				self.as_user(NO_ROLE, call)
+
+	def test_building_returns_units_with_their_floor_and_type(self):
+		data = self.as_user(SALES_A, studio.building, self.project.name)
+		units = {u["name"]: u for u in data["units"]}
+		self.assertEqual(len(units), 5)
+		self.assertEqual(units[self.u_21a.name]["floor_no"], 21)
+		self.assertEqual(units[self.u_21b.name]["floor_no"], 21)  # entered as " 21 "
+		self.assertEqual(units[self.u_21b.name]["status"], "Sold")
+		self.assertEqual(units[self.u_g.name]["floor_no"], 0)  # the ground floor is a real floor
+		self.assertIsNone(units[self.u_loose.name]["floor_no"])  # not placed is not floor 0
+		self.assertEqual(units[self.u_ph.name]["tower"], "East")
+		self.assertEqual(units[self.u_21a.name]["list_price"], 19_500_000)
+		penthouse = data["unit_types"][self.penthouse.name]
+		self.assertEqual((penthouse["bedrooms"], penthouse["size_sqft"]), (4, 2400))
+		self.assertEqual(data["project"]["currency"], frappe.db.get_value("Company", self.company_a, "default_currency"))
+		self.assertEqual(data["can_manage"], {"project": False, "unit_type": False, "unit": False})
+
+	def test_floor_must_be_a_whole_number(self):
+		for bad in ("21st", "2.5", "top", "1234"):
+			with self.subTest(floor=bad), self.assertRaises(frappe.ValidationError):
+				self.unit(f"BAD{bad}", floor_no=bad)
+		self.assertEqual(frappe.db.get_value("Property Unit", self.u_21b.name, "floor_no"), "21")
+		self.assertEqual(frappe.db.get_value("Property Unit", self.u_ph.name, "tower"), "East")
+
+	# ---- media ---------------------------------------------------------------------------
+
+	def test_manager_adds_media_and_everyone_with_the_inventory_sees_it(self):
+		plan = self.upload("level.png", "Project", self.project.name)
+		tour = self.upload("living.jpg", "Unit Type", self.one_bed.name)
+		self.as_user(MANAGER, studio.add_media, "Project", self.project.name, "Levels 5 to 29", "Plan", plan.file_url, 5, 29)
+		self.as_user(MANAGER, studio.add_media, "Unit Type", self.one_bed.name, " Living room ", "360 Tour", tour.file_url)
+
+		data = self.as_user(SALES_A, studio.building, self.project.name)
+		level = data["media"][0]
+		self.assertEqual((level["title"], level["view_type"], level["floor_from"], level["floor_to"]), ("Levels 5 to 29", "Plan", 5, 29))
+		self.assertIn("primeos.property.studio.media_file", level["url"])  # private: served by the Studio
+		room = data["unit_types"][self.one_bed.name]["media"][0]
+		self.assertEqual((room["title"], room["view_type"], room["hotspots"]), ("Living room", "360 Tour", []))
+		self.assertTrue(self.as_user(MANAGER, studio.building, self.project.name)["can_manage"]["project"])
+
+	def test_only_someone_who_may_edit_the_record_changes_its_media(self):
+		photo = self.upload("front.jpg", "Project", self.project.name)
+		with self.assertRaises(frappe.PermissionError):
+			self.as_user(SALES_A, studio.add_media, "Project", self.project.name, "Front", "Photo", photo.file_url)
+		row = self.as_user(MANAGER, studio.add_media, "Project", self.project.name, "Front", "Photo", photo.file_url)
+		with self.assertRaises(frappe.PermissionError):
+			self.as_user(SALES_A, studio.remove_media, "Project", self.project.name, row)
+		with self.assertRaises(frappe.PermissionError):
+			self.as_user(SALES_A, studio.save_hotspots, self.one_bed.name, "x", "[]")
+		self.assertEqual(self.mine(self.as_user(SALES_A, studio.projects))["cover"].split("row=")[1], row)
+		self.as_user(MANAGER, studio.remove_media, "Project", self.project.name, row)
+		self.assertEqual(self.as_user(SALES_A, studio.building, self.project.name)["media"], [])
+
+	def test_add_media_refuses_what_it_cannot_show(self):
+		photo = self.upload("front.jpg", "Project", self.project.name)
+		elsewhere = self.upload("secret.jpg", "Project", self.project_b.name)
+		text = self.upload("notes.txt", "Project", self.project.name)
+		add = lambda *args: self.as_user(MANAGER, studio.add_media, "Project", self.project.name, *args)  # noqa: E731
+		for args, message in (
+			(("", "Photo", photo.file_url), "Give this a title"),
+			(("Tour", "360 Tour", photo.file_url), "cannot be added"),
+			(("Elsewhere", "Photo", elsewhere.file_url), "Upload the file here first"),
+			(("Made up", "Photo", "/private/files/not-a-file.jpg"), "Upload the file here first"),
+			(("Notes", "Photo", text.file_url), "must be one of"),
+			(("Model", "3D Model", photo.file_url), "must be one of"),
+			(("Plan", "Plan", photo.file_url, "5th"), "whole number"),
+			(("Plan", "Plan", photo.file_url, 9, 4), "cannot be below"),
+			(("Plan", "Plan", photo.file_url, None, 4), "first floor"),
+		):
+			with self.subTest(args=args):
+				with self.assertRaises(frappe.ValidationError) as ctx:
+					add(*args)
+				self.assertIn(message, str(ctx.exception))
+		with self.assertRaises(frappe.ValidationError):
+			self.as_user(MANAGER, studio.add_media, "Customer", "x", "T", "Photo", photo.file_url)
+		self.assertEqual(self.as_user(SALES_A, studio.building, self.project.name)["media"], [])
+
+	def test_rows_not_marked_for_clients_stay_out(self):
+		internal = self.upload("structural.png", "Project", self.project.name)
+		project = frappe.get_doc("Project", self.project.name)
+		row = project.append("plan_documents", {
+			"title": "Structural drawing", "attachment": internal.file_url, "include_in_client_view": 0,
+		})
+		project.save()
+		self.assertEqual(self.as_user(SALES_A, studio.building, self.project.name)["media"], [])
+		self.request()
+		with self.assertRaises(frappe.PermissionError):
+			self.as_user(SALES_A, studio.media_file, "Project", self.project.name, row.name)
+
+	# ---- files ---------------------------------------------------------------------------
+
+	def request(self):
+		frappe.local.request = Request(EnvironBuilder(method="GET").get_environ())
+
+	def test_private_file_reaches_sales_staff_of_that_company_only(self):
+		photo = self.upload("front.jpg", "Project", self.project.name)
+		row = self.as_user(MANAGER, studio.add_media, "Project", self.project.name, "Front", "Photo", photo.file_url)
+		self.request()
+		response = self.as_user(SALES_A, studio.media_file, "Project", self.project.name, row)
+		self.assertIsInstance(response, Response)
+		response.direct_passthrough = False
+		self.assertEqual(response.get_data(), _content("front.jpg"))
+		for user in (SALES_B, NO_ROLE):
+			with self.subTest(user=user), self.assertRaises(frappe.PermissionError):
+				self.as_user(user, studio.media_file, "Project", self.project.name, row)
+
+	def test_a_row_cannot_be_pointed_at_another_records_private_file(self):
+		# Somebody who can edit the project types another record's private file into a row.
+		secret = self.upload("secret.jpg", "Project", self.project_b.name)
+		project = frappe.get_doc("Project", self.project.name)
+		row = project.append("plan_documents", {
+			"title": "Borrowed", "attachment": secret.file_url, "include_in_client_view": 1, "view_type": "Photo",
+		})
+		project.save()
+		self.request()
+		for user in (SALES_A, MANAGER):
+			with self.subTest(user=user), self.assertRaises(frappe.PermissionError):
+				self.as_user(user, studio.media_file, "Project", self.project.name, row.name)
+
+	def test_public_files_and_links_are_used_directly(self):
+		public = self.upload("render.jpg", "Unit Type", self.one_bed.name, private=0)
+		self.as_user(MANAGER, studio.add_media, "Unit Type", self.one_bed.name, "Render", "Photo", public.file_url)
+		media = self.as_user(SALES_A, studio.building, self.project.name)["unit_types"][self.one_bed.name]["media"]
+		self.assertEqual(media[0]["url"], public.file_url)
+		self.assertTrue(public.file_url.startswith("/files/"))
+
+	# ---- the tour ------------------------------------------------------------------------
+
+	def tour_rows(self):
+		rows = []
+		for room in ("Living room", "Balcony", "Bedroom"):
+			image = self.upload(f"{room}.jpg", "Unit Type", self.one_bed.name)
+			rows.append(self.as_user(MANAGER, studio.add_media, "Unit Type", self.one_bed.name, room, "360 Tour", image.file_url))
+		return rows
+
+	def test_doorways_link_one_room_to_another(self):
+		living, balcony, bedroom = self.tour_rows()
+		saved = self.as_user(MANAGER, studio.save_hotspots, self.one_bed.name, living, json.dumps([
+			{"yaw": 91.237, "pitch": -4.5, "label": "", "target": balcony},
+			{"yaw": -120, "pitch": 0, "label": "Master bedroom", "target": bedroom},
+		]))
+		self.assertEqual(saved[0], {"yaw": 91.24, "pitch": -4.5, "label": "Balcony", "target": balcony})
+		media = self.as_user(SALES_A, studio.building, self.project.name)["unit_types"][self.one_bed.name]["media"]
+		self.assertEqual([m["title"] for m in media], ["Living room", "Balcony", "Bedroom"])
+		self.assertEqual(media[0]["hotspots"][1]["label"], "Master bedroom")
+
+		# Removing a room takes the doorways that led to it with it.
+		self.as_user(MANAGER, studio.remove_media, "Unit Type", self.one_bed.name, balcony)
+		media = self.as_user(SALES_A, studio.building, self.project.name)["unit_types"][self.one_bed.name]["media"]
+		self.assertEqual([h["target"] for h in media[0]["hotspots"]], [bedroom])
+
+	def test_doorways_must_lead_somewhere_real(self):
+		living, balcony, _bedroom = self.tour_rows()
+		plan = self.upload("plan.png", "Unit Type", self.one_bed.name)
+		plan_row = self.as_user(MANAGER, studio.add_media, "Unit Type", self.one_bed.name, "Plan", "Plan", plan.file_url)
+		save = lambda row, spots: self.as_user(MANAGER, studio.save_hotspots, self.one_bed.name, row, json.dumps(spots))  # noqa: E731
+		for row, spots in (
+			(living, [{"yaw": 0, "pitch": 0, "target": living}]),      # to itself
+			(living, [{"yaw": 0, "pitch": 0, "target": plan_row}]),    # to something that is not a 360° view
+			(living, [{"yaw": 0, "pitch": 0, "target": "nope"}]),
+			(living, [{"yaw": "east", "pitch": 0, "target": balcony}]),
+			(living, [{"yaw": 0, "pitch": 140, "target": balcony}]),
+			(living, [{"yaw": 0, "pitch": 0, "target": balcony}] * 21),
+			(plan_row, []),                                             # hotspots on a plan
+		):
+			with self.subTest(spots=str(spots)[:60]), self.assertRaises(frappe.ValidationError):
+				save(row, spots)
+
+
+class TestStudioFloors(FrappeTestCase):
+	def test_parse_floor(self):
+		self.assertEqual([studio.parse_floor(v) for v in ("21", " 0 ", "-1", "", None, "G", "2.5")], [21, 0, -1, None, None, None, None])
+
+	def test_parse_floors(self):
+		self.assertEqual(studio.parse_floors("21"), (21, 21))
+		self.assertEqual(studio.parse_floors("5-20"), (5, 20))
+		self.assertEqual(studio.parse_floors(" 5 to 20 "), (5, 20))
+		self.assertEqual(studio.parse_floors("20-5"), (None, None))
+		self.assertEqual(studio.parse_floors("all"), (None, None))
+		self.assertEqual(studio.parse_floors(None), (None, None))

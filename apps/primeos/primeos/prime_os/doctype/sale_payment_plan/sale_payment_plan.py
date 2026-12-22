@@ -6,6 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import flt
 
+from primeos.prime_os.access import stored
 from primeos.prime_os.payment_plan_utils import resolve_installment_due_date, validate_installments_sum_to_100
 
 
@@ -23,7 +24,52 @@ def _normalized(field, value):
 class SalePaymentPlan(Document):
 	def validate(self):
 		validate_installments_sum_to_100(self)
+		self.set_installment_amounts()
 		self.protect_paid_rows()
+		self.protect_recorded_payments()
+		self.match_signed_agreement()
+
+	def set_installment_amounts(self):
+		"""Each installment is its percentage of the plan's total. The amount is read-only in the
+		form, but the API takes any value, and it is what Collections adds up."""
+		for row in self.installments:
+			row.amount = flt(row.percent_of_price) / 100 * flt(self.total_price)
+
+	def protect_recorded_payments(self):
+		"""What has been paid changes only through record_payment, from a submitted Payment Entry."""
+		if self.flags.recording_payment:
+			return
+		before = self.get_doc_before_save()
+		old = {row.name: row for row in before.installments} if before else {}
+		for row in self.installments:
+			prev = old.get(row.name)
+			was = (flt(prev.paid_amount), prev.linked_payment_entry or None) if prev else (0, None)
+			if (flt(row.paid_amount), row.linked_payment_entry or None) != was:
+				frappe.throw(_(
+					"Row {0}: a payment is recorded with Record Payment against a submitted Payment Entry, "
+					"not by editing the plan."
+				).format(row.idx))
+
+	def match_signed_agreement(self):
+		"""A plan created from a signed agreement collects that agreement's net price, for its
+		customer and unit. Without this the amount to collect could be edited after signing."""
+		if self.is_new():
+			return
+		agreement = frappe.db.get_value(
+			"Sales Agreement", {"sale_payment_plan": self.name, "docstatus": 1},
+			["name", "sale_price", "discount_amount", "customer", "property_unit"], as_dict=True,
+		)
+		if not agreement:
+			return
+		net_price = flt(agreement.sale_price) - flt(agreement.discount_amount)
+		if (
+			flt(self.total_price) != net_price
+			or self.customer != agreement.customer
+			or self.property_unit != agreement.property_unit
+		):
+			frappe.throw(_(
+				"This plan belongs to agreement {0}: its total, customer and unit are the agreement's and cannot be changed."
+			).format(agreement.name))
 
 	def protect_paid_rows(self):
 		before = self.get_doc_before_save()
@@ -81,13 +127,16 @@ class SalePaymentPlan(Document):
 		if pe.docstatus != 1:
 			frappe.throw(_("{0} is not submitted.").format(payment_entry))
 
-		row = next((r for r in self.installments if r.name == installment_row_name), None)
+		# The stored plan, not the caller's copy of it (see access.stored).
+		doc = stored(self, lock=True)
+		row = next((r for r in doc.installments if r.name == installment_row_name), None)
 		if not row:
 			frappe.throw(_("Installment row {0} not found on this plan.").format(installment_row_name))
 
 		row.linked_payment_entry = payment_entry
 		row.paid_amount = pe.paid_amount
-		self.save()
+		doc.flags.recording_payment = True
+		doc.save()
 		return row
 
 	@frappe.whitelist()

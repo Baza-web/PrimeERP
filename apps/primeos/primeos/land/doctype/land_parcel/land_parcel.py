@@ -6,6 +6,8 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import flt
 
+from primeos.prime_os.access import stored
+
 TOLERANCE = 0.01  # absorbs rounding, same tolerance used for Payment Plan installments
 
 TERMINAL_STATUSES = {"Acquired", "Rejected"}
@@ -56,27 +58,29 @@ class LandParcel(Document):
 				).format(old_status)
 			)
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def create_project(self):
 		"""Ties the land-acquisition workflow to project registration (ARCHITECTURE.md §4 /
 		IMPLEMENTATION_ROADMAP.md Phase 2): a parcel must actually be Acquired before it can become
 		a Project, and each parcel can only spawn one Project."""
-		# run_doc_method only checks read; linking the project below uses db_set.
-		self.check_permission("write")
-		if self.status != "Acquired":
+		# Works from the stored, write-checked parcel (access.stored), locked so a double request
+		# cannot register two projects: the caller's copy could claim any status or company.
+		doc = stored(self, lock=True)
+		if doc.status != "Acquired":
 			frappe.throw(_("Only an Acquired parcel can be registered as a project."))
-		if self.linked_project:
-			frappe.throw(_("Project {0} is already linked to this parcel.").format(self.linked_project))
+		if doc.linked_project:
+			frappe.throw(_("Project {0} is already linked to this parcel.").format(doc.linked_project))
 
 		project = frappe.get_doc(
 			{
 				"doctype": "Project",
-				"project_name": self.parcel_name,
-				"company": self.company,
-				"land_parcel": self.name,
+				"project_name": doc.parcel_name,
+				"company": doc.company,
+				"land_parcel": doc.name,
 			}
 		)
 		project.insert()
 
-		self.db_set("linked_project", project.name)
+		doc.db_set("linked_project", project.name)
+		self.linked_project = project.name
 		return project.name

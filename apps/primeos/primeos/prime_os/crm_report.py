@@ -36,7 +36,7 @@ shows units within the user's companies.
 
 import frappe
 
-from primeos.prime_os.access import company_filters, company_scope
+from primeos.prime_os.access import allowed_companies, company_filters, company_scope
 
 OPEN_LEAD_STATUSES = {"Lead", "Open", "Replied", "Opportunity", "Quotation", "Interested"}
 
@@ -49,7 +49,7 @@ def list_leads():
 		"Lead",
 		filters=company_filters(company_scope()),
 		fields=[
-			"name", "lead_name", "status", "source", "lead_owner", "company",
+			"name", "lead_name", "company_name", "status", "source", "lead_owner", "company",
 			"prime_project", "mobile_no", "email_id", "territory", "modified",
 		],
 		order_by="modified desc",
@@ -130,3 +130,54 @@ def summary():
 		"converted": sum(1 for row in leads if row["status"] == "Converted"),
 		"total_customers": len(customers),
 	}
+
+
+@frappe.whitelist(methods=["POST"])
+def convert_lead(lead: str, customer_group: str, customer_type: str | None = None):
+	"""Turn a Lead into a Customer through ERPNext's own Lead -> Customer mapping (the same one
+	Desk's "Create > Customer" uses), so the customer keeps its link back to the lead and the
+	lead's status becomes Converted by ERPNext itself. The caller picks the Customer Group: the
+	site default is a group node, which ERPNext refuses on a customer, and guessing one would be
+	inventing business data."""
+	from erpnext.crm.doctype.lead.lead import make_customer
+
+	# Hold the lead's row for this transaction, so two conversions of the same lead (a double
+	# click) run one after the other and the second one meets the "already converted" check.
+	lead_doc = frappe.get_doc("Lead", lead, for_update=True)
+	lead_doc.check_permission("write")
+	scope = allowed_companies()
+	if scope is not None and lead_doc.company not in scope:
+		# Frappe's own check lets a blank company through; list_leads hides such leads from a
+		# company-restricted user, so converting them is refused on the same rule.
+		frappe.throw(frappe._("You do not have access to this lead."), frappe.PermissionError)
+	frappe.has_permission("Customer", "create", throw=True)
+
+	# The lead was read with its row lock, so its status is the latest: ERPNext sets it to
+	# Converted when the customer is created, which is what a second request sees here. The
+	# customer lookup covers leads converted before that status existed on them.
+	existing = frappe.db.get_value("Customer", {"lead_name": lead_doc.name})
+	if existing or lead_doc.status == "Converted":
+		frappe.throw(
+			frappe._("Lead {0} is already converted to customer {1}.").format(lead_doc.name, existing)
+			if existing else frappe._("Lead {0} is already converted.").format(lead_doc.name)
+		)
+	if frappe.db.get_value("Customer Group", customer_group, "is_group"):
+		frappe.throw(frappe._("{0} is a group; pick a specific Customer Group.").format(customer_group))
+
+	customer = make_customer(lead_doc.name)
+	customer.customer_group = customer_group
+	if customer_type:
+		customer.customer_type = customer_type
+	customer.insert()
+	return {"customer": customer.name, "lead_status": frappe.db.get_value("Lead", lead_doc.name, "status")}
+
+
+def validate_lead(doc, method=None):
+	"""Lead validate hook: the project a lead is interested in has to belong to the lead's own
+	company. The form only offers that company's projects, but the API would take any."""
+	if doc.get("prime_project") and doc.company:
+		project_company = frappe.db.get_value("Project", doc.prime_project, "company")
+		if project_company and project_company != doc.company:
+			frappe.throw(frappe._("Project {0} belongs to {1}, not {2}.").format(
+				doc.prime_project, project_company, doc.company
+			))

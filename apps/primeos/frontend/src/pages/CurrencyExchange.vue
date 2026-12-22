@@ -82,19 +82,16 @@ function changeClass(row: RateRow) {
 
 <template>
   <AppShell>
-    <h2 class="mb-1 text-base font-medium text-gray-900">Currency Exchange</h2>
-    <p class="mb-4 text-sm text-gray-500">
-      Multi-currency rates against base currency {{ base }}, read straight from the Currency
-      Exchange records the daily sync writes (DATABASE_ARCHITECTURE.md §5) — the same rates
-      ERPNext itself converts with. A rate's change is measured against the previous date it was
-      actually synced, and shows "—" until a second date exists.
+    <h2 class="po-page-title">Currency Exchange</h2>
+    <p class="po-page-sub">
+      Daily exchange rates against {{ base }}. Change is measured against the previous day a rate was recorded, and shows “—” until there are two.
     </p>
 
     <div v-if="overview.error" class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
       Could not load rates: {{ overview.error.messages?.[0] || overview.error.message }}
     </div>
 
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3 po-card px-4 py-3 text-sm">
       <div class="text-gray-600">
         Last synced <span class="font-medium text-gray-900">{{ fmtDateTime(overview.data?.last_synced) }}</span>
         · Source: <span class="font-medium text-gray-900">{{ overview.data?.source || '—' }}</span>
@@ -108,7 +105,7 @@ function changeClass(row: RateRow) {
       </div>
       <button
         v-if="overview.data?.can_sync"
-        class="rounded-md bg-gray-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+        class="po-btn-primary"
         :disabled="sync.loading"
         @click="sync.submit()"
       >
@@ -119,8 +116,8 @@ function changeClass(row: RateRow) {
       Sync failed: {{ sync.error.messages?.[0] || sync.error.message }}
     </div>
 
-    <div v-if="featured.length" class="mb-4 grid grid-cols-5 gap-4">
-      <div v-for="row in featured" :key="row.currency" class="rounded-lg border border-gray-200 bg-white p-4">
+    <div v-if="featured.length" class="mb-5 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
+      <div v-for="row in featured" :key="row.currency" class="po-card p-4">
         <div class="flex items-center justify-between">
           <span class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ row.currency }}</span>
           <span
@@ -138,7 +135,7 @@ function changeClass(row: RateRow) {
     </div>
 
     <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-      <div class="rounded-lg border border-gray-200 bg-white md:col-span-2">
+      <div class="po-card md:col-span-2">
         <div class="border-b border-gray-200 px-4 py-3">
           <div class="text-sm font-medium text-gray-900">All Tracked Currencies</div>
           <div class="text-xs text-gray-500">{{ rates.length }} enabled currencies besides {{ base }}</div>
@@ -147,7 +144,7 @@ function changeClass(row: RateRow) {
           No currencies enabled besides {{ base }}.
         </div>
         <table v-else class="w-full text-sm">
-          <thead class="border-b border-gray-200 bg-gray-50 text-left text-xs text-gray-500">
+          <thead class="po-thead">
             <tr>
               <th class="px-4 py-2 font-medium">Pair</th>
               <th class="px-4 py-2 text-right font-medium">Rate</th>
@@ -172,13 +169,13 @@ function changeClass(row: RateRow) {
       </div>
 
       <div class="space-y-4 md:col-span-1">
-        <div class="rounded-lg border border-gray-200 bg-white p-4">
-          <div class="mb-2 text-sm font-medium text-gray-900">Unit Price in Other Currencies</div>
+        <div class="po-card p-4">
+          <div class="po-section-title">Unit Price in Other Currencies</div>
           <div v-if="!units.data?.length" class="text-sm text-gray-500">
             No priced property units yet.
           </div>
           <template v-else>
-            <select v-model="selectedUnit" class="mb-3 w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm">
+            <select v-model="selectedUnit" class="po-input mb-3">
               <option v-for="row in units.data" :key="row.name" :value="row.name">
                 {{ row.name }}{{ row.project ? ` · ${row.project}` : '' }}
               </option>
@@ -198,8 +195,8 @@ function changeClass(row: RateRow) {
           </template>
         </div>
 
-        <div class="rounded-lg border border-gray-200 bg-white p-4">
-          <div class="mb-2 text-sm font-medium text-gray-900">Sync Settings</div>
+        <div class="po-card p-4">
+          <div class="po-section-title">Sync Settings</div>
           <div class="space-y-1.5 text-sm">
             <div class="flex justify-between"><span class="text-gray-500">Base currency</span><span class="text-gray-900">{{ base }}</span></div>
             <div class="flex justify-between"><span class="text-gray-500">Schedule</span><span class="text-gray-900">Daily, automatic</span></div>
@@ -213,8 +210,8 @@ function changeClass(row: RateRow) {
             <div class="flex justify-between"><span class="text-gray-500">Tracked currencies</span><span class="text-gray-900">{{ rates.length }} enabled</span></div>
           </div>
           <p v-if="overview.data && !overview.data.scheduler_enabled" class="mt-3 text-xs text-amber-700">
-            Frappe's scheduler is off on this site, so rates only change when someone presses
-            Sync Now. Enable it (bench enable-scheduler) for the daily update to run on its own.
+            The daily update is switched off on this site, so rates only change when someone
+            presses Sync Now. A system administrator can switch it on.
           </p>
         </div>
       </div>

@@ -30,42 +30,46 @@ const counts = computed(() => {
 
 <template>
   <AppShell>
-    <h2 class="mb-1 text-base font-medium text-gray-900">Property Inventory</h2>
-    <p class="mb-4 text-sm text-gray-500">
-      Live from the real backend — with the atomic reserve/sell guarantee built in Phase 3.
+    <h2 class="po-page-title">Property Inventory</h2>
+    <p class="po-page-sub">
+      Every unit, its price and its availability. A unit can only be reserved or sold once.
     </p>
 
-    <div v-if="units.data" class="mb-4 grid grid-cols-2 gap-4 md:grid-cols-4">
-      <div class="rounded-lg border border-gray-200 bg-white p-4">
-        <div class="text-xs uppercase tracking-wide text-gray-500">Total Units</div>
-        <div class="mt-1 text-xl font-semibold text-gray-900">{{ counts.total }}</div>
+    <div v-if="units.data" class="mb-5 grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div class="po-kpi po-tone-indigo">
+        <span class="po-kpi-icon"><span class="lucide-building-2" aria-hidden="true" /></span>
+        <div class="po-kpi-label">Total Units</div>
+        <div class="po-kpi-value">{{ counts.total }}</div>
       </div>
-      <div class="rounded-lg border border-gray-200 bg-white p-4">
-        <div class="text-xs uppercase tracking-wide text-gray-500">Available</div>
-        <div class="mt-1 text-xl font-semibold text-green-700">{{ counts.available }}</div>
+      <div class="po-kpi po-tone-emerald">
+        <span class="po-kpi-icon"><span class="lucide-house" aria-hidden="true" /></span>
+        <div class="po-kpi-label">Available</div>
+        <div class="po-kpi-value">{{ counts.available }}</div>
       </div>
-      <div class="rounded-lg border border-gray-200 bg-white p-4">
-        <div class="text-xs uppercase tracking-wide text-gray-500">Reserved</div>
-        <div class="mt-1 text-xl font-semibold text-amber-700">{{ counts.reserved }}</div>
+      <div class="po-kpi po-tone-amber">
+        <span class="po-kpi-icon"><span class="lucide-bookmark-check" aria-hidden="true" /></span>
+        <div class="po-kpi-label">Reserved</div>
+        <div class="po-kpi-value">{{ counts.reserved }}</div>
       </div>
-      <div class="rounded-lg border border-gray-200 bg-white p-4">
-        <div class="text-xs uppercase tracking-wide text-gray-500">Sold</div>
-        <div class="mt-1 text-xl font-semibold text-gray-700">{{ counts.sold }}</div>
+      <div class="po-kpi po-tone-emerald">
+        <span class="po-kpi-icon"><span class="lucide-badge-check" aria-hidden="true" /></span>
+        <div class="po-kpi-label">Sold</div>
+        <div class="po-kpi-value">{{ counts.sold }}</div>
       </div>
     </div>
 
     <div v-if="units.loading" class="text-sm text-gray-500">Loading…</div>
-    <div v-else-if="units.error" class="text-sm text-red-600">
+    <div v-else-if="units.error" class="po-alert">
       Could not load units: {{ units.error.messages?.[0] || units.error.message }}
     </div>
     <div
       v-else-if="!units.data || units.data.length === 0"
-      class="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-8 text-center text-sm text-gray-500"
+      class="po-empty"
     >
       No property units yet.
     </div>
-    <table v-else class="w-full overflow-hidden rounded-lg border border-gray-200 bg-white text-sm">
-      <thead class="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+    <table v-else class="po-table">
+      <thead class="po-thead">
         <tr>
           <th class="px-4 py-2 font-medium">Unit</th>
           <th class="px-4 py-2 font-medium">Project</th>
@@ -80,11 +84,11 @@ const counts = computed(() => {
           <td class="px-4 py-3 font-medium text-gray-900">{{ row.unit_code }}</td>
           <td class="px-4 py-3 text-gray-600">{{ row.project }}</td>
           <td class="px-4 py-3 text-gray-600">{{ row.unit_type || '—' }}</td>
-          <td class="px-4 py-3 text-gray-600">{{ row.size_sqft ?? '—' }}</td>
-          <td class="px-4 py-3 text-gray-600">{{ row.list_price ?? '—' }}</td>
+          <td class="px-4 py-3 text-gray-600">{{ row.size_sqft != null ? Number(row.size_sqft).toLocaleString() : '—' }}</td>
+          <td class="px-4 py-3 text-gray-600">{{ row.list_price != null ? Number(row.list_price).toLocaleString(undefined, { maximumFractionDigits: 0 }) : '—' }}</td>
           <td class="px-4 py-3">
             <span
-              class="rounded-full px-2 py-0.5 text-xs"
+              class="po-pill"
               :class="statusStyles[row.status] || 'bg-gray-100 text-gray-700'"
               >{{ row.status }}</span
             >

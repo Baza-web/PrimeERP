@@ -93,3 +93,93 @@ class TestReservation(FrappeTestCase):
 		res.cancel_reservation()
 		with self.assertRaises(frappe.ValidationError):
 			res.cancel_reservation()
+
+	def test_status_cannot_be_set_by_saving(self):
+		# status is read-only in the form; over the API a plain save must not be able to mark a
+		# reservation Cancelled (leaving the unit Reserved) or Converted.
+		res = self.make_reservation()
+		res.status = "Cancelled"
+		with self.assertRaises(frappe.ValidationError):
+			res.save()
+		self.assertEqual(frappe.db.get_value("Property Unit", self.unit.name, "status"), "Reserved")
+
+	def test_new_reservation_always_starts_active(self):
+		res = self.make_reservation(status="Converted")
+		self.assertEqual(res.status, "Active")
+
+	def test_unit_cannot_be_swapped_on_an_existing_reservation(self):
+		other = frappe.get_doc({
+			"doctype": "Property Unit", "unit_code": f"TRES-{frappe.generate_hash(length=6)}", "project": self.project,
+			"company": self.company, "unit_type": self.unit_type.name, "list_price": 10_000_000,
+		}).insert()
+		res = self.make_reservation()
+		res.property_unit = other.name
+		with self.assertRaises(frappe.ValidationError) as raised:
+			res.save()
+		self.assertIn("cannot be changed on an existing reservation", str(raised.exception))
+		self.assertEqual(frappe.db.get_value("Reservation", res.name, "property_unit"), self.unit.name)
+
+	def test_other_fields_stay_editable(self):
+		res = self.make_reservation()
+		res.expiry_date = add_days(today(), 30)
+		res.save()
+		self.assertEqual(str(res.expiry_date), add_days(today(), 30))
+
+	def test_quotation_for_another_unit_is_rejected(self):
+		other = frappe.get_doc({
+			"doctype": "Property Unit", "unit_code": f"TRES-{frappe.generate_hash(length=6)}", "project": self.project,
+			"company": self.company, "unit_type": self.unit_type.name, "list_price": 10_000_000,
+		}).insert()
+		quotation = frappe.get_doc({
+			"doctype": "Property Quotation", "customer": self.customer.name, "property_unit": other.name,
+		}).insert()
+		with self.assertRaises(frappe.ValidationError):
+			self.make_reservation(quotation=quotation.name)
+
+	def test_a_lapsed_quotation_cannot_be_revived_by_back_dating(self):
+		quotation = frappe.get_doc({
+			"doctype": "Property Quotation", "customer": self.customer.name, "property_unit": self.unit.name,
+		}).insert()
+		frappe.db.set_value("Property Quotation", quotation.name, "valid_till", add_days(today(), -3))
+		with self.assertRaises(frappe.ValidationError) as ctx:
+			self.make_reservation(quotation=quotation.name, reserved_on=add_days(today(), -10), expiry_date=add_days(today(), 4))
+		self.assertIn("was valid until", str(ctx.exception))
+		# nor by adding it to the reservation afterwards
+		reservation = self.make_reservation()
+		reservation.quotation = quotation.name
+		with self.assertRaises(frappe.ValidationError):
+			reservation.save()
+
+	def test_cancelling_runs_on_the_stored_record(self):
+		"""Posting a copy that claims another unit must not release that other unit."""
+		from primeos.prime_os.testing import call_doc_method_as_api
+
+		res = self.make_reservation()
+		call_doc_method_as_api(res, "cancel_reservation", {"status": "Active", "property_unit": "NO-SUCH-UNIT"})
+		self.assertEqual(frappe.db.get_value("Reservation", res.name, "status"), "Cancelled")
+		self.assertEqual(frappe.db.get_value("Property Unit", self.unit.name, "status"), "Available")
+
+	def test_cancelling_needs_write_on_the_reservation(self):
+		res = self.make_reservation()
+		frappe.set_user("Guest")
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				res.cancel_reservation()
+		finally:
+			frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.get_value("Reservation", res.name, "status"), "Active")
+
+	def test_cannot_cancel_while_a_draft_agreement_is_drawn_up(self):
+		res = self.make_reservation()
+		self.unit.reload()
+		agreement = frappe.get_doc({
+			"doctype": "Sales Agreement", "reservation": res.name, "sale_price": self.unit.list_price,
+		}).insert()
+		try:
+			with self.assertRaises(frappe.ValidationError):
+				res.cancel_reservation()
+			self.assertEqual(frappe.db.get_value("Reservation", res.name, "status"), "Active")
+		finally:
+			frappe.delete_doc("Sales Agreement", agreement.name, force=True, ignore_permissions=True)
+		res.cancel_reservation()
+		self.assertEqual(frappe.db.get_value("Reservation", res.name, "status"), "Cancelled")

@@ -43,43 +43,46 @@ const counts = computed(() => {
 
 <template>
   <AppShell>
-    <h2 class="mb-1 text-base font-medium text-gray-900">Property Handover</h2>
-    <p class="mb-4 text-sm text-gray-500">
-      Inspection, snag list and keys/certificate issuance for sold units — anchored on a signed
-      Sales Agreement. A unit cannot be marked Handed Over while defects are still open.
+    <h2 class="po-page-title">Property Handover</h2>
+    <p class="po-page-sub">
+      Inspection, snag list, keys and certificates for sold units. A unit cannot be handed over while defects are open.
     </p>
 
-    <div v-if="handovers.data" class="mb-4 grid grid-cols-2 gap-4 md:grid-cols-4">
-      <div class="rounded-lg border border-gray-200 bg-white p-4">
-        <div class="text-xs uppercase tracking-wide text-gray-500">Total Handovers</div>
-        <div class="mt-1 text-xl font-semibold text-gray-900">{{ counts.total }}</div>
+    <div v-if="handovers.data" class="mb-5 grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div class="po-kpi po-tone-indigo">
+        <span class="po-kpi-icon"><span class="lucide-key-round" aria-hidden="true" /></span>
+        <div class="po-kpi-label">Total Handovers</div>
+        <div class="po-kpi-value">{{ counts.total }}</div>
       </div>
-      <div class="rounded-lg border border-gray-200 bg-white p-4">
-        <div class="text-xs uppercase tracking-wide text-gray-500">In Progress</div>
-        <div class="mt-1 text-xl font-semibold text-blue-700">{{ counts.pending }}</div>
+      <div class="po-kpi po-tone-sky">
+        <span class="po-kpi-icon"><span class="lucide-milestone" aria-hidden="true" /></span>
+        <div class="po-kpi-label">In Progress</div>
+        <div class="po-kpi-value">{{ counts.pending }}</div>
       </div>
-      <div class="rounded-lg border border-gray-200 bg-white p-4">
-        <div class="text-xs uppercase tracking-wide text-gray-500">Defects Pending</div>
-        <div class="mt-1 text-xl font-semibold text-amber-700">{{ counts.defectsPending }}</div>
+      <div class="po-kpi po-tone-amber">
+        <span class="po-kpi-icon"><span class="lucide-clock" aria-hidden="true" /></span>
+        <div class="po-kpi-label">Defects Pending</div>
+        <div class="po-kpi-value">{{ counts.defectsPending }}</div>
       </div>
-      <div class="rounded-lg border border-gray-200 bg-white p-4">
-        <div class="text-xs uppercase tracking-wide text-gray-500">Handed Over</div>
-        <div class="mt-1 text-xl font-semibold text-green-700">{{ counts.handedOver }}</div>
+      <div class="po-kpi po-tone-emerald">
+        <span class="po-kpi-icon"><span class="lucide-badge-check" aria-hidden="true" /></span>
+        <div class="po-kpi-label">Handed Over</div>
+        <div class="po-kpi-value">{{ counts.handedOver }}</div>
       </div>
     </div>
 
     <div v-if="handovers.loading" class="text-sm text-gray-500">Loading…</div>
-    <div v-else-if="handovers.error" class="text-sm text-red-600">
+    <div v-else-if="handovers.error" class="po-alert">
       Could not load handovers: {{ handovers.error.messages?.[0] || handovers.error.message }}
     </div>
     <div
       v-else-if="!handovers.data || handovers.data.length === 0"
-      class="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-8 text-center text-sm text-gray-500"
+      class="po-empty"
     >
-      No property handovers yet — units become eligible once their Sales Agreement is signed.
+      No handovers yet. A unit can be handed over once its sales agreement is signed.
     </div>
-    <table v-else class="w-full overflow-hidden rounded-lg border border-gray-200 bg-white text-sm">
-      <thead class="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+    <table v-else class="po-table">
+      <thead class="po-thead">
         <tr>
           <th class="px-4 py-2 font-medium">Handover</th>
           <th class="px-4 py-2 font-medium">Unit</th>
@@ -100,7 +103,7 @@ const counts = computed(() => {
           <td class="px-4 py-3 text-gray-600">{{ row.keys_issued ? 'Issued' : '—' }}</td>
           <td class="px-4 py-3">
             <span
-              class="rounded-full px-2 py-0.5 text-xs"
+              class="po-pill"
               :class="statusStyles[row.status] || 'bg-gray-100 text-gray-700'"
               >{{ row.status }}</span
             >

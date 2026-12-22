@@ -94,6 +94,16 @@ class TestPropertyHandover(FrappeTestCase):
 		unit = frappe.get_doc("Property Unit", self.unit.name)
 		self.assertEqual(unit.status, "Handed Over")
 
+	def test_agreement_cannot_be_cancelled_after_handover(self):
+		self.agreement.submit()
+		self.make_handover(status="Handed Over", keys_issued=1)
+		self.agreement.reload()
+		with self.assertRaises(frappe.ValidationError) as ctx:
+			self.agreement.cancel()
+		self.assertIn("has been handed over", str(ctx.exception))
+		self.assertEqual(frappe.db.get_value("Sales Agreement", self.agreement.name, "docstatus"), 1)
+		self.assertEqual(frappe.db.get_value("Property Unit", self.unit.name, "status"), "Handed Over")
+
 	def test_permission_denied_without_role(self):
 		self.agreement.submit()
 		user = frappe.get_doc({

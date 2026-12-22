@@ -60,6 +60,11 @@ const routes = [
     component: () => import('../pages/CRM.vue'),
   },
   {
+    path: '/prime-os/studio',
+    name: 'Studio',
+    component: () => import('../pages/Studio.vue'),
+  },
+  {
     path: '/prime-os/sales-pipeline',
     name: 'SalesPipeline',
     component: () => import('../pages/SalesPipeline.vue'),

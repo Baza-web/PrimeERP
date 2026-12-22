@@ -41,44 +41,46 @@ const counts = computed(() => {
 
 <template>
   <AppShell>
-    <h2 class="mb-1 text-base font-medium text-gray-900">Legal</h2>
-    <p class="mb-4 text-sm text-gray-500">
-      Contracts and agreements — built on ERPNext's own Contract doctype, extended with
-      Legal Officer access. Litigation and a standalone compliance calendar have no
-      confirmed requirements yet and are not built here.
+    <h2 class="po-page-title">Legal</h2>
+    <p class="po-page-sub">
+      Contracts and agreements, with their status and end dates.
     </p>
 
-    <div v-if="contracts.data" class="mb-4 grid grid-cols-2 gap-4 md:grid-cols-4">
-      <div class="rounded-lg border border-gray-200 bg-white p-4">
-        <div class="text-xs uppercase tracking-wide text-gray-500">Total Contracts</div>
-        <div class="mt-1 text-xl font-semibold text-gray-900">{{ counts.total }}</div>
+    <div v-if="contracts.data" class="mb-5 grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div class="po-kpi po-tone-emerald">
+        <span class="po-kpi-icon"><span class="lucide-file-signature" aria-hidden="true" /></span>
+        <div class="po-kpi-label">Total Contracts</div>
+        <div class="po-kpi-value">{{ counts.total }}</div>
       </div>
-      <div class="rounded-lg border border-gray-200 bg-white p-4">
-        <div class="text-xs uppercase tracking-wide text-gray-500">Active</div>
-        <div class="mt-1 text-xl font-semibold text-green-700">{{ counts.active }}</div>
+      <div class="po-kpi po-tone-emerald">
+        <span class="po-kpi-icon"><span class="lucide-circle-check" aria-hidden="true" /></span>
+        <div class="po-kpi-label">Active</div>
+        <div class="po-kpi-value">{{ counts.active }}</div>
       </div>
-      <div class="rounded-lg border border-gray-200 bg-white p-4">
-        <div class="text-xs uppercase tracking-wide text-gray-500">Unsigned</div>
-        <div class="mt-1 text-xl font-semibold text-gray-700">{{ counts.unsigned }}</div>
+      <div class="po-kpi po-tone-emerald">
+        <span class="po-kpi-icon"><span class="lucide-file-signature" aria-hidden="true" /></span>
+        <div class="po-kpi-label">Unsigned</div>
+        <div class="po-kpi-value">{{ counts.unsigned }}</div>
       </div>
-      <div class="rounded-lg border border-gray-200 bg-white p-4">
-        <div class="text-xs uppercase tracking-wide text-gray-500">Lapsed</div>
-        <div class="mt-1 text-xl font-semibold text-red-700">{{ counts.lapsed }}</div>
+      <div class="po-kpi po-tone-rose">
+        <span class="po-kpi-icon"><span class="lucide-triangle-alert" aria-hidden="true" /></span>
+        <div class="po-kpi-label">Lapsed</div>
+        <div class="po-kpi-value">{{ counts.lapsed }}</div>
       </div>
     </div>
 
     <div v-if="contracts.loading" class="text-sm text-gray-500">Loading…</div>
-    <div v-else-if="contracts.error" class="text-sm text-red-600">
+    <div v-else-if="contracts.error" class="po-alert">
       Could not load contracts: {{ contracts.error.messages?.[0] || contracts.error.message }}
     </div>
     <div
       v-else-if="!contracts.data || contracts.data.length === 0"
-      class="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-8 text-center text-sm text-gray-500"
+      class="po-empty"
     >
       No contracts yet.
     </div>
-    <table v-else class="w-full overflow-hidden rounded-lg border border-gray-200 bg-white text-sm">
-      <thead class="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+    <table v-else class="po-table">
+      <thead class="po-thead">
         <tr>
           <th class="px-4 py-2 font-medium">Party</th>
           <th class="px-4 py-2 font-medium">Company</th>
@@ -101,7 +103,7 @@ const counts = computed(() => {
             <span v-else class="text-gray-400">—</span>
           </td>
           <td class="px-4 py-3">
-            <span class="rounded-full px-2 py-0.5 text-xs font-medium" :class="statusStyles[row.status] || 'bg-gray-100 text-gray-700'">
+            <span class="po-pill" :class="statusStyles[row.status] || 'bg-gray-100 text-gray-700'">
               {{ row.status }}
             </span>
           </td>

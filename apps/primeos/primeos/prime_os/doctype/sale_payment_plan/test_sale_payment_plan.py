@@ -143,6 +143,30 @@ class TestSalePaymentPlan(FrappeTestCase):
 		self.assertEqual(row.paid_amount, 200_000)
 		self.assertEqual(row.linked_payment_entry, pe.name)
 
+	def test_amounts_and_payments_are_not_taken_from_what_is_posted(self):
+		"""Amount is the row's percentage of the total, and a payment only comes from record_payment."""
+		plan = self.make_plan()
+		plan.installments[0].amount = 1  # read-only in the form; the API takes any value
+		plan.save()
+		self.assertEqual(
+			[row.amount for row in frappe.get_doc("Sale Payment Plan", plan.name).installments],
+			[200_000, 300_000, 500_000],
+		)
+		plan.reload()
+		plan.installments[0].paid_amount = 200_000
+		with self.assertRaises(frappe.ValidationError):
+			plan.save()
+		plan.reload()
+		plan.installments[1].linked_payment_entry = "ACC-PAY-NOT-REAL"
+		with self.assertRaises(frappe.ValidationError):
+			plan.save()
+		with self.assertRaises(frappe.ValidationError):
+			self.make_plan(installments=[
+				{"installment_no": 1, "period_label": "All", "percent_of_price": 100, "paid_amount": 1_000_000,
+					"due_date_basis": "Calendar Month from Agreement Date"},
+			])
+		self.assertEqual(frappe.db.get_value("Payment Plan Installment Row", plan.installments[0].name, "paid_amount"), 0)
+
 	def test_installment_status_transitions(self):
 		plan = self.make_plan()
 		plan.resolve_due_dates()

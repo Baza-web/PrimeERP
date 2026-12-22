@@ -6,11 +6,17 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import flt
 
+from primeos.prime_os.access import stored
 from primeos.sales_pipeline.discount_approval import check_discount_authority
+
+# What an approval was given for. A change to any of these voids it.
+APPROVED_FOR = ["customer", "property_unit", "quoted_price", "discount_amount"]
 
 
 class PropertyQuotation(Document):
 	def validate(self):
+		if flt(self.discount_amount) < 0:
+			frappe.throw(_("Discount Amount cannot be negative."))
 		self.final_price = flt(self.quoted_price) - flt(self.discount_amount)
 		if self.final_price < 0:
 			frappe.throw(_("Discount Amount cannot exceed Quoted Price."))
@@ -20,31 +26,47 @@ class PropertyQuotation(Document):
 			self.discount_approved_by = None
 			return
 
-		old_discount = None if self.is_new() else frappe.db.get_value(
-			"Property Quotation", self.name, "discount_amount"
+		# Approval is only ever granted by approve_discount() (which writes straight to the database),
+		# so the status arriving on a save is never trusted: discount_status is read-only in the form,
+		# but the API would otherwise accept "Approved" from anyone who can save a quotation. An
+		# approval survives a save only if it is already on record for this exact customer, unit,
+		# price and discount; changing any of them means it has to be approved again.
+		previous = None if self.is_new() else frappe.db.get_value(
+			"Property Quotation", self.name, APPROVED_FOR + ["discount_status", "discount_approved_by"], as_dict=True,
 		)
-		if self.discount_status == "Approved" and old_discount is not None and flt(old_discount) != flt(self.discount_amount):
-			# The discount amount changed after approval — re-require approval rather than
-			# silently keeping a stale approver's sign-off on a different number.
-			self.discount_status = "Pending Approval"
-			self.discount_approved_by = None
-
-		if self.discount_status == "Approved":
+		if previous and previous.discount_status in ("Approved", "Rejected") and all(
+			(flt(previous[f]) == flt(self.get(f))) if f in ("quoted_price", "discount_amount") else (previous[f] == self.get(f))
+			for f in APPROVED_FOR
+		):
+			# a decision stands, either way, until the deal it was made on changes
+			self.discount_status = previous.discount_status
+			self.discount_approved_by = previous.discount_approved_by
 			return
 
-		if self.discount_status != "Pending Approval":
-			self.discount_status = "Pending Approval"
+		self.discount_status = "Pending Approval"
+		self.discount_approved_by = None
 
-	@frappe.whitelist()
-	def approve_discount(self):
-		check_discount_authority(frappe.session.user, self.quoted_price, self.discount_amount)
-		self.db_set("discount_status", "Approved")
-		self.db_set("discount_approved_by", frappe.session.user)
+	@frappe.whitelist(methods=["POST"])
+	def approve_discount(self, expected_price=None, expected_discount=None):
+		self._decide_discount("Approved", expected_price, expected_discount)
 
-	@frappe.whitelist()
-	def reject_discount(self):
-		# Rejecting is the same decision as approving, so it needs the same authority; without
-		# this, any user who could read the quotation could reject its discount over the API.
-		check_discount_authority(frappe.session.user, self.quoted_price, self.discount_amount)
-		self.db_set("discount_status", "Rejected")
-		self.db_set("discount_approved_by", None)
+	@frappe.whitelist(methods=["POST"])
+	def reject_discount(self, expected_price=None, expected_discount=None):
+		self._decide_discount("Rejected", expected_price, expected_discount)
+
+	def _decide_discount(self, decision, expected_price=None, expected_discount=None):
+		# Decided on the stored record, never on the copy the caller sent (see access.stored): the
+		# authority check has to see the real price and discount. Rejecting is the same decision
+		# as approving, so it needs the same authority.
+		doc = stored(self, lock=True)
+		if doc.discount_status != "Pending Approval":
+			frappe.throw(_("This quotation's discount is {0}, not Pending Approval.").format(doc.discount_status))
+		# The screen sends the figures the approver was shown. If the quotation was edited since,
+		# they would be deciding on numbers they never saw.
+		for shown, actual in ((expected_price, doc.quoted_price), (expected_discount, doc.discount_amount)):
+			if shown not in (None, "") and flt(shown) != flt(actual):
+				frappe.throw(_("This quotation was changed after you opened it. Reload and review it again."))
+		check_discount_authority(frappe.session.user, doc.quoted_price, doc.discount_amount)
+		doc.db_set("discount_status", decision)
+		doc.db_set("discount_approved_by", frappe.session.user if decision == "Approved" else None)
+		self.discount_status, self.discount_approved_by = doc.discount_status, doc.discount_approved_by

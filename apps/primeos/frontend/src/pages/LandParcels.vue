@@ -22,24 +22,23 @@ const statusStyles: Record<string, string> = {
 
 <template>
   <AppShell>
-      <h2 class="mb-1 text-base font-medium text-gray-900">Land Bank</h2>
-      <p class="mb-4 text-sm text-gray-500">
-        Live from the real backend — the land acquisition pipeline, Phase 2.
-      </p>
+      <h2 class="po-page-title">Land Bank</h2>
+      <p class="po-page-sub">
+      Land being acquired, from first identification to title transfer.
+    </p>
 
       <div v-if="parcels.loading" class="text-sm text-gray-500">Loading…</div>
-      <div v-else-if="parcels.error" class="text-sm text-red-600">
+      <div v-else-if="parcels.error" class="po-alert">
         Could not load parcels: {{ parcels.error.messages?.[0] || parcels.error.message }}
       </div>
       <div
         v-else-if="!parcels.data || parcels.data.length === 0"
-        class="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-8 text-center text-sm text-gray-500"
+        class="po-empty"
       >
-        No land parcels yet — the acquisition pipeline is built and tested, waiting on real
-        prospects to be entered.
+        No land parcels yet.
       </div>
-      <table v-else class="w-full overflow-hidden rounded-lg border border-gray-200 bg-white text-sm">
-        <thead class="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+      <table v-else class="po-table">
+        <thead class="po-thead">
           <tr>
             <th class="px-4 py-2 font-medium">Parcel</th>
             <th class="px-4 py-2 font-medium">Company</th>
@@ -56,7 +55,7 @@ const statusStyles: Record<string, string> = {
             <td class="px-4 py-3 text-gray-600">{{ row.asking_price ?? '—' }}</td>
             <td class="px-4 py-3">
               <span
-                class="rounded-full px-2 py-0.5 text-xs"
+                class="po-pill"
                 :class="statusStyles[row.status] || 'bg-gray-100 text-gray-700'"
                 >{{ row.status }}</span
               >

@@ -154,10 +154,19 @@ app_license = "mit"
 # ---------------
 # Hook on document methods and events
 
+# ERPNext settings PRIME OS relies on (see install.py), re-applied after every migrate.
+after_migrate = ["primeos.install.after_migrate"]
+
 doc_events = {
+	"*": {
+		"before_validate": "primeos.prime_os.access.guard_company_scope",
+	},
 	"Project": {
 		"validate": "primeos.prime_os.project_budget.validate_project_budget",
-	}
+	},
+	"Lead": {
+		"validate": "primeos.prime_os.crm_report.validate_lead",
+	},
 }
 
 # Scheduled Tasks

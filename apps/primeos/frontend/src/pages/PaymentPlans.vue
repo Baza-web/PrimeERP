@@ -183,13 +183,9 @@ function errorText(resource: any) {
 
 <template>
   <AppShell>
-    <h2 class="mb-1 text-base font-medium text-gray-900">Payment Plans</h2>
-    <p class="mb-4 text-sm text-gray-500">
-      Installment schedules, editable per project template and per sale. Editing one customer's
-      plan never changes the template it was copied from; save it as a new template to reuse it.
-      Rows must total 100%. On a sale plan, a row with a recorded payment is locked and can't be
-      removed, moved or re-priced. Monthly commitments and overdue amounts are on the Collections
-      screen.
+    <h2 class="po-page-title">Payment Plans</h2>
+    <p class="po-page-sub">
+      Installment schedules by project template and by sale. Rows must total 100%. Changing one customer's plan never changes the template, and a row with a payment recorded is locked.
     </p>
 
     <div v-if="plans.error" class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
@@ -198,7 +194,7 @@ function errorText(resource: any) {
 
     <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
       <div class="space-y-4 md:col-span-1">
-        <div class="rounded-lg border border-gray-200 bg-white">
+        <div class="po-card">
           <div class="border-b border-gray-200 px-4 py-2 text-xs font-medium uppercase tracking-wide text-gray-500">
             Sale Plans
           </div>
@@ -209,7 +205,7 @@ function errorText(resource: any) {
             v-for="p in plans.data?.plans"
             :key="p.name"
             class="block w-full border-b border-gray-100 px-4 py-2 text-left text-sm last:border-0 hover:bg-gray-50"
-            :class="{ 'bg-blue-50': selected?.name === p.name }"
+            :class="{ 'po-row-selected': selected?.name === p.name }"
             @click="select('Sale Payment Plan', p.name)"
           >
             <div class="font-medium text-gray-900">{{ p.customer }}</div>
@@ -217,7 +213,7 @@ function errorText(resource: any) {
           </button>
         </div>
 
-        <div class="rounded-lg border border-gray-200 bg-white">
+        <div class="po-card">
           <div class="border-b border-gray-200 px-4 py-2 text-xs font-medium uppercase tracking-wide text-gray-500">
             Templates
           </div>
@@ -226,7 +222,7 @@ function errorText(resource: any) {
             v-for="t in plans.data?.templates"
             :key="t.name"
             class="block w-full border-b border-gray-100 px-4 py-2 text-left text-sm last:border-0 hover:bg-gray-50"
-            :class="{ 'bg-blue-50': selected?.name === t.name }"
+            :class="{ 'po-row-selected': selected?.name === t.name }"
             @click="select('Payment Plan Template', t.name)"
           >
             <div class="font-medium text-gray-900">{{ t.template_name }}</div>
@@ -240,12 +236,12 @@ function errorText(resource: any) {
       <div class="md:col-span-3">
         <div
           v-if="!selected"
-          class="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-8 text-center text-sm text-gray-500"
+          class="po-empty"
         >
           Select a sale plan or template to edit its installments.
         </div>
 
-        <div v-else class="rounded-lg border border-gray-200 bg-white">
+        <div v-else class="po-card">
           <div class="flex flex-wrap items-start justify-between gap-3 border-b border-gray-200 px-4 py-3">
             <div>
               <div class="text-sm font-medium text-gray-900">
@@ -285,7 +281,7 @@ function errorText(resource: any) {
 
           <div v-if="doc.loading && !doc.data" class="px-4 py-6 text-sm text-gray-500">Loading…</div>
           <table v-else class="w-full text-sm">
-            <thead class="border-b border-gray-200 bg-gray-50 text-left text-xs text-gray-500">
+            <thead class="po-thead">
               <tr>
                 <th class="w-10 px-3 py-2 font-medium">#</th>
                 <th class="px-3 py-2 font-medium">Period</th>
@@ -302,7 +298,7 @@ function errorText(resource: any) {
                 <td class="px-3 py-1.5">
                   <input
                     v-model="row.period_label"
-                    class="w-full rounded border border-gray-200 px-2 py-1 text-sm"
+                    class="po-input-sm w-full"
                     @input="changed"
                   />
                 </td>
@@ -310,7 +306,7 @@ function errorText(resource: any) {
                   <input
                     v-model.number="row.percent_of_price"
                     type="number" min="0" step="0.5"
-                    class="w-full rounded border border-gray-200 px-2 py-1 text-right text-sm disabled:bg-gray-100"
+                    class="po-input-sm w-full text-right"
                     :disabled="isLocked(row)"
                     @input="changed"
                   />
@@ -319,7 +315,7 @@ function errorText(resource: any) {
                 <td class="px-3 py-1.5">
                   <select
                     v-model="row.due_date_basis"
-                    class="rounded border border-gray-200 px-1 py-1 text-xs disabled:bg-gray-100"
+                    class="po-input-sm"
                     :disabled="isLocked(row)"
                     @change="changed"
                   >
@@ -329,7 +325,7 @@ function errorText(resource: any) {
                   <select
                     v-if="row.due_date_basis === MILESTONE"
                     v-model="row.milestone"
-                    class="ml-1 max-w-40 rounded border border-gray-200 px-1 py-1 text-xs disabled:bg-gray-100"
+                    class="po-input-sm ml-1 max-w-40"
                     :disabled="isLocked(row)"
                     @change="changed"
                   >
@@ -356,10 +352,10 @@ function errorText(resource: any) {
             </button>
             <div class="flex items-center gap-2 text-gray-600">
               Fill remainder at
-              <input v-model.number="fillPercent" type="number" min="0.5" step="0.5" class="w-16 rounded border border-gray-200 px-2 py-1 text-right" />
+              <input v-model.number="fillPercent" type="number" min="0.5" step="0.5" class="po-input-sm w-20 text-right" />
               % a month
               <button
-                class="rounded-md border border-gray-300 px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40"
+                class="po-btn"
                 :disabled="total >= 100"
                 @click="fillRemainder"
               >
@@ -370,7 +366,7 @@ function errorText(resource: any) {
               <span v-if="notice" class="text-green-700">{{ notice }}</span>
               <span v-else-if="dirty" class="text-amber-700">Unsaved changes</span>
               <button
-                class="rounded-md bg-gray-900 px-3 py-1.5 font-medium text-white disabled:opacity-40"
+                class="po-btn-primary"
                 :disabled="!dirty || !totalOk || save.loading"
                 @click="submit"
               >
@@ -387,10 +383,10 @@ function errorText(resource: any) {
             <input
               v-model="newTemplateName"
               placeholder="New template name"
-              class="w-64 rounded border border-gray-200 px-2 py-1"
+              class="po-input-sm w-64"
             />
             <button
-              class="rounded-md border border-gray-300 px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40"
+              class="po-btn"
               :disabled="!newTemplateName.trim() || dirty || saveTemplate.loading"
               :title="dirty ? 'Save your changes first' : ''"
               @click="saveTemplate.submit({ plan: selected.name, template_name: newTemplateName })"

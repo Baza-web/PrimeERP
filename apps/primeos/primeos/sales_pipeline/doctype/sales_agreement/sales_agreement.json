@@ -27,7 +27,8 @@
    "in_list_view": 1,
    "label": "Reservation",
    "options": "Reservation",
-   "reqd": 1
+   "reqd": 1,
+   "search_index": 1
   },
   {
    "fetch_from": "reservation.customer",
@@ -96,7 +97,8 @@
    "fieldtype": "Link",
    "label": "Sale Payment Plan",
    "options": "Sale Payment Plan",
-   "read_only": 1
+   "read_only": 1,
+   "no_copy": 1
   },
   {
    "fieldname": "amended_from",
@@ -113,7 +115,7 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-13 09:29:55.977116",
+ "modified": "2026-12-21 15:40:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Pipeline",
  "name": "Sales Agreement",

@@ -45,38 +45,39 @@ const statusColor: Record<string, string> = {
 
 <template>
   <AppShell>
-    <h2 class="mb-1 text-base font-medium text-gray-900">Engineering &amp; QS</h2>
-    <p class="mb-4 text-sm text-gray-500">
-      Bills of Quantities, live from the backend — Phase 4. Approval is restricted to Finance
-      Manager / Group CFO / System Manager, and items lock once Approved.
+    <h2 class="po-page-title">Engineering &amp; QS</h2>
+    <p class="po-page-sub">
+      Bills of Quantities for each project. Only Finance Managers and the Group CFO can approve, and items lock once approved.
     </p>
 
-    <div class="mb-4 grid grid-cols-3 gap-4">
-      <div class="rounded-lg border border-gray-200 bg-white p-4">
-        <div class="text-xs uppercase tracking-wide text-gray-500">BOQs</div>
-        <div class="mt-1 text-xl font-semibold text-gray-900">{{ totals.count }}</div>
+    <div class="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div class="po-kpi po-tone-indigo">
+        <span class="po-kpi-icon"><span class="lucide-clipboard-list" aria-hidden="true" /></span>
+        <div class="po-kpi-label">BOQs</div>
+        <div class="po-kpi-value">{{ totals.count }}</div>
       </div>
-      <div class="rounded-lg border border-gray-200 bg-white p-4">
-        <div class="text-xs uppercase tracking-wide text-gray-500">Approved</div>
-        <div class="mt-1 text-xl font-semibold text-green-700">{{ totals.approved }}</div>
+      <div class="po-kpi po-tone-emerald">
+        <span class="po-kpi-icon"><span class="lucide-badge-check" aria-hidden="true" /></span>
+        <div class="po-kpi-label">Approved</div>
+        <div class="po-kpi-value">{{ totals.approved }}</div>
       </div>
-      <div class="rounded-lg border border-gray-200 bg-white p-4">
-        <div class="text-xs uppercase tracking-wide text-gray-500">Total Value</div>
-        <div class="mt-1 text-xl font-semibold text-gray-900">{{ money(totals.totalValue) }}</div>
+      <div class="po-kpi po-tone-indigo">
+        <span class="po-kpi-icon"><span class="lucide-banknote" aria-hidden="true" /></span>
+        <div class="po-kpi-label">Total Value</div>
+        <div class="po-kpi-value">{{ money(totals.totalValue) }}</div>
       </div>
     </div>
 
     <div
       v-if="!boqs.data || boqs.data.length === 0"
-      class="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-8 text-center text-sm text-gray-500"
+      class="po-empty"
     >
-      No BOQs yet — the Bill of Quantities workflow (auto-totals, approval gate, item lock on
-      approval) is built and tested, waiting on real site estimates to be entered.
+      No Bills of Quantities yet.
     </div>
     <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-3">
-      <div class="rounded-lg border border-gray-200 bg-white md:col-span-2">
+      <div class="po-card md:col-span-2">
         <table class="w-full text-sm">
-          <thead class="border-b border-gray-200 bg-gray-50 text-left text-xs text-gray-500">
+          <thead class="po-thead">
             <tr>
               <th class="px-4 py-2 font-medium">Project</th>
               <th class="px-4 py-2 font-medium">Company</th>
@@ -88,15 +89,15 @@ const statusColor: Record<string, string> = {
             <tr
               v-for="row in boqs.data"
               :key="row.name"
-              class="cursor-pointer hover:bg-gray-50"
-              :class="{ 'bg-blue-50': selected === row.name }"
+              class="cursor-pointer"
+              :class="{ 'po-row-selected': selected === row.name }"
               @click="selected = row.name"
             >
               <td class="px-4 py-2 text-gray-900">{{ row.project }}</td>
               <td class="px-4 py-2 text-gray-500">{{ row.company }}</td>
               <td class="px-4 py-2">
                 <span
-                  class="rounded-full px-2 py-0.5 text-xs font-medium"
+                  class="po-pill"
                   :class="statusColor[row.status] || 'bg-gray-100 text-gray-700'"
                 >
                   {{ row.status }}
@@ -108,7 +109,7 @@ const statusColor: Record<string, string> = {
         </table>
       </div>
 
-      <div class="rounded-lg border border-gray-200 bg-white p-4 md:col-span-1">
+      <div class="po-card p-4 md:col-span-1">
         <div v-if="!selected" class="text-sm text-gray-500">Select a BOQ to see its items.</div>
         <div v-else-if="detail.loading" class="text-sm text-gray-500">Loading…</div>
         <template v-else-if="detail.data">
@@ -116,7 +117,7 @@ const statusColor: Record<string, string> = {
           <div class="mb-3 text-xs text-gray-500">
             {{ detail.data.approved_by ? `Approved by ${detail.data.approved_by}` : 'Not yet approved' }}
           </div>
-          <div class="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500">Items</div>
+          <div class="po-section-title">Items</div>
           <table class="w-full text-sm">
             <tbody class="divide-y divide-gray-100">
               <tr v-for="(item, i) in detail.data.items" :key="i">

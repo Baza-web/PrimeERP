@@ -123,6 +123,155 @@ class TestCompanyScoping(FrappeTestCase):
 		finally:
 			frappe.set_user("Administrator")
 
+	# --- writes across companies ---
+
+	def test_restricted_user_cannot_convert_another_companys_lead(self):
+		from primeos.prime_os.crm_report import convert_lead
+
+		# With Sales User the restricted user may create Customers, so the refusal below can only
+		# come from the lead belonging to a company they are not assigned to.
+		frappe.get_doc("User", RESTRICTED_USER).add_roles("Sales User")
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				self.as_user(RESTRICTED_USER, convert_lead, self.lead_b.name, "Individual")
+			self.assertEqual(frappe.db.count("Customer", {"lead_name": self.lead_b.name}), 0)
+			self.assertNotEqual(frappe.db.get_value("Lead", self.lead_b.name, "status"), "Converted")
+		finally:
+			frappe.get_doc("User", RESTRICTED_USER).remove_roles("Sales User")
+
+	def test_restricted_user_cannot_convert_a_lead_with_no_company(self):
+		from primeos.prime_os.crm_report import convert_lead
+
+		blank = frappe.get_doc({"doctype": "Lead", "lead_name": "Test Scope Lead Blank"}).insert(ignore_permissions=True)
+		frappe.db.set_value("Lead", blank.name, "company", None)
+		frappe.get_doc("User", RESTRICTED_USER).add_roles("Sales User")
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				self.as_user(RESTRICTED_USER, convert_lead, blank.name, "Individual")
+			self.assertEqual(frappe.db.count("Customer", {"lead_name": blank.name}), 0)
+		finally:
+			frappe.get_doc("User", RESTRICTED_USER).remove_roles("Sales User")
+			frappe.delete_doc("Lead", blank.name, force=True, ignore_permissions=True)
+
+	def test_restricted_user_cannot_take_over_another_companys_record(self):
+		# Frappe checks write permission against the values being saved; without the validate hook
+		# this save succeeds and moves company B's lead into company A.
+		def steal():
+			lead = frappe.get_doc("Lead", self.lead_b.name)
+			lead.company = self.company_a
+			lead.save()
+
+		with self.assertRaises(frappe.PermissionError):
+			self.as_user(RESTRICTED_USER, steal)
+		self.assertEqual(frappe.db.get_value("Lead", self.lead_b.name, "company"), self.company_b)
+
+	def _quotation_b(self):
+		quote = frappe.get_doc({
+			"doctype": "Property Quotation", "customer": self.customer.name, "property_unit": self.unit_b.name,
+		}).insert()
+		self.addCleanup(frappe.delete_doc, "Property Quotation", quote.name, force=True, ignore_permissions=True)
+		self.addCleanup(frappe.set_user, "Administrator")
+		return quote
+
+	def test_restricted_user_cannot_edit_a_record_whose_company_is_fetched(self):
+		"""A quotation's company is fetched from its unit after Frappe's permission check, so
+		submitting one's own company used to pass the check and still write to the other company."""
+		quote = self._quotation_b()
+		self.assertEqual(quote.company, self.company_b)
+
+		def takeover():
+			return frappe.client.set_value(
+				"Property Quotation", quote.name, {"company": self.company_a, "status": "Rejected"}
+			)
+
+		with self.assertRaises(frappe.PermissionError):
+			self.as_user(RESTRICTED_USER, takeover)
+		self.assertEqual(frappe.db.get_value("Property Quotation", quote.name, "status"), "Draft")
+		self.as_user(UNRESTRICTED_USER, frappe.client.set_value, "Property Quotation", quote.name, "status", "Sent")
+
+	def test_restricted_user_cannot_create_records_in_another_company(self):
+		def quote_on_b():
+			return frappe.get_doc({
+				"doctype": "Property Quotation", "customer": self.customer.name,
+				"property_unit": self.unit_b.name, "company": self.company_a,
+			}).insert()
+
+		def agreement_on_b():
+			return frappe.get_doc({
+				"doctype": "Sales Agreement", "reservation": self.reservation_b.name,
+				"company": self.company_a, "sale_price": 1,
+			}).insert()
+
+		for attempt in (quote_on_b, agreement_on_b):
+			with self.subTest(attempt=attempt.__name__):
+				with self.assertRaises(frappe.PermissionError) as raised:
+					self.as_user(RESTRICTED_USER, attempt)
+				# refused as "no access to the company", not by a business rule that names the
+				# unit's price or status
+				self.assertIn("You do not have access to company", str(raised.exception))
+		self.assertFalse(frappe.db.exists("Sales Agreement", {"reservation": self.reservation_b.name}))
+
+	def test_restricted_user_cannot_sign_an_agreement_onto_another_companys_reservation(self):
+		"""A draft in the user's own company, signed with a posted copy that names company B's
+		reservation and unit. On submit Frappe does not re-fetch the company, so its own checks pass."""
+		from primeos.prime_os.testing import call_doc_method_as_api
+
+		unit_a = frappe.get_doc({
+			"doctype": "Property Unit", "unit_code": f"TSC-{frappe.generate_hash(length=6)}",
+			"project": self.project_a.name, "company": self.company_a, "list_price": 1_000_000,
+		}).insert()
+		reservation_a = frappe.get_doc({
+			"doctype": "Reservation", "property_unit": unit_a.name, "customer": self.customer.name,
+			"reserved_on": today(), "expiry_date": add_days(today(), 14),
+		}).insert()
+		agreement = frappe.get_doc({
+			"doctype": "Sales Agreement", "reservation": reservation_a.name, "sale_price": 1_000_000,
+		}).insert()
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				self.as_user(
+					RESTRICTED_USER, call_doc_method_as_api, agreement, "submit",
+					{"reservation": self.reservation_b.name, "property_unit": self.unit_b.name},
+				)
+			self.assertEqual(frappe.db.get_value("Property Unit", self.unit_b.name, "status"), "Reserved")
+			self.assertEqual(frappe.db.get_value("Reservation", self.reservation_b.name, "status"), "Active")
+			self.assertEqual(frappe.db.get_value("Sales Agreement", agreement.name, "docstatus"), 0)
+			# the same user signing their own company's agreement honestly still works
+			self.as_user(RESTRICTED_USER, call_doc_method_as_api, agreement, "submit")
+			self.assertEqual(frappe.db.get_value("Property Unit", unit_a.name, "status"), "Sold")
+		finally:
+			frappe.set_user("Administrator")
+			doc = frappe.get_doc("Sales Agreement", agreement.name)
+			if doc.docstatus == 1:
+				doc.cancel()
+			frappe.delete_doc("Sales Agreement", agreement.name, force=True, ignore_permissions=True)
+			frappe.get_doc("Property Unit", unit_a.name).release(reservation_a.name)
+			frappe.delete_doc("Reservation", reservation_a.name, force=True, ignore_permissions=True)
+			frappe.delete_doc("Property Unit", unit_a.name, force=True, ignore_permissions=True)
+
+	def test_restricted_user_cannot_act_on_another_companys_reservation(self):
+		with self.assertRaises(frappe.PermissionError):
+			self.as_user(RESTRICTED_USER, self.reservation_b.cancel_reservation)
+		self.assertEqual(frappe.db.get_value("Reservation", self.reservation_b.name, "status"), "Active")
+
+	def test_unrestricted_user_can_still_move_a_record_between_companies(self):
+		def move():
+			lead = frappe.get_doc("Lead", self.lead_b.name)
+			lead.company = self.company_a
+			lead.save()
+
+		self.as_user(UNRESTRICTED_USER, move)
+		self.assertEqual(frappe.db.get_value("Lead", self.lead_b.name, "company"), self.company_a)
+
+	def test_lead_project_must_belong_to_the_leads_company(self):
+		lead = frappe.get_doc("Lead", self.lead_b.name)
+		lead.prime_project = self.project_a.name
+		with self.assertRaises(frappe.ValidationError):
+			lead.save()
+		lead.reload()
+		lead.prime_project = self.project_b.name
+		lead.save()
+
 	# --- the helper itself ---
 
 	def test_allowed_companies(self):
@@ -199,6 +348,25 @@ class TestCompanyScoping(FrappeTestCase):
 		self.assertEqual(linked_units(RESTRICTED_USER), [])
 		self.assertEqual(linked_units(UNRESTRICTED_USER), [self.unit_b.name])
 
+	def test_sales_pipeline_summary_excludes_other_company(self):
+		from primeos.sales_pipeline.pipeline import summary
+
+		everything = self.as_user(UNRESTRICTED_USER, summary)
+		own = self.as_user(RESTRICTED_USER, summary)
+		# reservation_b is Active in company B: counted for the group, not for company A's user
+		self.assertGreaterEqual(everything["active_reservations"], own["active_reservations"] + 1)
+		self.assertGreaterEqual(
+			self.as_user(UNRESTRICTED_USER, summary, company=self.company_b)["active_reservations"], 1
+		)
+		# a restricted user's figures are exactly their own company's
+		self.assertEqual(own, {
+			**self.as_user(UNRESTRICTED_USER, summary, company=self.company_a),
+			"max_discount_percent": own["max_discount_percent"],
+		})
+		with self.assertRaises(frappe.PermissionError):
+			self.as_user(RESTRICTED_USER, summary, company=self.company_b)
+		self.assertEqual(self.as_user("Guest", summary)["active_reservations"], 0)
+
 	def test_sales_agents_exclude_other_company(self):
 		agents = self.as_user(RESTRICTED_USER, sales_agent_report.list_agents)
 		self.assertNotIn(self.agent_b.name, {a["name"] for a in agents})
@@ -233,19 +401,41 @@ class TestDocMethodGates(FrappeTestCase):
 		frappe.is_whitelisted(Reservation.cancel_reservation)
 		frappe.is_whitelisted(Reservation.mark_expired)
 
-	def test_cancel_reservation_needs_write(self):
-		reservation = frappe.new_doc("Reservation")
-		reservation.name = "TEST-SCOPE-NO-SUCH-RESERVATION"
-		reservation.status = "Active"
-		frappe.set_user("Guest")
-		try:
-			with self.assertRaises(frappe.PermissionError):
-				reservation.cancel_reservation()
-		finally:
-			frappe.set_user("Administrator")
-
 
 def unittest_skip(reason):
 	import unittest
 
 	return unittest.SkipTest(reason)
+
+
+class TestMyPermissions(FrappeTestCase):
+	"""The UI asks this before showing an action button, so it must mirror Frappe's own answer."""
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+
+	def test_mirrors_role_permissions(self):
+		from primeos.prime_os.access import my_permissions
+
+		user = "test_perm_hint@primelands.test"
+		if not frappe.db.exists("User", user):
+			frappe.get_doc({
+				"doctype": "User", "email": user, "first_name": "Perm Hint", "send_welcome_email": 0,
+			}).insert(ignore_permissions=True)
+		frappe.get_doc("User", user).add_roles("Sales Manager")
+		frappe.set_user(user)
+		out = my_permissions(frappe.as_json(["Lead", "Customer", "No Such Doctype"]))
+
+		# ERPNext: a Sales Manager may create Leads but only read Customers.
+		self.assertTrue(out["Lead"]["create"])
+		self.assertTrue(out["Customer"]["read"])
+		self.assertFalse(out["Customer"]["create"])
+		self.assertFalse(out["Customer"]["write"])
+		self.assertNotIn("No Such Doctype", out)
+
+	def test_guest_gets_nothing(self):
+		from primeos.prime_os.access import my_permissions
+
+		frappe.set_user("Guest")
+		out = my_permissions(frappe.as_json(["Lead"]))
+		self.assertFalse(any(out["Lead"].values()))

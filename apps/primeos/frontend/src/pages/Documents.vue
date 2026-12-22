@@ -17,25 +17,23 @@ function fileSize(bytes: number | string | undefined) {
 
 <template>
   <AppShell>
-    <h2 class="mb-1 text-base font-medium text-gray-900">Documents</h2>
-    <p class="mb-4 text-sm text-gray-500">
-      Every file attached to a Sales Agreement, Property Handover, Contract, Customer Service
-      ticket, Project, Customer, Lead, Construction Milestone or BOQ — Frappe's own attachment
-      system, not a new document store, shown only where you have read access to the underlying record.
+    <h2 class="po-page-title">Documents</h2>
+    <p class="po-page-sub">
+      Files attached to agreements, handovers, contracts, tickets, projects and customers. You only see files on records you can open.
     </p>
 
     <div v-if="documents.loading" class="text-sm text-gray-500">Loading…</div>
-    <div v-else-if="documents.error" class="text-sm text-red-600">
+    <div v-else-if="documents.error" class="po-alert">
       Could not load documents: {{ (documents.error as any)?.messages?.[0] || (documents.error as any)?.message }}
     </div>
     <div
       v-else-if="!documents.data || documents.data.length === 0"
-      class="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-8 text-center text-sm text-gray-500"
+      class="po-empty"
     >
-      No documents yet — attach a file to any record (a Sales Agreement, Property Handover, etc.) and it will show up here.
+      No documents yet. Attach a file to any record and it will show here.
     </div>
-    <table v-else class="w-full overflow-hidden rounded-lg border border-gray-200 bg-white text-sm">
-      <thead class="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+    <table v-else class="po-table">
+      <thead class="po-thead">
         <tr>
           <th class="px-4 py-2 font-medium">File</th>
           <th class="px-4 py-2 font-medium">Attached To</th>
@@ -47,7 +45,7 @@ function fileSize(bytes: number | string | undefined) {
       <tbody class="divide-y divide-gray-200">
         <tr v-for="row in documents.data" :key="row.name">
           <td class="px-4 py-3">
-            <a :href="row.file_url" target="_blank" rel="noopener" class="font-medium text-blue-600 hover:underline">
+            <a :href="row.file_url" target="_blank" rel="noopener" class="po-link">
               {{ row.file_name }}
             </a>
           </td>

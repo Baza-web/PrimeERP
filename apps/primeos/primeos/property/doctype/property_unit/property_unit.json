@@ -12,10 +12,13 @@
   "company",
   "column_break_1",
   "unit_type",
+  "tower",
+  "floor_no",
   "size_sqft",
   "status",
   "section_break_1",
   "list_price",
+  "peak_list_price",
   "active_reservation"
  ],
  "fields": [
@@ -56,6 +59,20 @@
    "options": "Unit Type"
   },
   {
+   "fieldname": "tower",
+   "fieldtype": "Data",
+   "label": "Tower / Block",
+   "description": "Leave empty when the project has a single building."
+  },
+  {
+   "fieldname": "floor_no",
+   "fieldtype": "Data",
+   "label": "Floor",
+   "in_list_view": 0,
+   "in_standard_filter": 1,
+   "description": "Whole number: 21 for the 21st floor, 0 for the ground floor. Leave empty for a house or plot."
+  },
+  {
    "fieldname": "size_sqft",
    "fieldtype": "Float",
    "label": "Size (sqft)"
@@ -78,6 +95,15 @@
    "label": "List Price"
   },
   {
+   "fieldname": "peak_list_price",
+   "fieldtype": "Currency",
+   "label": "Highest List Price",
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1,
+   "description": "The highest list price this unit has carried. Price reductions are measured from it."
+  },
+  {
    "description": "Set only by Reservation's own insert/cancel flow \u2014 never edited directly.",
    "fieldname": "active_reservation",
    "fieldtype": "Link",
@@ -89,7 +115,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-13 14:12:16.319481",
+ "modified": "2026-12-21 15:30:00.000000",
  "modified_by": "Administrator",
  "module": "Property",
  "name": "Property Unit",
@@ -117,6 +143,13 @@
    "role": "Sales Manager",
    "share": 1,
    "write": 1
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "select": 1,
+   "export": 0,
+   "role": "Sales Executive"
   }
  ],
  "row_format": "Dynamic",
@@ -124,5 +157,6 @@
  "sort_field": "modified",
  "sort_order": "DESC",
  "states": [],
- "title_field": "unit_code"
+ "title_field": "unit_code",
+ "track_changes": 1
 }

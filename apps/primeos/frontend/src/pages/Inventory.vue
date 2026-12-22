@@ -46,39 +46,39 @@ function money(value: number | string | undefined) {
 
 <template>
   <AppShell>
-    <h2 class="mb-1 text-base font-medium text-gray-900">Inventory</h2>
-    <p class="mb-4 text-sm text-gray-500">
-      Site stores and stock movements, live from ERPNext's own Stock module — no new doctype. A
-      project's site store is just a <code>Warehouse</code> with its <code>project</code> Custom
-      Field set (DATABASE_ARCHITECTURE.md §4a); material receipts/issues are ERPNext's own
-      <code>Stock Entry</code>.
+    <h2 class="po-page-title">Inventory</h2>
+    <p class="po-page-sub">
+      Site stores and stock movements for each project.
     </p>
 
-    <div class="mb-4 grid grid-cols-3 gap-4">
-      <div class="rounded-lg border border-gray-200 bg-white p-4">
-        <div class="text-xs uppercase tracking-wide text-gray-500">Warehouses</div>
-        <div class="mt-1 text-xl font-semibold text-gray-900">{{ totals.count }}</div>
+    <div class="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div class="po-kpi po-tone-teal">
+        <span class="po-kpi-icon"><span class="lucide-package" aria-hidden="true" /></span>
+        <div class="po-kpi-label">Warehouses</div>
+        <div class="po-kpi-value">{{ totals.count }}</div>
       </div>
-      <div class="rounded-lg border border-gray-200 bg-white p-4">
-        <div class="text-xs uppercase tracking-wide text-gray-500">Project Site Stores</div>
-        <div class="mt-1 text-xl font-semibold text-violet-700">{{ totals.projectStores }}</div>
+      <div class="po-kpi po-tone-indigo">
+        <span class="po-kpi-icon"><span class="lucide-folder-kanban" aria-hidden="true" /></span>
+        <div class="po-kpi-label">Project Site Stores</div>
+        <div class="po-kpi-value">{{ totals.projectStores }}</div>
       </div>
-      <div class="rounded-lg border border-gray-200 bg-white p-4">
-        <div class="text-xs uppercase tracking-wide text-gray-500">Stock Movements</div>
-        <div class="mt-1 text-xl font-semibold text-gray-900">{{ totals.movements }}</div>
+      <div class="po-kpi po-tone-teal">
+        <span class="po-kpi-icon"><span class="lucide-package" aria-hidden="true" /></span>
+        <div class="po-kpi-label">Stock Movements</div>
+        <div class="po-kpi-value">{{ totals.movements }}</div>
       </div>
     </div>
 
-    <div class="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500">Warehouses</div>
+    <div class="po-section-title">Warehouses</div>
     <div
       v-if="!warehouses.data || warehouses.data.length === 0"
       class="mb-4 rounded-lg border border-dashed border-gray-300 bg-white px-4 py-6 text-center text-sm text-gray-500"
     >
       No warehouses configured yet.
     </div>
-    <div v-else class="mb-4 rounded-lg border border-gray-200 bg-white">
+    <div v-else class="mb-4 po-card">
       <table class="w-full text-sm">
-        <thead class="border-b border-gray-200 bg-gray-50 text-left text-xs text-gray-500">
+        <thead class="po-thead">
           <tr>
             <th class="px-4 py-2 font-medium">Warehouse</th>
             <th class="px-4 py-2 font-medium">Company</th>
@@ -101,7 +101,7 @@ function money(value: number | string | undefined) {
             </td>
             <td class="px-4 py-2">
               <span
-                class="rounded-full px-2 py-0.5 text-xs font-medium"
+                class="po-pill"
                 :class="row.disabled ? 'bg-gray-100 text-gray-700' : 'bg-green-100 text-green-700'"
               >
                 {{ row.disabled ? 'Disabled' : 'Active' }}
@@ -112,17 +112,16 @@ function money(value: number | string | undefined) {
       </table>
     </div>
 
-    <div class="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500">Recent Stock Movements</div>
+    <div class="po-section-title">Recent Stock Movements</div>
     <div
       v-if="!stockEntries.data || stockEntries.data.length === 0"
-      class="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-8 text-center text-sm text-gray-500"
+      class="po-empty"
     >
-      No stock entries yet — material receipts and issues against a project's site store will show
-      here once recorded.
+      No stock movements yet. Receipts and issues at a site store will show here.
     </div>
-    <div v-else class="rounded-lg border border-gray-200 bg-white">
+    <div v-else class="po-card">
       <table class="w-full text-sm">
-        <thead class="border-b border-gray-200 bg-gray-50 text-left text-xs text-gray-500">
+        <thead class="po-thead">
           <tr>
             <th class="px-4 py-2 font-medium">Type</th>
             <th class="px-4 py-2 font-medium">Date</th>

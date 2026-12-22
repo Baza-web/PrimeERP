@@ -4,6 +4,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.utils import flt
 
 TERMINAL_STATUSES = {"Sold", "Handed Over"}
 
@@ -11,6 +12,12 @@ TERMINAL_STATUSES = {"Sold", "Handed Over"}
 class PropertyUnit(Document):
 	def validate(self):
 		self.validate_status_is_not_reversed()
+		# Where the unit sits in the building (the Studio draws the building from these). Text, not
+		# Int, because the ground floor is 0 and an empty floor means "not placed" (see studio.py).
+		from primeos.property.studio import clean_floor
+
+		self.floor_no = clean_floor(self.get("floor_no"))
+		self.tower = (self.get("tower") or "").strip()
 		if self.unit_type:
 			unit_type_project = frappe.db.get_value("Unit Type", self.unit_type, "project")
 			if unit_type_project and self.project and unit_type_project != self.project:
@@ -20,13 +27,43 @@ class PropertyUnit(Document):
 
 	def validate_status_is_not_reversed(self):
 		if self.is_new():
+			self.peak_list_price = flt(self.list_price)
 			return
-		old_status = frappe.db.get_value("Property Unit", self.name, "status")
-		if old_status in TERMINAL_STATUSES and self.status != old_status:
+		old = frappe.db.get_value(
+			"Property Unit", self.name, ["status", "active_reservation", "list_price", "peak_list_price"], as_dict=True
+		)
+		if old.status in TERMINAL_STATUSES and self.status != old.status:
 			frappe.throw(_(
 				"This unit is already {0}, a terminal state — it cannot be changed back directly. "
 				"Record a correction as a remark instead, per PRIME OS's never-delete/reverse rule."
-			).format(old_status))
+			).format(old.status))
+		# Status and the reservation holding the unit move only through a Reservation, a Sales
+		# Agreement or a Handover (reserve / release / mark_sold below write them directly). A save
+		# that changed either would leave the unit and those records out of step: a Reserved unit
+		# set back to Available could be reserved twice.
+		if self.status != old.status:
+			frappe.throw(_(
+				"A unit's status changes when it is reserved, sold or handed over, not by editing the unit."
+			))
+		if (self.active_reservation or None) != (old.active_reservation or None):
+			frappe.throw(_("Active Reservation is set by the reservation itself and cannot be edited."))
+		# The list price is the floor a sale is checked against and the base its discount approval
+		# was given on, so it is fixed from the moment the unit is reserved.
+		if old.status != "Available" and flt(self.list_price) != flt(old.list_price):
+			frappe.throw(_(
+				"The list price cannot be changed while the unit is {0}. Enter a reduction as a "
+				"discount on the quotation or agreement instead."
+			).format(old.status))
+		# Lowering the list price is a discount on every future sale of the unit, so it needs the
+		# same authority as a discount of that size, measured from the highest price the unit has
+		# carried: otherwise a run of small cuts, each within authority, could take it anywhere.
+		# Raising it, or setting a first price, needs nothing.
+		peak = max(flt(old.peak_list_price), flt(old.list_price))
+		if peak > 0 and flt(self.list_price) < flt(old.list_price):
+			from primeos.sales_pipeline.discount_approval import check_discount_authority
+
+			check_discount_authority(frappe.session.user, peak, peak - flt(self.list_price))
+		self.peak_list_price = max(peak, flt(self.list_price))
 
 	# Not @frappe.whitelist: an internal state transition driven by the Reservation / Sales Agreement
 	# controllers. Frappe's run_doc_method only checks *read* on the doc, and db_set skips write checks,
@@ -53,8 +90,17 @@ class PropertyUnit(Document):
 		self.db_set("status", "Reserved")
 		self.db_set("active_reservation", reservation_name)
 
+	def _lock_and_refresh(self):
+		"""Take this unit's row lock and read its latest status and holder, as reserve() does, so
+		a release or sale decides on the current state rather than the one loaded earlier."""
+		row = frappe.db.get_value(
+			"Property Unit", self.name, ["status", "active_reservation"], as_dict=True, for_update=True
+		)
+		self.status, self.active_reservation = row.status, row.active_reservation
+
 	def release(self, expected_reservation_name):  # internal only, see reserve()
 		"""Reserved -> Available, only by the Reservation that holds the lock (cancel/expiry)."""
+		self._lock_and_refresh()
 		if self.active_reservation != expected_reservation_name:
 			frappe.throw(_(
 				"{0} is not held by reservation {1} (currently held by {2})."
@@ -66,6 +112,7 @@ class PropertyUnit(Document):
 
 	def mark_sold(self, expected_reservation_name):  # internal only, see reserve()
 		"""Reserved -> Sold, only by the Reservation that holds the lock (agreement signed)."""
+		self._lock_and_refresh()
 		if self.active_reservation != expected_reservation_name:
 			frappe.throw(_(
 				"{0} is not held by reservation {1} (currently held by {2})."

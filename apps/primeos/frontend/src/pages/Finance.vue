@@ -35,53 +35,57 @@ function maxAging(aging: Record<string, number> | undefined) {
 
 <template>
   <AppShell>
-    <h2 class="mb-1 text-base font-medium text-gray-900">Finance</h2>
-    <p class="mb-4 text-sm text-gray-500">
-      {{ activeCompany ? activeCompany : allCompaniesSubtitle }} ·
-      {{ summary.data?.fiscal_year ? `FY ${summary.data.fiscal_year}` : '' }} · live from the real
-      General Ledger (DATABASE_ARCHITECTURE.md §10).
+    <h2 class="po-page-title">Finance</h2>
+    <p class="po-page-sub">
+      {{ activeCompany ? activeCompany : allCompaniesSubtitle }}{{ summary.data?.fiscal_year ? ` · FY ${summary.data.fiscal_year}` : '' }} · figures from the general ledger.
     </p>
 
     <div v-if="summary.loading" class="text-sm text-gray-500">Loading…</div>
-    <div v-else-if="summary.error" class="text-sm text-red-600">
+    <div v-else-if="summary.error" class="po-alert">
       Could not load Finance: {{ (summary.error as any)?.messages?.[0] || (summary.error as any)?.message }}
     </div>
     <template v-else-if="summary.data">
       <div class="mb-6 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
-        <div class="rounded-lg border border-gray-200 bg-white p-4">
-          <div class="text-xs uppercase tracking-wide text-gray-500">Revenue YTD</div>
-          <div class="mt-1 text-xl font-semibold text-gray-900">{{ money(summary.data.revenue_ytd) }}</div>
+        <div class="po-kpi po-tone-indigo">
+          <span class="po-kpi-icon"><span class="lucide-banknote" aria-hidden="true" /></span>
+          <div class="po-kpi-label">Revenue YTD</div>
+          <div class="po-kpi-value">{{ money(summary.data.revenue_ytd) }}</div>
         </div>
-        <div class="rounded-lg border border-gray-200 bg-white p-4">
-          <div class="text-xs uppercase tracking-wide text-gray-500">Expenses YTD</div>
-          <div class="mt-1 text-xl font-semibold text-gray-700">{{ money(summary.data.expenses_ytd) }}</div>
+        <div class="po-kpi po-tone-amber">
+          <span class="po-kpi-icon"><span class="lucide-receipt" aria-hidden="true" /></span>
+          <div class="po-kpi-label">Expenses YTD</div>
+          <div class="po-kpi-value">{{ money(summary.data.expenses_ytd) }}</div>
         </div>
-        <div class="rounded-lg border border-gray-200 bg-white p-4">
-          <div class="text-xs uppercase tracking-wide text-gray-500">Net Profit YTD</div>
+        <div class="po-kpi" :class="summary.data.net_profit_ytd >= 0 ? 'po-tone-emerald' : 'po-tone-rose'">
+          <span class="po-kpi-icon"><span class="lucide-trending-up" aria-hidden="true" /></span>
+          <div class="po-kpi-label">Net Profit YTD</div>
           <div
-            class="mt-1 text-xl font-semibold"
-            :class="summary.data.net_profit_ytd >= 0 ? 'text-green-700' : 'text-red-700'"
+            class="po-kpi-value"
+            :style="{ color: summary.data.net_profit_ytd >= 0 ? '#047857' : '#be123c' }"
           >
             {{ money(summary.data.net_profit_ytd) }}
           </div>
         </div>
-        <div class="rounded-lg border border-gray-200 bg-white p-4">
-          <div class="text-xs uppercase tracking-wide text-gray-500">Accounts Receivable</div>
-          <div class="mt-1 text-xl font-semibold text-blue-700">{{ money(summary.data.accounts_receivable) }}</div>
+        <div class="po-kpi po-tone-sky">
+          <span class="po-kpi-icon"><span class="lucide-banknote" aria-hidden="true" /></span>
+          <div class="po-kpi-label">Accounts Receivable</div>
+          <div class="po-kpi-value">{{ money(summary.data.accounts_receivable) }}</div>
         </div>
-        <div class="rounded-lg border border-gray-200 bg-white p-4">
-          <div class="text-xs uppercase tracking-wide text-gray-500">Cash Position</div>
-          <div class="mt-1 text-xl font-semibold text-gray-900">{{ money(summary.data.cash_position) }}</div>
+        <div class="po-kpi po-tone-emerald">
+          <span class="po-kpi-icon"><span class="lucide-landmark" aria-hidden="true" /></span>
+          <div class="po-kpi-label">Cash Position</div>
+          <div class="po-kpi-value">{{ money(summary.data.cash_position) }}</div>
         </div>
-        <div class="rounded-lg border border-gray-200 bg-white p-4">
-          <div class="text-xs uppercase tracking-wide text-gray-500">Overdue Payables</div>
-          <div class="mt-1 text-xl font-semibold text-red-700">{{ money(summary.data.overdue_payables) }}</div>
+        <div class="po-kpi po-tone-rose">
+          <span class="po-kpi-icon"><span class="lucide-alarm-clock" aria-hidden="true" /></span>
+          <div class="po-kpi-label">Overdue Payables</div>
+          <div class="po-kpi-value">{{ money(summary.data.overdue_payables) }}</div>
         </div>
       </div>
 
       <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div v-if="summary.data.revenue_by_company" class="rounded-lg border border-gray-200 bg-white p-4">
-          <div class="mb-3 text-xs uppercase tracking-wide text-gray-500">Revenue by Company</div>
+        <div v-if="summary.data.revenue_by_company" class="po-card p-4">
+          <div class="po-section-title">Revenue by Company</div>
           <ul class="space-y-2">
             <li v-for="row in summary.data.revenue_by_company" :key="row.company" class="text-sm">
               <div class="mb-1 flex items-center justify-between">
@@ -89,9 +93,9 @@ function maxAging(aging: Record<string, number> | undefined) {
                 <span v-if="row.has_activity" class="font-medium text-gray-900">{{ money(row.revenue) }}</span>
                 <span v-else class="text-xs text-gray-400">No activity yet</span>
               </div>
-              <div v-if="row.has_activity" class="h-2 rounded bg-gray-100">
+              <div v-if="row.has_activity" class="h-2 overflow-hidden rounded-full bg-gray-100">
                 <div
-                  class="h-2 rounded bg-blue-600"
+                  class="h-2 rounded-full bg-indigo-500"
                   :style="{
                     width:
                       Math.max(
@@ -106,19 +110,19 @@ function maxAging(aging: Record<string, number> | undefined) {
           </ul>
         </div>
 
-        <div class="rounded-lg border border-gray-200 bg-white p-4">
-          <div class="mb-3 text-xs uppercase tracking-wide text-gray-500">Accounts Receivable Aging</div>
+        <div class="po-card p-4">
+          <div class="po-section-title">Accounts Receivable Aging</div>
           <ul class="space-y-2">
             <li v-for="bucket in agingBuckets" :key="bucket.key" class="text-sm">
               <div class="mb-1 flex items-center justify-between">
                 <span class="text-gray-700">{{ bucket.label }}</span>
                 <span class="font-medium text-gray-900">{{ money(summary.data.ar_aging[bucket.key]) }}</span>
               </div>
-              <div class="h-2 rounded bg-gray-100">
+              <div class="h-2 overflow-hidden rounded-full bg-gray-100">
                 <div
-                  class="h-2 rounded"
+                  class="h-2 rounded-full"
                   :class="bucket.key === 'Current' ? 'bg-green-600' : bucket.key === '90+' ? 'bg-red-600' : 'bg-amber-500'"
-                  :style="{ width: Math.max(2, (100 * summary.data.ar_aging[bucket.key]) / maxAging(summary.data.ar_aging)) + '%' }"
+                  :style="{ width: (summary.data.ar_aging[bucket.key] > 0 ? Math.max(2, (100 * summary.data.ar_aging[bucket.key]) / maxAging(summary.data.ar_aging)) : 0) + '%' }"
                 />
               </div>
             </li>
@@ -126,8 +130,8 @@ function maxAging(aging: Record<string, number> | undefined) {
         </div>
       </div>
 
-      <div class="mt-4 rounded-lg border border-gray-200 bg-white p-4">
-        <div class="mb-3 text-xs uppercase tracking-wide text-gray-500">Recent Transactions</div>
+      <div class="mt-4 po-card p-4">
+        <div class="po-section-title">Recent Transactions</div>
         <div
           v-if="!summary.data.recent_transactions || summary.data.recent_transactions.length === 0"
           class="py-6 text-center text-sm text-gray-400"

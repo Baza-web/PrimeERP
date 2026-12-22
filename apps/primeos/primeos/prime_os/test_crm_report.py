@@ -98,3 +98,70 @@ class TestCrmReport(FrappeTestCase):
 				list_leads()
 		finally:
 			frappe.set_user("Administrator")
+
+
+class TestConvertLead(FrappeTestCase):
+	def setUp(self):
+		frappe.set_user("Administrator")
+		self.lead = frappe.get_doc({
+			"doctype": "Lead", "first_name": "Test Convert", "last_name": frappe.generate_hash(length=6),
+			"status": "Open",
+		}).insert()
+		self.customers = []
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		for name in frappe.get_all("Customer", filters={"lead_name": self.lead.name}, pluck="name"):
+			frappe.delete_doc("Customer", name, force=True, ignore_permissions=True)
+		frappe.delete_doc("Lead", self.lead.name, force=True, ignore_permissions=True)
+
+	def test_convert_creates_a_linked_customer_and_marks_the_lead_converted(self):
+		from primeos.prime_os.crm_report import convert_lead
+
+		result = convert_lead(self.lead.name, "Individual")
+		customer = frappe.get_doc("Customer", result["customer"])
+		self.assertEqual(customer.lead_name, self.lead.name)
+		self.assertEqual(customer.customer_group, "Individual")
+		self.assertEqual(customer.customer_type, "Individual")
+		self.assertEqual(result["lead_status"], "Converted")
+		self.assertEqual(frappe.db.get_value("Lead", self.lead.name, "status"), "Converted")
+
+	def test_a_lead_cannot_be_converted_twice(self):
+		from primeos.prime_os.crm_report import convert_lead
+
+		convert_lead(self.lead.name, "Individual")
+		with self.assertRaises(frappe.ValidationError):
+			convert_lead(self.lead.name, "Individual")
+		self.assertEqual(frappe.db.count("Customer", {"lead_name": self.lead.name}), 1)
+
+	def test_a_group_customer_group_is_refused(self):
+		from primeos.prime_os.crm_report import convert_lead
+
+		with self.assertRaises(frappe.ValidationError):
+			convert_lead(self.lead.name, "All Customer Groups")
+		self.assertEqual(frappe.db.count("Customer", {"lead_name": self.lead.name}), 0)
+
+	def test_convert_needs_lead_write_permission(self):
+		from primeos.prime_os.crm_report import convert_lead
+
+		frappe.set_user("Guest")
+		with self.assertRaises(frappe.PermissionError):
+			convert_lead(self.lead.name, "Individual")
+
+	def test_lead_write_without_customer_create_is_refused_and_changes_nothing(self):
+		# In ERPNext a Sales Manager can edit Leads but only read Customers; converting needs both.
+		from primeos.prime_os.crm_report import convert_lead
+
+		user = "test_convert_sales_manager@primelands.test"
+		if not frappe.db.exists("User", user):
+			frappe.get_doc({
+				"doctype": "User", "email": user, "first_name": "Convert Test", "send_welcome_email": 0,
+			}).insert(ignore_permissions=True)
+		frappe.get_doc("User", user).add_roles("Sales Manager")
+		frappe.set_user(user)
+		self.assertTrue(frappe.has_permission("Lead", "write", doc=self.lead))
+		with self.assertRaises(frappe.PermissionError):
+			convert_lead(self.lead.name, "Individual")
+		frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.count("Customer", {"lead_name": self.lead.name}), 0)
+		self.assertEqual(frappe.db.get_value("Lead", self.lead.name, "status"), "Open")

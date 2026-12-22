@@ -46,7 +46,7 @@
    "read_only": 1
   },
   {
-   "description": "Mixed-use projects keep apartment and house plans in separate galleries (DATABASE_ARCHITECTURE.md §9).",
+   "description": "Mixed-use projects keep apartment and house plans in separate galleries (DATABASE_ARCHITECTURE.md \u00a79).",
    "fieldname": "kind",
    "fieldtype": "Select",
    "in_list_view": 1,
@@ -132,6 +132,13 @@
    "role": "Project Manager",
    "share": 1,
    "write": 1
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "select": 1,
+   "export": 0,
+   "role": "Sales Executive"
   }
  ],
  "row_format": "Dynamic",
