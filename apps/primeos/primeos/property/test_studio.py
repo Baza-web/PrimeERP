@@ -599,6 +599,45 @@ class TestStudio(FrappeTestCase):
 		media = self.as_user(SALES_A, studio.building, self.project.name)["unit_types"][self.one_bed.name]["media"]
 		self.assertNotIn("night_url", media[0])
 
+	def surroundings(self):
+		wide = self.upload("around.jpg", "Project", self.project.name)
+		return self.as_user(MANAGER, studio.add_media, "Project", self.project.name, "Around", "Panorama", wide.file_url)
+
+	def save_sides(self, row, sides, user=MANAGER):
+		return self.as_user(user, studio.save_sides, self.project.name, row, json.dumps(sides))
+
+	def test_surroundings_carry_their_named_sides(self):
+		row = self.surroundings()
+		self.save_sides(row, [{"x": 6, "label": " The skyline ", "view": "City view"}, {"x": "44.123", "label": "The marina"}])
+		media = next(m for m in self.as_user(SALES_A, studio.building, self.project.name)["media"] if m["row"] == row)
+		self.assertEqual(media["hotspots"], [
+			{"x": 6.0, "label": "The skyline", "view": "City view"}, {"x": 44.12, "label": "The marina", "view": ""},
+		])
+		self.save_sides(row, [])
+		media = next(m for m in self.as_user(SALES_A, studio.building, self.project.name)["media"] if m["row"] == row)
+		self.assertEqual(media["hotspots"], [])
+
+	def test_sides_must_be_named_and_on_the_picture(self):
+		row = self.surroundings()
+		photo = self.as_user(
+			MANAGER, studio.add_media, "Project", self.project.name, "Front", "Photo",
+			self.upload("front.jpg", "Project", self.project.name).file_url,
+		)
+		for r, sides in (
+			(row, [{"x": 101, "label": "A"}]), (row, [{"x": -1, "label": "A"}]), (row, [{"x": "nan", "label": "A"}]),
+			(row, [{"x": 5, "label": "  "}]), (row, [{"label": "A"}]), (row, ["A"]), (row, {"x": 5, "label": "A"}),
+			(row, [{"x": i, "label": "A"} for i in range(9)]),
+			(photo, [{"x": 5, "label": "A"}]),  # a photo has no sides
+		):
+			with self.subTest(sides=str(sides)[:60]), self.assertRaises(frappe.ValidationError):
+				self.save_sides(r, sides)
+
+	def test_sides_are_named_only_by_who_may_edit_the_project(self):
+		row = self.surroundings()
+		for user in (SALES_A, SALES_B, NO_ROLE):
+			with self.subTest(user=user), self.assertRaises(frappe.PermissionError):
+				self.save_sides(row, [{"x": 5, "label": "A"}], user)
+
 	def test_project_photos_carry_their_chapter(self):
 		add = lambda title, chapter: self.as_user(  # noqa: E731
 			MANAGER, studio.add_media, "Project", self.project.name, title, "Photo",

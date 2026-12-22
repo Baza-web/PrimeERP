@@ -162,6 +162,9 @@ def _media_rows(parent_doctype, parents):
 		}
 		if view_type in ("360 Tour", "Cutaway", "Floor Cutaway"):
 			entry["hotspots"] = _read_hotspots(row.hotspots)
+		# a project's wide picture is what is around the building: its marks name the sides
+		if parent_doctype == "Project" and view_type == "Panorama":
+			entry["hotspots"] = _read_hotspots(row.hotspots)
 		if view_type in NIGHT_VIEW_TYPES and row.night_attachment:
 			entry["night_url"] = _media_url(parent_doctype, row.parent, row, night=True)
 		if parent_doctype == "Project" and view_type == "Photo" and (row.chapter or "").strip():
@@ -508,6 +511,43 @@ def save_home_pins(project, row, pins):
 		clean.append({"x": round(x, 2), "y": round(y, 2), "position": position})
 	clean.sort(key=lambda p: p["position"])
 	target.hotspots = json.dumps(clean)
+	doc.save()
+	return clean
+
+
+MAX_SIDES = 8
+
+
+@frappe.whitelist(methods=["POST"])
+def save_sides(project, row, sides):
+	"""Name the sides of a project's surroundings: its wide picture of what is around the building,
+	whose two ends meet, shown behind the building and behind an open floor.
+
+	A side is a point across the picture (x, as a percentage), its name (the skyline, the marina)
+	and, when homes look out that way, their view exactly as the inventory writes it, so choosing
+	one of those homes turns the picture to it."""
+	doc = _editable_parent("Project", project)
+	target = next((r for r in doc.plan_documents if r.name == row), None)
+	if target is None or target.view_type != "Panorama":
+		frappe.throw(_("That picture is no longer there. Reload and try again."))
+	sides = _pin_list(sides)
+	if not isinstance(sides, list) or len(sides) > MAX_SIDES:
+		frappe.throw(_("The surroundings can have up to {0} named sides.").format(MAX_SIDES))
+	clean = []
+	for side in sides:
+		if not isinstance(side, dict):
+			frappe.throw(_("That side could not be read."))
+		try:
+			x = float(side.get("x"))
+		except (TypeError, ValueError):
+			frappe.throw(_("That side could not be read."))
+		label = str(side.get("label") or "").strip()[:60]
+		if not 0 <= x <= 100:
+			frappe.throw(_("That side is outside the picture."))
+		if not label:
+			frappe.throw(_("Give each side a name."))
+		clean.append({"x": round(x, 2), "label": label, "view": str(side.get("view") or "").strip()[:60]})
+	target.hotspots = json.dumps(clean) if clean else ""
 	doc.save()
 	return clean
 

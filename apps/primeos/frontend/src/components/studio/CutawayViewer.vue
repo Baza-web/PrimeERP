@@ -11,6 +11,9 @@ const flown = new Set<string>()
 // The same viewer shows a whole floor from above, with a pin on each home coloured by its status.
 // When the picture also comes at night, a slider fades from day to night.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { cutout } from './cutout'
+import AroundView from './AroundView.vue'
+import type { Around } from './around'
 
 export interface RoomPin {
   x: number
@@ -38,6 +41,11 @@ const props = defineProps<{
   listLabel?: string
   // a short stage: the pins on the picture are enough, without the same list under it
   compact?: boolean
+  // what is around the building: the picture stands in it instead of on a dark sheet
+  around?: Around | null
+  // the view of the home shown (or of each home, by pin target), to turn the surroundings to
+  view?: string | null
+  views?: Record<string, string | null>
 }>()
 const emit = defineEmits<{ open: [target: string]; save: [pins: RoomPin[]]; cancel: [] }>()
 
@@ -69,6 +77,23 @@ watch(
   },
 )
 
+// ---- the picture without its dark sheet, to stand in the surroundings -----------------------
+const cut = ref<{ day: string; night: string | null } | null>(null)
+watch(
+  () => [props.src, props.nightSrc],
+  async () => {
+    cut.value = null
+    const [day, dark] = await Promise.all([cutout(props.src), props.nightSrc ? cutout(props.nightSrc) : Promise.resolve(null)])
+    cut.value = { day, night: dark }
+  },
+  { immediate: true },
+)
+// a picture that is a whole scene of its own covers the surroundings, as it always did
+const stands = computed(() => !!cut.value && cut.value.day !== props.src)
+const turn = computed(() => (zoom.value && props.views?.[zoom.value.target]) || pointed.value || props.view || null)
+const pointed = ref<string | null>(null)
+const point = (pin: RoomPin | null) => (pointed.value = (pin && props.views?.[pin.target]) || null)
+
 // ---- day to night ------------------------------------------------------------------------------
 const night = ref(0)
 watch(
@@ -78,18 +103,23 @@ watch(
 const dusk = computed(() => (night.value < 34 ? 'Day' : night.value < 67 ? 'Dusk' : 'Night'))
 
 // ---- going into a room: the camera dives into the pin, then the room opens -------------------
+// Slowly, and everything but the room chosen goes dark.
+const DIVE_MS = 1500
 const zoom = ref<RoomPin | null>(null)
 let timer: number | undefined
 function enter(pin: RoomPin) {
-  if (props.editing) return
+  if (props.editing || zoom.value) return
   if (reduceMotion) return emit('open', pin.target)
   zoom.value = pin
-  timer = window.setTimeout(() => emit('open', pin.target), 650)
+  timer = window.setTimeout(() => emit('open', pin.target), DIVE_MS)
 }
 onBeforeUnmount(() => window.clearTimeout(timer))
 
+// The spotlight reaches past the picture by 60% on every side, so a point of the picture is
+// somewhere else, in percent, on the spotlight.
+const spotAt = (v: number) => (60 + v) / 2.2
 const pictureStyle = computed(() =>
-  zoom.value ? { transformOrigin: `${zoom.value.x}% ${zoom.value.y}%`, transform: 'scale(2.6)', opacity: 0.25 } : {},
+  zoom.value ? { transformOrigin: `${zoom.value.x}% ${zoom.value.y}%`, transform: 'scale(3.1)' } : {},
 )
 
 // ---- placing pins (for whoever may edit the apartment type) ----------------------------------
@@ -119,7 +149,8 @@ function place(event: MouseEvent) {
 </script>
 
 <template>
-  <div class="po-cutaway">
+  <div class="po-cutaway" :class="{ 'is-standing': stands, 'is-compact': compact }">
+    <AroundView v-if="phase === 'picture'" class="po-cutaway-around" :around="around || null" :turn="turn" :quiet="editing" :style="{ '--po-dark': night / 100 }" />
     <!-- the fly-in film -->
     <Transition name="po-fade">
       <div v-if="phase === 'film' && flyIn" class="po-cutaway-film">
@@ -141,22 +172,29 @@ function place(event: MouseEvent) {
     </Transition>
 
     <!-- the picture and its pins -->
-    <div v-show="phase === 'picture'" class="po-cutaway-frame" :class="{ 'po-cutaway-rise': !reduceMotion && !editing }">
+    <div v-show="phase === 'picture'" class="po-cutaway-frame" :class="{ 'po-cutaway-rise': !reduceMotion && !editing, 'is-ready': cut }">
       <div
         class="po-cutaway-picture"
-        :class="{ 'po-cutaway-placing': editing }"
+        :class="{ 'po-cutaway-placing': editing, 'is-diving': zoom }"
         :style="pictureStyle"
         @click="place"
       >
-        <img :src="src" :alt="title" class="size-full object-cover" draggable="false" />
+        <div v-if="stands" class="po-cutaway-shade" aria-hidden="true" />
+        <img :src="cut?.day || src" :alt="title" class="size-full object-cover" draggable="false" />
         <img
           v-if="nightSrc"
-          :src="nightSrc"
+          :src="cut?.night || nightSrc"
           alt=""
           aria-hidden="true"
           class="po-cutaway-night size-full object-cover"
           :style="{ opacity: night / 100 }"
           draggable="false"
+        />
+        <div
+          class="po-cutaway-spot"
+          :class="{ 'is-on': zoom }"
+          :style="zoom ? { background: `radial-gradient(circle at ${spotAt(zoom.x)}% ${spotAt(zoom.y)}%, transparent 4%, rgba(5, 8, 28, 0.82) 13%)` } : undefined"
+          aria-hidden="true"
         />
         <template v-for="(pin, i) in shown" :key="`${pin.target}-${i}`">
           <button
@@ -165,6 +203,8 @@ function place(event: MouseEvent) {
             :class="pin.tone ? ['po-pin-compact', `po-pin-${pin.tone.toLowerCase().replace(/\s+/g, '-')}`] : ''"
             :style="{ left: `${pin.x}%`, top: `${pin.y}%`, animationDelay: reduceMotion ? '0s' : `${0.9 + i * 0.12}s` }"
             :aria-label="editing ? `Remove the ${pin.label} pin` : pin.tone ? `${pin.label}, ${pin.tone}` : `Go into the ${pin.label}`"
+            @pointerenter="point(pin)"
+            @pointerleave="point(null)"
             @click.stop="editing ? draft.splice(i, 1) : enter(pin)"
           >
             <span class="po-pin-dot" aria-hidden="true"><span class="po-pin-num">{{ i + 1 }}</span></span>

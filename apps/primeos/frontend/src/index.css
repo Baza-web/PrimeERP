@@ -148,6 +148,10 @@
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
+/* sums of money run to fifteen characters: smaller, so that one is never broken in two */
+.po-kpi-value.po-kpi-money {
+  font-size: clamp(15px, 10.8cqi, 27px);
+}
 .po-kpi-hint {
   margin-top: 4px;
   font-size: 12px;
@@ -339,6 +343,7 @@
   box-shadow: var(--po-shadow);
 }
 .po-tab {
+  white-space: nowrap;
   border-radius: 9px;
   padding: 7px 14px;
   font-size: 14px;
@@ -1449,7 +1454,8 @@ i.po-unit-sold {
   border-radius: 12px;
   background: #ffffff;
   padding: 10px 14px;
-  min-height: 64px;
+  /* tall enough for its longest text: a card that grew under the finger moved the plan away */
+  min-height: 124px;
 }
 .po-fade-enter-active,
 .po-fade-leave-active {
@@ -1550,17 +1556,21 @@ i.po-unit-sold {
   position: relative;
   height: 100%;
   width: 100%;
-  transition: transform 0.65s cubic-bezier(0.65, 0, 0.35, 1), opacity 0.65s ease;
+  transition: transform 1.5s cubic-bezier(0.6, 0, 0.25, 1);
   -webkit-mask-image: radial-gradient(85% 85% at 50% 50%, #000 70%, transparent 100%);
   mask-image: radial-gradient(85% 85% at 50% 50%, #000 70%, transparent 100%);
 }
+.po-cutaway.is-standing .po-cutaway-picture,
 .po-cutaway-placing {
-  cursor: crosshair;
   -webkit-mask-image: none;
   mask-image: none;
 }
+.po-cutaway-placing {
+  cursor: crosshair;
+}
 .po-cutaway-rise .po-cutaway-picture {
-  animation: po-cutaway-rise 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* backwards, not both: held at its end it would keep the camera from going into a room */
+  animation: po-cutaway-rise 1.1s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 @keyframes po-cutaway-rise {
   from {
@@ -2428,6 +2438,17 @@ i.po-unit-sold {
   .po-kpi-value {
     font-size: 22px;
   }
+  .po-kpi-value.po-kpi-money {
+    /* below the icon, which a long sum would run under */
+    margin-top: 16px;
+    font-size: clamp(14px, 13cqi, 22px);
+  }
+  .po-page-head {
+    margin-bottom: 16px;
+  }
+  .po-page-head .po-page-sub {
+    margin-bottom: 4px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2566,6 +2587,8 @@ i.po-unit-sold {
   flex-direction: column;
 }
 .po-facade-scroll {
+  position: relative;
+  z-index: 2;
   display: flex;
   min-height: 0;
   flex: 1;
@@ -2589,9 +2612,39 @@ i.po-unit-sold {
   inset: 0;
   backface-visibility: hidden;
   transition:
-    transform 760ms cubic-bezier(0.22, 0.9, 0.24, 1),
-    filter 500ms ease;
+    transform 1600ms cubic-bezier(0.65, 0, 0.25, 1),
+    filter 1200ms ease;
   will-change: transform;
+}
+.po-facade.is-aiming .po-facade-half {
+  filter: brightness(0.62) saturate(0.85);
+  transition:
+    transform 750ms cubic-bezier(0.4, 0, 0.3, 1),
+    filter 700ms ease;
+}
+.po-facade.is-aiming .po-facade-band.po-facade-chosen {
+  fill: rgba(253, 230, 138, 0.85);
+  stroke: #ffffff;
+}
+.po-facade-jump .po-facade-half {
+  transition: none;
+}
+/* the level itself comes up to meet the eye as the building parts */
+.po-facade-level {
+  height: 100%;
+}
+.po-facade-level .po-cutaway-frame,
+.po-facade-level .po-plate {
+  opacity: 0;
+  transform: scale(0.84);
+  transition:
+    transform 1800ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 900ms ease;
+}
+.po-facade.is-open .po-cutaway-frame,
+.po-facade.is-open .po-plate {
+  opacity: 1;
+  transform: none;
 }
 .po-facade.is-open .po-facade-half {
   cursor: pointer;
@@ -2606,19 +2659,29 @@ i.po-unit-sold {
   position: absolute;
   left: 0;
   right: 0;
-  z-index: 2;
+  z-index: 1;
   overflow: hidden;
-  background: #0b1120;
+  background: #b9cde2;
   opacity: 0;
   pointer-events: none;
   transition:
-    clip-path 760ms cubic-bezier(0.22, 0.9, 0.24, 1),
-    opacity 240ms ease,
+    opacity 250ms ease 1400ms,
     top 400ms ease,
     height 400ms ease;
 }
+/* The level lies under the two parts and they uncover it, so nothing else shows between them. */
 .po-facade.is-open .po-facade-floor {
   opacity: 1;
+  pointer-events: auto;
+  transition:
+    opacity 250ms ease,
+    top 400ms ease,
+    height 400ms ease;
+}
+.po-facade.is-open .po-facade-scroll {
+  pointer-events: none;
+}
+.po-facade.is-open .po-facade-half {
   pointer-events: auto;
 }
 .po-facade-jump .po-facade-floor {
@@ -2629,16 +2692,295 @@ i.po-unit-sold {
 }
 /* the level drawn as a plan, where it has no picture of its own */
 .po-facade-plan {
+  position: relative;
   height: 100%;
-  overflow: auto;
-  padding: 56px 14px 14px;
-  background:
-    radial-gradient(500px 300px at 100% 0%, rgba(124, 58, 237, 0.3), transparent 70%),
-    linear-gradient(180deg, #0b1030 0%, #141a52 100%);
+  padding: 60px 14px 12px;
+}
+.po-facade-plan-around {
+  position: absolute;
+  inset: 0;
 }
 .po-facade-plan .po-plate {
+  position: relative;
   margin: 0 auto;
-  max-width: 1100px;
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  border-radius: 14px;
+  background: rgba(8, 12, 40, 0.86);
+}
+/* ---- Studio: what is around the building, all the way round ---- */
+.po-around {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: linear-gradient(180deg, #6ea3dc 0%, #dfeaf5 62%, #a9bfd0 100%);
+  cursor: grab;
+  touch-action: pan-y;
+}
+.po-around.is-quiet {
+  cursor: default;
+}
+.po-around:active {
+  cursor: grabbing;
+}
+.po-around.is-quiet:active {
+  cursor: default;
+}
+.po-around-strip {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  background-repeat: repeat-x;
+  will-change: transform;
+}
+/* evening comes over it with the day and night slider */
+.po-around-haze {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(5, 9, 34, 0.94), rgba(16, 22, 66, 0.84));
+  opacity: calc(var(--po-dark, 0) * 0.92);
+}
+.po-around-sides {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.po-around-sides button {
+  min-height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 999px;
+  background: rgba(8, 12, 40, 0.74);
+  padding: 0 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #ffffff;
+}
+.po-around-sides button[aria-pressed='true'] {
+  border-color: #fbbf24;
+  background: rgba(8, 12, 40, 0.92);
+}
+.po-around-sides button:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+.po-cutaway.is-standing .po-cutaway-frame {
+  pointer-events: none;
+}
+.po-cutaway.is-standing .po-cutaway-room {
+  background: rgba(8, 12, 40, 0.76);
+  color: #ffffff;
+}
+.po-cutaway.is-standing .po-pin {
+  pointer-events: auto;
+}
+.po-cutaway-shade {
+  position: absolute;
+  inset: 62% 12% 8%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(6, 14, 34, 0.5), transparent);
+}
+.po-cutaway-spot {
+  position: absolute;
+  inset: -60%; /* see spotAt in CutawayViewer */
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.2s ease 0.15s;
+}
+.po-cutaway-spot.is-on {
+  opacity: 1;
+}
+.po-cutaway-picture.is-diving .po-pin {
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  animation: none;
+}
+/* ---- Studio: the side of a plan that looks out ---- */
+.po-edge-bg {
+  fill: #a8cdf0;
+}
+.po-edge-water .po-edge-bg {
+  fill: #1f6f9f;
+}
+.po-edge-green .po-edge-bg {
+  fill: #2f6b4a;
+}
+.po-edge-city .po-edge-bg {
+  fill: #34507c;
+}
+.po-edge-line {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.45);
+  stroke-width: 0.8;
+}
+.po-edge-shape {
+  fill: rgba(255, 255, 255, 0.24);
+}
+.po-edge-shade {
+  fill: rgba(6, 14, 44, 0.2);
+}
+.po-edge-text {
+  paint-order: stroke;
+  stroke: rgba(6, 14, 44, 0.72);
+  stroke-width: 0.32em;
+  stroke-linejoin: round;
+  fill: #ffffff;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-anchor: middle;
+}
+.po-edge-sky .po-edge-text {
+  stroke: none;
+  fill: #0f2747;
+}
+.po-plan-label-end {
+  text-anchor: end;
+}
+/* going to one home: the others and everything round them step back */
+.po-plate-unit,
+.po-plate .po-edge,
+.po-plate-wing,
+.po-plate-note,
+.po-plan-core,
+.po-plan-corridor {
+  transition: opacity 1s ease;
+}
+.po-plate.is-alone .po-plate-unit:not(.is-only) {
+  opacity: 0.06;
+}
+.po-plate.is-alone .po-plan-core,
+.po-plate.is-alone .po-plan-corridor,
+.po-plate.is-alone .po-plate-wing,
+.po-plate.is-alone .po-plate-note {
+  opacity: 0.12;
+}
+.po-plate.is-alone .is-only .po-plate-room,
+.po-plate.is-alone .is-only .po-plate-dot,
+.po-plate.is-alone .is-only .po-plate-pin {
+  opacity: 0;
+}
+/* ---- Studio: the plan of one home ---- */
+.po-homeplan {
+  position: relative;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  background:
+    radial-gradient(700px 420px at 85% 0%, rgba(124, 58, 237, 0.28), transparent 70%),
+    linear-gradient(180deg, #0b1030 0%, #141a52 100%);
+}
+.po-homeplan-behind {
+  position: absolute;
+  inset: 0;
+}
+.po-homeplan-behind::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 12, 44, 0.5);
+}
+.po-homeplan-svg {
+  position: relative;
+  min-height: 0;
+  width: 100%;
+  flex: 1;
+}
+.po-homeplan-wall {
+  fill: #3a4470;
+}
+.po-homeplan-note {
+  fill: #e0e7ff;
+  font-size: 6.5px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+.po-homeplan-next {
+  fill: #ffffff;
+  font-size: 5.5px;
+  font-weight: 600;
+  text-anchor: middle;
+}
+.po-homeplan-veil {
+  fill: rgba(7, 10, 34, 0.84);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.1s ease;
+}
+.is-room .po-homeplan-veil {
+  opacity: 1;
+}
+.po-homeplan-zone {
+  cursor: pointer;
+  outline: none;
+}
+.po-homeplan-zone rect {
+  fill: rgba(99, 102, 241, 0);
+  stroke: transparent;
+  stroke-width: 1;
+  transition: fill 0.25s ease;
+}
+.po-homeplan-svg:not(.is-room) .po-homeplan-zone:hover rect {
+  fill: rgba(99, 102, 241, 0.2);
+}
+.po-homeplan-zone:focus-visible rect {
+  stroke: #f59e0b;
+}
+.po-homeplan-svg.is-room .po-homeplan-zone:not(.is-on) {
+  pointer-events: none;
+}
+.po-homeplan-zone text {
+  fill: #1e293b;
+  font-size: 6px;
+  font-weight: 700;
+  text-anchor: middle;
+  pointer-events: none;
+}
+.po-homeplan-card {
+  position: relative;
+  display: flex;
+  min-height: 84px;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(8, 11, 40, 0.92);
+  padding: 10px 16px;
+  color: #ffffff;
+}
+.po-homeplan-btn {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 12px;
+  padding: 0 16px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.po-homeplan-btn.is-main {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--po-brand), var(--po-brand-2, #7c3aed));
+}
+.po-homeplan-btn:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .po-plate-unit,
+  .po-homeplan-veil,
+  .po-cutaway-spot {
+    transition: none;
+  }
 }
 .po-facade-box img {
   display: block;
@@ -2732,6 +3074,9 @@ i.po-unit-sold {
 @media (prefers-reduced-motion: reduce) {
   .po-facade-band,
   .po-facade-half,
+  .po-facade-level .po-cutaway-frame,
+  .po-facade-level .po-plate,
+  .po-facade.is-open .po-facade-floor,
   .po-facade-floor {
     transition: none;
   }
@@ -2770,6 +3115,13 @@ i.po-unit-sold {
 }
 .po-journey-layer.is-opening .po-journey-part {
   transition: transform 2.2s cubic-bezier(0.7, 0, 0.2, 1);
+}
+.po-journey-around {
+  position: absolute;
+  inset: 0;
+  background-color: #a9c6e2;
+  background-repeat: repeat-x;
+  will-change: transform;
 }
 .po-journey-pic {
   position: absolute;
@@ -3136,4 +3488,101 @@ i.po-unit-sold {
   flex-wrap: wrap;
   gap: 8px;
   margin: 10px 0 14px;
+}
+
+/* the picture shows once its sheet is off */
+.po-cutaway-frame:not(.is-ready) {
+  visibility: hidden;
+}
+/* a narrow stage has the slider along the bottom: the sides go above it, or to the top when the
+   list of rooms is there too */
+@container (max-width: 640px) {
+  .po-around-sides {
+    top: 62px;
+    bottom: auto;
+  }
+  .is-compact .po-around-sides {
+    top: auto;
+    bottom: 60px;
+  }
+  .po-around-sides button {
+    padding: 0 12px;
+    font-size: 12px;
+  }
+}
+/* ---- Studio: the walkthrough as one film ---- */
+.po-journey.is-video {
+  cursor: pointer;
+}
+.po-journey.is-video .po-journey-layer {
+  transition: opacity 1.05s cubic-bezier(0.45, 0, 0.55, 1);
+}
+.po-journey.is-video .po-journey-layer.is-opening {
+  transition: opacity 0.5s ease 1.9s;
+}
+.po-journey-modes {
+  position: absolute;
+  top: 24px;
+  left: 12px;
+  z-index: 4;
+  display: flex;
+  gap: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 999px;
+  background: rgba(8, 12, 40, 0.62);
+  padding: 3px;
+}
+.po-journey-modes button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #e0e7ff;
+}
+.po-journey-modes button[aria-pressed='true'] {
+  background: #ffffff;
+  color: #1e1b4b;
+}
+.po-journey-modes button:focus-visible {
+  outline: 2px solid #fbbf24;
+  outline-offset: 2px;
+}
+.po-journey-line {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 3;
+  width: 100%;
+  height: 20px;
+  cursor: pointer;
+  touch-action: none;
+}
+.po-journey-line::before,
+.po-journey-line i {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  width: calc(100% - 24px);
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.3);
+}
+.po-journey-line i {
+  background: linear-gradient(90deg, #fbbf24, #ffffff);
+  transform-origin: left;
+}
+.po-journey-line:focus-visible {
+  outline: 2px solid #fbbf24;
+}
+.po-journey-time {
+  margin-left: 6px;
+  align-self: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }

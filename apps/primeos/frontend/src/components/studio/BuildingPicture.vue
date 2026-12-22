@@ -4,7 +4,8 @@
 // are spaced evenly up each face. Choosing a level here opens that level, as the levels list does.
 // With `split`, the picture itself opens at the chosen level like a book: the part of the building
 // above it lifts, the part below drops, and the level (whatever the parent puts in the slot) shows
-// between the two. Closing it brings the whole building back.
+// between the two. It happens slowly: the camera leans in to the level, the rest of the building
+// goes quiet, and then it parts. Closing it brings the whole building back.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { StackFloor } from './Building3D.vue'
 
@@ -24,6 +25,8 @@ const props = defineProps<{
   selected?: { tower: string; floor: number } | null
   aiGenerated?: boolean
   split?: boolean
+  /** the level is on its way out: the building comes together while its plan is still shown */
+  closing?: boolean
 }>()
 const emit = defineEmits<{ pick: [floor: StackFloor]; close: [] }>()
 
@@ -97,22 +100,29 @@ const label = (f: StackFloor) => {
 // ---- the picture open at a level ------------------------------------------------------------
 const chosen = computed(() => (props.split && props.selected ? props.floors.find((f) => same(f, props.selected)) || null : null))
 const opened = ref(false)
+// the camera leaning in to the level, before the building parts
+const aiming = ref(false)
+const AIM_MS = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 750
+let aimTimer: number | undefined
+onBeforeUnmount(() => window.clearTimeout(aimTimer))
 // set for the one frame in which a closed picture moves its parting line, so that does not animate
 const jump = ref(false)
 // where the picture parts: the middle of the chosen level on it, % down. It stays where it was
 // while the picture closes, so the two parts meet where they left.
 const cutAt = ref(50)
+const cutX = ref(50)
 watch(
-  [chosen, bands],
+  [chosen, bands, () => props.closing],
   () => {
-    if (!chosen.value) {
+    if (!chosen.value || props.closing) {
+      window.clearTimeout(aimTimer)
+      aiming.value = false
       opened.value = false
       return
     }
-    const ys = bands.value
-      .filter((b) => same(b.floor, chosen.value))
-      .flatMap((b) => b.points.split(' ').map((p) => Number(p.split(',')[1])))
-    const next = ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : 50
+    const corners = bands.value.filter((b) => same(b.floor, chosen.value)).flatMap((b) => b.points.split(' ').map((p) => p.split(',').map(Number)))
+    const middle = (i: number) => (corners.length ? corners.reduce((a, c) => a + c[i], 0) / corners.length : 50)
+    const next = middle(1)
     active.value = null
     if (opened.value) {
       cutAt.value = next
@@ -121,10 +131,17 @@ watch(
     // closed: put the parting line on the level first, then open from there
     jump.value = true
     cutAt.value = next
+    cutX.value = middle(0)
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
         jump.value = false
-        opened.value = !!chosen.value
+        if (!chosen.value || props.closing) return
+        aiming.value = true
+        window.clearTimeout(aimTimer)
+        aimTimer = window.setTimeout(() => {
+          aiming.value = false
+          opened.value = !!chosen.value && !props.closing
+        }, AIM_MS)
       }),
     )
   },
@@ -136,25 +153,25 @@ const geo = computed(() => {
   const P = box.value.h
   const cut = Math.round((cutAt.value / 100) * P)
   const y = Math.max(0, (H - P) / 2) + cut // the parting line, down the stage
-  const strip = Math.min(120, Math.max(48, H * 0.17)) // how much of each part stays in view
+  const strip = Math.min(96, Math.max(44, H * 0.13)) // how much of each part stays in view
   const top = Math.min(y, strip)
   const bottom = Math.min(H - y, strip)
   return { P, cut, y, top, bottom, up: y - top, down: H - bottom - y, floor: Math.max(0, H - top - bottom) }
 })
+const LEAN = 1.07
 const topStyle = computed(() => ({
   clipPath: `inset(0 0 ${Math.max(0, geo.value.P - geo.value.cut - 0.5)}px 0)`,
-  transformOrigin: `50% ${geo.value.cut}px`,
-  transform: opened.value ? `translateY(${-geo.value.up}px) rotateX(${TILT}deg)` : 'none',
+  transformOrigin: `${cutX.value}% ${geo.value.cut}px`,
+  transform: opened.value ? `translateY(${-geo.value.up}px) rotateX(${TILT}deg) scale(${LEAN})` : aiming.value ? `translateY(0px) rotateX(0deg) scale(${LEAN})` : 'translateY(0px) rotateX(0deg) scale(1)',
 }))
 const bottomStyle = computed(() => ({
   clipPath: `inset(${geo.value.cut}px 0 0 0)`,
-  transformOrigin: `50% ${geo.value.cut}px`,
-  transform: opened.value ? `translateY(${geo.value.down}px) rotateX(${-TILT}deg)` : 'none',
+  transformOrigin: `${cutX.value}% ${geo.value.cut}px`,
+  transform: opened.value ? `translateY(${geo.value.down}px) rotateX(${-TILT}deg) scale(${LEAN})` : aiming.value ? `translateY(0px) rotateX(0deg) scale(${LEAN})` : 'translateY(0px) rotateX(0deg) scale(1)',
 }))
 const floorStyle = computed(() => ({
   top: `${geo.value.top}px`,
   height: `${geo.value.floor}px`,
-  clipPath: opened.value ? 'inset(0 0 0 0)' : `inset(${geo.value.up}px 0 ${Math.max(0, geo.value.floor - geo.value.up)}px 0)`,
 }))
 // the level above or below the open one, in the same tower
 function beside(by: number) {
@@ -185,8 +202,8 @@ watch(
 </script>
 
 <template>
-  <div class="po-facade" :class="{ 'is-open': opened, 'po-facade-jump': jump }">
-    <div ref="host" class="po-facade-scroll">
+  <div class="po-facade" :class="{ 'is-open': opened, 'is-aiming': aiming, 'po-facade-jump': jump }">
+    <div ref="host" class="po-facade-scroll" :style="{ overflowX: box.w > view.w && !opened && !aiming ? 'auto' : 'hidden' }">
       <div class="po-facade-box" :style="{ width: box.w + 'px', height: box.h + 'px', perspectiveOrigin: `50% ${geo.cut}px` }">
         <!-- the picture twice, each showing one side of the parting line -->
         <div v-for="part in ['top', 'bottom']" :key="part" class="po-facade-half" :style="part === 'top' ? topStyle : bottomStyle" @click="opened && emit('close')">
@@ -208,7 +225,7 @@ watch(
       </div>
     </div>
     <div v-if="split" class="po-facade-floor" :style="floorStyle" :inert="!opened || undefined" role="region" :aria-label="chosen ? label(chosen) : undefined">
-      <slot />
+      <div class="po-facade-level"><slot /></div>
       <button v-if="opened" type="button" class="po-stage-back" @click="emit('close')">
         <span class="lucide-arrow-left size-4" aria-hidden="true" /> Whole building
       </button>

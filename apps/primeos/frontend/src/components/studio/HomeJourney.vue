@@ -1,10 +1,20 @@
+<script lang="ts">
+// The version last chosen, kept while going from home to home.
+let lastMode: 'video' | 'pictures' = 'video'
+</script>
+
 <script setup lang="ts">
 // The walkthrough of one home, from the street to its last room, as one film made of what the
 // project already has: the building's picture, the move up to the level, the building opening at
 // that level, the home on its floor, the home from above, each of its rooms, its view and its
 // walkthrough film. Nothing is invented here: a part the project has no picture for is left out.
 // It plays by itself and can be paused, stepped and played again.
+// It comes in two versions. The pictures are shown one after the other, each held for a moment. The
+// video never stops: the camera goes on through each picture into the next, with the project's own
+// films between them, and has one line of time to move along.
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { cutout } from './cutout'
+import { sideFor, type Around } from './around'
 
 export interface JourneyMedia {
   row: string
@@ -38,6 +48,10 @@ const props = defineProps<{
   cutaway?: { src: string; ai?: boolean; pins: JourneyPin[] } | null
   flyIn?: { src: string; ai?: boolean } | null
   media: JourneyMedia[]
+  /** the project's own film, which opens the video version */
+  arrival?: { src: string; title: string; ai?: boolean } | null
+  /** what is around the building, behind the level and the home from above */
+  around?: Around | null
   /** the home, its price and its status are sample data: say so wherever they are shown */
   sample?: boolean
 }>()
@@ -67,10 +81,23 @@ interface Scene {
   pin?: { x: number; y: number }
   /** how this scene leaves: the picture opens at the level like a book */
   split?: boolean
+  /** the picture stands in the surroundings, without its own dark sheet */
+  stands?: boolean
+  /** from one room to the next, seen from above: how far the camera rises on the way (0 to 1) */
+  rise?: number
 }
 
 const WHOLE: Frame = { x: 50, y: 50, zoom: 1 }
+const mode = ref<'video' | 'pictures'>(reduceMotion ? 'pictures' : lastMode)
+function setMode(to: 'video' | 'pictures') {
+  mode.value = lastMode = to
+}
+const isVideo = computed(() => mode.value === 'video')
 const scenes = computed<Scene[]>(() => {
+  const list = isVideo.value ? video.value : pictures.value
+  return list.map((s) => ({ ...s, stands: !!s.src && !!props.around && [props.floor?.src, props.cutaway?.src].includes(s.src) }))
+})
+const pictures = computed<Scene[]>(() => {
   const out: Scene[] = []
   const b = props.building
   if (b) {
@@ -154,13 +181,92 @@ const scenes = computed<Scene[]>(() => {
   return out
 })
 
+// The same way in, as one shot: every move ends where the next one starts, or goes on through the
+// picture into the next.
+const video = computed<Scene[]>(() => {
+  const out: Scene[] = []
+  const b = props.building
+  if (props.arrival) out.push({ key: 'v-arrival', kind: 'film', chapter: 'Arriving', title: props.project, src: props.arrival.src, seconds: 12, ai: props.arrival.ai })
+  if (b) {
+    const mid: Frame = { x: 56, y: 50, zoom: 1.12 }
+    const band = b.band?.length ? b.band : null
+    out.push({
+      key: 'v-building', kind: 'shot', chapter: 'The building', title: props.project, sub: `${b.storeys} storeys · ${b.homes} homes`,
+      src: b.src, from: { x: 40, y: 52, zoom: 1 }, to: mid, seconds: 3.6, ai: b.ai,
+    })
+    if (band) {
+      const mean = (i: 0 | 1) => band.reduce((a, p) => a + p[i], 0) / band.length
+      out.push({
+        key: 'v-level', kind: 'shot', chapter: 'The building', title: props.where,
+        src: b.src, from: mid, to: { x: mean(0), y: mean(1), zoom: 3 }, seconds: 4.2, ai: b.ai, band, split: !!(props.floor || props.cutaway),
+      })
+    }
+  }
+  const f = props.floor
+  if (f) {
+    const near: Frame = { x: 50, y: 51, zoom: 1.12 }
+    out.push({ key: 'v-floor', kind: 'shot', chapter: 'The level', title: f.level, sub: f.wing, src: f.src, from: WHOLE, to: near, seconds: 3.4, ai: f.ai })
+    if (f.pin) {
+      out.push({
+        key: 'v-floor-home', kind: 'shot', chapter: 'The level', title: props.code, sub: `Home ${f.place} of ${f.homes}`,
+        src: f.src, from: near, to: { x: f.pin.x, y: f.pin.y, zoom: 3 }, seconds: 3, ai: f.ai, pin: f.pin,
+      })
+    }
+  }
+  if (props.flyIn) out.push({ key: 'v-fly-in', kind: 'film', chapter: 'The home', title: props.code, sub: props.line, src: props.flyIn.src, seconds: 12, ai: props.flyIn.ai })
+  const used = new Set<string>()
+  const room = (m: JourneyMedia, chapter: string, title = m.title) => {
+    used.add(m.row)
+    const side = used.size % 2 ? 44 : 56
+    const wide = m.view_type === 'Panorama'
+    out.push({
+      key: `v-${m.row}`, kind: 'shot', chapter, title, sub: wide ? 'A view from this type of home' : undefined, src: m.url,
+      from: wide ? { x: 24, y: 50, zoom: 1.02 } : { x: 50, y: 50, zoom: 1 }, to: wide ? { x: 76, y: 50, zoom: 1.08 } : { x: side, y: 50, zoom: 1.2 },
+      seconds: wide ? 5.5 : 3.4, ai: m.ai_generated,
+    })
+  }
+  const c = props.cutaway
+  if (c) {
+    let at: Frame = { x: 50, y: 50, zoom: 1.12 }
+    out.push({ key: 'v-home', kind: 'shot', chapter: 'The home', title: props.code, sub: props.view || undefined, src: c.src, from: WHOLE, to: at, seconds: 3, ai: c.ai })
+    for (const pin of c.pins) {
+      const m = props.media.find((x) => x.row === pin.target)
+      if (!m || used.has(m.row) || !['Photo', 'Panorama'].includes(m.view_type)) continue
+      const to: Frame = { x: pin.x, y: pin.y, zoom: 3 }
+      out.push({ key: `v-pin-${pin.target}`, kind: 'shot', chapter: 'Room by room', title: pin.label, src: c.src, from: at, to, seconds: at.zoom > 2 ? 2.8 : 2.2, rise: at.zoom > 2 ? 0.6 : 0, ai: c.ai, pin })
+      room(m, 'Room by room', pin.label)
+      at = to
+    }
+  }
+  for (const m of props.media) if (m.view_type === 'Photo' && !used.has(m.row)) room(m, 'Room by room')
+  for (const m of props.media) if (m.view_type === 'Panorama' && !used.has(m.row)) room(m, 'The view')
+  for (const m of props.media) {
+    if (m.view_type === 'Video') out.push({ key: `v-${m.row}`, kind: 'film', chapter: 'Walking through', title: m.title, src: m.url, seconds: 60, ai: m.ai_generated })
+  }
+  const last = pictures.value[pictures.value.length - 1]
+  return [...out, { ...last, key: 'v-end' }]
+})
+
 // ---- the stage and the pictures ---------------------------------------------------------------
 const host = ref<HTMLDivElement | null>(null)
 const stage = ref({ w: 0, h: 0 })
 const sizes = reactive(new Map<string, number>()) // picture → its width over its height
 const failed = reactive(new Set<string>())
+const cuts = reactive(new Map<string, string>()) // picture → the same without its dark sheet
+const lengths = reactive(new Map<string, number>()) // film → how long it is
+const early = new Map<string, HTMLVideoElement>() // films fetched before their turn
 function learn(s?: Scene) {
+  if (s?.kind === 'film' && s.src && !early.has(s.src)) {
+    const v = document.createElement('video')
+    const at = s.src
+    v.preload = 'auto'
+    v.muted = true
+    v.onloadedmetadata = () => isFinite(v.duration) && lengths.set(at, v.duration)
+    v.src = at
+    early.set(at, v)
+  }
   const src = s?.kind === 'film' ? undefined : s?.src
+  if (s?.stands && src && !cuts.has(src)) cutout(src).then((url) => cuts.set(src, url))
   if (!src || sizes.has(src) || failed.has(src)) return
   const img = new Image()
   img.onload = () => sizes.set(src, (img.naturalWidth || 16) / (img.naturalHeight || 9))
@@ -191,6 +297,8 @@ interface Layer {
   held: Frame | null
   /** it leaves by opening at this height of the stage (px) */
   cut: number | null
+  /** when it began to leave: in the video the camera goes on through it meanwhile */
+  left?: number
 }
 const index = ref(0)
 const elapsed = ref(0)
@@ -218,10 +326,13 @@ function setFilm(id: number, el: unknown) {
   const v = el as HTMLVideoElement | null
   if (!v || films.get(id) === v) return
   films.set(id, v)
+  if (startAt) v.currentTime = startAt
+  startAt = 0
   if (layers.value[0]?.id === id) startFilm(v)
 }
 // where the film on the stage was last seen, and when it last moved (by the clock, not by frames:
 // a slow device draws few frames)
+let startAt = 0 // where in the film to begin, when someone moved along the line of time
 let filmAt = -1
 let movedAt = 0
 const filmLength = ref(0)
@@ -231,13 +342,23 @@ function frameOf(s: Scene, t: number): Frame {
   const a = s.from || WHOLE
   const b = s.to || a
   if (reduceMotion) return b
-  const k = ease(Math.min(1, Math.max(0, t)))
+  const u = Math.min(1, Math.max(0, t))
+  if (isVideo.value) {
+    // never quite at rest at either end, and a steady approach whatever the distance
+    const k = s.rise ? ease(u) : 0.45 * u + 0.55 * u * u * (3 - 2 * u)
+    const steady = a.zoom * Math.pow(b.zoom / a.zoom, k)
+    const zoom = Math.max(1, steady * (1 - (s.rise || 0) * Math.sin(Math.PI * u)))
+    // going in, the point aimed at moves evenly on the screen
+    const p = !s.rise && Math.abs(b.zoom - a.zoom) > 0.2 ? (1 / a.zoom - 1 / steady) / (1 / a.zoom - 1 / b.zoom) : k
+    return { x: a.x + (b.x - a.x) * p, y: a.y + (b.y - a.y) * p, zoom }
+  }
+  const k = ease(u)
   return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, zoom: a.zoom + (b.zoom - a.zoom) * k }
 }
 const ready = computed(() => {
   const s = scene.value
   if (!s || s.kind === 'film' || !s.src) return true
-  return sizes.has(s.src) || failed.has(s.src)
+  return (sizes.has(s.src) && (!s.stands || cuts.has(s.src))) || failed.has(s.src)
 })
 
 function go(to: number, forward = true) {
@@ -262,7 +383,8 @@ function go(to: number, forward = true) {
         top.cut = Math.min(stage.value.h - 8, Math.max(8, p.ty + (p.s * p.H * (old.to?.y ?? 50)) / 100))
       }
       top.leaving = true
-      films.get(top.id)?.pause()
+      top.left = clock.value
+      if (!isVideo.value) films.get(top.id)?.pause()
       const id = top.id
       const timer = window.setTimeout(
         () => {
@@ -270,7 +392,7 @@ function go(to: number, forward = true) {
           films.delete(id)
           layers.value = layers.value.filter((l) => l.id !== id)
         },
-        opens ? 2600 : 800,
+        opens ? 2600 : isVideo.value ? 1100 : 800,
       )
       timers.add(timer)
     }
@@ -289,10 +411,12 @@ function go(to: number, forward = true) {
   learn(list[to + 2])
 }
 
+const clock = ref(0)
 function tick(now: number) {
   frame = requestAnimationFrame(tick)
   const dt = Math.min(0.1, (now - lastTick) / 1000)
   lastTick = now
+  clock.value = now
   const s = scene.value
   if (!s || !playing.value || !ready.value || s.kind === 'end') return
   if (s.kind === 'film') {
@@ -307,7 +431,9 @@ function tick(now: number) {
       filmAt = at
       movedAt = now
     }
-    if (elapsed.value >= s.seconds || (v && v.ended) || now - movedAt > 6000) go(index.value + 1)
+    // the video leaves a film while it still moves, so the two run into each other
+    const until = isVideo.value && filmLength.value > 3 ? filmLength.value - 1 : s.seconds
+    if (elapsed.value >= until || (v && v.ended) || now - movedAt > 6000) go(index.value + 1)
     return
   }
   elapsed.value += dt
@@ -320,6 +446,51 @@ const progress = (i: number) => {
   if (!s || s.kind === 'end') return 1
   if (s.kind === 'film') return filmLength.value ? Math.min(1, elapsed.value / filmLength.value) : 0
   return Math.min(1, elapsed.value / s.seconds)
+}
+
+// ---- the video's one line of time ------------------------------------------------------------
+const long = (s: Scene) => (s.kind === 'end' ? 0 : s.kind === 'film' ? Math.min(s.seconds, Math.max(1, (lengths.get(s.src!) || 11) - 1)) : s.seconds)
+const starts = computed(() => {
+  let at = 0
+  return scenes.value.map((s) => {
+    const own = at
+    at += long(s)
+    return own
+  })
+})
+const total = computed(() => scenes.value.reduce((a, s) => a + long(s), 0) || 1)
+const now = computed(() => (scene.value ? Math.min(total.value, (starts.value[index.value] || 0) + (scene.value.kind === 'end' ? 0 : Math.min(elapsed.value, long(scene.value)))) : 0))
+const clockText = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+function seek(to: number) {
+  const at = Math.min(total.value - 0.3, Math.max(0, to))
+  let i = starts.value.length - 1
+  while (i > 0 && (starts.value[i] > at || !long(scenes.value[i]))) i--
+  let into = at - starts.value[i]
+  // the last moment of a film is over before its picture arrives: go on to what follows it
+  if (scenes.value[i].kind === 'film' && long(scenes.value[i]) - into < 1.5 && i < scenes.value.length - 1) {
+    i++
+    into = 0
+  }
+  if (i !== index.value) {
+    startAt = scenes.value[i].kind === 'film' ? into : 0
+    go(i, false)
+  } else if (scenes.value[i].kind === 'film' && theFilm()) theFilm()!.currentTime = into
+  elapsed.value = into
+}
+let dragging = false
+function along(e: PointerEvent) {
+  const box = (e.currentTarget as HTMLElement).getBoundingClientRect()
+  seek(((e.clientX - box.left - 12) / (box.width - 24)) * total.value)
+}
+function grab(e: PointerEvent) {
+  dragging = true
+  ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+  along(e)
+}
+// a click on the video itself plays or pauses it, as on any video
+function tap(e: MouseEvent) {
+  if (!isVideo.value || scene.value?.kind === 'end' || (e.target as HTMLElement).closest('button, [role="slider"]')) return
+  toggle()
 }
 
 function pause() {
@@ -351,19 +522,41 @@ function key(e: KeyboardEvent) {
   } else if (e.key === 'ArrowRight') step(1)
   else if (e.key === 'ArrowLeft') step(-1)
 }
+// until a film has its first frame, the picture shown before it stays up
+const stillFor = (i: number) => scenes.value.slice(0, i).reverse().find((s) => s.kind === 'shot' && s.src && !s.stands)?.src
 // a film that cannot play is passed over
 const filmFailed = () => scene.value?.kind === 'film' && go(index.value + 1)
 
 function layerStyle(layer: Layer) {
   const s = scenes.value[layer.scene]
   if (!s?.src || s.kind === 'film') return {}
-  const f = layer.held || (layer.scene === index.value ? frameOf(s, elapsed.value / s.seconds) : s.from || WHOLE)
+  let f = layer.held || (layer.scene === index.value ? frameOf(s, elapsed.value / s.seconds) : s.from || WHOLE)
+  // the camera goes on through the picture it is leaving
+  if (isVideo.value && layer.leaving && layer.held && layer.cut === null && !reduceMotion) {
+    f = { ...f, zoom: f.zoom * Math.exp(0.42 * Math.min(1, Math.max(0, (clock.value - (layer.left || 0)) / 1050))) }
+  }
   const p = place(s.src, f)
   return {
     width: `${p.W}px`,
     height: `${p.H}px`,
     transform: `translate3d(${p.tx}px, ${p.ty}px, 0) scale(${p.s})`,
     '--unzoom': String(1 / p.s),
+  }
+}
+// The surroundings behind a picture that stands in them: the side the home looks out on, turning a
+// little as the camera goes in.
+function aroundStyle(layer: Layer) {
+  const s = scenes.value[layer.scene]
+  if (!s?.stands || !props.around) return undefined
+  const zoom = layer.held?.zoom || (layer.scene === index.value ? frameOf(s, elapsed.value / s.seconds).zoom : 1)
+  const x = (sideFor(props.around, props.view) || props.around.sides[0] || { x: 0 }).x
+  const tall = stage.value.h * 1.15
+  const wide = tall * 6
+  return {
+    backgroundImage: `url("${props.around.src}")`,
+    backgroundSize: `${wide}px ${tall}px`,
+    backgroundPosition: `${stage.value.w / 2 - (wide * x) / 100}px 100%`,
+    transform: `scale(${1 + (zoom - 1) * 0.12})`,
   }
 }
 // The two parts of a picture that opens: above the level and below it. A picture that only
@@ -413,10 +606,12 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', hidden))
   <div
     ref="host"
     class="po-journey"
+    :class="{ 'is-video': isVideo }"
     tabindex="0"
     role="group"
     :aria-label="`Walkthrough of ${code}: ${scenes.length} scenes, from the building to its rooms`"
     @keydown="key"
+    @click="tap"
   >
     <div
       v-for="layer in layers"
@@ -428,6 +623,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', hidden))
         <video
           :ref="(el) => setFilm(layer.id, el)"
           :src="scenes[layer.scene].src"
+          :poster="stillFor(layer.scene)"
           class="size-full object-cover"
           playsinline
           muted
@@ -437,9 +633,10 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', hidden))
         />
       </template>
       <template v-else-if="scenes[layer.scene]?.src">
+        <div v-if="scenes[layer.scene].stands" class="po-journey-around" :style="aroundStyle(layer)" aria-hidden="true" />
         <div v-for="part in parts(layer)" :key="part === 'bottom' ? 'b' : 'a'" class="po-journey-part" :style="partStyle(layer, part)">
-          <div class="po-journey-pic" :class="{ 'is-ready': sizes.has(scenes[layer.scene].src!) }" :style="layerStyle(layer)">
-            <img :src="scenes[layer.scene].src" alt="" draggable="false" />
+          <div class="po-journey-pic" :class="{ 'is-ready': sizes.has(scenes[layer.scene].src!) && (!scenes[layer.scene].stands || cuts.has(scenes[layer.scene].src!)) }" :style="layerStyle(layer)">
+            <img :src="(scenes[layer.scene].stands && cuts.get(scenes[layer.scene].src!)) || scenes[layer.scene].src" alt="" draggable="false" />
             <svg v-if="scenes[layer.scene].band" viewBox="0 0 100 100" preserveAspectRatio="none" class="po-journey-band" aria-hidden="true">
               <polygon :points="scenes[layer.scene].band!.map((p) => p.join(',')).join(' ')" />
             </svg>
@@ -457,16 +654,40 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', hidden))
     <div class="po-journey-shade" aria-hidden="true" />
 
     <!-- where the film is -->
-    <div class="po-journey-bars" aria-hidden="true">
+    <div
+      v-if="isVideo"
+      class="po-journey-line"
+      role="slider"
+      tabindex="0"
+      aria-label="Where the video is"
+      aria-valuemin="0"
+      :aria-valuemax="Math.round(total)"
+      :aria-valuenow="Math.round(now)"
+      :aria-valuetext="`${clockText(now)} of ${clockText(total)}`"
+      @pointerdown="grab"
+      @pointermove="dragging && along($event)"
+      @pointerup="dragging = false"
+      @pointercancel="dragging = false"
+      @keydown.left.stop.prevent="seek(now - 5)"
+      @keydown.right.stop.prevent="seek(now + 5)"
+    >
+      <i :style="{ transform: `scaleX(${now / total})` }" />
+    </div>
+    <div v-else class="po-journey-bars" aria-hidden="true">
       <span v-for="(s, i) in scenes" :key="s.key" class="po-journey-bar"><i :style="{ transform: `scaleX(${progress(i)})` }" /></span>
     </div>
     <span v-if="scene?.ai" class="po-ai-tag po-journey-ai"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> AI concept visual</span>
+
+    <div class="po-journey-modes" role="group" aria-label="Version of the walkthrough">
+      <button type="button" :aria-pressed="isVideo" @click="setMode('video')"><span class="lucide-clapperboard size-4" aria-hidden="true" /> Video</button>
+      <button type="button" :aria-pressed="!isVideo" @click="setMode('pictures')"><span class="lucide-images size-4" aria-hidden="true" /> Pictures</button>
+    </div>
 
     <div v-if="!ready" class="po-journey-wait" role="status">Loading the next picture…</div>
 
     <div class="sr-only" aria-live="polite">{{ scene ? `${scene.chapter}: ${scene.title}` : '' }}</div>
     <Transition name="po-fade" mode="out-in">
-      <div v-if="scene && scene.kind !== 'end'" :key="scene.key" class="po-journey-caption">
+      <div v-if="scene && scene.kind !== 'end'" :key="isVideo ? scene.chapter + scene.title : scene.key" class="po-journey-caption">
         <div class="po-journey-chapter">{{ scene.chapter }}</div>
         <div class="po-journey-title">{{ scene.title }}</div>
         <div v-if="scene.sub" class="po-journey-sub">{{ scene.sub }}</div>
@@ -502,6 +723,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', hidden))
       <button type="button" class="po-journey-ctl" aria-label="Next scene" @click="step(1)">
         <span class="lucide-skip-forward size-5" aria-hidden="true" />
       </button>
+      <span v-if="isVideo" class="po-journey-time">{{ clockText(now) }} / {{ clockText(total) }}</span>
     </div>
   </div>
 </template>
