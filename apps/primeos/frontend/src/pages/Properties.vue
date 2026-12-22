@@ -18,7 +18,7 @@ function listFilters() {
 
 const units = createListResource({
   doctype: 'Property Unit',
-  fields: ['name', 'unit_code', 'project', 'company', 'unit_type', 'tower', 'floor_no', 'size_sqft', 'status', 'list_price'],
+  fields: ['name', 'unit_code', 'project', 'project.project_name as project_name', 'company', 'unit_type', 'unit_type.type_name as type_name', 'tower', 'floor_no', 'size_sqft', 'status', 'list_price'],
   filters: listFilters(),
   orderBy: 'unit_code asc',
   pageLength: 50,
@@ -205,8 +205,8 @@ const shown = (n: number | null) => (n === null ? '—' : n.toLocaleString())
               {{ [row.tower, row.floor_no ? `Floor ${row.floor_no}` : ''].filter(Boolean).join(' · ') }}
             </div>
           </td>
-          <td class="px-4 py-3 text-gray-600">{{ row.project }}</td>
-          <td class="px-4 py-3 text-gray-600">{{ row.unit_type || '—' }}</td>
+          <td class="px-4 py-3 text-gray-600">{{ row.project_name || row.project }}</td>
+          <td class="px-4 py-3 text-gray-600">{{ row.type_name || row.unit_type || '—' }}</td>
           <td class="px-4 py-3 text-gray-600">{{ row.size_sqft != null ? Number(row.size_sqft).toLocaleString() : '—' }}</td>
           <td class="px-4 py-3 text-gray-600">{{ row.list_price != null ? Number(row.list_price).toLocaleString(undefined, { maximumFractionDigits: 0 }) : '—' }}</td>
           <td class="px-4 py-3">

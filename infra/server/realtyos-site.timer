@@ -1,0 +1,9 @@
+[Unit]
+Description=RealtyOS website: look for a new page every ten minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=10min
+
+[Install]
+WantedBy=timers.target

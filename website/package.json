@@ -1,0 +1,11 @@
+{
+  "name": "realtyos-website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs && python3 check.py",
+    "check": "python3 check.py",
+    "bundle": "esbuild src/main.js --bundle --splitting --format=esm --minify --target=es2020 --outdir=public/assets --entry-names=[name] --chunk-names=[name] && node build.mjs"
+  },
+  "devDependencies": { "esbuild": "^0.25.0", "three": "0.188.0" }
+}

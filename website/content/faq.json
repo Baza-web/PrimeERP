@@ -1,0 +1,12 @@
+{
+  "faq": [
+    { "q": "What does it cost?", "a": "We quote for your size. Tell us roughly how many homes you handle and we will come back with a price." },
+    { "q": "What is the difference between the plans?", "a": "They are one product. The plans describe who it suits, what you would set up first, and the size we price for. You can move up without moving your data." },
+    { "q": "Can another company see our data?", "a": "No. Each business gets its own site with its own database, files and sign-ins. Nothing is shared between businesses." },
+    { "q": "Can I limit what my staff see?", "a": "Yes. You choose which companies each person can open, and their role decides which screens they can use." },
+    { "q": "Does it work on a phone?", "a": "Yes. Every screen is laid out for a phone as well as a computer. It runs in the browser, so there is nothing to install." },
+    { "q": "Does it collect rent?", "a": "Not yet. Today a rental business can keep its homes, enquiries, viewings, contracts and requests in it. Monthly rent schedules and reminders are being built next." },
+    { "q": "Which currencies can it show?", "a": "You keep your books in your own currency. When presenting homes to a buyer abroad, prices can also be shown in US, Canadian, Australian or New Zealand dollars or Indian rupees, at the rate on record." },
+    { "q": "How do we start?", "a": "Send the form below. We talk through how you work, open a site for your business, and give the owner a sign-in." }
+  ]
+}

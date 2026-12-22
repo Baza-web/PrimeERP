@@ -1,0 +1,9 @@
+[Unit]
+Description=RealtyOS website: publish the newest page that passes its check
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/primeos/site_publish.sh
+SyslogIdentifier=realtyos-site
+TimeoutStartSec=300

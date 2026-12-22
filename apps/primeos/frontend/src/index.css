@@ -78,6 +78,7 @@
 
 /* ---- KPI tiles --------------------------------------------------------------------- */
 .po-kpi {
+  container-type: inline-size;
   position: relative;
   overflow: hidden;
   min-height: 96px;
@@ -138,7 +139,8 @@
 }
 .po-kpi-value {
   margin-top: 8px;
-  font-size: clamp(20px, 1.7vw, 27px);
+  /* as large as its card allows: a value in the thousand millions stays on one line */
+  font-size: clamp(18px, 13cqi, 27px);
   line-height: 1.15;
   font-weight: 700;
   letter-spacing: -0.02em;

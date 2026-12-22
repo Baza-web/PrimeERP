@@ -1,0 +1,13 @@
+{
+  "note": "The floors of the building, top to bottom. Claim only what the product does today.",
+  "floors": [
+    { "key": "overview", "level": "Roof", "name": "The whole view", "shot": "dash", "alt": "Dashboard with counts of projects and homes, and the value of open and signed sales", "text": "Start the day knowing what is free, reserved and sold, what is about to sign and what it is worth.", "has": ["Dashboard", "Reports", "Currency rates"] },
+    { "key": "money", "level": "6", "name": "Money", "shot": "coll", "alt": "Collections screen with the amounts due, collected and outstanding for the month", "text": "Each buyer's instalments, what came in this month and what is late. Behind it sits a full set of accounts for every company.", "has": ["Payment plans", "Collections", "Finance"] },
+    { "key": "care", "level": "5", "name": "After the sale", "shot": "svc", "alt": "Customer service screen listing requests, each linked to a customer and a home", "text": "Hand over a home with its checklist, then follow every request against the home it is about.", "has": ["Handover", "Customer requests"] },
+    { "key": "sales", "level": "4", "name": "Sales", "shot": "sales", "alt": "Sales pipeline with reservations, their expiry dates and the button to draw up an agreement", "text": "From site visit to signed agreement. The home's availability moves with each step, so the list is never out of date.", "has": ["Visits", "Quotations", "Reservations", "Agreements", "Agents"] },
+    { "key": "homes", "level": "3", "name": "Homes", "shot": "props", "alt": "Property inventory listing homes with their size, price and status", "text": "One register of every home, its size, price and status. A home can be reserved or sold only once.", "has": ["Inventory", "Home types", "Studio floor view"] },
+    { "key": "site", "level": "2", "name": "Building site", "shot": "cons", "alt": "Construction stages with progress bars and target dates", "text": "Stages with their share of the work, target dates and site reports. Payments tied to a stage follow it.", "has": ["Stages", "Site reports", "Quantities", "Purchasing", "Stores"] },
+    { "key": "door", "level": "1", "name": "Front door", "shot": "crm", "alt": "List of enquiries with their status and how far each has got", "text": "Everyone who has asked, what they asked about and who is looking after them.", "has": ["Enquiries", "Customers"] },
+    { "key": "land", "level": "Ground", "name": "Land, law and people", "shot": "land", "alt": "Land bank listing plots with their size, asking price and status", "text": "Plots you are looking at, contracts with their end dates, documents, and the people who work for you.", "has": ["Land bank", "Contracts", "Documents", "Staff"] }
+  ]
+}

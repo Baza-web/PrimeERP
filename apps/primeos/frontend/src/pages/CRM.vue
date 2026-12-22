@@ -248,7 +248,7 @@ const stageColor: Record<string, string> = {
                     {{ row.pipeline_stage }}
                   </span>
                 </td>
-                <td class="px-4 py-2 text-gray-500">{{ row.prime_project || '—' }}</td>
+                <td class="px-4 py-2 text-gray-500">{{ row.project_name || row.prime_project || '—' }}</td>
                 <td class="px-4 py-2 text-gray-500">{{ row.lead_owner || '—' }}</td>
               </tr>
             </tbody>
