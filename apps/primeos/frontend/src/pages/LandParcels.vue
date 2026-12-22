@@ -137,9 +137,9 @@ function registerProject(row: { name: string; parcel_name: string }) {
       </div>
     </div>
 
-    <div v-if="parcels.loading && !parcels.data" class="text-sm text-gray-500">Loading…</div>
-    <div v-else-if="parcels.error" class="po-alert">
-      Could not load parcels: {{ parcels.error.messages?.[0] || parcels.error.message }}
+    <div v-if="parcels.list.loading && !parcels.data" class="text-sm text-gray-500">Loading…</div>
+    <div v-else-if="parcels.list.error" class="po-alert">
+      Could not load parcels: {{ parcels.list.error.messages?.[0] || parcels.list.error.message }}
     </div>
     <div v-else-if="!parcels.data || parcels.data.length === 0" class="po-empty">
       <span>No land parcels yet.</span>

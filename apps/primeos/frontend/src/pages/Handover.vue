@@ -51,6 +51,7 @@ const editFields: FieldDef[] = [
     label: 'Status',
     type: 'select',
     options: ['Scheduled', 'Inspection Completed', 'Defects Pending', 'Ready for Handover', 'Handed Over', 'On Hold'],
+    reqd: true,
     help: 'Handed Over needs every defect rectified and the keys issued.',
   },
   newFields[1],
@@ -138,9 +139,9 @@ const counts = computed(() => {
       </div>
     </div>
 
-    <div v-if="handovers.loading" class="text-sm text-gray-500">Loading…</div>
-    <div v-else-if="handovers.error" class="po-alert">
-      Could not load handovers: {{ handovers.error.messages?.[0] || handovers.error.message }}
+    <div v-if="handovers.list.loading" class="text-sm text-gray-500">Loading…</div>
+    <div v-else-if="handovers.list.error" class="po-alert">
+      Could not load handovers: {{ handovers.list.error.messages?.[0] || handovers.list.error.message }}
     </div>
     <div
       v-else-if="!handovers.data || handovers.data.length === 0"

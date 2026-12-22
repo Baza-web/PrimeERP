@@ -69,9 +69,9 @@ const counts = computed(() => {
       </div>
     </div>
 
-    <div v-if="contracts.loading" class="text-sm text-gray-500">Loading…</div>
-    <div v-else-if="contracts.error" class="po-alert">
-      Could not load contracts: {{ contracts.error.messages?.[0] || contracts.error.message }}
+    <div v-if="contracts.list.loading" class="text-sm text-gray-500">Loading…</div>
+    <div v-else-if="contracts.list.error" class="po-alert">
+      Could not load contracts: {{ contracts.list.error.messages?.[0] || contracts.list.error.message }}
     </div>
     <div
       v-else-if="!contracts.data || contracts.data.length === 0"

@@ -46,7 +46,7 @@ const ticketFields: FieldDef[] = [
 // A ticket that exists also carries how far it has got and how it was settled.
 const editFields: FieldDef[] = [
   ...ticketFields,
-  { fieldname: 'status', label: 'Status', type: 'select', options: ['Open', 'Replied', 'On Hold', 'Resolved', 'Closed'] },
+  { fieldname: 'status', label: 'Status', type: 'select', options: ['Open', 'Replied', 'On Hold', 'Resolved', 'Closed'], reqd: true },
   { fieldname: 'resolution_details', label: 'How it was settled', type: 'textarea' },
 ]
 const ticketForm = ref<{ open: boolean; name: string | null }>({ open: false, name: null })
@@ -108,9 +108,9 @@ const counts = computed(() => {
       </div>
     </div>
 
-    <div v-if="issues.loading" class="text-sm text-gray-500">Loading…</div>
-    <div v-else-if="issues.error" class="po-alert">
-      Could not load tickets: {{ issues.error.messages?.[0] || issues.error.message }}
+    <div v-if="issues.list.loading" class="text-sm text-gray-500">Loading…</div>
+    <div v-else-if="issues.list.error" class="po-alert">
+      Could not load tickets: {{ issues.list.error.messages?.[0] || issues.list.error.message }}
     </div>
     <div
       v-else-if="!issues.data || issues.data.length === 0"

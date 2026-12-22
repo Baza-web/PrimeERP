@@ -251,6 +251,18 @@ class TestMockSales(FrappeTestCase):
 		self.assertEqual((get("C4").list_price, get("C4").view), (104, "Marina view"))
 		frappe.db.set_value("Property Unit", by_code["C4"].name, "active_reservation", None)
 
+	def test_a_home_a_person_edits_is_no_longer_sample_data(self):
+		frappe = self.frappe
+		unit = self.units[0]
+		frappe.db.set_value("Property Unit", unit.name, "is_sample_data", 1)
+		doc = frappe.get_doc("Property Unit", unit.name)
+		doc.tower = "Wing Z"  # where it stands is not one of its figures
+		doc.save()
+		self.assertEqual(frappe.db.get_value("Property Unit", unit.name, "is_sample_data"), 1)
+		doc.view = "Garden view"
+		doc.save()
+		self.assertEqual(frappe.db.get_value("Property Unit", unit.name, "is_sample_data"), 0)
+
 	def test_a_floor_outside_the_sample_building_is_simply_available(self):
 		self.assertEqual(sample_marina.mock_status("TMS-X", 40), "Available")
 

@@ -12,6 +12,7 @@ TERMINAL_STATUSES = {"Sold", "Handed Over"}
 class PropertyUnit(Document):
 	def validate(self):
 		self.validate_status_is_not_reversed()
+		self.edited_home_is_not_sample_data()
 		# Where the unit sits in the building (the Studio draws the building from these). Text, not
 		# Int, because the ground floor is 0 and an empty floor means "not placed" (see studio.py).
 		from primeos.property.studio import clean_floor
@@ -24,6 +25,16 @@ class PropertyUnit(Document):
 				frappe.throw(_("Unit Type {0} belongs to a different project ({1}).").format(
 					self.unit_type, unit_type_project
 				))
+
+	def edited_home_is_not_sample_data(self):
+		"""Once a person sets a sample home's price, size, type or view, it is their figure: the
+		"Sample data" label goes, and nothing that tidies sample data will touch the home again."""
+		if self.is_new() or not self.get("is_sample_data"):
+			return
+		fields = ("list_price", "size_sqft", "unit_type", "view")
+		old = frappe.db.get_value("Property Unit", self.name, fields, as_dict=True)
+		if old and any((self.get(f) or None) != (old.get(f) or None) for f in fields):
+			self.is_sample_data = 0
 
 	def validate_status_is_not_reversed(self):
 		if self.is_new():

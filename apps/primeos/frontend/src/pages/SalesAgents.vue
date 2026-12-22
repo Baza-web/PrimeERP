@@ -17,7 +17,7 @@ const agentFields: FieldDef[] = [
     options: ['Internal Executive', 'Broker', 'Channel Partner'],
     reqd: true,
   },
-  { fieldname: 'company', label: 'Company', type: 'link', doctype: 'Company', reqd: true },
+  { fieldname: 'company', label: 'Company', type: 'link', doctype: 'Company', reqd: true, readOnlyOnEdit: true },
   {
     fieldname: 'project',
     label: 'Project',

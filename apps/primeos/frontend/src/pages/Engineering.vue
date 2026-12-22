@@ -159,10 +159,10 @@ const statusColor: Record<string, string> = {
       </div>
     </div>
 
-    <div v-if="boqs.error" class="po-alert">
-      Could not load bills of quantities: {{ (boqs.error as any).messages?.[0] || (boqs.error as any).message }}
+    <div v-if="boqs.list.error" class="po-alert">
+      Could not load bills of quantities: {{ (boqs.list.error as any).messages?.[0] || (boqs.list.error as any).message }}
     </div>
-    <div v-else-if="boqs.loading && !boqs.data" class="text-sm text-gray-500">Loading…</div>
+    <div v-else-if="boqs.list.loading && !boqs.data" class="text-sm text-gray-500">Loading…</div>
     <div
       v-else-if="!boqs.data || boqs.data.length === 0"
       class="po-empty"

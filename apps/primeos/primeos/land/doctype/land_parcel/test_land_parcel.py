@@ -122,3 +122,21 @@ class TestLandParcel(FrappeTestCase):
 		first.reload()
 		first.notes = "saved again"
 		first.save()
+
+	def test_a_parcel_a_project_leaves_is_free_again(self):
+		def bought(deed):
+			return self.make_parcel(
+				status="Acquired", acquisition_price=2_000_000, deed_reference=deed, acquisition_date=nowdate(),
+			).insert()
+
+		one, two = bought("DEED-UT-5"), bought("DEED-UT-6")
+		project = frappe.get_doc({
+			"doctype": "Project", "project_name": "Test LP " + frappe.generate_hash(length=8),
+			"company": COMPANY, "land_parcel": one.name,
+		}).insert()
+		project.land_parcel = two.name
+		project.save()
+		self.assertIsNone(frappe.db.get_value("Land Parcel", one.name, "linked_project"))
+		self.assertEqual(frappe.db.get_value("Land Parcel", two.name, "linked_project"), project.name)
+		one.reload()
+		self.assertTrue(one.create_project())

@@ -172,10 +172,10 @@ function money(value: number | string | undefined) {
     </div>
 
     <div class="po-section-title">Items</div>
-    <div v-if="items.error" class="po-alert">
-      Could not load items: {{ (items.error as any).messages?.[0] || (items.error as any).message }}
+    <div v-if="items.list.error" class="po-alert">
+      Could not load items: {{ (items.list.error as any).messages?.[0] || (items.list.error as any).message }}
     </div>
-    <div v-else-if="items.loading && !items.data" class="text-sm text-gray-500">Loading…</div>
+    <div v-else-if="items.list.loading && !items.data" class="text-sm text-gray-500">Loading…</div>
     <div v-else-if="!items.data || items.data.length === 0" class="po-empty mb-4">
       <span>No items yet. Add what you buy and stock, then order it in Procurement.</span>
       <button v-if="can('Item', 'create')" class="po-btn-primary" @click="itemForm = true">Add the first item</button>

@@ -291,9 +291,9 @@ function newReport() {
     </div>
 
     <section v-if="activeTab === 'milestones'">
-      <div v-if="milestones.loading && !milestones.data" class="text-sm text-gray-500">Loading…</div>
-      <div v-else-if="milestones.error" class="po-alert">
-        Could not load the stages: {{ milestones.error.messages?.[0] || milestones.error.message }}
+      <div v-if="milestones.list.loading && !milestones.data" class="text-sm text-gray-500">Loading…</div>
+      <div v-else-if="milestones.list.error" class="po-alert">
+        Could not load the stages: {{ milestones.list.error.messages?.[0] || milestones.list.error.message }}
       </div>
       <div v-else-if="!shown.length" class="po-empty">
         No construction stages yet.<template v-if="can('Construction Milestone', 'create')"> Add the first with "New stage".</template>
@@ -369,9 +369,9 @@ function newReport() {
     </section>
 
     <section v-else>
-      <div v-if="reports.loading && !reports.data" class="text-sm text-gray-500">Loading…</div>
-      <div v-else-if="reports.error" class="po-alert">
-        Could not load reports: {{ reports.error.messages?.[0] || reports.error.message }}
+      <div v-if="reports.list.loading && !reports.data" class="text-sm text-gray-500">Loading…</div>
+      <div v-else-if="reports.list.error" class="po-alert">
+        Could not load reports: {{ reports.list.error.messages?.[0] || reports.list.error.message }}
       </div>
       <div v-else-if="!shownReports.length" class="po-empty">No site progress reports yet.</div>
       <ul v-else class="po-card divide-y divide-gray-200">

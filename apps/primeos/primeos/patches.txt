@@ -6,3 +6,5 @@
 # Patches added in this section will be executed after doctypes are migrated
 primeos.patches.backfill_derived_company
 primeos.patches.enable_studio_currencies
+primeos.patches.same_wings_in_sample
+primeos.patches.tidy_erpnext_access

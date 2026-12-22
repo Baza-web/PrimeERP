@@ -133,9 +133,9 @@ function money(value: number | string | undefined) {
         Reusable installment templates — a Sale Payment Plan is created per sale by copying one
         of these, then freely edited for that customer (never changes the template itself).
       </p>
-      <div v-if="templates.loading" class="text-sm text-gray-500">Loading…</div>
-      <div v-else-if="templates.error" class="po-alert">
-        Could not load templates: {{ templates.error.messages?.[0] || templates.error.message }}
+      <div v-if="templates.list.loading" class="text-sm text-gray-500">Loading…</div>
+      <div v-else-if="templates.list.error" class="po-alert">
+        Could not load templates: {{ templates.list.error.messages?.[0] || templates.list.error.message }}
       </div>
       <div
         v-else-if="!templates.data || templates.data.length === 0"

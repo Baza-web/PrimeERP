@@ -24,6 +24,12 @@ export function setValues(doctype: string, name: string, values: Record<string, 
   return call('frappe.client.set_value', { doctype, name, fieldname: values })
 }
 
+// An edit from a form: refused if the record was saved by someone else after `modified`,
+// the timestamp it had when the form loaded it.
+export function saveChanges(doctype: string, name: string, values: Record<string, any>, modified?: string) {
+  return call('primeos.prime_os.forms.save_changes', { doctype, name, values, modified })
+}
+
 export async function submitDoc(doctype: string, name: string) {
   const doc = await getDoc(doctype, name)
   return call('frappe.client.submit', { doc })

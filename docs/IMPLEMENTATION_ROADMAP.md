@@ -296,9 +296,20 @@ Until this stage every PRIME OS screen was read-only: records were entered in th
 - Checked in the browser on a desktop and a 390px phone: each form created and updated its record; the refusals show their reason.
 - Still without "New" buttons: Finance, HR, Legal; stock receipts and issues in Inventory; Sales Pipeline's remaining actions; Collections "Receive payment".
 
+- Second review (2026-12-22) and its fixes:
+  - Every role was checked, with a user holding only that role, against the records its forms ask it to pick. Missing access was added (DECISIONS O2): Sales Executive could not see leads or customers; Project Manager could not pick the agreement for a handover; Customer Service Officer could not pick a customer or home for a ticket.
+  - Sales Executive can no longer change commission rates (O5).
+  - A save is refused when someone else changed the record after the form was opened (O6).
+  - A project that moves to another parcel frees the first one; two projects cannot take one parcel at the same moment.
+  - Lists show their loading and error states (they silently showed "none yet" when a load failed); a search no longer mixes in rows from an earlier search; the Sold figure counts homes already handed over.
+  - A ticket or record that came without a field the form locks can still be saved. Status can no longer be saved blank. Home type classes include Penthouse.
+  - A budget is compared with the approver's total to the cent; a unit of measure cannot change on an approved bill.
+- Known and left for later: tickets written on the desk or by email show their formatting marks in the plain text box; changing a project's company does not re-check its parcel.
+
 ### Prime Marina: the four wings are the same — **done**
 - Checked: each wing has 112 homes (32 one-bedroom, 32 two-bedroom, 32 three-bedroom, 6 four-bedroom, 8 duplexes, 2 penthouses), the same sizes, 179,460 ft² a wing, the same six homes at the same places on every level.
 - Found and corrected: wings B to D carried a 2–4% price premium and wings A and D a different view name. Every wing now has the same price for the same place and "Marina view" / "City view" by side (DECISIONS P36).
+- Live demo corrected on 2026-12-22: 336 prices brought to wing A's, views set on all 448 homes; each wing now totals the same list value. The correction runs once per site as a patch; a home a person edits stops being sample data (DECISIONS O7).
 - A test compares the wings home by home; the Studio is sent the same homes for each wing; the level view was checked for all four wings in the browser.
 
 ### Tenants: one site per business; Prime Holdings — **in progress**

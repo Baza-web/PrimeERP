@@ -56,7 +56,20 @@ def after_migrate():
 # roles only (Projects User, Purchase User, Item Manager), so without this a Project Manager could
 # not register a project, finance could not open the budget it approves, and the procurement and
 # stores roles could do nothing. Every row is still limited to the user's companies.
+# ("select",) alone lets a role pick the record in a form without opening or listing it.
 ERPNEXT_ACCESS = (
+	("Customer", "Customer Service Officer", ("select",)),
+	("Customer", "Project Manager", ("select",)),
+	("Customer", "Legal Officer", ("select",)),
+	("Customer", "Sales Executive", ("read", "write", "create")),
+	("Lead", "Sales Executive", ("read", "write", "create")),
+	("Supplier", "Project Manager", ("select",)),
+	("Supplier", "Site Engineer", ("select",)),
+	("Supplier", "Legal Officer", ("select",)),
+	("Issue Priority", "Customer Service Officer", ("select",)),
+	("Issue Type", "Customer Service Officer", ("select",)),
+	("Project", "Sales Executive", ("select",)),
+	("Project", "Sales Manager", ("select",)),
 	("Project", "Site Engineer", ("read",)),
 	("Project", "Project Manager", ("read", "write", "create")),
 	("Project", "Finance Manager", ("read",)),
@@ -105,12 +118,15 @@ def grant_erpnext_access():
 		# a row somebody already made for this role, of any kind, is theirs to keep
 		if frappe.db.exists("Custom DocPerm", {"parent": doctype, "role": role, "permlevel": 0}):
 			continue
-		add_permission(doctype, role, 0, "read")
-		for ptype in (*ptypes, "select", "report", "print"):
-			if ptype != "read":
-				update_permission_property(doctype, role, 0, ptype, 1, validate=False)
-		# a new rule may export by default; none of these roles was given that
-		update_permission_property(doctype, role, 0, "export", 0, validate=False)
+		if ptypes == ("select",):
+			add_permission(doctype, role, 0, "select")
+			wanted = {"select"}
+		else:
+			add_permission(doctype, role, 0, "read")
+			wanted = {*ptypes, "select", "report", "print"}
+		# a new rule carries Frappe's defaults (read, export and more): keep only what was meant
+		for ptype in ("read", "write", "create", "submit", "select", "report", "print", "email", "export", "share"):
+			update_permission_property(doctype, role, 0, ptype, 1 if ptype in wanted else 0, validate=False)
 		changed.add(doctype)
 	frappe.db.set_global(ERPNEXT_ACCESS_GRANTED, json.dumps(sorted(granted)))
 	for doctype in changed:

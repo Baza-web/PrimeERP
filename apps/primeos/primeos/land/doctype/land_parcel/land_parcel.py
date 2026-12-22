@@ -93,11 +93,16 @@ def check_project_parcel(doc, method=None):
 	parcel = doc.get("land_parcel")
 	if not parcel or (not doc.is_new() and frappe.db.get_value("Project", doc.name, "land_parcel") == parcel):
 		return
-	row = frappe.db.get_value("Land Parcel", parcel, ["status", "company", "linked_project"], as_dict=True)
+	# locked until this save is committed: two projects asking for one free parcel take turns,
+	# and the second finds it taken
+	row = frappe.db.get_value(
+		"Land Parcel", parcel, ["status", "company", "linked_project"], as_dict=True, for_update=True
+	)
 	if not row:
 		frappe.throw(_("Land Parcel {0} does not exist.").format(parcel))
 	if row.company != doc.company:
-		frappe.throw(_("Land Parcel {0} belongs to {1}, not to this project's company.").format(parcel, row.company))
+		# says no more than that: the caller may not be allowed to know whose it is
+		frappe.throw(_("Land Parcel {0} does not belong to this project's company.").format(parcel))
 	if row.status != "Acquired":
 		frappe.throw(_("Only an Acquired parcel can carry a project; {0} is {1}.").format(parcel, row.status))
 	if row.linked_project and row.linked_project != doc.name:
@@ -105,7 +110,18 @@ def check_project_parcel(doc, method=None):
 
 
 def link_project_parcel(doc, method=None):
-	"""Project on_update hook: the parcel remembers its project, so it cannot be registered twice."""
+	"""Project on_update hook: the parcel remembers its project, so it cannot be registered twice,
+	and a parcel the project has left is free again."""
 	parcel = doc.get("land_parcel")
-	if parcel and not frappe.db.get_value("Land Parcel", parcel, "linked_project"):
+	before = doc.get_doc_before_save()
+	left = before.get("land_parcel") if before else None
+	if left and left != parcel and frappe.db.get_value("Land Parcel", left, "linked_project") == doc.name:
+		frappe.db.set_value("Land Parcel", left, "linked_project", None, update_modified=False)
+	if not parcel:
+		return
+	holder = frappe.db.get_value("Land Parcel", parcel, "linked_project", for_update=True)
+	if not holder:
 		frappe.db.set_value("Land Parcel", parcel, "linked_project", doc.name, update_modified=False)
+	elif holder != doc.name and (doc.is_new() or left != parcel):
+		# only when this save is the one that named the parcel: an older project keeps saving
+		frappe.throw(_("Land Parcel {0} is already the land of project {1}.").format(parcel, holder))

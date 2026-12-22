@@ -26,7 +26,8 @@ const units = createListResource({
 })
 
 // The four figures count every home, not only the page of them on the screen.
-const STATUSES = ['Available', 'Reserved', 'Sold'] as const
+// A home that has been handed over is still a home that was sold.
+const STATUSES = ['Available', 'Reserved', ['in', ['Sold', 'Handed Over']]] as const
 const totals = ref<Record<string, number | null>>({ total: null, Available: null, Reserved: null, Sold: null })
 let countSeq = 0
 function count(filters: Record<string, any>) {
@@ -46,6 +47,8 @@ async function loadTotals() {
 loadTotals()
 
 function reload() {
+  // an answer still on its way belongs to the earlier search or company: drop it
+  units.list.abort()
   units.update({ filters: listFilters() })
   units.reload()
 }
@@ -75,6 +78,7 @@ const unitFields: FieldDef[] = [
     type: 'link',
     doctype: 'Project',
     reqd: true,
+    readOnlyOnEdit: true,
     filters: (v) => (v.company ? { company: v.company } : {}),
     clearOn: ['company'],
   },
@@ -99,14 +103,14 @@ const typeFields: FieldDef[] = [
   { fieldname: 'kind', label: 'Kind', type: 'select', options: ['Apartment', 'House'], reqd: true },
   { fieldname: 'size_sqft', label: 'Size (sqft)', type: 'number', reqd: true },
   { fieldname: 'bedrooms', label: 'Bedrooms', type: 'number' },
-  { fieldname: 'residence_class', label: 'Class', type: 'select', options: ['', 'Standard', 'Sky Residence', 'Duplex'] },
+  { fieldname: 'residence_class', label: 'Class', type: 'select', options: ['Standard', 'Sky Residence', 'Duplex', 'Penthouse'] },
   { fieldname: 'unit_count', label: 'Homes of this type', type: 'number', reqd: true },
 ]
 const unitForm = ref<{ open: boolean; name: string | null }>({ open: false, name: null })
 const typeForm = ref(false)
 const unitDefaults = computed(() => ({ company: activeCompany.value || '' }))
 function saved() {
-  units.reload()
+  reload()
   loadTotals()
 }
 
@@ -164,9 +168,9 @@ const shown = (n: number | null) => (n === null ? '—' : n.toLocaleString())
       <input id="unit-search" v-model="search" type="search" class="po-input" placeholder="Home code, such as PM-B06" autocomplete="off" />
     </div>
 
-    <div v-if="units.loading && !units.data" class="text-sm text-gray-500">Loading…</div>
-    <div v-else-if="units.error" class="po-alert">
-      Could not load units: {{ units.error.messages?.[0] || units.error.message }}
+    <div v-if="units.list.loading && !units.data" class="text-sm text-gray-500">Loading…</div>
+    <div v-else-if="units.list.error" class="po-alert">
+      Could not load units: {{ units.list.error.messages?.[0] || units.list.error.message }}
     </div>
     <div
       v-else-if="!units.data || units.data.length === 0"
@@ -228,8 +232,8 @@ const shown = (n: number | null) => (n === null ? '—' : n.toLocaleString())
       </tbody>
     </table>
     <div v-if="units.data?.length && units.hasNextPage" class="mt-4 text-center">
-      <button class="po-btn" :disabled="units.loading" @click="units.next()">
-        {{ units.loading ? 'Loading…' : 'Show more homes' }}
+      <button class="po-btn" :disabled="units.list.loading" @click="units.next()">
+        {{ units.list.loading ? 'Loading…' : 'Show more homes' }}
       </button>
     </div>
 

@@ -20,6 +20,7 @@ USERS = {
 	"buyer": ("test_ra_buyer@example.com", "Procurement Officer"),
 	"stores": ("test_ra_stores@example.com", "Inventory Controller"),
 	"sales": ("test_ra_sales@example.com", "Sales Executive"),
+	"service": ("test_ra_service@example.com", "Customer Service Officer"),
 }
 
 
@@ -323,11 +324,45 @@ class TestRoleAccess(FrappeTestCase):
 			("buyer", ("Supplier Group", "Item", "Warehouse", "Project", "Company", "Supplier")),
 			("pm", ("Company", "Land Parcel")),
 			("qs", ("Project",)),
+			("service", ("Customer", "Property Unit", "Issue Priority", "Issue Type", "Company")),
+			("sales", ("Project", "Customer", "Lead", "Property Unit", "Unit Type", "Construction Milestone", "Company")),
+			("pm", ("Sales Agreement", "Supplier", "Customer", "Property Unit")),
 		):
 			self.as_(who)
 			for doctype in doctypes:
 				with self.subTest(who=who, doctype=doctype):
 					self.assertTrue(frappe.has_permission(doctype, "select") or frappe.has_permission(doctype, "read"))
+
+	def test_picking_a_record_is_not_reading_it(self):
+		self.as_("service")
+		self.assertTrue(frappe.has_permission("Customer", "select"))
+		self.assertFalse(frappe.has_permission("Customer", "read"))
+		self.assertFalse(frappe.has_permission("Customer", "write"))
+		self.as_("pm")
+		self.assertTrue(frappe.has_permission("Sales Agreement", "select"))
+		self.assertFalse(frappe.has_permission("Sales Agreement", "read"))
+
+	def test_a_sales_executive_cannot_set_commission(self):
+		self.as_("sales")
+		self.assertTrue(frappe.has_permission("Sales Agent", "read"))
+		self.assertFalse(frappe.has_permission("Sales Agent", "write"))
+		self.assertFalse(frappe.has_permission("Sales Agent", "create"))
+
+	def test_an_edit_is_refused_when_someone_else_saved_first(self):
+		from primeos.prime_os.forms import save_changes
+
+		name = self.project()
+		opened = str(frappe.db.get_value("Project", name, "modified"))
+		self.as_("pm")
+		save_changes("Project", name, {"notes": "first"}, modified=opened)
+		# a second person still has the form they opened before that save
+		self.assertRaises(frappe.TimestampMismatchError, save_changes, "Project", name, {"notes": "second"}, modified=opened)
+		self.assertIn("first", frappe.db.get_value("Project", name, "notes"))
+		# and the form's save keeps the document's own permissions
+		self.as_("fm")
+		now = str(frappe.db.get_value("Project", name, "modified"))
+		self.assertRaises(frappe.PermissionError, save_changes, "Project", name, {"notes": "finance"}, modified=now)
+		self.assertRaises(frappe.ValidationError, save_changes, "Project", name, {"owner": "x@example.com"})
 
 	# --- buying and stores ------------------------------------------------------------------
 

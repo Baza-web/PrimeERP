@@ -3,7 +3,7 @@ import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { Dialog, toast } from 'frappe-ui'
 import DialogActions from './DialogActions.vue'
 import LinkField from './LinkField.vue'
-import { errorMessage, getDoc, insertDoc, setValues } from '../docActions'
+import { errorMessage, getDoc, insertDoc, saveChanges } from '../docActions'
 
 // One schema-driven create/edit dialog for every PRIME OS screen. It writes through Frappe's
 // own insert / set_value, so the doctype's validation and permissions always apply.
@@ -45,6 +45,8 @@ const emit = defineEmits<{ 'update:modelValue': [open: boolean]; saved: [doc: an
 const values = reactive<Record<string, any>>({})
 // What the record held when it was loaded, so an edit sends only what the user changed.
 let original: Record<string, any> = {}
+// When the record was last saved, as loaded: an edit is refused if it has been saved since.
+let loadedModified: string | undefined
 const state = ref<'loading' | 'ready' | 'failed'>('ready')
 const saving = ref(false)
 const error = ref('')
@@ -113,6 +115,7 @@ watch(
     error.value = ''
     saving.value = false
     original = {}
+    loadedModified = undefined
     for (const key of Object.keys(values)) delete values[key]
     for (const field of props.fields) values[field.fieldname] = props.defaults?.[field.fieldname] ?? blank(field)
     state.value = props.name ? 'loading' : 'ready'
@@ -123,6 +126,7 @@ watch(
         if (mine !== openSeq) return
         for (const field of props.fields) values[field.fieldname] = toInput(field, doc[field.fieldname])
         original = snapshot()
+        loadedModified = doc.modified
         state.value = 'ready'
       } catch (e) {
         if (mine !== openSeq) return
@@ -191,8 +195,14 @@ function close() {
 async function save() {
   if (saving.value || state.value !== 'ready') return
   error.value = ''
+  // A field that cannot be changed here is not asked for: a record that came without it (a
+  // ticket raised by email, say) could otherwise never be saved from this form.
   const missing = props.fields.filter((f) =>
-    f.type === 'table' ? f.reqd && !rowsFor(f, values[f.fieldname]).length : f.reqd && emptyValue(values[f.fieldname]),
+    locked(f)
+      ? false
+      : f.type === 'table'
+        ? f.reqd && !rowsFor(f, values[f.fieldname]).length
+        : f.reqd && emptyValue(values[f.fieldname]),
   )
   if (missing.length) {
     error.value = `Required: ${missing.map((f) => f.label).join(', ')}`
@@ -227,7 +237,7 @@ async function save() {
   saving.value = true
   try {
     const doc = props.name
-      ? await setValues(props.doctype, props.name, payload)
+      ? await saveChanges(props.doctype, props.name, payload, loadedModified)
       : await insertDoc(
           props.beforeInsert
             ? props.beforeInsert({ doctype: props.doctype, ...(props.defaults || {}), ...payload })

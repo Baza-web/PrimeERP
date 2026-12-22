@@ -38,10 +38,10 @@ class BOQ(Document):
 			before = self.get_doc_before_save()
 			if before:
 				old_items = [
-					(row.category, row.description, flt(row.quantity), flt(row.rate)) for row in before.items
+					(row.category, row.description, row.uom, flt(row.quantity), flt(row.rate)) for row in before.items
 				]
 				new_items = [
-					(row.category, row.description, flt(row.quantity), flt(row.rate)) for row in self.items
+					(row.category, row.description, row.uom, flt(row.quantity), flt(row.rate)) for row in self.items
 				]
 				if old_items != new_items or before.project != self.project:
 					frappe.throw(

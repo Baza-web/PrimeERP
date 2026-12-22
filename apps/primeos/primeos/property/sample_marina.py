@@ -99,14 +99,16 @@ def same_in_every_wing(project):
 	"""Bring sample homes made by an earlier version in line: one view for each side and one price
 	for each place on a level, in every wing. Wing A's price is the one the others take.
 
-	Only sample homes are touched, and never one a reservation or a sale holds: its price is the
-	base its discount was approved on."""
+	A one-time correction, run by the patch `same_wings_in_sample` when a site is updated; a new
+	sample is generated the same in every wing from the start. Only sample homes are touched. A
+	price is never changed on a home a reservation holds (it is the base its discount was approved
+	on), nor where wing A's home is missing, unpriced or of another type or size."""
 	plan = views()
 	rows = {
 		row.unit_code: row
 		for row in frappe.get_all(
 			"Property Unit", filters={"project": project, "is_sample_data": 1},
-			fields=["name", "unit_code", "view", "list_price", "active_reservation"],
+			fields=["name", "unit_code", "view", "list_price", "active_reservation", "unit_type", "size_sqft"],
 		)
 	}
 	# each home's place on its level, and the wing A home that stands at each place
@@ -127,6 +129,8 @@ def same_in_every_wing(project):
 			changed["views"] += 1
 		model = first.get(place[code])
 		if wing == WINGS[0] or not model or row.active_reservation:
+			continue
+		if not frappe.utils.flt(model.list_price) or (model.unit_type, model.size_sqft) != (row.unit_type, row.size_sqft):
 			continue
 		if frappe.utils.flt(row.list_price) != frappe.utils.flt(model.list_price):
 			# written straight to the table: this corrects sample data, it is not a price cut
@@ -468,7 +472,6 @@ def create(media_dir=None, mock=0):
 	stages = milestones(project)
 	facade(project)
 	set_views(project)
-	same_in_every_wing(project)
 	sales = mock_sales(project) if frappe.utils.cint(mock) else {"Sold": 0, "Reserved": 0}
 	frappe.db.commit()
 	return {

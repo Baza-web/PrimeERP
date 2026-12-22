@@ -215,10 +215,10 @@ const statusColor: Record<string, string> = {
       </div>
     </div>
 
-    <div v-if="orders.error" class="po-alert">
-      Could not load purchase orders: {{ (orders.error as any).messages?.[0] || (orders.error as any).message }}
+    <div v-if="orders.list.error" class="po-alert">
+      Could not load purchase orders: {{ (orders.list.error as any).messages?.[0] || (orders.list.error as any).message }}
     </div>
-    <div v-else-if="orders.loading && !orders.data" class="text-sm text-gray-500">Loading…</div>
+    <div v-else-if="orders.list.loading && !orders.data" class="text-sm text-gray-500">Loading…</div>
     <div
       v-else-if="!orders.data || orders.data.length === 0"
       class="po-empty"

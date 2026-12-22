@@ -108,7 +108,8 @@ def set_budget_status(project, status, expected_total=None):
 		doc.check_permission("write")
 
 	if status == "Approved" and expected_total not in (None, ""):
-		if flt(expected_total) != sum(flt(row.budgeted_amount) for row in doc.get("budget_lines") or []):
+		# to the cent: the screen sends the total it showed, and sums of decimals do not compare exactly
+		if abs(flt(expected_total) - sum(flt(row.budgeted_amount) for row in doc.get("budget_lines") or [])) >= 0.005:
 			frappe.throw(_("This budget was changed after you opened it. Reload and review it again."))
 
 	if status == "Submitted for Approval" and not doc.get("budget_lines"):
