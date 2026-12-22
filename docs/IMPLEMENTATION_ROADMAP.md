@@ -213,6 +213,21 @@ Until this stage every PRIME OS screen was read-only: records were entered in th
 - Prime Marina sample: an AI cutaway for each of the six home types with five room pins, and fly-ins for the penthouse and the duplex (AI concept visuals, about 90 Higgsfield credits).
 - Tests: pins open only rooms of the same type, stay on the picture, and only editors can move them.
 
+### Studio: whole floors, day and night, chapters, 360° compass — **done**
+- **Floor cutaway:** choosing a level shows the whole floor from above with a numbered pin on every home, coloured by its live status; tapping a pin (or its chip) opens that home. Editors place the pins with "Place home pins".
+- **Day and night:** a slider under a cutaway blends it into its night version.
+- **Chapters:** project photos grouped into tabs (Prime Marina: Arrival, Rooftop, Amenities), each a full-width picture with a card strip.
+- **360° compass** on every 360° view.
+- Prime Marina sample: four floor cutaways (residences, sky residences, duplexes, penthouses) and night versions of all six home cutaways (AI concept visuals, 28 Higgsfield images).
+- Tests: Studio 29 (home pins, night views, chapters, floor cutaways only on the project), sample Prime Marina 7 (every floor covered, one pin per home). Verified in a browser on desktop and at 390 px.
+- New company sites now get every PRIME OS role, custom field and permission from the app itself (fixtures and install hook), the groundwork for one site per company.
+
+### Project timeline: milestones with % complete and dates — **done**
+- Every project shows how far it is built, from its construction milestones: an overall % (weighted by each stage's share of the project), stages complete, expected completion, and each stage with its % and the date it finished or is due. Late stages are shown in red.
+- Where: Studio (a Progress tab, "Built %" on the opening and a "% built" bar on each project card) and the Projects screen (a Built column, and the timeline when a project is opened). Staff update it under Construction.
+- Prime Marina: nine sample stages, 53% built, completion expected June 2028, labelled "Sample data" until the real programme is entered.
+- Tests: timeline 10 (order, dates, weighting, a finished project, share limits, who may see it, Studio, sample stages turning real, no alerts from sample stages).
+
 ### First deployment: primeos.baza-boutique.com — **done**
 - Runs on the group's Hostinger VPS beside the sites already there, which were left untouched: its own Docker containers (official `frappe_docker` layout with ERPNext, HR and PRIME OS in one image), listening only on the server itself, with Caddy (already the server's web front) adding HTTPS. DNS: an `A` record for `primeos` pointing at the VPS. How to release a new version and how to restore are in `DEPLOYMENT.md`.
 

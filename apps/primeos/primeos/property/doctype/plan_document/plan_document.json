@@ -9,6 +9,8 @@
   "title",
   "view_type",
   "attachment",
+  "night_attachment",
+  "chapter",
   "floors",
   "include_in_client_view",
   "ai_generated",
@@ -27,7 +29,7 @@
    "fieldname": "view_type",
    "fieldtype": "Select",
    "label": "Shown As",
-   "options": "Plan\nPhoto\nPanorama\n360 Tour\nVideo\n3D Model\nCutaway\nFly-in",
+   "options": "Plan\nPhoto\nPanorama\n360 Tour\nVideo\n3D Model\nCutaway\nFly-in\nFloor Cutaway",
    "default": "Plan",
    "in_list_view": 1,
    "columns": 2
@@ -38,6 +40,18 @@
    "in_list_view": 1,
    "label": "File",
    "reqd": 1
+  },
+  {
+   "fieldname": "night_attachment",
+   "fieldtype": "Attach",
+   "label": "Same view at night",
+   "description": "For a cutaway or a floor cutaway: the same picture at night, for the day and night slider."
+  },
+  {
+   "fieldname": "chapter",
+   "fieldtype": "Data",
+   "label": "Chapter",
+   "description": "For a project photo: the part of the project it shows, such as Rooftop or Arrival. The Studio gives each chapter its own page."
   },
   {
    "default": "0",
@@ -58,7 +72,7 @@
    "fieldname": "floors",
    "fieldtype": "Data",
    "label": "Floors",
-   "description": "For a project floor plan: the floor or range it shows, such as 21 or 5-20."
+   "description": "Floors a layout or a floor cutaway applies to: 21, or 5-20."
   },
   {
    "fieldname": "hotspots",

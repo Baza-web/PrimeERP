@@ -34,6 +34,8 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
 let drifting = !reduceMotion
 let hovering = false // a pointer over the room holds it still, so a doorway can be clicked
 const shown = ref(false)
+// Which way the view faces, in whole degrees, shown like a compass.
+const heading = ref(0)
 // Rooms already visited open at once when the tour comes back to them.
 const cache = new Map<string, THREE.Texture>()
 
@@ -162,6 +164,8 @@ onMounted(() => {
     frame = requestAnimationFrame(tick)
     if (drifting && !hovering && !loading.value && !props.editing) lon += 0.045
     camera.lookAt(direction(lon, lat))
+    const facing = ((Math.round(lon) % 360) + 360) % 360
+    if (facing !== heading.value) heading.value = facing
     renderer!.render(scene, camera)
     place()
   }
@@ -205,6 +209,10 @@ onBeforeUnmount(() => {
     </div>
     <div v-if="!loading && !failed && drifting && !editing" class="po-pano-hint" aria-hidden="true">
       <span class="lucide-move-3d size-4" /> Drag to look around
+    </div>
+    <div v-if="!loading && !failed" class="po-compass" aria-hidden="true">
+      <span class="po-compass-dial" :style="{ transform: `rotate(${heading}deg)` }" />
+      <span class="tabular-nums">{{ heading }}°</span>
     </div>
     <div v-if="failed" class="absolute inset-0 flex items-center justify-center px-6 text-center text-sm text-white">
       This view could not be loaded. Check that the uploaded file is an image.

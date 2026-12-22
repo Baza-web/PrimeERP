@@ -23,15 +23,16 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, nowdate
 
+from primeos.construction.timeline import timeline, timelines
 from primeos.prime_os.access import company_scope, company_sql
 
-VIEW_TYPES = ("Plan", "Photo", "Panorama", "360 Tour", "Video", "3D Model", "Cutaway", "Fly-in")
+VIEW_TYPES = ("Plan", "Photo", "Panorama", "360 Tour", "Video", "3D Model", "Cutaway", "Fly-in", "Floor Cutaway")
 # What each kind of parent may carry. A walk-through (360° rooms), the cutaway of the home (the
 # roof lifted off, with a pin on each room) and the fly-in film that lands on it belong to an
-# apartment type.
+# apartment type; a floor cutaway (a whole floor from above, a pin on each home) to the project.
 PARENT_VIEW_TYPES = {
-	"Project": ("Plan", "Photo", "Panorama", "Video", "3D Model"),
-	"Unit Type": VIEW_TYPES,
+	"Project": ("Plan", "Photo", "Panorama", "Video", "3D Model", "Floor Cutaway"),
+	"Unit Type": tuple(v for v in VIEW_TYPES if v != "Floor Cutaway"),
 }
 IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp")
 EXTENSIONS = {
@@ -43,7 +44,14 @@ EXTENSIONS = {
 	"3D Model": (".glb",),
 	"Cutaway": IMAGE_EXTENSIONS,
 	"Fly-in": (".mp4", ".webm"),
+	"Floor Cutaway": IMAGE_EXTENSIONS,
 }
+# Pictures that may carry the same view at night, for the day and night slider.
+NIGHT_VIEW_TYPES = ("Cutaway", "Floor Cutaway")
+# Floor layouts and floor cutaways say which floors they show.
+FLOOR_VIEW_TYPES = ("Plan", "Floor Cutaway")
+# The most homes one floor cutaway can pin.
+MAX_HOME_PINS = 50
 MAX_HOTSPOTS = 20
 # A cutaway pin opens one of these views of the same apartment type.
 PIN_TARGET_TYPES = ("Photo", "Panorama", "360 Tour", "Video")
@@ -110,16 +118,16 @@ def _parent_project(parent_doctype, parent):
 	frappe.throw(_("Studio media belongs to a Project or a Unit Type."))
 
 
-def _media_url(parent_doctype, parent, row):
+def _media_url(parent_doctype, parent, row, night=False):
 	"""Public files and links are used as they are; private files go through media_file."""
-	attachment = row.attachment or ""
+	attachment = (row.night_attachment if night else row.attachment) or ""
 	if not attachment.startswith("/private/"):
 		return attachment
+	params = [("parent_doctype", parent_doctype), ("parent", parent), ("row", row.name)]
+	if night:
+		params.append(("night", "1"))
 	return "/api/method/primeos.property.studio.media_file?" + frappe.utils.cstr(
-		"&".join(
-			f"{key}={frappe.utils.quote(value)}"
-			for key, value in (("parent_doctype", parent_doctype), ("parent", parent), ("row", row.name))
-		)
+		"&".join(f"{key}={frappe.utils.quote(value)}" for key, value in params)
 	)
 
 
@@ -134,7 +142,10 @@ def _media_rows(parent_doctype, parents):
 			"parenttype": parent_doctype, "parentfield": "plan_documents",
 			"parent": ["in", list(parents)], "include_in_client_view": 1,
 		},
-		fields=["name", "parent", "title", "attachment", "view_type", "floors", "hotspots", "ai_generated", "idx"],
+		fields=[
+			"name", "parent", "title", "attachment", "night_attachment", "chapter", "view_type", "floors",
+			"hotspots", "ai_generated", "idx",
+		],
 		order_by="parent asc, idx asc",
 	)
 	for row in rows:
@@ -149,8 +160,12 @@ def _media_rows(parent_doctype, parents):
 			"floor_to": floor_to,
 			"ai_generated": bool(row.ai_generated),
 		}
-		if view_type in ("360 Tour", "Cutaway"):
+		if view_type in ("360 Tour", "Cutaway", "Floor Cutaway"):
 			entry["hotspots"] = _read_hotspots(row.hotspots)
+		if view_type in NIGHT_VIEW_TYPES and row.night_attachment:
+			entry["night_url"] = _media_url(parent_doctype, row.parent, row, night=True)
+		if parent_doctype == "Project" and view_type == "Photo" and (row.chapter or "").strip():
+			entry["chapter"] = row.chapter.strip()
 		out[row.parent].append(entry)
 	return out
 
@@ -205,6 +220,7 @@ def projects(company=None):
 		if photo:
 			covers[parent] = photo
 
+	progress = timelines(sorted(names))
 	out = []
 	for row in frappe.get_all(
 		"Project", filters={"name": ["in", sorted(names)]},
@@ -227,6 +243,7 @@ def projects(company=None):
 			"reserved": by_status.get("Reserved", 0),
 			"sold": by_status.get("Sold", 0) + by_status.get("Handed Over", 0),
 			"floors": cint(floors.get(row.name)),
+			"built": progress[row.name]["percent_complete"],
 		})
 	return out
 
@@ -291,6 +308,8 @@ def building(project):
 			"unit": bool(frappe.has_permission("Property Unit", "write")),
 		},
 		"media": _media_rows("Project", [proj.name])[proj.name],
+		# how far the building has got, so a buyer sees the progress without Construction access
+		"timeline": timeline(proj.name),
 		"unit_types": unit_types,
 		"units": units,
 	}
@@ -342,7 +361,7 @@ def display_rates(base):
 
 
 @frappe.whitelist(methods=["GET"])
-def media_file(parent_doctype, parent, row):
+def media_file(parent_doctype, parent, row, night=None):
 	"""Send one private Studio file to someone who may see that project's inventory.
 
 	Only a client-view row of that record, and only a file that is attached to that same record:
@@ -351,7 +370,7 @@ def media_file(parent_doctype, parent, row):
 	attachment = frappe.db.get_value(
 		"Plan Document",
 		{"name": row, "parenttype": parent_doctype, "parent": parent, "include_in_client_view": 1},
-		"attachment",
+		"night_attachment" if cint(night) else "attachment",
 	)
 	if (
 		not attachment or not attachment.startswith("/private/files/") or ".." in attachment
@@ -378,7 +397,8 @@ def _editable_parent(parent_doctype, parent):
 
 @frappe.whitelist(methods=["POST"])
 def add_media(
-	parent_doctype, parent, title, view_type, attachment, floor_from=None, floor_to=None, ai_generated=0
+	parent_doctype, parent, title, view_type, attachment, floor_from=None, floor_to=None, ai_generated=0,
+	chapter=None,
 ):
 	"""Add an uploaded plan, photo, panorama, 360° view, film or 3D model to a Project or Unit Type.
 
@@ -390,8 +410,32 @@ def add_media(
 	if view_type not in PARENT_VIEW_TYPES[parent_doctype]:
 		frappe.throw(_("{0} cannot be added to a {1}.").format(view_type, _(parent_doctype)))
 
-	# The file must be one uploaded against this very record, so a row can never be used to reach
-	# somebody else's private file through media_file.
+	attachment = _own_file(parent_doctype, parent, attachment, view_type)
+
+	floors = ""
+	if parent_doctype == "Project" and view_type in FLOOR_VIEW_TYPES:
+		low, high = clean_floor(floor_from, _("From floor")), clean_floor(floor_to, _("To floor"))
+		if high and not low:
+			frappe.throw(_("Enter the first floor this plan covers."))
+		if low and high and int(high) < int(low):
+			frappe.throw(_("To floor cannot be below From floor."))
+		if view_type == "Floor Cutaway" and not low:
+			frappe.throw(_("Enter the floors this floor cutaway shows."))
+		floors = low if (not high or high == low) else f"{low}-{high}"
+
+	chapter = (chapter or "").strip()[:40] if parent_doctype == "Project" and view_type == "Photo" else ""
+	row = doc.append("plan_documents", {
+		"title": title, "attachment": attachment, "include_in_client_view": 1,
+		"view_type": view_type, "floors": floors, "ai_generated": 1 if cint(ai_generated) else 0,
+		"chapter": chapter,
+	})
+	doc.save()
+	return row.name
+
+
+def _own_file(parent_doctype, parent, attachment, view_type):
+	"""The file must be one uploaded against this very record, so a row can never be used to reach
+	somebody else's private file through media_file."""
 	attachment = (attachment or "").strip()
 	if not attachment or not frappe.db.exists("File", {
 		"file_url": attachment, "attached_to_doctype": parent_doctype, "attached_to_name": parent,
@@ -401,22 +445,66 @@ def add_media(
 		frappe.throw(_("A {0} must be one of: {1}.").format(
 			_(view_type), ", ".join(ext.lstrip(".").upper() for ext in EXTENSIONS[view_type])
 		))
+	return attachment
 
-	floors = ""
-	if parent_doctype == "Project" and view_type == "Plan":
-		low, high = clean_floor(floor_from, _("From floor")), clean_floor(floor_to, _("To floor"))
-		if high and not low:
-			frappe.throw(_("Enter the first floor this plan covers."))
-		if low and high and int(high) < int(low):
-			frappe.throw(_("To floor cannot be below From floor."))
-		floors = low if (not high or high == low) else f"{low}-{high}"
 
-	row = doc.append("plan_documents", {
-		"title": title, "attachment": attachment, "include_in_client_view": 1,
-		"view_type": view_type, "floors": floors, "ai_generated": 1 if cint(ai_generated) else 0,
-	})
+@frappe.whitelist(methods=["POST"])
+def set_night_view(parent_doctype, parent, row, attachment=None):
+	"""Give a cutaway or floor cutaway the same picture at night (or, with no file, take it away)."""
+	doc = _editable_parent(parent_doctype, parent)
+	target = next((r for r in doc.plan_documents if r.name == row), None)
+	if target is None or target.view_type not in NIGHT_VIEW_TYPES:
+		frappe.throw(_("Only a cutaway or a floor cutaway has a night view."))
+	target.night_attachment = _own_file(parent_doctype, parent, attachment, target.view_type) if attachment else ""
 	doc.save()
-	return row.name
+	return target.night_attachment
+
+
+def _pin_list(pins):
+	"""Pins as sent: a JSON list (or the list itself); anything unreadable is refused plainly."""
+	try:
+		return frappe.parse_json(pins) or []
+	except ValueError:
+		frappe.throw(_("Those pins could not be read."))
+
+
+@frappe.whitelist(methods=["POST"])
+def save_home_pins(project, row, pins):
+	"""Replace the home pins on one floor cutaway of a Project.
+
+	A pin sits at a point of the picture (x, y as a percentage across and down) and stands for the
+	home in that place on the floor: `position` 1 is the first home of the floor in natural unit-code order (A-102 before A-1001),
+	2 the next, and so on. The same picture serves every floor and wing it covers, so the pin shows
+	whichever home is in that place on the floor being looked at, with its live status."""
+	doc = _editable_parent("Project", project)
+	target = next((r for r in doc.plan_documents if r.name == row), None)
+	if target is None or target.view_type != "Floor Cutaway":
+		frappe.throw(_("That floor cutaway is no longer there. Reload and try again."))
+	pins = _pin_list(pins)
+	if not isinstance(pins, list) or len(pins) > MAX_HOME_PINS:
+		frappe.throw(_("A floor cutaway can hold up to {0} home pins.").format(MAX_HOME_PINS))
+	clean, seen = [], set()
+	for pin in pins:
+		if not isinstance(pin, dict):
+			frappe.throw(_("That home pin could not be read."))
+		raw = pin.get("position")
+		try:
+			x, y, position = float(pin.get("x")), float(pin.get("y")), float(raw)
+		except (TypeError, ValueError):
+			frappe.throw(_("That home pin could not be read."))
+		if isinstance(raw, bool) or position != int(position):
+			frappe.throw(_("That home pin could not be read."))
+		position = int(position)
+		if not (0 <= x <= 100 and 0 <= y <= 100):
+			frappe.throw(_("That home pin is outside the picture."))
+		if not 1 <= position <= MAX_HOME_PINS or position in seen:
+			frappe.throw(_("Each home on the floor gets one pin."))
+		seen.add(position)
+		clean.append({"x": round(x, 2), "y": round(y, 2), "position": position})
+	clean.sort(key=lambda p: p["position"])
+	target.hotspots = json.dumps(clean)
+	doc.save()
+	return clean
 
 
 @frappe.whitelist(methods=["POST"])
@@ -479,7 +567,7 @@ def save_room_pins(unit_type, row, pins):
 	if rows.get(row) is None or rows[row].get("view_type") != "Cutaway":
 		frappe.throw(_("That cutaway is no longer there. Reload and try again."))
 
-	pins = frappe.parse_json(pins) or []
+	pins = _pin_list(pins)
 	if not isinstance(pins, list) or len(pins) > MAX_HOTSPOTS:
 		frappe.throw(_("A cutaway can hold up to {0} room pins.").format(MAX_HOTSPOTS))
 	clean = []

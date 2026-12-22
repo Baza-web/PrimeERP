@@ -12,8 +12,48 @@ import frappe
 PROJECT_MAX_ATTACHMENTS = 200
 
 
-def after_migrate():
+# Roles PRIME OS gives people. Roles a PRIME OS doctype names in its permissions are made by Frappe
+# when the doctype is installed; these are the ones no doctype names, so a new site needs them made.
+PRIME_OS_ROLES = (
+	"Super Admin",
+	"Group Sales Director",
+	"Company Sales Director",
+	"Regional Sales Manager",
+	"Project Sales Manager",
+	"International Sales Manager",
+	"Digital Sales Manager",
+	"Sales Operations Manager",
+	"Sales Administrator",
+	"Sales Coordinator",
+	"Broker Relationship Manager",
+	"Channel Partner",
+	"Call Centre Executive",
+	"Finance Officer",
+	"HR Officer",
+	"Legal Officer",
+	"Procurement Officer",
+	"Inventory Controller",
+	"Quantity Surveyor",
+	"Site Engineer",
+	"Facility Manager",
+	"IT Administrator",
+)
+
+
+def after_install():
+	ensure_roles()
 	raise_project_attachment_limit()
+
+
+def after_migrate():
+	ensure_roles()
+	raise_project_attachment_limit()
+
+
+def ensure_roles():
+	for role in PRIME_OS_ROLES:
+		if not frappe.db.exists("Role", role):
+			frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": 1}).insert(ignore_permissions=True)
 
 
 def raise_project_attachment_limit():

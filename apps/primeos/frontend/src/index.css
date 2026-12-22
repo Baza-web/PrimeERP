@@ -1590,6 +1590,443 @@ i.po-unit-sold {
   color: #fff;
   backdrop-filter: blur(8px);
 }
+/* the same picture at night, faded in by the day and night slider */
+.po-cutaway-night {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 0.15s linear;
+}
+.po-daynight {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  background: rgba(11, 16, 48, 0.66);
+  padding: 0 14px;
+  color: #fef3c7;
+  backdrop-filter: blur(8px);
+}
+.po-daynight input {
+  width: clamp(110px, 18vw, 180px);
+  accent-color: #f59e0b;
+}
+/* a home on a floor cutaway: the pin takes the colour of its status, as in the tower */
+.po-pin-available .po-pin-dot { background: #10b981; }
+.po-pin-available .po-pin-dot::after { border-color: rgba(16, 185, 129, 0.7); }
+.po-pin-reserved .po-pin-dot { background: #f59e0b; }
+.po-pin-reserved .po-pin-dot::after { border-color: rgba(245, 158, 11, 0.7); }
+.po-pin-sold .po-pin-dot,
+.po-pin-handed-over .po-pin-dot { background: #6366f1; }
+.po-pin-sold .po-pin-dot::after,
+.po-pin-handed-over .po-pin-dot::after { animation: none; border-color: transparent; }
+.po-cutaway-room.po-pin-available { border-color: rgba(16, 185, 129, 0.75); }
+.po-cutaway-room.po-pin-reserved { border-color: rgba(245, 158, 11, 0.75); }
+.po-cutaway-room.po-pin-sold,
+.po-cutaway-room.po-pin-handed-over { border-color: rgba(129, 140, 248, 0.75); }
+.po-pin-available .po-pin-num,
+.po-pin-sold .po-pin-num,
+.po-pin-handed-over .po-pin-num { color: #fff; }
+.po-cutaway-room.po-pin-available .po-cutaway-num { background: #10b981; color: #fff; }
+.po-cutaway-room.po-pin-reserved .po-cutaway-num { background: #f59e0b; color: #1f1300; }
+.po-cutaway-room.po-pin-sold .po-cutaway-num,
+.po-cutaway-room.po-pin-handed-over .po-cutaway-num { background: #6366f1; color: #fff; }
+/* Homes on a floor sit close together, so their pins are numbered dots; the unit code shows
+   on hover or focus, and the numbered chips under the picture name every one. */
+.po-pin.po-pin-compact {
+  width: 44px;
+  justify-content: center;
+  padding-right: 0;
+  transform: translate(-50%, -50%);
+  animation-name: po-pin-in-centred;
+}
+.po-pin-compact .po-pin-dot {
+  display: grid;
+  place-items: center;
+  height: 30px;
+  width: 30px;
+  border-width: 2px;
+}
+.po-pin-compact .po-pin-num {
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+}
+.po-pin-compact .po-pin-label {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  display: none;
+  transform: translateX(-50%);
+}
+.po-pin-compact:hover .po-pin-label,
+.po-pin-compact:focus-visible .po-pin-label {
+  display: inline-flex;
+  transform: translateX(-50%);
+}
+.po-cutaway-home .po-cutaway-num {
+  display: grid;
+  place-items: center;
+  height: 22px;
+  width: 22px;
+  margin-left: -6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+}
+/* a project's construction timeline: overall ring, then each stage */
+.po-timeline {
+  --tl-ink: var(--po-ink);
+  --tl-muted: var(--po-muted);
+  --tl-track: #e8eaf5;
+  --tl-line: var(--po-line);
+  color: var(--tl-ink);
+}
+.po-timeline-dark {
+  --tl-ink: #f8fafc;
+  --tl-muted: #c7cbe6;
+  --tl-track: rgba(255, 255, 255, 0.14);
+  --tl-line: rgba(255, 255, 255, 0.16);
+}
+.po-timeline-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--tl-muted);
+  font-size: 14px;
+}
+.po-timeline-head {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.po-timeline-ring {
+  display: grid;
+  flex: none;
+  height: 96px;
+  width: 96px;
+  place-items: center;
+  border-radius: 999px;
+  background: conic-gradient(#10b981 0deg, #4f46e5 var(--po-ring), var(--tl-track) var(--po-ring) 360deg);
+}
+.po-timeline-ring > span {
+  display: grid;
+  height: 76px;
+  width: 76px;
+  place-items: center;
+  align-content: center;
+  border-radius: 999px;
+  background: var(--po-card);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--po-muted);
+}
+.po-timeline-dark .po-timeline-ring > span {
+  background: #141a52;
+  color: #c7cbe6;
+}
+.po-timeline-ring strong {
+  display: block;
+  font-size: 24px;
+  line-height: 1.1;
+  letter-spacing: 0;
+  color: var(--tl-ink);
+}
+.po-timeline-title {
+  font-size: 18px;
+  font-weight: 800;
+}
+.po-timeline-sub {
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--tl-muted);
+}
+.po-timeline-bar,
+.po-step-bar {
+  position: relative;
+  height: 8px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--tl-track);
+}
+.po-step-bar {
+  height: 6px;
+  margin-top: 6px;
+}
+.po-timeline-bar > span,
+.po-step-bar > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #10b981, #4f46e5);
+  transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.po-timeline-warn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #e11d48;
+}
+.po-timeline-dark .po-timeline-warn {
+  color: #fda4af;
+}
+.po-timeline-list {
+  position: relative;
+  margin-top: 22px;
+  display: grid;
+  gap: 4px;
+}
+.po-timeline-step {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  padding: 10px 12px 12px 0;
+  border-radius: 12px;
+}
+/* the line joining one stage's dot to the next */
+.po-timeline-step:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 13px;
+  top: 38px;
+  bottom: -12px;
+  width: 2px;
+  background: var(--tl-line);
+}
+.po-step-done:not(:last-child)::before {
+  background: #10b981;
+}
+.po-timeline-step[aria-current='step'] {
+  background: rgba(79, 70, 229, 0.07);
+}
+.po-timeline-dark .po-timeline-step[aria-current='step'] {
+  background: rgba(255, 255, 255, 0.07);
+}
+.po-step-dot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex: none;
+  height: 28px;
+  width: 28px;
+  place-items: center;
+  border: 2px solid var(--tl-line);
+  border-radius: 999px;
+  background: var(--po-card);
+  color: #fff;
+}
+.po-timeline-dark .po-step-dot {
+  background: #141a52;
+}
+.po-step-done .po-step-dot {
+  border-color: #10b981;
+  background: #10b981;
+}
+.po-step-active .po-step-dot {
+  border-color: #4f46e5;
+  box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.2);
+}
+.po-step-active .po-step-dot::after {
+  content: '';
+  height: 10px;
+  width: 10px;
+  border-radius: 999px;
+  background: #4f46e5;
+}
+.po-timeline-dark .po-step-active .po-step-dot {
+  border-color: #a5b4fc;
+}
+.po-timeline-dark .po-step-active .po-step-dot::after {
+  background: #a5b4fc;
+}
+.po-step-late .po-step-dot {
+  border-color: #e11d48;
+  background: #e11d48;
+}
+.po-step-late .po-step-bar > span {
+  background: #e11d48;
+}
+.po-step-title {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.po-step-next .po-step-title {
+  color: var(--tl-muted);
+  font-weight: 600;
+}
+.po-step-pct {
+  flex: none;
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.po-step-when {
+  margin-top: 5px;
+  font-size: 13px;
+  color: var(--tl-muted);
+}
+.po-step-late .po-step-when {
+  color: #e11d48;
+  font-weight: 600;
+}
+.po-timeline-dark .po-step-late .po-step-when {
+  color: #fda4af;
+}
+.po-timeline-compact .po-timeline-ring {
+  height: 76px;
+  width: 76px;
+}
+.po-timeline-compact .po-timeline-ring > span {
+  height: 60px;
+  width: 60px;
+  font-size: 10px;
+}
+.po-timeline-compact .po-timeline-ring strong {
+  font-size: 19px;
+}
+.po-timeline-compact .po-timeline-title {
+  font-size: 16px;
+}
+/* a small progress meter in a list row or a project card */
+.po-mini-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.po-mini-progress > span:first-child {
+  position: relative;
+  height: 6px;
+  min-width: 64px;
+  flex: 1;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e8eaf5;
+}
+.po-mini-progress > span:first-child > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #10b981, #4f46e5);
+}
+@media (prefers-reduced-motion: reduce) {
+  .po-timeline-bar > span,
+  .po-step-bar > span {
+    transition: none;
+  }
+}
+
+/* a chapter of the project: one big picture and a strip of the others below it */
+.po-chapter {
+  position: relative;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+}
+.po-chapter-strip {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  z-index: 2;
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scroll-snap-type: x mandatory;
+}
+.po-chapter-card {
+  position: relative;
+  flex: none;
+  width: clamp(132px, 22%, 210px);
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-radius: 14px;
+  background: #0b1030;
+  scroll-snap-align: start;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+.po-chapter-card:hover { transform: translateY(-2px); }
+.po-chapter-card[aria-current='true'] { border-color: #fbbf24; }
+.po-chapter-card:focus-visible { outline: 2px solid #fbbf24; outline-offset: 2px; }
+.po-chapter-card span {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.75));
+  padding: 18px 10px 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #fff;
+  text-align: left;
+}
+.po-chapter-title {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  z-index: 2;
+  font-size: clamp(20px, 3vw, 30px);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: #fff;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55);
+}
+/* a 360° view's heading, like a compass */
+.po-compass {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 2;
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  background: rgba(11, 16, 48, 0.66);
+  padding: 0 14px 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+.po-compass-dial {
+  position: relative;
+  height: 26px;
+  width: 26px;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  border-radius: 999px;
+}
+.po-compass-dial::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  height: 9px;
+  width: 3px;
+  border-radius: 2px;
+  background: #fbbf24;
+  transform: translateX(-50%);
+}
 @media (prefers-reduced-motion: reduce) {
   .po-cutaway-picture { transition: none; }
   .po-pin, .po-pin-dot::after { animation: none; }

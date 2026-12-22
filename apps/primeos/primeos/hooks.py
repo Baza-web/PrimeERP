@@ -83,7 +83,7 @@ app_license = "mit"
 # ------------
 
 # before_install = "primeos.install.before_install"
-# after_install = "primeos.install.after_install"
+after_install = "primeos.install.after_install"
 
 # Uninstallation
 # ------------
@@ -156,6 +156,43 @@ app_license = "mit"
 
 # ERPNext settings PRIME OS relies on (see install.py), re-applied after every migrate.
 after_migrate = ["primeos.install.after_migrate"]
+
+# PRIME OS's fields and permissions on ERPNext's own doctypes. They travel with the app, so a new
+# tenant site gets exactly what an upgraded one has (see DECISIONS.md, SaaS). Fixtures load after
+# after_install, which has already made the roles the permissions name.
+fixtures = [
+	{
+		"dt": "Custom Field",
+		"filters": [
+			[
+				"name",
+				"in",
+				[
+					"Contract-company",
+					"Issue-prime_property_unit",
+					"Lead-prime_project",
+					"Lead-prime_unit_interest",
+					"Project-budget_approved_by",
+					"Project-budget_approved_on",
+					"Project-budget_lines",
+					"Project-budget_remarks",
+					"Project-budget_status",
+					"Project-land_parcel",
+					"Project-plan_documents",
+					"Project-prime_budget_column_break",
+					"Project-prime_budget_section",
+					"Project-prime_plans_section",
+					"Project-total_budget",
+					"Supplier-is_contractor",
+					"Supplier-license_no",
+					"Supplier-trade",
+					"Warehouse-project",
+				],
+			]
+		],
+	},
+	{"dt": "Custom DocPerm", "filters": [["parent", "in", ["Contract", "Issue"]]]},
+]
 
 doc_events = {
 	"*": {

@@ -7,7 +7,7 @@ from collections import Counter
 
 from frappe.tests.utils import FrappeTestCase
 
-from primeos.property import sample_marina
+from primeos.property import sample_marina, studio
 
 
 class TestSampleMarina(FrappeTestCase):
@@ -55,3 +55,27 @@ class TestSampleMarina(FrappeTestCase):
 		self.assertEqual(sorted(cutaways), sorted(set(cutaways)))
 		self.assertEqual(len(cutaways), 6)
 		self.assertEqual(len([m for m in sample_marina.MEDIA if m[2] == "Fly-in"]), 2)
+
+	def test_floor_cutaways_cover_every_floor_with_a_pin_per_home(self):
+		homes = {}
+		for _code, wing, floor, _key in sample_marina.layout():
+			homes[(wing, floor)] = homes.get((wing, floor), 0) + 1
+		covered = set()
+		for _file, floors, title, pins in sample_marina.FLOOR_CUTAWAYS:
+			low, high = studio.parse_floors(floors)
+			for (wing, floor), count in homes.items():
+				if low <= floor <= high:
+					with self.subTest(title=title, wing=wing, floor=floor):
+						self.assertEqual(len(pins), count)
+					covered.add((wing, floor))
+			self.assertTrue(all(0 <= x <= 100 and 0 <= y <= 100 for x, y in pins))
+		self.assertEqual(covered, set(homes))
+
+	def test_night_views_chapters_and_files_do_not_clash(self):
+		names = [m[0] for m in sample_marina.MEDIA]
+		extra = list(sample_marina.NIGHT.values()) + [f[0] for f in sample_marina.FLOOR_CUTAWAYS]
+		self.assertFalse(set(names) & set(extra))
+		self.assertEqual(len(extra), len(set(extra)))
+		self.assertEqual(set(sample_marina.NIGHT), set(sample_marina.TYPES))
+		project_photos = {m[3] for m in sample_marina.MEDIA if m[1] == "project" and m[2] == "Photo"}
+		self.assertLessEqual(set(sample_marina.CHAPTERS), project_photos)

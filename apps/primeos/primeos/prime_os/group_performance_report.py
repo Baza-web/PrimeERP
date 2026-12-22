@@ -84,6 +84,7 @@ def summary(company=None):
 	}
 
 	milestone_filters = {"project": ["in", project_names]} if project_names is not None else {}
+	milestone_filters["is_sample_data"] = 0  # placeholder stages are not real progress
 	milestones = frappe.get_all(
 		"Construction Milestone", filters=milestone_filters, fields=["status", "target_date"]
 	)

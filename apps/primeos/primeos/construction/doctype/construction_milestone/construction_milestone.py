@@ -13,12 +13,29 @@ TERMINAL_STATUSES = {"Completed"}
 class ConstructionMilestone(Document):
 	def validate(self):
 		set_derived_company(self, "project", "Project")
+		self.validate_weight()
+		self.clear_sample_flag_once_edited()
 		self.validate_completion_fields()
 		self.validate_status_is_not_reversed()
+
+	def validate_weight(self):
+		if self.weight and not 0 < self.weight <= 100:
+			frappe.throw(_("A stage's share of the project must be more than 0 and at most 100%."))
+
+	def clear_sample_flag_once_edited(self):
+		"""A sample stage that staff update holds real figures from then on: it stops being sample
+		data (and so is no longer labelled or removed with the sample)."""
+		if self.is_new() or not self.is_sample_data:
+			return
+		before = self.get_doc_before_save()
+		fields = ("milestone_name", "status", "percent_complete", "weight", "target_date", "actual_completion_date")
+		if before and any(self.get(f) != before.get(f) for f in fields):
+			self.is_sample_data = 0
 
 	def validate_completion_fields(self):
 		if self.status != "Completed":
 			return
+		self.percent_complete = 100  # a finished stage is all done, whatever was typed last
 		if not self.actual_completion_date:
 			frappe.throw(_("Status is Completed — Actual Completion Date must be set."))
 

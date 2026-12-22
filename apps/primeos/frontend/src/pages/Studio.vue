@@ -14,6 +14,7 @@ import type { Hotspot } from '../components/studio/PanoViewer.vue'
 import type { StackFloor } from '../components/studio/Building3D.vue'
 import FloorPlate, { type PlateWing } from '../components/studio/FloorPlate.vue'
 import CutawayViewer, { type RoomPin } from '../components/studio/CutawayViewer.vue'
+import ProjectTimeline, { type Timeline } from '../components/ProjectTimeline.vue'
 
 // three.js is only downloaded when someone opens a building, a tour or a model.
 const Building3D = defineAsyncComponent(() => import('../components/studio/Building3D.vue'))
@@ -26,12 +27,17 @@ interface Media {
   row: string
   title: string
   url: string
-  view_type: 'Plan' | 'Photo' | 'Panorama' | '360 Tour' | 'Video' | '3D Model' | 'Cutaway' | 'Fly-in'
+  view_type: 'Plan' | 'Photo' | 'Panorama' | '360 Tour' | 'Video' | '3D Model' | 'Cutaway' | 'Fly-in' | 'Floor Cutaway'
   ai_generated?: boolean
   floor_from?: number | null
   floor_to?: number | null
   // 360° views: doorways (yaw, pitch). Cutaways: room pins (x, y as % of the picture).
-  hotspots?: (Hotspot & RoomPin)[]
+  // Floor cutaways: home pins (x, y, and the home's place on the floor).
+  hotspots?: (Hotspot & RoomPin & { position?: number })[]
+  // cutaways: the same picture at night
+  night_url?: string
+  // project photos: the chapter they belong to (Rooftop, Arrival…)
+  chapter?: string
 }
 interface UnitType {
   name: string
@@ -86,11 +92,17 @@ const data = computed(() => building.data as null | {
   }
   can_manage: { project: boolean; unit_type: boolean; unit: boolean }
   media: Media[]
+  timeline?: Timeline
   unit_types: Record<string, UnitType>
   units: Unit[]
 })
+const built = computed(() => {
+  const t = data.value?.timeline
+  return t && t.milestones.length && t.percent_complete !== null ? Math.floor(t.percent_complete) : null
+})
 
 function openProject(name: string) {
+  pinningHomes.value = false
   floorKey.value = null
   unitName.value = null
   band.value = null
@@ -162,10 +174,76 @@ const floorPlan = computed(() => {
     ) || null
   )
 })
+// The open level from above: the floor cutaway that covers it, with a pin on each home of this
+// wing, coloured by the home's live status. One picture serves every floor of a layout.
+const floorCutaway = computed(() => {
+  const f = floorKey.value
+  if (!f) return null
+  return (
+    (data.value?.media || []).find(
+      (m) => m.view_type === 'Floor Cutaway' && m.floor_from != null && f.floor >= m.floor_from && f.floor <= (m.floor_to ?? m.floor_from),
+    ) || null
+  )
+})
+const floorPins = computed<RoomPin[]>(() => {
+  const cut = floorCutaway.value
+  const f = currentFloor.value
+  if (!cut || !f) return []
+  return (cut.hotspots || []).flatMap((p) => {
+    const u = f.units[(p.position || 0) - 1]
+    return u ? [{ x: p.x, y: p.y, label: u.unit_code, target: u.name, tone: u.status }] : []
+  })
+})
+// Placing the home pins (whoever may edit the project): pin N stands for the Nth home of the floor.
+const pinningHomes = ref(false)
+// A level with a floor cutaway opens on it; leaving it (or a level without one) goes back to the tower.
+watch([floorKey, floorCutaway], ([f, cut], [oldF]) => {
+  if (f !== oldF) pinningHomes.value = false
+  if (f && cut) {
+    if (f !== oldF) buildingView.value = 'floor'
+  } else if (buildingView.value === 'floor') buildingView.value = 'stack'
+})
+const homeSlots = computed(() =>
+  (currentFloor.value?.units || []).map((u, i) => ({ row: String(i + 1), title: `Home ${i + 1} (${u.unit_code})`, view_type: 'Home' })),
+)
+const homeDraft = computed<RoomPin[]>(() =>
+  (floorCutaway.value?.hotspots || []).map((p) => ({ x: p.x, y: p.y, label: `Home ${p.position}`, target: String(p.position) })),
+)
+async function saveHomePins(pins: RoomPin[]) {
+  if (!floorCutaway.value || !data.value) return
+  const ok = await act('Home pins saved', () =>
+    call('primeos.property.studio.save_home_pins', {
+      project: data.value!.project.name,
+      row: floorCutaway.value!.row,
+      pins: JSON.stringify(pins.map((p) => ({ x: p.x, y: p.y, position: Number(p.target) }))),
+    }),
+  )
+  if (ok) {
+    pinningHomes.value = false
+    reload()
+  }
+}
+
 const projectModel = computed(() => (data.value?.media || []).find((m) => m.view_type === '3D Model') || null)
 const projectPhotos = computed(() => (data.value?.media || []).filter((m) => m.view_type === 'Photo'))
 const projectFilms = computed(() => (data.value?.media || []).filter((m) => m.view_type === 'Video'))
-const buildingView = ref<'stack' | 'model' | 'photos' | 'films'>('stack')
+// Chapters of the project (Rooftop, Arrival…): its photos grouped by the chapter set on them.
+const chapters = computed(() => {
+  const map = new Map<string, Media[]>()
+  for (const p of projectPhotos.value) {
+    if (!p.chapter) continue
+    if (!map.has(p.chapter)) map.set(p.chapter, [])
+    map.get(p.chapter)!.push(p)
+  }
+  return [...map.entries()].map(([name, items]) => ({ name, items }))
+})
+const openChapter = computed(() => chapters.value.find((c) => buildingView.value === `chapter:${c.name}`) || null)
+const chapterPick = ref(0)
+const chapterShot = computed(() => openChapter.value?.items[chapterPick.value] || openChapter.value?.items[0] || null)
+// 'stack' (the tower), 'floor' (the open level from above), 'model', 'photos', 'films', or
+// 'chapter:<name>' for one chapter of the project's photos
+const buildingView = ref<string>('stack')
+watch(buildingView, () => (chapterPick.value = 0))
 
 // ---- the opening: the project's first film over its first photo -------------------------
 const heroFilm = computed(() => projectFilms.value[0] || null)
@@ -432,6 +510,7 @@ const media = reactive({
   viewType: 'Photo' as Media['view_type'],
   floorFrom: null as number | null,
   floorTo: null as number | null,
+  chapter: '',
   url: '',
   ai: false,
   busy: false,
@@ -446,9 +525,10 @@ const accept: Record<Media['view_type'], string> = {
   '3D Model': '.glb',
   Cutaway: 'image/*',
   'Fly-in': '.mp4,.webm',
+  'Floor Cutaway': 'image/*',
 }
 function manageMedia(parentDoctype: 'Unit Type' | 'Project', parent: string) {
-  Object.assign(media, { open: true, parentDoctype, parent, title: '', url: '', floorFrom: null, floorTo: null, ai: false, busy: false })
+  Object.assign(media, { open: true, parentDoctype, parent, title: '', url: '', floorFrom: null, floorTo: null, chapter: '', ai: false, busy: false })
   media.viewType = parentDoctype === 'Project' ? 'Plan' : 'Photo'
 }
 const reload = () => building.submit({ project: data.value!.project.name })
@@ -465,13 +545,21 @@ async function addMedia() {
       floor_from: media.floorFrom,
       floor_to: media.floorTo,
       ai_generated: media.ai ? 1 : 0,
+      chapter: media.chapter.trim() || undefined,
     }),
   )
   media.busy = false
   if (ok) {
-    Object.assign(media, { title: '', url: '', floorFrom: null, floorTo: null, ai: false })
+    Object.assign(media, { title: '', url: '', floorFrom: null, floorTo: null, chapter: '', ai: false })
     reload()
   }
+}
+// The same cutaway at night, for the day and night slider.
+async function setNight(row: string, url: string) {
+  const ok = await act('Night view added', () =>
+    call('primeos.property.studio.set_night_view', { parent_doctype: media.parentDoctype, parent: media.parent, row, attachment: url }),
+  )
+  if (ok) reload()
 }
 async function removeMedia(row: string) {
   const ok = await act('Removed', () =>
@@ -591,6 +679,9 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
               </div>
               <div class="mt-4 flex items-center justify-between text-sm">
                 <span class="text-gray-500">{{ p.floors ? `${p.floors} floor${p.floors > 1 ? 's' : ''}` : 'Floors not set' }}</span>
+                <span v-if="p.built !== null && p.built !== undefined" class="po-mini-progress mx-3 flex-1 text-gray-700" :aria-label="`${Math.floor(p.built)}% built`">
+                  <span aria-hidden="true"><span :style="{ width: `${p.built}%` }" /></span>{{ Math.floor(p.built) }}% built
+                </span>
                 <span class="font-semibold text-indigo-700">Open <span class="lucide-arrow-right inline-block size-4 align-[-3px]" aria-hidden="true" /></span>
               </div>
             </div>
@@ -649,6 +740,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                         :title="cutaway.title"
                         :pins="cutaway.hotspots || []"
                         :fly-in="flyIn?.url || null"
+                        :night-src="cutaway.night_url || null"
                         :targets="pinTargets"
                         :editing="pinning"
                         @open="openFromPin"
@@ -839,6 +931,10 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                   <div><dt>Reserved</dt><dd class="text-amber-300">{{ totals.reserved }}</dd></div>
                   <div><dt>Sold</dt><dd class="text-indigo-200">{{ totals.sold }}</dd></div>
                   <div v-if="showPrices && fromPrice"><dt>From</dt><dd>{{ money(fromPrice) }}</dd></div>
+                  <div v-if="built !== null">
+                    <dt>Built</dt>
+                    <dd class="text-emerald-300">{{ built }}%</dd>
+                  </div>
                 </dl>
                 <div v-if="showPrices && currencyChoices.length > 1" class="po-hero-currency" role="group" aria-label="Show prices in">
                   <span class="lucide-coins size-4" aria-hidden="true" />
@@ -856,6 +952,9 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                   <button type="button" class="po-btn-gold" @click="explore">
                     <span class="lucide-building-2 size-4" aria-hidden="true" /> Explore the tower
                   </button>
+                  <button v-if="built !== null" type="button" class="po-btn-glass" @click="buildingView = 'progress'; explore()">
+                    <span class="lucide-milestone size-4" aria-hidden="true" /> Construction progress
+                  </button>
                   <button v-for="f in projectFilms" :key="f.row" type="button" class="po-btn-glass" @click="playFilm(f)">
                     <span class="lucide-play size-4" aria-hidden="true" /> {{ f.title }}
                   </button>
@@ -868,13 +967,34 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                 <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div class="po-tabs" role="tablist" aria-label="Building views">
                     <button type="button" role="tab" class="po-tab" :class="buildingView === 'stack' ? 'po-tab-active' : ''" :aria-selected="buildingView === 'stack'" @click="buildingView = 'stack'">Tower</button>
+                    <button v-if="floorCutaway && currentFloor" type="button" role="tab" class="po-tab" :class="buildingView === 'floor' ? 'po-tab-active' : ''" :aria-selected="buildingView === 'floor'" @click="buildingView = 'floor'">
+                      {{ levelLabel(currentFloor.floor, currentFloor.span) }}
+                    </button>
+                    <button
+                      v-for="c in chapters"
+                      :key="c.name"
+                      type="button"
+                      role="tab"
+                      class="po-tab"
+                      :class="buildingView === `chapter:${c.name}` ? 'po-tab-active' : ''"
+                      :aria-selected="buildingView === `chapter:${c.name}`"
+                      @click="buildingView = `chapter:${c.name}`"
+                    >
+                      {{ c.name }}
+                    </button>
+                    <button v-if="data.timeline?.milestones.length" type="button" role="tab" class="po-tab" :class="buildingView === 'progress' ? 'po-tab-active' : ''" :aria-selected="buildingView === 'progress'" @click="buildingView = 'progress'">Progress</button>
                     <button v-if="projectPhotos.length" type="button" role="tab" class="po-tab" :class="buildingView === 'photos' ? 'po-tab-active' : ''" :aria-selected="buildingView === 'photos'" @click="buildingView = 'photos'">Gallery</button>
                     <button v-if="projectFilms.length" type="button" role="tab" class="po-tab" :class="buildingView === 'films' ? 'po-tab-active' : ''" :aria-selected="buildingView === 'films'" @click="buildingView = 'films'">Films</button>
                     <button v-if="projectModel" type="button" role="tab" class="po-tab" :class="buildingView === 'model' ? 'po-tab-active' : ''" :aria-selected="buildingView === 'model'" @click="buildingView = 'model'">Architect's model</button>
                   </div>
-                  <button v-if="!presenting && data.can_manage.project" type="button" class="po-btn" @click="manageMedia('Project', data.project.name)">
-                    <span class="lucide-upload size-4" aria-hidden="true" /> Manage media
-                  </button>
+                  <div class="flex flex-wrap gap-2">
+                    <button v-if="!presenting && buildingView === 'floor' && floorCutaway && data.can_manage.project && homeSlots.length" type="button" class="po-btn" :aria-pressed="pinningHomes" @click="pinningHomes = !pinningHomes">
+                      <span class="lucide-map-pin size-4" aria-hidden="true" /> {{ pinningHomes ? 'Placing home pins' : 'Place home pins' }}
+                    </button>
+                    <button v-if="!presenting && data.can_manage.project" type="button" class="po-btn" @click="manageMedia('Project', data.project.name)">
+                      <span class="lucide-upload size-4" aria-hidden="true" /> Manage media
+                    </button>
+                  </div>
                 </div>
                 <div class="po-stage po-stage-dark" :style="buildingView === 'stack' && floors.length ? skyStyle : undefined">
                   <template v-if="buildingView === 'stack'">
@@ -897,6 +1017,48 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                       <span class="opacity-70">Diagram drawn from the inventory · drag to turn · click a floor</span>
                     </div>
                   </template>
+                  <template v-else-if="buildingView === 'floor' && floorCutaway && currentFloor">
+                    <CutawayViewer
+                      :src="floorCutaway.url"
+                      :title="floorCutaway.title"
+                      :pins="pinningHomes ? homeDraft : floorPins"
+                      :targets="homeSlots"
+                      :editing="pinningHomes"
+                      :night-src="floorCutaway.night_url || null"
+                      list-label="Homes"
+                      @open="openUnitByName"
+                      @save="saveHomePins"
+                      @cancel="pinningHomes = false"
+                    />
+                    <button v-if="!pinningHomes" type="button" class="po-stage-back" @click="floorKey = null">
+                      <span class="lucide-arrow-left size-4" aria-hidden="true" /> The tower
+                    </button>
+                    <span v-if="floorCutaway.ai_generated" class="po-ai-tag"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> AI concept visual</span>
+                  </template>
+                  <div v-else-if="openChapter && chapterShot" class="po-chapter">
+                    <Transition name="po-fade" mode="out-in">
+                      <img :key="chapterShot.row" :src="chapterShot.url" :alt="chapterShot.title" class="po-kenburns size-full object-cover" />
+                    </Transition>
+                    <div class="po-chapter-title">{{ openChapter.name }}<span class="block text-sm font-semibold opacity-85">{{ chapterShot.title }}</span></div>
+                    <span v-if="chapterShot.ai_generated" class="po-ai-tag"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> AI concept visual</span>
+                    <div v-if="openChapter.items.length > 1" class="po-chapter-strip" role="list" :aria-label="`${openChapter.name} pictures`">
+                      <button
+                        v-for="(p, i) in openChapter.items"
+                        :key="p.row"
+                        type="button"
+                        role="listitem"
+                        class="po-chapter-card"
+                        :aria-current="i === chapterPick"
+                        @click="chapterPick = i"
+                      >
+                        <img :src="p.url" alt="" loading="lazy" class="size-full object-cover" />
+                        <span>{{ p.title }}</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div v-else-if="buildingView === 'progress'" class="size-full overflow-auto p-5 md:p-8">
+                    <ProjectTimeline :timeline="data.timeline" dark />
+                  </div>
                   <ModelViewer v-else-if="buildingView === 'model' && projectModel" :src="projectModel.url" />
                   <div v-else-if="buildingView === 'films'" class="grid size-full grid-cols-1 gap-3 overflow-auto p-3 md:grid-cols-2">
                     <figure v-for="f in projectFilms" :key="f.row" class="po-media-tile">
@@ -991,8 +1153,23 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
           <ul v-if="mediaRows.length" class="mb-5 divide-y divide-gray-100 rounded-xl border border-gray-100">
             <li v-for="m in mediaRows" :key="m.row" class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
               <span class="min-w-0 truncate"><span class="font-semibold text-gray-900">{{ m.title }}</span>
-                <span class="ml-2 text-gray-500">{{ m.view_type }}{{ m.floor_from != null ? ` · floors ${m.floor_from}–${m.floor_to ?? m.floor_from}` : '' }}{{ m.ai_generated ? ' · AI concept visual' : '' }}</span></span>
-              <button type="button" class="po-link-danger" @click="removeMedia(m.row)">Remove</button>
+                <span class="ml-2 text-gray-500">{{ m.view_type }}{{ m.floor_from != null ? ` · floors ${m.floor_from}–${m.floor_to ?? m.floor_from}` : '' }}{{ m.chapter ? ` · ${m.chapter}` : '' }}{{ m.night_url ? ' · day and night' : '' }}{{ m.ai_generated ? ' · AI concept visual' : '' }}</span></span>
+              <span class="flex flex-none items-center gap-3">
+                <FileUploader
+                  v-if="m.view_type === 'Cutaway' || m.view_type === 'Floor Cutaway'"
+                  file-types="image/*"
+                  :doctype="media.parentDoctype"
+                  :docname="media.parent"
+                  @success="(f: any) => setNight(m.row, f.file_url)"
+                >
+                  <template #default="{ openFileSelector, uploading }">
+                    <button type="button" class="po-link" :disabled="uploading" @click="openFileSelector">
+                      {{ uploading ? 'Uploading…' : m.night_url ? 'Replace night view' : 'Add night view' }}
+                    </button>
+                  </template>
+                </FileUploader>
+                <button type="button" class="po-link-danger" @click="removeMedia(m.row)">Remove</button>
+              </span>
             </li>
           </ul>
           <p v-else class="mb-5 text-sm text-gray-500">Nothing uploaded yet.</p>
@@ -1006,6 +1183,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                 <option v-if="media.parentDoctype === 'Unit Type'" value="360 Tour">360° room view</option>
                 <option v-if="media.parentDoctype === 'Unit Type'" value="Cutaway">The home from above (cutaway with room pins)</option>
                 <option v-if="media.parentDoctype === 'Unit Type'" value="Fly-in">Fly-in film that lands on the cutaway</option>
+                <option v-if="media.parentDoctype === 'Project'" value="Floor Cutaway">A whole floor from above (a pin on each home)</option>
                 <option value="Video">Film (.mp4)</option>
                 <option value="3D Model">3D model (.glb)</option>
               </select>
@@ -1014,11 +1192,19 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
               <label class="po-label" for="media-title">Name <span class="text-red-600">*</span></label>
               <input id="media-title" v-model="media.title" class="po-input" :placeholder="media.viewType === '360 Tour' ? 'Living room, Balcony…' : 'A short name'" />
             </div>
-            <template v-if="media.parentDoctype === 'Project' && media.viewType === 'Plan'">
-              <div><label class="po-label" for="media-from">From floor</label><input id="media-from" v-model.number="media.floorFrom" type="number" class="po-input" /></div>
+            <template v-if="media.parentDoctype === 'Project' && (media.viewType === 'Plan' || media.viewType === 'Floor Cutaway')">
+              <div><label class="po-label" for="media-from">From floor<span v-if="media.viewType === 'Floor Cutaway'" class="text-red-600"> *</span></label><input id="media-from" v-model.number="media.floorFrom" type="number" class="po-input" /></div>
               <div><label class="po-label" for="media-to">To floor</label><input id="media-to" v-model.number="media.floorTo" type="number" class="po-input" /></div>
-              <p class="po-help sm:col-span-2">Give the floors this layout applies to. Leave both empty for the master plan.</p>
+              <p class="po-help sm:col-span-2">
+                {{ media.viewType === 'Plan' ? 'Give the floors this layout applies to. Leave both empty for the master plan.' : 'Give the floors this picture shows. After adding it, open a level and place a pin on each home.' }}
+              </p>
             </template>
+            <div v-if="media.parentDoctype === 'Project' && media.viewType === 'Photo'" class="sm:col-span-2">
+              <label class="po-label" for="media-chapter">Chapter</label>
+              <input id="media-chapter" v-model="media.chapter" class="po-input" list="po-chapters" placeholder="Rooftop, Arrival… (optional)" maxlength="40" />
+              <datalist id="po-chapters"><option v-for="c in chapters" :key="c.name" :value="c.name" /></datalist>
+              <p class="po-help">Photos with the same chapter get their own page next to the tower.</p>
+            </div>
             <div class="sm:col-span-2">
               <FileUploader :file-types="accept[media.viewType]" :doctype="media.parentDoctype" :docname="media.parent" @success="(f: any) => (media.url = f.file_url)">
                 <template #default="{ openFileSelector, uploading, progress, error }">

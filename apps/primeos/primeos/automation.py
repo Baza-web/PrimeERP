@@ -74,7 +74,8 @@ def _alert_overdue_milestones():
 	today = getdate(nowdate())
 	milestones = frappe.get_all(
 		"Construction Milestone",
-		filters={"status": ["!=", "Completed"]},
+		# sample (placeholder) stages never raise real alerts
+		filters={"status": ["!=", "Completed"], "is_sample_data": 0},
 		fields=["name", "project", "milestone_name", "target_date", "status"],
 	)
 	overdue = [m for m in milestones if m.target_date and getdate(m.target_date) < today]

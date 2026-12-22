@@ -114,6 +114,29 @@ PINS = {
 }
 PIN_LABELS = {("PH", "Balcony"): "Terrace and pool", ("DUP", "Bedroom"): "Bedrooms, upper level"}
 
+# Each type's cutaway at night, for the day and night slider.
+NIGHT = {"1BR": "pm-630.jpg", "2BR": "pm-631.jpg", "3BR": "pm-632.jpg", "4BR": "pm-633.jpg", "DUP": "pm-634.jpg", "PH": "pm-635.jpg"}
+
+# A whole wing floor from above, one picture for each floor layout: file, floors, title, and where
+# each home sits on it (% across, % down), in the order of the homes on that floor.
+FLOOR_CUTAWAYS = [
+	("pm-620.jpg", "1-16", "Residences from above", [(10, 58), (24, 58), (38, 58), (62, 58), (77, 58), (91, 58)]),
+	("pm-621.jpg", "17-18", "Sky residences from above", [(20, 58), (48, 55), (77, 37)]),
+	("pm-622.jpg", "19-26", "Duplexes from above", [(30, 45), (66, 60)]),
+	("pm-623.jpg", "27", "Penthouses from above", [(25, 55), (75, 55)]),
+]
+
+# Project photos grouped into the Studio's chapters, by title.
+CHAPTERS = {
+	"Sky deck, level 28": "Rooftop",
+	"Infinity pool": "Rooftop",
+	"Arrival": "Arrival",
+	"From the marina": "Arrival",
+	"Marina promenade at night": "Arrival",
+	"Residents' club": "Amenities",
+	"Residents' gym": "Amenities",
+}
+
 
 def _usd_rate(currency):
 	if currency == "USD":
@@ -130,6 +153,35 @@ def _usd_rate(currency):
 
 def _project():
 	return frappe.db.get_value("Project", {"project_name": PROJECT_NAME, "company": COMPANY})
+
+
+# The construction programme, as sample data until the real one is entered (dates as of Dec 2026):
+# (stage, share of the project %, status, % done, target date, completed on)
+MILESTONES = (
+	("Site mobilisation and piling", 8, "Completed", 100, "2025-03-31", "2025-03-20"),
+	("Basement and podium structure", 12, "Completed", 100, "2025-09-30", "2025-10-14"),
+	("Tower structure, levels 1 to 14", 15, "Completed", 100, "2026-05-31", "2026-06-10"),
+	("Tower structure, levels 15 to 28 and roof", 15, "In Progress", 70, "2027-01-31", None),
+	("Facade and glazing", 12, "In Progress", 35, "2027-06-30", None),
+	("Mechanical, electrical and plumbing", 14, "In Progress", 25, "2027-09-30", None),
+	("Interiors and finishes", 12, "Pending", 0, "2028-01-31", None),
+	("Marina promenade and landscaping", 6, "Pending", 0, "2028-03-31", None),
+	("Testing, commissioning and handover", 6, "Pending", 0, "2028-06-30", None),
+)
+
+
+def milestones(project):
+	"""Add the sample construction programme unless the project already has milestones."""
+	if frappe.db.exists("Construction Milestone", {"project": project}):
+		return 0
+	for sequence, (title, weight, status, percent, target, done) in enumerate(MILESTONES, start=1):
+		frappe.get_doc({
+			"doctype": "Construction Milestone", "project": project, "milestone_name": title,
+			"sequence": sequence, "status": status, "percent_complete": percent, "weight": weight,
+			"target_date": target, "actual_completion_date": done, "is_sample_data": 1,
+			"notes": "Sample data: replace with the real construction programme.",
+		}).insert(ignore_permissions=True)
+	return len(MILESTONES)
 
 
 def create(media_dir=None):
@@ -182,8 +234,12 @@ def create(media_dir=None):
 		made += 1
 
 	attached = attach_media(project, type_names, media_dir) if media_dir else 0
+	stages = milestones(project)
 	frappe.db.commit()
-	return {"project": project, "homes": len(homes), "new_homes": made, "media": attached, "usd_rate": rate}
+	return {
+		"project": project, "homes": len(homes), "new_homes": made, "media": attached, "milestones": stages,
+		"usd_rate": rate,
+	}
 
 
 def attach_media(project, type_names, media_dir):
@@ -215,7 +271,68 @@ def attach_media(project, type_names, media_dir):
 	for key, pins in PINS.items():
 		if key in type_names:
 			_pin_rooms(key, type_names[key], pins)
+	for key, file_name in NIGHT.items():
+		if key in type_names:
+			_night_view("Unit Type", type_names[key], "Cutaway", None, media_dir, file_name)
+	attached += _floor_cutaways(project, media_dir)
+	_chapters(project)
 	return attached
+
+
+def _attach_file(doctype, name, media_dir, file_name):
+	with open(os.path.join(media_dir, file_name), "rb") as handle:
+		return frappe.get_doc({
+			"doctype": "File", "file_name": f"prime-marina-{file_name}",
+			"attached_to_doctype": doctype, "attached_to_name": name,
+			"is_private": 0, "content": handle.read(),
+		}).insert(ignore_permissions=True).file_url
+
+
+def _night_view(doctype, name, view_type, title, media_dir, file_name):
+	"""Give a cutaway its night picture, unless it has one already."""
+	if not os.path.isfile(os.path.join(media_dir, file_name)):
+		return
+	doc = frappe.get_doc(doctype, name)
+	row = next((r for r in doc.plan_documents if r.view_type == view_type and (title is None or r.title == title)), None)
+	if row is None or row.night_attachment:
+		return
+	row.night_attachment = _attach_file(doctype, name, media_dir, file_name)
+	doc.flags.ignore_permissions = True
+	doc.save()
+
+
+def _floor_cutaways(project, media_dir):
+	"""Add each floor cutaway with its home pins and its night picture. One already there stays."""
+	added = 0
+	for file_name, floors, title, pins in FLOOR_CUTAWAYS:
+		if not os.path.isfile(os.path.join(media_dir, file_name)):
+			continue
+		doc = frappe.get_doc("Project", project)
+		if any(r.view_type == "Floor Cutaway" and r.title == title for r in doc.plan_documents):
+			continue
+		doc.append("plan_documents", {
+			"title": title, "view_type": "Floor Cutaway", "floors": floors,
+			"attachment": _attach_file("Project", project, media_dir, file_name),
+			"include_in_client_view": 1, "ai_generated": 1,
+			"hotspots": json.dumps([{"x": x, "y": y, "position": i} for i, (x, y) in enumerate(pins, start=1)]),
+		})
+		doc.flags.ignore_permissions = True
+		doc.save()
+		added += 1
+	return added
+
+
+def _chapters(project):
+	"""Put the sample project photos into their chapters. A chapter somebody set stays."""
+	doc = frappe.get_doc("Project", project)
+	changed = False
+	for row in doc.plan_documents:
+		if row.view_type == "Photo" and row.ai_generated and not row.chapter and row.title in CHAPTERS:
+			row.chapter = CHAPTERS[row.title]
+			changed = True
+	if changed:
+		doc.flags.ignore_permissions = True
+		doc.save()
 
 
 def _pin_rooms(key, unit_type, pins):
@@ -236,10 +353,10 @@ def _pin_rooms(key, unit_type, pins):
 
 
 def remove():
-	"""Delete the sample homes and unit types once the real inventory is ready to go in.
+	"""Delete the sample homes, unit types and construction stages once the real ones are ready.
 
 	Refuses while any sample home is reserved or sold, so no sale is ever left pointing at a
-	deleted unit. The project itself and its media stay."""
+	deleted unit. Sample stages a payment plan relies on stay. The project itself and its media stay."""
 	project = _project()
 	if not project:
 		return {"removed": 0}
@@ -263,6 +380,12 @@ def remove():
 		)
 	for unit in units:
 		frappe.delete_doc("Property Unit", unit.name, ignore_permissions=True)
+	# Sample milestones go too, unless a payment plan already counts on one.
+	for name in frappe.get_all(
+		"Construction Milestone", filters={"project": project, "is_sample_data": 1}, pluck="name"
+	):
+		if not frappe.db.exists("Payment Plan Installment Row", {"milestone": name}):
+			frappe.delete_doc("Construction Milestone", name, ignore_permissions=True)
 	for name in frappe.get_all("Unit Type", filters={"project": project, "is_sample_data": 1}, pluck="name"):
 		doc = frappe.get_doc("Unit Type", name)
 		if doc.plan_documents:

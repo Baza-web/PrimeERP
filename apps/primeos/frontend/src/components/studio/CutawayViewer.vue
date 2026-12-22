@@ -8,6 +8,8 @@ const flown = new Set<string>()
 // on each room. A pin opens that room's photo, view, 360° view or film. When the type has a fly-in
 // film (the camera travelling from the tower down onto the cutaway), it plays first and hands over
 // to the picture; people who ask for reduced motion go straight to the picture.
+// The same viewer shows a whole floor from above, with a pin on each home coloured by its status.
+// When the picture also comes at night, a slider fades from day to night.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 export interface RoomPin {
@@ -15,6 +17,8 @@ export interface RoomPin {
   y: number
   label: string
   target: string
+  // a home on a floor: its status, which colours the pin
+  tone?: string
 }
 export interface PinTarget {
   row: string
@@ -29,6 +33,9 @@ const props = defineProps<{
   flyIn?: string | null
   targets: PinTarget[]
   editing?: boolean
+  nightSrc?: string | null
+  // what the pins are, for the list under the picture: Rooms or Homes
+  listLabel?: string
 }>()
 const emit = defineEmits<{ open: [target: string]; save: [pins: RoomPin[]]; cancel: [] }>()
 
@@ -59,6 +66,14 @@ watch(
     zoom.value = null
   },
 )
+
+// ---- day to night ------------------------------------------------------------------------------
+const night = ref(0)
+watch(
+  () => props.nightSrc,
+  () => (night.value = 0),
+)
+const dusk = computed(() => (night.value < 34 ? 'Day' : night.value < 67 ? 'Dusk' : 'Night'))
 
 // ---- going into a room: the camera dives into the pin, then the room opens -------------------
 const zoom = ref<RoomPin | null>(null)
@@ -132,12 +147,22 @@ function place(event: MouseEvent) {
         @click="place"
       >
         <img :src="src" :alt="title" class="size-full object-cover" draggable="false" />
+        <img
+          v-if="nightSrc"
+          :src="nightSrc"
+          alt=""
+          aria-hidden="true"
+          class="po-cutaway-night size-full object-cover"
+          :style="{ opacity: night / 100 }"
+          draggable="false"
+        />
         <template v-for="(pin, i) in shown" :key="`${pin.target}-${i}`">
           <button
             type="button"
             class="po-pin"
+            :class="pin.tone ? ['po-pin-compact', `po-pin-${pin.tone.toLowerCase().replace(/\s+/g, '-')}`] : ''"
             :style="{ left: `${pin.x}%`, top: `${pin.y}%`, animationDelay: reduceMotion ? '0s' : `${0.9 + i * 0.12}s` }"
-            :aria-label="editing ? `Remove the ${pin.label} pin` : `Go into the ${pin.label}`"
+            :aria-label="editing ? `Remove the ${pin.label} pin` : pin.tone ? `${pin.label}, ${pin.tone}` : `Go into the ${pin.label}`"
             @click.stop="editing ? draft.splice(i, 1) : enter(pin)"
           >
             <span class="po-pin-dot" aria-hidden="true"><span class="po-pin-num">{{ i + 1 }}</span></span>
@@ -150,10 +175,24 @@ function place(event: MouseEvent) {
     <!-- below the picture: every room as a plain list, and the controls -->
     <div v-if="phase === 'picture'" class="po-cutaway-bar">
       <template v-if="!editing">
-        <div class="flex flex-wrap gap-1.5" role="list" aria-label="Rooms">
-          <button v-for="(pin, i) in pins" :key="i" type="button" role="listitem" class="po-cutaway-room" @click="enter(pin)">
+        <div class="flex flex-wrap gap-1.5" role="list" :aria-label="listLabel || 'Rooms'">
+          <button
+            v-for="(pin, i) in pins"
+            :key="i"
+            type="button"
+            role="listitem"
+            class="po-cutaway-room"
+            :class="pin.tone ? ['po-cutaway-home', `po-pin-${pin.tone.toLowerCase().replace(/\s+/g, '-')}`] : ''"
+            @click="enter(pin)"
+          >
             <span class="po-cutaway-num" aria-hidden="true">{{ i + 1 }}</span>{{ pin.label }}
           </button>
+        </div>
+        <div v-if="nightSrc" class="po-daynight">
+          <span class="lucide-sun size-4" aria-hidden="true" />
+          <label for="po-daynight" class="sr-only">Day to night</label>
+          <input id="po-daynight" v-model.number="night" type="range" min="0" max="100" step="1" :aria-valuetext="dusk" />
+          <span class="lucide-moon size-4" aria-hidden="true" />
         </div>
         <button v-if="flyIn && !reduceMotion" type="button" class="po-cutaway-room" @click="replay">
           <span class="lucide-rotate-ccw size-3.5" aria-hidden="true" /> Fly in again

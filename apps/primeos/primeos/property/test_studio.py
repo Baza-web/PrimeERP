@@ -477,6 +477,94 @@ class TestStudio(FrappeTestCase):
 			self.as_user(MANAGER, studio.add_media, "Unit Type", self.one_bed.name, "Cut", "Cutaway", self.upload("x.mp4", "Unit Type", self.one_bed.name).file_url)
 
 
+	# ---- a whole floor from above, day and night, chapters ----------------------------------
+	def floor_cutaway(self):
+		return self.as_user(
+			MANAGER, studio.add_media, "Project", self.project.name, "Residences from above", "Floor Cutaway",
+			self.upload("floor.jpg", "Project", self.project.name).file_url, 1, 16,
+		)
+
+	def test_floor_cutaway_carries_a_pin_for_each_home_on_the_floor(self):
+		row = self.floor_cutaway()
+		saved = self.as_user(MANAGER, studio.save_home_pins, self.project.name, row, json.dumps([
+			{"x": 60.556, "y": 40, "position": 2}, {"x": 10, "y": 40, "position": "1"},
+		]))
+		self.assertEqual(saved, [{"x": 10.0, "y": 40.0, "position": 1}, {"x": 60.56, "y": 40.0, "position": 2}])
+		media = self.as_user(SALES_A, studio.building, self.project.name)["media"]
+		floor = next(m for m in media if m["view_type"] == "Floor Cutaway")
+		self.assertEqual((floor["floor_from"], floor["floor_to"]), (1, 16))
+		self.assertEqual([p["position"] for p in floor["hotspots"]], [1, 2])  # kept in floor order
+		self.assertNotIn("night_url", floor)
+		with self.assertRaises(frappe.PermissionError):
+			self.as_user(SALES_A, studio.save_home_pins, self.project.name, row, "[]")
+
+	def test_home_pins_must_be_on_the_picture_one_per_home(self):
+		row = self.floor_cutaway()
+		photo = self.as_user(
+			MANAGER, studio.add_media, "Project", self.project.name, "Front", "Photo",
+			self.upload("front.jpg", "Project", self.project.name).file_url,
+		)
+		save = lambda r, pins: self.as_user(MANAGER, studio.save_home_pins, self.project.name, r, json.dumps(pins))  # noqa: E731
+		for r, pins in (
+			(row, [{"x": 10, "y": 10, "position": 1}, {"x": 20, "y": 10, "position": 1}]),  # one home, two pins
+			(row, [{"x": 10, "y": 10, "position": 0}]),
+			(row, [{"x": 10, "y": 10, "position": 51}]),
+			(row, [{"x": 10, "y": 10, "position": "first"}]),
+			(row, [{"x": 101, "y": 10, "position": 1}]),
+			(row, [{"x": 10, "y": 10}]),
+			(row, [{"x": 1, "y": 1, "position": i} for i in range(1, 52)]),
+			(photo, []),  # pins on a photo
+		):
+			with self.subTest(pins=str(pins)[:60]), self.assertRaises(frappe.ValidationError):
+				save(r, pins)
+
+	def test_floor_cutaway_needs_its_floors_and_belongs_to_the_project(self):
+		image = self.upload("floor.jpg", "Project", self.project.name).file_url
+		with self.assertRaises(frappe.ValidationError):
+			self.as_user(MANAGER, studio.add_media, "Project", self.project.name, "Floor", "Floor Cutaway", image)
+		with self.assertRaises(frappe.ValidationError):
+			self.as_user(
+				MANAGER, studio.add_media, "Unit Type", self.one_bed.name, "Floor", "Floor Cutaway",
+				self.upload("f.jpg", "Unit Type", self.one_bed.name).file_url, 1, 2,
+			)
+
+	def test_night_view_for_cutaways_only_and_served_like_the_day_one(self):
+		cutaway, living, _view, _fly = self.cutaway_rows()
+		night = self.upload("night.jpg", "Unit Type", self.one_bed.name)
+		self.as_user(MANAGER, studio.set_night_view, "Unit Type", self.one_bed.name, cutaway, night.file_url)
+		media = self.as_user(SALES_A, studio.building, self.project.name)["unit_types"][self.one_bed.name]["media"]
+		self.assertIn("night=1", media[0]["night_url"])  # a private file, served by the Studio
+		self.request()
+		response = self.as_user(SALES_A, studio.media_file, "Unit Type", self.one_bed.name, cutaway, night=1)
+		response.direct_passthrough = False
+		self.assertEqual(response.get_data(), _content("night.jpg"))
+		with self.assertRaises(frappe.PermissionError):
+			self.as_user(SALES_B, studio.media_file, "Unit Type", self.one_bed.name, cutaway, night=1)
+
+		# Not on a photo; not another record's file; not by a salesperson.
+		with self.assertRaises(frappe.ValidationError):
+			self.as_user(MANAGER, studio.set_night_view, "Unit Type", self.one_bed.name, living, night.file_url)
+		other = self.upload("other.jpg", "Unit Type", self.penthouse.name).file_url
+		with self.assertRaises(frappe.ValidationError):
+			self.as_user(MANAGER, studio.set_night_view, "Unit Type", self.one_bed.name, cutaway, other)
+		with self.assertRaises(frappe.PermissionError):
+			self.as_user(SALES_A, studio.set_night_view, "Unit Type", self.one_bed.name, cutaway, night.file_url)
+		# No file takes the night view away.
+		self.as_user(MANAGER, studio.set_night_view, "Unit Type", self.one_bed.name, cutaway)
+		media = self.as_user(SALES_A, studio.building, self.project.name)["unit_types"][self.one_bed.name]["media"]
+		self.assertNotIn("night_url", media[0])
+
+	def test_project_photos_carry_their_chapter(self):
+		add = lambda title, chapter: self.as_user(  # noqa: E731
+			MANAGER, studio.add_media, "Project", self.project.name, title, "Photo",
+			self.upload(f"{title}.jpg", "Project", self.project.name).file_url, chapter=chapter,
+		)
+		add("Pool", "  Rooftop ")
+		add("Front", "")
+		media = self.as_user(SALES_A, studio.building, self.project.name)["media"]
+		self.assertEqual({m["title"]: m.get("chapter") for m in media}, {"Pool": "Rooftop", "Front": None})
+
+
 class TestStudioFloors(FrappeTestCase):
 	def test_parse_floor(self):
 		self.assertEqual([studio.parse_floor(v) for v in ("21", " 0 ", "-1", "", None, "G", "2.5")], [21, 0, -1, None, None, None, None])
