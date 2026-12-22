@@ -9,3 +9,6 @@ __pycache__/
 # don't commit it.
 apps/primeos/primeos/public/frontend/
 apps/primeos/primeos/www/prime-os.html
+
+# throwaway screenshots from browser checks
+screenshots-tmp/
