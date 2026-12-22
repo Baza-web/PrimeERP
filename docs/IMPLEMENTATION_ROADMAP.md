@@ -306,6 +306,14 @@ Until this stage every PRIME OS screen was read-only: records were entered in th
   - A budget is compared with the approver's total to the cent; a unit of measure cannot change on an approved bill.
 - Known and left for later: tickets written on the desk or by email show their formatting marks in the plain text box; changing a project's company does not re-check its parcel.
 
+### Each site says whose it is — **done** (2026-12-22)
+
+- The sign-in page, the menu and the "sign-in refused" message name the business the site belongs to, so an account for one business is not tried on another's site without a clue why it fails (DECISIONS D6c).
+- Prime's site: "Prime Group", with its five companies listed. Baza Realty Group's site: its own name, no company list.
+- Tests: `primeos.prime_os.test_branding` (5). Browser check at desktop and 390px, with a short and an 80-character name.
+- Prime's name and company list are set by hand at release (DEPLOYMENT, tenant step 6): a site with several companies cannot guess its name.
+- Tenants today: Prime (`primeos`), Baza Realty Group (`bazarealty`, made 2026-12-22, DECISIONS D6b), and the spare empty `primeholdings` site.
+
 ### Collections: Receive payment — **done** (2026-12-22)
 
 - Collections → Pending / Overdue: each instalment with money left has a "Receive payment" button, for the finance roles only (DECISIONS O8).

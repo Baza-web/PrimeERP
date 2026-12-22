@@ -38,9 +38,15 @@ def complete_setup(company, abbr, country="Sri Lanka", currency="LKR", timezone=
 	company, abbr = (company or "").strip(), (abbr or "").strip().upper()
 	if not company or not abbr:
 		frappe.throw("Give the company's name and its short code.")
+	from primeos.prime_os.branding import NAME_KEY, TEST_COMPANIES, set_business_name
+
 	if frappe.db.exists("Company", company):
+		# a site set up before sites kept their name
+		if not frappe.db.get_global(NAME_KEY):
+			set_business_name(company)
+			frappe.db.commit()
 		return {"company": company, "created": False}
-	if frappe.get_all("Company", filters={"name": ["not like", "\\_Test%"]}, limit=1):
+	if frappe.get_all("Company", filters={"name": ["not like", TEST_COMPANIES]}, limit=1):
 		frappe.throw("This site already belongs to another company. Each tenant has a site of its own.")
 
 	from frappe.desk.page.setup_wizard.setup_wizard import setup_complete
@@ -57,6 +63,8 @@ def complete_setup(company, abbr, country="Sri Lanka", currency="LKR", timezone=
 		frappe.throw(f"Setup failed: {result.get('fail') or result}")
 	if not frappe.db.exists("Company", company):
 		frappe.throw("Setup finished without making the company. Nothing more was done.")
+	# what the sign-in page and the menu call this site
+	set_business_name(company)
 	frappe.db.commit()
 	return {"company": company, "created": True}
 

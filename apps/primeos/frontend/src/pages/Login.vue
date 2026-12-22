@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { login } from '../session'
+import { branding, loadBranding } from '../branding'
+
+loadBranding()
 
 const router = useRouter()
 const route = useRoute()
@@ -10,15 +13,19 @@ const usr = ref('')
 const pwd = ref('')
 const loading = ref(false)
 const errorMessage = ref('')
+// the email or password was refused (as opposed to no connection, or the server failing)
+const refused = ref(false)
 
 async function onSubmit() {
   errorMessage.value = ''
+  refused.value = false
   loading.value = true
   try {
     await login(usr.value, pwd.value)
     const redirect = (route.query.redirect as string) || '/prime-os'
     router.replace(redirect)
   } catch (e: any) {
+    refused.value = e?.status === 401 || e?.exc_type === 'AuthenticationError'
     errorMessage.value =
       e?.messages?.[0] || e?.message || 'Could not sign in — check your email and password.'
   } finally {
@@ -26,15 +33,17 @@ async function onSubmit() {
   }
 }
 
-// The five companies this login screen names are the ones BRD.md item 1 confirmed with the
-// client — not a placeholder list, the real company register entries this system runs on.
-const companies = [
-  'Prime Lands Public Limited',
-  'Prime Lands Private Limited',
-  'Bhoomi Private Limited',
-  'Prime Melwa (Pvt) Ltd',
-  'Muse',
-]
+// The companies named here are the ones this site has chosen to list on its sign-in page
+// (kept on the site, see prime_os/branding.py): another business's site never shows them.
+const companies = computed(() => branding.companies)
+const NUMBER_WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
+const companiesLine = computed(() => {
+  // the line keeps its place while the site is being asked, without saying something it may take back
+  if (!branding.loaded) return '\u00a0'
+  const n = companies.value.length
+  if (n === 1) return 'One company.'
+  return n > 1 && n < NUMBER_WORDS.length ? `${NUMBER_WORDS[n]} companies.` : 'Every company.'
+})
 
 // What the group runs on PRIME OS, for the sign-in panel. These are the product's own modules.
 const pillars = [
@@ -71,13 +80,13 @@ const showPassword = ref(false)
         >
         <div class="leading-tight">
           <div class="text-base font-bold tracking-tight">PRIME OS</div>
-          <div class="text-xs text-indigo-100/80">Prime Group</div>
+          <div v-if="branding.name" class="max-w-xs truncate text-xs text-indigo-100/80">{{ branding.name }}</div>
         </div>
       </div>
 
       <div class="relative">
         <h1 class="mb-4 text-[44px] font-extrabold leading-[1.05] tracking-tight">
-          One system.<br />Five companies.<br />
+          One system.<br />{{ companiesLine }}<br />
           <span class="bg-gradient-to-r from-amber-200 to-pink-200 bg-clip-text text-transparent">Total control.</span>
         </h1>
         <p class="mb-8 max-w-md text-[15px] leading-relaxed text-indigo-100">
@@ -110,7 +119,9 @@ const showPassword = ref(false)
         </div>
       </div>
 
-      <p class="relative text-xs text-indigo-200/80">© 2026 Prime Group. Internal use only.</p>
+      <p class="relative text-xs text-indigo-200/80">
+        © 2026 {{ branding.name || 'PRIME OS' }}. Internal use only.
+      </p>
     </div>
 
     <div class="po-app flex w-full items-center justify-center p-6 lg:w-[46%]">
@@ -124,7 +135,13 @@ const showPassword = ref(false)
           <span class="text-base font-bold tracking-tight" style="color: var(--po-ink)">PRIME OS</span>
         </div>
         <h2 class="mb-1 text-2xl font-bold tracking-tight" style="color: var(--po-ink)">Welcome back</h2>
-        <p class="mb-6 text-sm" style="color: var(--po-muted)">Sign in with your Prime Group work email.</p>
+        <p class="mb-6 text-sm" style="color: var(--po-muted)">
+          <template v-if="branding.name">
+            Sign in to <strong class="break-words" style="color: var(--po-ink)">{{ branding.name }}</strong> with your work
+            email.
+          </template>
+          <template v-else>Sign in with your work email.</template>
+        </p>
 
         <label for="login-email" class="po-label">Work email</label>
         <input
@@ -132,7 +149,7 @@ const showPassword = ref(false)
           v-model="usr"
           type="text"
           class="po-input mb-4"
-          placeholder="you@primelands.lk"
+          placeholder="you@company.com"
           autocomplete="username"
           required
         />
@@ -157,7 +174,13 @@ const showPassword = ref(false)
           </button>
         </div>
 
-        <p v-if="errorMessage" role="alert" class="po-alert mb-4">{{ errorMessage }}</p>
+        <div v-if="errorMessage" role="alert" class="po-alert mb-4">
+          <p>{{ errorMessage }}</p>
+          <p v-if="refused && branding.name" class="mt-1 text-xs">
+            This is {{ branding.name }}'s system. An account for another business signs in at that business's own
+            address. Passwords need their capital letters.
+          </p>
+        </div>
 
         <button type="submit" class="po-btn-primary w-full" style="min-height: 42px" :disabled="loading">
           {{ loading ? 'Signing in…' : 'Sign in' }}

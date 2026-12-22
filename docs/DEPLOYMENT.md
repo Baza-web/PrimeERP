@@ -53,6 +53,7 @@ To add a tenant `<name>`:
    `docker compose -f docker-compose.yml exec -T -w /home/frappe/frappe-bench/sites backend ../env/bin/python /tmp/tenant_setup.py <site> < tenant.json`
    with `{"company": "...", "abbr": "...", "owners": [{"email": "...", "first_name": "...", "password": "..."}]}`. Never put passwords in this repository or on a command line.
 5. A release (`migrate`) must be run for every site: `bench --site <site> migrate`.
+6. The site's name on its sign-in page is the company's, kept by step 4. To give a site with several companies its name, or to list companies on the sign-in page: `bench --site <site> execute primeos.prime_os.branding.set_business_name --kwargs "{'name': '...', 'login_companies': ['...']}"`.
 
 ### Platform console
 

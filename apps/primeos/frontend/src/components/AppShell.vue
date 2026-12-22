@@ -5,6 +5,9 @@ import { Dropdown } from 'frappe-ui'
 import { session, logout } from '../session'
 import { activeCompany, allCompaniesLabel, companies, loadCompanyContext } from '../companyStore'
 import { platform } from '../platform'
+import { branding, loadBranding } from '../branding'
+
+loadBranding()
 
 const router = useRouter()
 const route = useRoute()
@@ -182,9 +185,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           style="background: var(--po-grad); box-shadow: 0 10px 20px -10px rgba(124, 58, 237, 0.9)"
           >P</span
         >
-        <div class="leading-tight">
+        <div class="min-w-0 leading-tight">
           <div class="text-[15px] font-bold tracking-tight text-white">PRIME OS</div>
-          <div class="text-[11px] font-medium text-indigo-200/70">{{ onPlatform ? 'Platform' : 'Prime Group' }}</div>
+          <div class="truncate text-[11px] font-medium text-indigo-200/70" :title="onPlatform ? undefined : branding.name">
+            {{ onPlatform ? 'Platform' : branding.name }}
+          </div>
         </div>
         <button
           type="button"

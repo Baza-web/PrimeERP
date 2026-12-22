@@ -122,6 +122,8 @@ Kept only on the platform site (module `SaaS Platform`). No business's data is h
 
 Permissions: no role at all, and changes are not tracked (a set-password link must not be copied into a history). The console's calls (`saas_platform/api.py`) check for a `Platform Admin` and then write with the permission check off; the provisioner reads and writes through `saas_platform/run_job.py` and `jobs.py`, never through the web. `has_permission` and `permission_query_conditions` hooks, and the document's own `validate`, refuse a `Tenant` on any site that is not the platform's.
 
+**Whose site this is (as built):** a site keeps its business name in the site-wide default `primeos_business_name`, and the company names its sign-in page lists (a JSON list, usually empty) in `primeos_login_companies`. `primeos.prime_os.branding.get()` answers anyone, signed in or not, with those two things and nothing else; `set_business_name(name, login_companies)` is for the server only (not whitelisted). `tenant_setup.complete_setup` keeps the company's name when it sets a site up; patch `keep_business_name` does the same for a site with one company and no name yet.
+
 ## 7. Access control: Super Admin, Directors, Staff
 
 Confirmed requirement: a Super Admin sees every company's data; Directors and Staff are restricted to the company/companies they're assigned to. This maps directly onto two Frappe/ERPNext primitives already used elsewhere in this spec (§6) — no new permission engine needed:
