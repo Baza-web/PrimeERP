@@ -202,6 +202,11 @@ Until this stage every PRIME OS screen was read-only: records were entered in th
 - Fixed: a bookmarked or refreshed PRIME OS page (for example `/prime-os/studio`) returned 404; every `/prime-os/...` path now loads the app.
 - Tests: Studio 22, Sales Agreement 38, Reservation 15, sample Prime Marina 5. Verified live: every currency on the opening and the unit card, the phone layout at 390 px, and reduced motion.
 
+### Studio: the home from above (cutaway with room pins) — **done**
+- New media kinds on a home type: **Cutaway** (picture with room pins) and **Fly-in** (film from the tower onto the cutaway).
+- Prime Marina sample: an AI cutaway for each of the six home types with five room pins, and fly-ins for the penthouse and the duplex (AI concept visuals, about 90 Higgsfield credits).
+- Tests: pins open only rooms of the same type, stay on the picture, and only editors can move them.
+
 ### First deployment: primeos.baza-boutique.com — **done**
 - Runs on the group's Hostinger VPS beside the sites already there, which were left untouched: its own Docker containers (official `frappe_docker` layout with ERPNext, HR and PRIME OS in one image), listening only on the server itself, with Caddy (already the server's web front) adding HTTPS. DNS: an `A` record for `primeos` pointing at the VPS. How to release a new version and how to restore are in `DEPLOYMENT.md`.
 

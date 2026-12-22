@@ -27,7 +27,7 @@
    "fieldname": "view_type",
    "fieldtype": "Select",
    "label": "Shown As",
-   "options": "Plan\nPhoto\nPanorama\n360 Tour\nVideo\n3D Model",
+   "options": "Plan\nPhoto\nPanorama\n360 Tour\nVideo\n3D Model\nCutaway\nFly-in",
    "default": "Plan",
    "in_list_view": 1,
    "columns": 2
@@ -73,7 +73,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-12-21 15:30:00.000000",
+ "modified": "2026-12-22 07:31:00.627626",
  "modified_by": "Administrator",
  "module": "Property",
  "name": "Plan Document",

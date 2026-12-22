@@ -13,6 +13,7 @@ import { activeCompany } from '../companyStore'
 import type { Hotspot } from '../components/studio/PanoViewer.vue'
 import type { StackFloor } from '../components/studio/Building3D.vue'
 import FloorPlate, { type PlateWing } from '../components/studio/FloorPlate.vue'
+import CutawayViewer, { type RoomPin } from '../components/studio/CutawayViewer.vue'
 
 // three.js is only downloaded when someone opens a building, a tour or a model.
 const Building3D = defineAsyncComponent(() => import('../components/studio/Building3D.vue'))
@@ -25,11 +26,12 @@ interface Media {
   row: string
   title: string
   url: string
-  view_type: 'Plan' | 'Photo' | 'Panorama' | '360 Tour' | 'Video' | '3D Model'
+  view_type: 'Plan' | 'Photo' | 'Panorama' | '360 Tour' | 'Video' | '3D Model' | 'Cutaway' | 'Fly-in'
   ai_generated?: boolean
   floor_from?: number | null
   floor_to?: number | null
-  hotspots?: Hotspot[]
+  // 360° views: doorways (yaw, pitch). Cutaways: room pins (x, y as % of the picture).
+  hotspots?: (Hotspot & RoomPin)[]
 }
 interface UnitType {
   name: string
@@ -247,8 +249,14 @@ const views = computed(() => of('Panorama'))
 const films = computed(() => of('Video'))
 const plans = computed(() => of('Plan'))
 const model = computed(() => of('3D Model')[0] || null)
+const cutaway = computed(() => of('Cutaway')[0] || null)
+const flyIn = computed(() => of('Fly-in')[0] || null)
+// What a room pin may open: a room photo, a view, a 360° view or a film of the same type.
+const pinTargets = computed(() =>
+  (unitType.value?.media || []).filter((m) => ['Photo', 'Panorama', '360 Tour', 'Video'].includes(m.view_type)),
+)
 
-type UnitTab = 'views' | 'film' | 'photos' | 'tour' | 'plan' | 'model'
+type UnitTab = 'home' | 'views' | 'film' | 'photos' | 'tour' | 'plan' | 'model'
 const unitTab = ref<UnitTab>('photos')
 const sceneRow = ref<string | null>(null)
 const photoIndex = ref(0)
@@ -257,6 +265,7 @@ const scene = computed(() => tours.value.find((t) => t.row === sceneRow.value) |
 const allUnitTabs = computed(
   () =>
     [
+      { key: 'home', label: 'The home', icon: 'lucide-house', n: cutaway.value ? 1 : 0 },
       { key: 'photos', label: 'Rooms', icon: 'lucide-images', n: photos.value.length },
       { key: 'views', label: 'The view', icon: 'lucide-sunset', n: views.value.length },
       { key: 'film', label: 'Walkthrough', icon: 'lucide-clapperboard', n: films.value.length },
@@ -272,6 +281,7 @@ const unitTabs = computed(() => {
 })
 // What is on the stage now, so an AI visual is labelled whichever tab shows it.
 const onStage = computed<Media | null>(() => {
+  if (unitTab.value === 'home') return cutaway.value
   if (unitTab.value === 'photos') return photos.value[photoIndex.value] || null
   if (unitTab.value === 'views') return views.value[viewIndex.value] || null
   if (unitTab.value === 'film') return films.value[0] || null
@@ -286,7 +296,44 @@ function openUnit(u: Unit) {
   photoIndex.value = 0
   viewIndex.value = 0
   editing.value = false
+  pinning.value = false
+  fromHome.value = false
   unitTab.value = unitTabs.value[0]?.key || 'photos'
+}
+// A room pin on the cutaway opens that room where it lives (a photo, a view, a 360° view, the film).
+const fromHome = ref(false)
+function openFromPin(target: string) {
+  const m = (unitType.value?.media || []).find((x) => x.row === target)
+  if (!m) return
+  fromHome.value = true
+  if (m.view_type === 'Photo') {
+    photoIndex.value = Math.max(0, photos.value.indexOf(m))
+    unitTab.value = 'photos'
+  } else if (m.view_type === 'Panorama') {
+    viewIndex.value = Math.max(0, views.value.indexOf(m))
+    unitTab.value = 'views'
+  } else if (m.view_type === '360 Tour') {
+    sceneRow.value = m.row
+    unitTab.value = 'tour'
+  } else if (m.view_type === 'Video') {
+    unitTab.value = 'film'
+  }
+}
+function backToHome() {
+  fromHome.value = false
+  unitTab.value = 'home'
+}
+// Placing the room pins (whoever may edit the apartment type).
+const pinning = ref(false)
+async function savePins(pins: RoomPin[]) {
+  if (!unitType.value || !cutaway.value) return
+  const ok = await act('Room pins saved', () =>
+    call('primeos.property.studio.save_room_pins', { unit_type: unitType.value!.name, row: cutaway.value!.row, pins: JSON.stringify(pins) }),
+  )
+  if (ok) {
+    pinning.value = false
+    reload()
+  }
 }
 const openUnitByName = (name: string) => {
   const u = (data.value?.units || []).find((x) => x.name === name)
@@ -397,6 +444,8 @@ const accept: Record<Media['view_type'], string> = {
   '360 Tour': 'image/*',
   Video: '.mp4,.webm',
   '3D Model': '.glb',
+  Cutaway: 'image/*',
+  'Fly-in': '.mp4,.webm',
 }
 function manageMedia(parentDoctype: 'Unit Type' | 'Project', parent: string) {
   Object.assign(media, { open: true, parentDoctype, parent, title: '', url: '', floorFrom: null, floorTo: null, ai: false, busy: false })
@@ -575,6 +624,9 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                   </button>
                 </div>
                 <div class="flex items-center gap-2">
+                  <button v-if="!presenting && unitTab === 'home' && cutaway && data.can_manage.unit_type && pinTargets.length" type="button" class="po-btn" :aria-pressed="pinning" @click="pinning = !pinning">
+                    {{ pinning ? 'Stop editing pins' : 'Edit room pins' }}
+                  </button>
                   <button v-if="!presenting && unitTab === 'tour' && scene && data.can_manage.unit_type && tours.length > 1" type="button" class="po-btn" :aria-pressed="editing" @click="editing = !editing">
                     {{ editing ? 'Done' : 'Edit hotspots' }}
                   </button>
@@ -585,9 +637,26 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
               </div>
 
               <div class="po-stage po-stage-dark">
+                <button v-if="fromHome && unitTab !== 'home' && cutaway" type="button" class="po-stage-back" @click="backToHome">
+                  <span class="lucide-arrow-left size-4" aria-hidden="true" /> The whole home
+                </button>
                 <Transition name="po-fade" mode="out-in">
                   <div :key="unitTab + (onStage?.row || '')" class="size-full">
-                    <template v-if="unitTab === 'tour'">
+                    <template v-if="unitTab === 'home'">
+                      <CutawayViewer
+                        v-if="cutaway"
+                        :src="cutaway.url"
+                        :title="cutaway.title"
+                        :pins="cutaway.hotspots || []"
+                        :fly-in="flyIn?.url || null"
+                        :targets="pinTargets"
+                        :editing="pinning"
+                        @open="openFromPin"
+                        @save="savePins"
+                        @cancel="pinning = false"
+                      />
+                    </template>
+                    <template v-else-if="unitTab === 'tour'">
                       <template v-if="scene">
                         <PanoViewer :src="scene.url" :hotspots="scene.hotspots || []" :editing="editing" @go="goScene" @place="placeSpot" @remove="removeSpot" />
                         <div class="po-stage-caption">{{ scene.title }}<span v-if="editing"> · click in the room to add a hotspot</span></div>
@@ -935,6 +1004,8 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                 <option value="Photo">Photo or render</option>
                 <option value="Panorama">Wide view (180°, panned left and right)</option>
                 <option v-if="media.parentDoctype === 'Unit Type'" value="360 Tour">360° room view</option>
+                <option v-if="media.parentDoctype === 'Unit Type'" value="Cutaway">The home from above (cutaway with room pins)</option>
+                <option v-if="media.parentDoctype === 'Unit Type'" value="Fly-in">Fly-in film that lands on the cutaway</option>
                 <option value="Video">Film (.mp4)</option>
                 <option value="3D Model">3D model (.glb)</option>
               </select>

@@ -1,0 +1,176 @@
+<script lang="ts">
+// Fly-ins already shown on this visit: coming back from a room goes straight to the picture.
+const flown = new Set<string>()
+</script>
+
+<script setup lang="ts">
+// The home from above: a cutaway picture of the apartment type with its roof lifted off and a pin
+// on each room. A pin opens that room's photo, view, 360° view or film. When the type has a fly-in
+// film (the camera travelling from the tower down onto the cutaway), it plays first and hands over
+// to the picture; people who ask for reduced motion go straight to the picture.
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+
+export interface RoomPin {
+  x: number
+  y: number
+  label: string
+  target: string
+}
+export interface PinTarget {
+  row: string
+  title: string
+  view_type: string
+}
+
+const props = defineProps<{
+  src: string
+  title: string
+  pins: RoomPin[]
+  flyIn?: string | null
+  targets: PinTarget[]
+  editing?: boolean
+}>()
+const emit = defineEmits<{ open: [target: string]; save: [pins: RoomPin[]]; cancel: [] }>()
+
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+// ---- the fly-in, then the picture -----------------------------------------------------------
+const firstTime = (url?: string | null) => !!url && !reduceMotion && !flown.has(url)
+const phase = ref<'film' | 'picture'>(firstTime(props.flyIn) ? 'film' : 'picture')
+if (phase.value === 'film') flown.add(props.flyIn!)
+const film = ref<HTMLVideoElement | null>(null)
+function toPicture() {
+  phase.value = 'picture'
+}
+function replay() {
+  if (!props.flyIn) return
+  phase.value = 'film'
+  nextTick(() => {
+    if (!film.value) return
+    film.value.currentTime = 0
+    film.value.play().catch(toPicture)
+  })
+}
+watch(
+  () => [props.src, props.flyIn],
+  () => {
+    phase.value = firstTime(props.flyIn) ? 'film' : 'picture'
+    if (phase.value === 'film') flown.add(props.flyIn!)
+    zoom.value = null
+  },
+)
+
+// ---- going into a room: the camera dives into the pin, then the room opens -------------------
+const zoom = ref<RoomPin | null>(null)
+let timer: number | undefined
+function enter(pin: RoomPin) {
+  if (props.editing) return
+  if (reduceMotion) return emit('open', pin.target)
+  zoom.value = pin
+  timer = window.setTimeout(() => emit('open', pin.target), 650)
+}
+onBeforeUnmount(() => window.clearTimeout(timer))
+
+const pictureStyle = computed(() =>
+  zoom.value ? { transformOrigin: `${zoom.value.x}% ${zoom.value.y}%`, transform: 'scale(2.6)', opacity: 0.25 } : {},
+)
+
+// ---- placing pins (for whoever may edit the apartment type) ----------------------------------
+const draft = ref<RoomPin[]>([])
+const chosen = ref('')
+watch(
+  () => props.editing,
+  (on) => {
+    if (on) {
+      draft.value = props.pins.map((p) => ({ ...p }))
+      chosen.value = props.targets[0]?.row || ''
+      phase.value = 'picture'
+    }
+  },
+  { immediate: true },
+)
+const shown = computed(() => (props.editing ? draft.value : props.pins))
+const titleOf = (row: string) => props.targets.find((t) => t.row === row)?.title || ''
+
+function place(event: MouseEvent) {
+  if (!props.editing || !chosen.value) return
+  const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  const x = ((event.clientX - box.left) / box.width) * 100
+  const y = ((event.clientY - box.top) / box.height) * 100
+  draft.value.push({ x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, label: titleOf(chosen.value), target: chosen.value })
+}
+</script>
+
+<template>
+  <div class="po-cutaway">
+    <!-- the fly-in film -->
+    <Transition name="po-fade">
+      <div v-if="phase === 'film' && flyIn" class="po-cutaway-film">
+        <video
+          ref="film"
+          :src="flyIn"
+          class="size-full object-cover"
+          autoplay
+          muted
+          playsinline
+          :aria-label="`Flying in to ${title}`"
+          @ended="toPicture"
+          @error="toPicture"
+        />
+        <button type="button" class="po-cutaway-skip" @click="toPicture">
+          Skip <span class="lucide-chevrons-right size-4" aria-hidden="true" />
+        </button>
+      </div>
+    </Transition>
+
+    <!-- the picture and its pins -->
+    <div v-show="phase === 'picture'" class="po-cutaway-frame" :class="{ 'po-cutaway-rise': !reduceMotion && !editing }">
+      <div
+        class="po-cutaway-picture"
+        :class="{ 'po-cutaway-placing': editing }"
+        :style="pictureStyle"
+        @click="place"
+      >
+        <img :src="src" :alt="title" class="size-full object-cover" draggable="false" />
+        <template v-for="(pin, i) in shown" :key="`${pin.target}-${i}`">
+          <button
+            type="button"
+            class="po-pin"
+            :style="{ left: `${pin.x}%`, top: `${pin.y}%`, animationDelay: reduceMotion ? '0s' : `${0.9 + i * 0.12}s` }"
+            :aria-label="editing ? `Remove the ${pin.label} pin` : `Go into the ${pin.label}`"
+            @click.stop="editing ? draft.splice(i, 1) : enter(pin)"
+          >
+            <span class="po-pin-dot" aria-hidden="true" />
+            <span class="po-pin-label">{{ pin.label }}<span v-if="editing" class="lucide-x ml-1 size-3.5" aria-hidden="true" /></span>
+          </button>
+        </template>
+      </div>
+    </div>
+
+    <!-- below the picture: every room as a plain list, and the controls -->
+    <div v-if="phase === 'picture'" class="po-cutaway-bar">
+      <template v-if="!editing">
+        <div class="flex flex-wrap gap-1.5" role="list" aria-label="Rooms">
+          <button v-for="(pin, i) in pins" :key="i" type="button" role="listitem" class="po-cutaway-room" @click="enter(pin)">
+            {{ pin.label }}
+          </button>
+        </div>
+        <button v-if="flyIn && !reduceMotion" type="button" class="po-cutaway-room" @click="replay">
+          <span class="lucide-rotate-ccw size-3.5" aria-hidden="true" /> Fly in again
+        </button>
+      </template>
+      <template v-else>
+        <label class="flex items-center gap-2 text-sm">
+          <span class="text-indigo-100">Click the picture to pin</span>
+          <select v-model="chosen" class="po-input !w-auto !py-1 text-gray-900" aria-label="Room the next pin opens">
+            <option v-for="t in targets" :key="t.row" :value="t.row">{{ t.title }} ({{ t.view_type === 'Panorama' ? 'view' : t.view_type.toLowerCase() }})</option>
+          </select>
+        </label>
+        <div class="flex gap-2">
+          <button type="button" class="po-cutaway-room" @click="emit('cancel')">Cancel</button>
+          <button type="button" class="po-cutaway-room po-cutaway-save" @click="emit('save', draft)">Save pins</button>
+        </div>
+      </template>
+    </div>
+  </div>
+</template>

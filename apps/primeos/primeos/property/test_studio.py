@@ -411,6 +411,71 @@ class TestStudio(FrappeTestCase):
 			with self.subTest(spots=str(spots)[:60]), self.assertRaises(frappe.ValidationError):
 				save(row, spots)
 
+	# ---- the cutaway and its room pins ---------------------------------------------------
+
+	def cutaway_rows(self):
+		add = lambda title, view_type, name: self.as_user(  # noqa: E731
+			MANAGER, studio.add_media, "Unit Type", self.one_bed.name, title, view_type,
+			self.upload(name, "Unit Type", self.one_bed.name).file_url,
+		)
+		return (
+			add("The home from above", "Cutaway", "cutaway.jpg"),
+			add("Living room", "Photo", "living.jpg"),
+			add("Balcony view", "Panorama", "view.jpg"),
+			add("Into the home", "Fly-in", "fly.mp4"),
+		)
+
+	def test_room_pins_open_a_view_of_the_same_home(self):
+		cutaway, living, view, _fly = self.cutaway_rows()
+		saved = self.as_user(MANAGER, studio.save_room_pins, self.one_bed.name, cutaway, json.dumps([
+			{"x": 36.126, "y": 47, "label": "", "target": living},
+			{"x": 0, "y": 100, "label": "The sea", "target": view},
+		]))
+		self.assertEqual(saved[0], {"x": 36.13, "y": 47.0, "label": "Living room", "target": living})
+		media = self.as_user(SALES_A, studio.building, self.project.name)["unit_types"][self.one_bed.name]["media"]
+		self.assertEqual([m["view_type"] for m in media], ["Cutaway", "Photo", "Panorama", "Fly-in"])
+		self.assertEqual([p["label"] for p in media[0]["hotspots"]], ["Living room", "The sea"])
+		self.assertNotIn("hotspots", media[1])
+
+		# A salesperson cannot move the pins; removing a room takes its pin away.
+		with self.assertRaises(frappe.PermissionError):
+			self.as_user(SALES_A, studio.save_room_pins, self.one_bed.name, cutaway, "[]")
+		self.as_user(MANAGER, studio.remove_media, "Unit Type", self.one_bed.name, living)
+		media = self.as_user(SALES_A, studio.building, self.project.name)["unit_types"][self.one_bed.name]["media"]
+		self.assertEqual([p["target"] for p in media[0]["hotspots"]], [view])
+
+	def test_room_pins_must_be_on_the_picture_and_lead_to_a_room(self):
+		cutaway, living, _view, fly = self.cutaway_rows()
+		other = self.as_user(
+			MANAGER, studio.add_media, "Unit Type", self.penthouse.name, "Living room", "Photo",
+			self.upload("ph.jpg", "Unit Type", self.penthouse.name).file_url,
+		)
+		save = lambda row, pins: self.as_user(MANAGER, studio.save_room_pins, self.one_bed.name, row, json.dumps(pins))  # noqa: E731
+		for row, pins in (
+			(cutaway, [{"x": 10, "y": 10, "target": cutaway}]),   # to itself
+			(cutaway, [{"x": 10, "y": 10, "target": fly}]),       # to the fly-in
+			(cutaway, [{"x": 10, "y": 10, "target": other}]),     # to another home type's room
+			(cutaway, [{"x": 10, "y": 10, "target": "nope"}]),
+			(cutaway, [{"x": "left", "y": 10, "target": living}]),
+			(cutaway, [{"x": 101, "y": 10, "target": living}]),
+			(cutaway, [{"x": 10, "y": -1, "target": living}]),
+			(cutaway, [{"x": 10, "y": 10, "target": living}] * 21),
+			(living, []),                                          # pins on a photo
+		):
+			with self.subTest(pins=str(pins)[:60]), self.assertRaises(frappe.ValidationError):
+				save(row, pins)
+
+	def test_cutaway_and_fly_in_belong_to_a_home_type(self):
+		image = self.upload("cutaway.jpg", "Project", self.project.name)
+		for view_type in ("Cutaway", "Fly-in"):
+			with self.subTest(view_type=view_type), self.assertRaises(frappe.ValidationError):
+				self.as_user(MANAGER, studio.add_media, "Project", self.project.name, "Above", view_type, image.file_url)
+		# A fly-in is a film; a cutaway is a picture.
+		with self.assertRaises(frappe.ValidationError):
+			self.as_user(MANAGER, studio.add_media, "Unit Type", self.one_bed.name, "Fly", "Fly-in", self.upload("x.jpg", "Unit Type", self.one_bed.name).file_url)
+		with self.assertRaises(frappe.ValidationError):
+			self.as_user(MANAGER, studio.add_media, "Unit Type", self.one_bed.name, "Cut", "Cutaway", self.upload("x.mp4", "Unit Type", self.one_bed.name).file_url)
+
 
 class TestStudioFloors(FrappeTestCase):
 	def test_parse_floor(self):

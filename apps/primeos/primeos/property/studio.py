@@ -25,8 +25,10 @@ from frappe.utils import cint, flt, nowdate
 
 from primeos.prime_os.access import company_scope, company_sql
 
-VIEW_TYPES = ("Plan", "Photo", "Panorama", "360 Tour", "Video", "3D Model")
-# What each kind of parent may carry. A walk-through (360° rooms) belongs to an apartment type.
+VIEW_TYPES = ("Plan", "Photo", "Panorama", "360 Tour", "Video", "3D Model", "Cutaway", "Fly-in")
+# What each kind of parent may carry. A walk-through (360° rooms), the cutaway of the home (the
+# roof lifted off, with a pin on each room) and the fly-in film that lands on it belong to an
+# apartment type.
 PARENT_VIEW_TYPES = {
 	"Project": ("Plan", "Photo", "Panorama", "Video", "3D Model"),
 	"Unit Type": VIEW_TYPES,
@@ -39,8 +41,12 @@ EXTENSIONS = {
 	"360 Tour": IMAGE_EXTENSIONS,
 	"Video": (".mp4", ".webm"),
 	"3D Model": (".glb",),
+	"Cutaway": IMAGE_EXTENSIONS,
+	"Fly-in": (".mp4", ".webm"),
 }
 MAX_HOTSPOTS = 20
+# A cutaway pin opens one of these views of the same apartment type.
+PIN_TARGET_TYPES = ("Photo", "Panorama", "360 Tour", "Video")
 FLOOR_PATTERN = re.compile(r"^-?\d{1,3}$")
 
 
@@ -143,7 +149,7 @@ def _media_rows(parent_doctype, parents):
 			"floor_to": floor_to,
 			"ai_generated": bool(row.ai_generated),
 		}
-		if view_type == "360 Tour":
+		if view_type in ("360 Tour", "Cutaway"):
 			entry["hotspots"] = _read_hotspots(row.hotspots)
 		out[row.parent].append(entry)
 	return out
@@ -458,5 +464,40 @@ def save_hotspots(unit_type, row, hotspots):
 		clean.append({"yaw": round(yaw, 2), "pitch": round(pitch, 2), "label": label, "target": target})
 
 	tours[row].hotspots = json.dumps(clean)
+	doc.save()
+	return clean
+
+
+@frappe.whitelist(methods=["POST"])
+def save_room_pins(unit_type, row, pins):
+	"""Replace the room pins on one cutaway of a Unit Type.
+
+	A pin sits at a point of the picture, given as a percentage across (x) and down (y), and opens
+	a room photo, view, 360° view or film of the same apartment type."""
+	doc = _editable_parent("Unit Type", unit_type)
+	rows = {r.name: r for r in doc.plan_documents}
+	if rows.get(row) is None or rows[row].get("view_type") != "Cutaway":
+		frappe.throw(_("That cutaway is no longer there. Reload and try again."))
+
+	pins = frappe.parse_json(pins) or []
+	if not isinstance(pins, list) or len(pins) > MAX_HOTSPOTS:
+		frappe.throw(_("A cutaway can hold up to {0} room pins.").format(MAX_HOTSPOTS))
+	clean = []
+	for pin in pins:
+		if not isinstance(pin, dict):
+			frappe.throw(_("That room pin could not be read."))
+		target = rows.get(pin.get("target"))
+		if target is None or target.get("view_type") not in PIN_TARGET_TYPES:
+			frappe.throw(_("A room pin must open a photo, view, 360° view or film of this apartment type."))
+		try:
+			x, y = float(pin.get("x")), float(pin.get("y"))
+		except (TypeError, ValueError):
+			frappe.throw(_("That room pin could not be read."))
+		if not (0 <= x <= 100 and 0 <= y <= 100):
+			frappe.throw(_("That room pin is outside the picture."))
+		label = str(pin.get("label") or "").strip()[:60] or target.title
+		clean.append({"x": round(x, 2), "y": round(y, 2), "label": label, "target": target.name})
+
+	rows[row].hotspots = json.dumps(clean)
 	doc.save()
 	return clean

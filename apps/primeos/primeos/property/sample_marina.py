@@ -24,6 +24,7 @@ Run inside the bench:
 public files and flagged `ai_generated`, so the Studio labels each one "AI concept visual".
 """
 
+import json
 import os
 
 import frappe
@@ -96,6 +97,22 @@ for offset, key in enumerate(("1BR", "2BR", "3BR", "4BR", "DUP", "PH")):
 	MEDIA.append((f"pm-{201 + offset * 2}.jpg", key, "Panorama", "Balcony view"))
 MEDIA.append(("pm-301.jpg", "DUP", "Photo", "Living room at blue hour"))
 MEDIA.append(("pm-300.jpg", "PH", "Photo", "Living room at night"))
+for offset, key in enumerate(("1BR", "2BR", "3BR", "4BR", "DUP", "PH")):
+	MEDIA.append((f"pm-{600 + offset}.jpg", key, "Cutaway", "The home from above"))
+MEDIA.append(("pm-610.mp4", "PH", "Fly-in", "Into the penthouse"))
+MEDIA.append(("pm-611.mp4", "DUP", "Fly-in", "Into the duplex"))
+
+# Where each room sits on that type's cutaway, as % across and % down the picture, with the room
+# photo the pin opens (by its title above).
+PINS = {
+	"1BR": [(36, 47, "Living room"), (47, 28, "Kitchen"), (56, 67, "Bedroom"), (69, 42, "Bathroom"), (33, 65, "Balcony")],
+	"2BR": [(33, 42, "Living room"), (50, 28, "Kitchen"), (45, 57, "Bedroom"), (75, 42, "Bathroom"), (38, 63, "Balcony")],
+	"3BR": [(50, 60, "Living room"), (65, 48, "Kitchen"), (27, 37, "Bedroom"), (45, 25, "Bathroom"), (52, 80, "Balcony")],
+	"4BR": [(32, 43, "Living room"), (49, 33, "Kitchen"), (76, 38, "Bedroom"), (65, 28, "Bathroom"), (35, 63, "Balcony")],
+	"DUP": [(38, 62, "Living room"), (58, 66, "Kitchen"), (40, 30, "Bedroom"), (66, 30, "Bathroom"), (26, 68, "Balcony")],
+	"PH": [(40, 57, "Living room"), (55, 66, "Kitchen"), (61, 27, "Bedroom"), (35, 36, "Bathroom"), (30, 66, "Balcony")],
+}
+PIN_LABELS = {("PH", "Balcony"): "Terrace and pool", ("DUP", "Bedroom"): "Bedrooms, upper level"}
 
 
 def _usd_rate(currency):
@@ -195,7 +212,27 @@ def attach_media(project, type_names, media_dir):
 		doc.flags.ignore_permissions = True
 		doc.save()
 		attached += 1
+	for key, pins in PINS.items():
+		if key in type_names:
+			_pin_rooms(key, type_names[key], pins)
 	return attached
+
+
+def _pin_rooms(key, unit_type, pins):
+	"""Put the room pins on a type's cutaway, each opening that room's photo. Pins already set stay."""
+	doc = frappe.get_doc("Unit Type", unit_type)
+	cutaway = next((r for r in doc.plan_documents if r.view_type == "Cutaway"), None)
+	if cutaway is None or cutaway.hotspots:
+		return
+	photos = {r.title: r.name for r in doc.plan_documents if r.view_type == "Photo"}
+	spots = [
+		{"x": x, "y": y, "label": PIN_LABELS.get((key, room), room), "target": photos[room]}
+		for x, y, room in pins if room in photos
+	]
+	if spots:
+		cutaway.hotspots = json.dumps(spots)
+		doc.flags.ignore_permissions = True
+		doc.save()
 
 
 def remove():
