@@ -194,6 +194,17 @@ Until this stage every PRIME OS screen was read-only: records were entered in th
 - Usability: forms are two columns in a wider dialog; keyboard focus is always visible; motion is switched off for users who ask their device to reduce it; on a phone the tiles stack, wide tables scroll inside their own frame and the page never scrolls sideways (checked on 12 screens at 390 px).
 - Technical note: frappe-ui's Tailwind preset replaces the default colour list and uses a numeric corner-radius scale, so the indigo and emerald colours and the named radii (`rounded-lg` and so on) are added in `tailwind.config.js`.
 
+### Studio: Prime Marina cinematic presentation — **done**
+- Prime Marina is the first Studio project: 224 sample homes on 28 floors in two wings, every one flagged and labelled "Sample data"; all homes Available as asked. Residences on levels 1–16, sky residences (4 bedrooms) on 17–18, duplexes on 19–26, penthouses on 27. AI concept visuals and films (Higgsfield) are labelled "AI concept visual" everywhere, including the client view.
+- Presentation: dark opening with the project film, the tower with a day/night sun study for Colombo, floor bands, a level plate with numbered homes and a hover card, a unit card (ft² or m², price, customisation note, Walk inside, Book a viewing), a 180° view with a dial, and the walkthrough film. Motion is switched off for users who ask their device to reduce it.
+- Interior customisation: duplexes and penthouses only, for a buyer with signed agreements for two or more homes in the project. Rules and their tests are in `DECISIONS.md` P5–P7.
+- Prices in other currencies: chips switch every Studio price between LKR, USD, INR, CAD, NZD and AUD, at the latest recorded rate in Currency Exchange (the rate and its date are shown; a currency with no recorded rate cannot be picked). A patch enables the five currencies so the daily rate sync records them.
+- Fixed: a bookmarked or refreshed PRIME OS page (for example `/prime-os/studio`) returned 404; every `/prime-os/...` path now loads the app.
+- Tests: Studio 22, Sales Agreement 38, Reservation 15, sample Prime Marina 5. Verified live: every currency on the opening and the unit card, the phone layout at 390 px, and reduced motion.
+
+### First deployment: primeos.baza-boutique.com — **done**
+- Runs on the group's Hostinger VPS beside the sites already there, which were left untouched: its own Docker containers (official `frappe_docker` layout with ERPNext, HR and PRIME OS in one image), listening only on the server itself, with Caddy (already the server's web front) adding HTTPS. DNS: an `A` record for `primeos` pointing at the VPS. How to release a new version and how to restore are in `DEPLOYMENT.md`.
+
 ## Phase 8 — Enterprise Testing & Rollout
 ### Security review: company scoping and endpoint permissions — **done**
 - [x] **Leak found and confirmed live:** the Executive Dashboard, Collections, Group Performance, Finance, HR, CRM and Sales Agents reports read through `frappe.get_all`/raw SQL, which ignore Company `User Permission` rows. A user restricted to Prime Lands Private Limited saw Prime Lands Public's project, reserved unit, LKR 42.5M unsold value, and all 22 installment rows of K. Abeysinghe's plan. This breached `DATABASE_ARCHITECTURE.md` §7's confirmed rule.

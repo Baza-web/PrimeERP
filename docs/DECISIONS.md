@@ -59,3 +59,14 @@ none configured and behaves as "not allowed" until the business sets it.
 | P7 | Can a reservation's customer be changed? | No, nor its company. | Agreements and the two-homes rule rely on whose reservation it is. | `reservation.validate`. |
 | P8 | AI-generated pictures and films | Stored as public files (they show no private data), flagged `ai_generated`, and labelled "AI concept visual" wherever shown, including the client view. | A client must never take a concept visual for the real building. | `studio.add_media`, `unit_type.get_client_view`, `Studio.vue`. |
 | P9 | Which exchange rate does the Studio use? | The latest recorded rate dated today or earlier (newest entry on a tie); nothing is fetched or guessed, and the rate's date is shown. | Prices shown to clients must trace to a recorded rate. | `studio._usd_rate`. |
+| P10 | Which currencies can Studio prices be shown in? | LKR (the price as set), USD, INR, CAD, NZD and AUD, as asked. The buyer's choice is remembered on that device. | A converted price is an indication; the agreement is in the project's currency, and the screen says so. | `studio.DISPLAY_CURRENCIES`, `Studio.vue`. |
+| P11 | What if a currency has no recorded rate? | Its chip is greyed out ("No CAD rate recorded yet"); no rate is guessed or fetched when the page is viewed. | Prices shown to buyers must trace to a recorded rate. | `studio._rate_into`. |
+
+## Deployment
+
+| # | Question | Default taken | Why | Where to change |
+|---|----------|---------------|-----|-----------------|
+| D1 | Where does PRIME OS run? | https://primeos.baza-boutique.com on the group's Hostinger VPS, beside the existing sites (left untouched). | The user asked for this address on their own server. | `DEPLOYMENT.md`. |
+| D2 | Which data went live? | A copy of the development site, so the screens look the same: the sample Prime Marina, the organisation setup and the test records. The development sign-ins were reset: Administrator got a new password, given to the user privately; the screenshot test account was disabled. | Nothing real is in the system yet; real data replaces the samples later. | Admin Panel. |
+| D3 | Background jobs on the live site | Switched on (daily rate sync, overdue alerts). | They are needed in production (see O1). | `bench --site primeos.baza-boutique.com disable-scheduler`. |
+| D4 | Database version | MariaDB 10.6, the version Frappe 15 is tested on (the current `frappe_docker` default is 11.8, made for Frappe 16). | Avoids untested behaviour on a newer server. | `/opt/primeos/docker-compose.yml` on the VPS. |
