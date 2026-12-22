@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { call, createListResource, createResource, Dialog } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
 import DialogActions from '../components/DialogActions.vue'
@@ -275,6 +276,28 @@ const newActions: Record<Tab, { kind: FormKind; label: string; defaults: () => R
   reservations: { kind: 'reservation', label: 'New Reservation', defaults: () => ({ reserved_on: today() }) },
   agreements: { kind: 'agreement', label: 'New Agreement', defaults: () => ({ agreement_date: today() }) },
 }
+
+// The Studio's "Book a viewing" lands here with the project and the home to show.
+const route = useRoute()
+const router = useRouter()
+onMounted(() => {
+  if (route.query.new !== 'visit') return
+  const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined)
+  const defaults = { status: 'Scheduled', project: str(route.query.project), property_unit: str(route.query.unit) }
+  tab.value = 'visits'
+  router.replace({ query: {} })
+  // Permissions arrive a moment after the page: open the form once they say it is allowed.
+  let opened = false
+  watch(
+    () => can('Site Visit', 'create'),
+    (ok) => {
+      if (!ok || opened) return
+      opened = true
+      openForm('visit', null, defaults)
+    },
+    { immediate: true },
+  )
+})
 
 let draftSeq = 0
 async function draftAgreement(reservation: string) {

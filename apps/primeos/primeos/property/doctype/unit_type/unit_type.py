@@ -7,10 +7,15 @@ from frappe.model.document import Document
 
 from primeos.prime_os.access import set_derived_company
 
+# Residence classes a buyer may customise (and then only when buying two or more homes in the
+# project: see Sales Agreement). Kept here so the flag can never disagree with the class.
+CUSTOMISABLE_CLASSES = ("Duplex", "Penthouse")
+
 
 class UnitType(Document):
 	def validate(self):
 		set_derived_company(self, "project", "Project")
+		self.customisable = 1 if self.residence_class in CUSTOMISABLE_CLASSES else 0
 		if self.size_sqft is not None and self.size_sqft <= 0:
 			frappe.throw(_("Size (sqft) must be greater than 0."))
 		if self.unit_count is not None and self.unit_count <= 0:
@@ -25,8 +30,14 @@ class UnitType(Document):
 			"kind": self.kind,
 			"size_sqft": self.size_sqft,
 			"bedrooms": self.bedrooms,
+			"residence_class": self.residence_class,
+			# a client is never shown sample figures or an AI visual without being told so
+			"is_sample_data": self.is_sample_data,
 			"plan_documents": [
-				{"title": row.title, "attachment": row.attachment}
+				{
+					"title": row.title, "attachment": row.attachment, "view_type": row.view_type,
+					"ai_generated": row.ai_generated,
+				}
 				for row in self.plan_documents
 				if row.include_in_client_view
 			],

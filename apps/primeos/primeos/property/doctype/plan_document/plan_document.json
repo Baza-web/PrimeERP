@@ -11,6 +11,7 @@
   "attachment",
   "floors",
   "include_in_client_view",
+  "ai_generated",
   "hotspots"
  ],
  "fields": [
@@ -26,7 +27,7 @@
    "fieldname": "view_type",
    "fieldtype": "Select",
    "label": "Shown As",
-   "options": "Plan\nPhoto\n360 Tour\n3D Model",
+   "options": "Plan\nPhoto\nPanorama\n360 Tour\nVideo\n3D Model",
    "default": "Plan",
    "in_list_view": 1,
    "columns": 2
@@ -45,6 +46,13 @@
    "fieldtype": "Check",
    "in_list_view": 1,
    "label": "Include in Client View"
+  },
+  {
+   "fieldname": "ai_generated",
+   "fieldtype": "Check",
+   "label": "AI Concept Visual",
+   "default": "0",
+   "description": "An AI-generated impression, not a photograph or a final design. Shown with that label to clients."
   },
   {
    "fieldname": "floors",

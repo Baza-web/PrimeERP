@@ -14,6 +14,8 @@
   "column_break_1",
   "sale_price",
   "discount_amount",
+  "customisation_requested",
+  "customisation_notes",
   "agreement_date",
   "sales_agent",
   "section_break_1",
@@ -71,6 +73,19 @@
    "fieldname": "discount_amount",
    "fieldtype": "Currency",
    "label": "Discount Amount"
+  },
+  {
+   "fieldname": "customisation_requested",
+   "fieldtype": "Check",
+   "label": "Interior Customisation",
+   "default": "0",
+   "description": "Only for duplexes and penthouses, and only for a buyer purchasing two or more homes in this project."
+  },
+  {
+   "fieldname": "customisation_notes",
+   "fieldtype": "Small Text",
+   "label": "Customisation Notes",
+   "depends_on": "customisation_requested"
   },
   {
    "default": "Today",

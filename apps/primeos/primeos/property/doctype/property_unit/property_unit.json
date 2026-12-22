@@ -19,7 +19,8 @@
   "section_break_1",
   "list_price",
   "peak_list_price",
-  "active_reservation"
+  "active_reservation",
+  "is_sample_data"
  ],
  "fields": [
   {
@@ -110,6 +111,13 @@
    "label": "Active Reservation",
    "options": "Reservation",
    "read_only": 1
+  },
+  {
+   "fieldname": "is_sample_data",
+   "fieldtype": "Check",
+   "label": "Sample Data",
+   "default": "0",
+   "description": "Placeholder figures for presentation; replace with the real ones."
   }
  ],
  "grid_page_length": 50,

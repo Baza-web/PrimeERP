@@ -14,6 +14,9 @@
   "column_break_1",
   "size_sqft",
   "bedrooms",
+  "residence_class",
+  "customisable",
+  "is_sample_data",
   "unit_count",
   "section_break_1",
   "plan_documents"
@@ -69,6 +72,28 @@
    "fieldname": "bedrooms",
    "fieldtype": "Int",
    "label": "Bedrooms"
+  },
+  {
+   "fieldname": "residence_class",
+   "fieldtype": "Select",
+   "label": "Residence Class",
+   "options": "\nStandard\nSky Residence\nDuplex\nPenthouse",
+   "description": "Duplexes and penthouses may be customised by a buyer purchasing two or more homes in the project."
+  },
+  {
+   "fieldname": "customisable",
+   "fieldtype": "Check",
+   "label": "Customisation Available",
+   "read_only": 1,
+   "default": "0",
+   "description": "Set from the residence class: Duplex or Penthouse."
+  },
+  {
+   "fieldname": "is_sample_data",
+   "fieldtype": "Check",
+   "label": "Sample Data",
+   "default": "0",
+   "description": "Placeholder figures for presentation; replace with the real ones."
   },
   {
    "description": "How many physical units of this type exist in the project.",

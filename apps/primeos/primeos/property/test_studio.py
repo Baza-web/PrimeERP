@@ -9,6 +9,7 @@ import json
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
+from frappe.utils import add_days, nowdate
 from PIL import Image
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request, Response
@@ -227,6 +228,64 @@ class TestStudio(FrappeTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			self.as_user(MANAGER, studio.add_media, "Customer", "x", "T", "Photo", photo.file_url)
 		self.assertEqual(self.as_user(SALES_A, studio.building, self.project.name)["media"], [])
+
+	def test_films_panoramas_and_ai_visuals_are_labelled(self):
+		film = self.upload("walk.mp4", "Unit Type", self.one_bed.name)
+		wide = self.upload("view.jpg", "Unit Type", self.one_bed.name)
+		real = self.upload("real.jpg", "Unit Type", self.one_bed.name)
+		add = lambda *args, **kw: self.as_user(MANAGER, studio.add_media, "Unit Type", self.one_bed.name, *args, **kw)  # noqa: E731
+		add("Walkthrough", "Video", film.file_url, ai_generated=1)
+		add("Balcony view", "Panorama", wide.file_url, ai_generated="1")
+		add("Site photo", "Photo", real.file_url)
+		with self.assertRaises(frappe.ValidationError):
+			add("Not a film", "Video", real.file_url)
+		media = self.as_user(SALES_A, studio.building, self.project.name)["unit_types"][self.one_bed.name]["media"]
+		self.assertEqual(
+			[(m["title"], m["view_type"], m["ai_generated"]) for m in media],
+			[("Walkthrough", "Video", True), ("Balcony view", "Panorama", True), ("Site photo", "Photo", False)],
+		)
+		# the project card says when its cover is an AI concept visual
+		cover = self.upload("cover.jpg", "Project", self.project.name)
+		self.as_user(MANAGER, studio.add_media, "Project", self.project.name, "Cover", "Photo", cover.file_url, ai_generated=1)
+		row = self.mine(self.as_user(SALES_A, studio.projects))
+		self.assertTrue(row["cover"])  # a private file, so served through media_file
+		self.assertTrue(row["cover_ai"])
+
+	def test_sample_data_and_customisation_reach_the_studio(self):
+		frappe.db.set_value("Property Unit", self.u_ph.name, "is_sample_data", 1)
+		self.penthouse.residence_class = "Penthouse"
+		self.penthouse.is_sample_data = 1
+		self.penthouse.save()
+		data = self.as_user(SALES_A, studio.building, self.project.name)
+		units = {u["name"]: u for u in data["units"]}
+		self.assertTrue(units[self.u_ph.name]["is_sample_data"])
+		self.assertFalse(units[self.u_21a.name]["is_sample_data"])
+		ph = data["unit_types"][self.penthouse.name]
+		self.assertEqual((ph["residence_class"], ph["customisable"], ph["is_sample_data"]), ("Penthouse", True, True))
+		self.assertFalse(data["unit_types"][self.one_bed.name]["customisable"])
+		# a project is shown as sample data only when every one of its units is
+		self.assertFalse(self.mine(self.as_user(SALES_A, studio.projects))["sample"])
+		frappe.db.sql("update `tabProperty Unit` set is_sample_data = 1 where project = %s", self.project.name)
+		self.assertTrue(self.mine(self.as_user(SALES_A, studio.projects))["sample"])
+
+	def test_usd_rate_is_the_latest_recorded_one_only(self):
+		self.assertIsNone(studio._usd_rate("USD"))
+		self.assertIsNone(studio._usd_rate("XTS"))  # no rate recorded: nothing is assumed
+		# a test currency with three recorded rates: an old one, the latest, and one dated ahead
+		if not frappe.db.exists("Currency", "ZZT"):
+			frappe.get_doc({"doctype": "Currency", "currency_name": "ZZT", "enabled": 1}).insert(ignore_permissions=True)
+		rows = []
+		try:
+			for days, rate in ((-60, 10.0), (-5, 12.5), (30, 99.0)):
+				rows.append(frappe.get_doc({
+					"doctype": "Currency Exchange", "from_currency": "USD", "to_currency": "ZZT",
+					"date": add_days(nowdate(), days), "exchange_rate": rate,
+				}).insert(ignore_permissions=True))
+			self.assertEqual(studio._usd_rate("ZZT"), {"rate": 12.5, "date": str(add_days(nowdate(), -5))})
+		finally:
+			for row in rows:
+				frappe.delete_doc("Currency Exchange", row.name, force=True, ignore_permissions=True)
+			frappe.delete_doc("Currency", "ZZT", force=True, ignore_permissions=True)
 
 	def test_rows_not_marked_for_clients_stay_out(self):
 		internal = self.upload("structural.png", "Project", self.project.name)

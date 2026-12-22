@@ -461,3 +461,155 @@ class TestSalesAgreement(FrappeTestCase):
 			agreement.reload()
 			agreement.cancel()
 			frappe.delete_doc("Payment Plan Template", template.name, force=True, ignore_permissions=True)
+
+
+class TestInteriorCustomisation(FrappeTestCase):
+	"""Customisation: duplexes and penthouses only, for a buyer of two or more homes in the project.
+	Uses TestSalesAgreement's fixtures without inheriting (and so re-running) its tests."""
+
+	make_agreement = TestSalesAgreement.make_agreement
+	_test_agent_names = staticmethod(TestSalesAgreement._test_agent_names)
+
+	def setUp(self):
+		TestSalesAgreement.setUp(self)
+		self.penthouse_type = frappe.get_doc({
+			"doctype": "Unit Type", "type_name": "Test AGR Type Penthouse", "project": self.project,
+			"kind": "Apartment", "size_sqft": 5800, "bedrooms": 5, "unit_count": 2,
+			"residence_class": "Penthouse",
+		}).insert()
+		self.penthouse = self._unit(self.penthouse_type.name)
+		self.penthouse_reservation = self._reserve(self.penthouse)
+
+	def tearDown(self):
+		# customised agreements first: the others cannot be cancelled while they stand
+		for name in frappe.get_all("Sales Agreement", filters={
+			"customer": ["like", "Test AGR Customer%"], "docstatus": 1, "customisation_requested": 1,
+		}, pluck="name"):
+			frappe.get_doc("Sales Agreement", name).cancel()
+		TestSalesAgreement.tearDown(self)
+		for name in frappe.get_all("Project", filters={"project_name": "Test AGR Other Project"}, pluck="name"):
+			frappe.delete_doc("Project", name, force=True, ignore_permissions=True)
+		for name in frappe.get_all("Customer", filters={"customer_name": ["like", "Test AGR Customer %"]}, pluck="name"):
+			frappe.delete_doc("Customer", name, force=True, ignore_permissions=True)
+		frappe.db.commit()
+
+	def _unit(self, unit_type, project=None):
+		return frappe.get_doc({
+			"doctype": "Property Unit", "unit_code": f"TAGR-{frappe.generate_hash(length=6)}",
+			"project": project or self.project, "company": self.company, "unit_type": unit_type,
+			"list_price": 10_000_000,
+		}).insert()
+
+	def _reserve(self, unit):
+		return frappe.get_doc({
+			"doctype": "Reservation", "property_unit": unit.name, "customer": self.customer.name,
+			"sales_agent": self.agent.name, "reserved_on": today(), "expiry_date": add_days(today(), 14),
+		}).insert()
+
+	def _penthouse_agreement(self, **kwargs):
+		data = {
+			"doctype": "Sales Agreement", "reservation": self.penthouse_reservation.name,
+			"sale_price": 10_000_000, "discount_amount": 0, "sales_agent": self.agent.name,
+			"customisation_requested": 1, "customisation_notes": "Open-plan kitchen",
+		}
+		data.update(kwargs)
+		return frappe.get_doc(data).insert()
+
+	def test_customisable_follows_the_residence_class(self):
+		self.assertEqual(self.penthouse_type.customisable, 1)
+		duplex = frappe.get_doc({
+			"doctype": "Unit Type", "type_name": "Test AGR Type Duplex", "project": self.project,
+			"kind": "Apartment", "size_sqft": 4200, "unit_count": 1, "residence_class": "Duplex",
+		}).insert()
+		self.assertEqual(duplex.customisable, 1)
+		self.unit_type.reload()
+		self.unit_type.customisable = 1  # posted by hand on an ordinary apartment
+		self.unit_type.save()
+		self.assertEqual(self.unit_type.customisable, 0)
+
+	def _sign_first_home(self):
+		agreement = self.make_agreement()
+		agreement.submit()
+		return agreement
+
+	def test_single_home_buyer_cannot_customise(self):
+		self.reservation.cancel_reservation()
+		with self.assertRaisesRegex(frappe.ValidationError, "2 or more homes"):
+			self._penthouse_agreement()
+
+	def test_an_open_reservation_is_not_yet_a_purchase(self):
+		# self.reservation is Active, not signed: it could be cancelled the moment the penthouse is.
+		with self.assertRaisesRegex(frappe.ValidationError, "2 or more homes"):
+			self._penthouse_agreement()
+
+	def test_buyer_of_two_homes_in_the_project_can_customise_a_penthouse(self):
+		self._sign_first_home()
+		agreement = self._penthouse_agreement()
+		self.assertEqual(agreement.customisation_requested, 1)
+		self.assertEqual(agreement.customisation_notes, "Open-plan kitchen")
+		agreement.submit()
+
+	def test_cancelling_the_other_home_cannot_strand_a_signed_customisation(self):
+		first = self._sign_first_home()
+		penthouse = self._penthouse_agreement()
+		penthouse.submit()
+		with self.assertRaisesRegex(frappe.ValidationError, "Cancel or amend that agreement"):
+			first.reload().cancel()
+		# the customised one can go first, and then the other is free to go too
+		penthouse.reload().cancel()
+		first.reload().cancel()
+
+	def test_ordinary_apartment_cannot_be_customised_even_for_a_multi_home_buyer(self):
+		with self.assertRaisesRegex(frappe.ValidationError, "only offered on duplexes and penthouses"):
+			self.make_agreement(customisation_requested=1)
+
+	def test_the_residence_class_decides_not_a_stale_flag(self):
+		self._sign_first_home()
+		frappe.db.set_value("Unit Type", self.penthouse_type.name, "customisable", 0)
+		self.assertEqual(self._penthouse_agreement().customisation_requested, 1)
+		frappe.db.set_value("Unit Type", self.penthouse_type.name, {"customisable": 1, "residence_class": "Standard"})
+		with self.assertRaisesRegex(frappe.ValidationError, "only offered on duplexes and penthouses"):
+			self._penthouse_agreement(reservation=self._reserve(self._unit(self.penthouse_type.name)).name)
+
+	def test_a_home_in_another_project_does_not_count(self):
+		self.reservation.cancel_reservation()
+		other = frappe.get_doc({
+			"doctype": "Project", "project_name": "Test AGR Other Project", "company": self.company,
+		}).insert()
+		other_type = frappe.get_doc({
+			"doctype": "Unit Type", "type_name": "Test AGR Type Other", "project": other.name,
+			"kind": "Apartment", "size_sqft": 600, "unit_count": 1,
+		}).insert()
+		self.reservation = self._reserve(self._unit(other_type.name, project=other.name))
+		self._sign_first_home()
+		with self.assertRaisesRegex(frappe.ValidationError, "2 or more homes"):
+			self._penthouse_agreement()
+
+	def test_another_customers_purchase_does_not_count(self):
+		self.reservation.cancel_reservation()
+		someone = frappe.get_doc({
+			"doctype": "Customer", "customer_name": "Test AGR Customer Other", "customer_type": "Individual",
+			"customer_group": "Individual" if frappe.db.exists("Customer Group", "Individual") else None,
+		}).insert()
+		self.reservation = frappe.get_doc({
+			"doctype": "Reservation", "property_unit": self._unit(self.unit_type.name).name,
+			"customer": someone.name, "sales_agent": self.agent.name, "reserved_on": today(),
+			"expiry_date": add_days(today(), 14),
+		}).insert()
+		self._sign_first_home()
+		with self.assertRaisesRegex(frappe.ValidationError, "2 or more homes"):
+			self._penthouse_agreement()
+
+	def test_a_reservation_cannot_be_moved_to_another_customer(self):
+		someone = frappe.get_doc({
+			"doctype": "Customer", "customer_name": "Test AGR Customer Moved", "customer_type": "Individual",
+			"customer_group": "Individual" if frappe.db.exists("Customer Group", "Individual") else None,
+		}).insert()
+		self.reservation.reload()
+		self.reservation.customer = someone.name
+		with self.assertRaisesRegex(frappe.ValidationError, "Customer cannot be changed"):
+			self.reservation.save()
+
+	def test_notes_are_cleared_when_customisation_is_not_requested(self):
+		agreement = self._penthouse_agreement(customisation_requested=0)
+		self.assertFalse(agreement.customisation_notes)

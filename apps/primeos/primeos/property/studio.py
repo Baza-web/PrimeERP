@@ -1,9 +1,11 @@
 """Studio: the presentation view a salesperson shows a client.
 
 Project -> building -> floor -> apartment -> a walk through its rooms. Every number is read from
-the live inventory (Property Unit, Unit Type) and every picture, plan, 360° view and 3D model is
-a file somebody uploaded against the Project or the Unit Type (their `plan_documents` rows marked
-"include in client view"). Nothing here is generated, estimated or assumed.
+the live inventory (Property Unit, Unit Type) and every picture, plan, panorama, 360° view, film and
+3D model is a file somebody uploaded against the Project or the Unit Type (their `plan_documents`
+rows marked "include in client view"). Nothing is estimated here. Two things are flagged so the
+screen can say so: inventory entered as placeholder figures (`is_sample_data`, shown as "Sample
+data") and AI-generated impressions (`ai_generated`, shown as "AI concept visual").
 
 Who may see it: anyone who may read the property inventory (Property Unit), within the companies
 they are allowed. Sales staff cannot read ERPNext's Project doctype, and private files attached to
@@ -19,20 +21,23 @@ import re
 
 import frappe
 from frappe import _
-from frappe.utils import cint, flt
+from frappe.utils import cint, flt, nowdate
 
 from primeos.prime_os.access import company_scope, company_sql
 
-VIEW_TYPES = ("Plan", "Photo", "360 Tour", "3D Model")
-# What each kind of parent may carry. A walk-through belongs to an apartment type.
+VIEW_TYPES = ("Plan", "Photo", "Panorama", "360 Tour", "Video", "3D Model")
+# What each kind of parent may carry. A walk-through (360° rooms) belongs to an apartment type.
 PARENT_VIEW_TYPES = {
-	"Project": ("Plan", "Photo", "3D Model"),
+	"Project": ("Plan", "Photo", "Panorama", "Video", "3D Model"),
 	"Unit Type": VIEW_TYPES,
 }
+IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp")
 EXTENSIONS = {
-	"Plan": (".jpg", ".jpeg", ".png", ".webp", ".pdf"),
-	"Photo": (".jpg", ".jpeg", ".png", ".webp"),
-	"360 Tour": (".jpg", ".jpeg", ".png", ".webp"),
+	"Plan": IMAGE_EXTENSIONS + (".pdf",),
+	"Photo": IMAGE_EXTENSIONS,
+	"Panorama": IMAGE_EXTENSIONS,  # a wide still (a 180° view), panned left and right on screen
+	"360 Tour": IMAGE_EXTENSIONS,
+	"Video": (".mp4", ".webm"),
 	"3D Model": (".glb",),
 }
 MAX_HOTSPOTS = 20
@@ -123,7 +128,7 @@ def _media_rows(parent_doctype, parents):
 			"parenttype": parent_doctype, "parentfield": "plan_documents",
 			"parent": ["in", list(parents)], "include_in_client_view": 1,
 		},
-		fields=["name", "parent", "title", "attachment", "view_type", "floors", "hotspots", "idx"],
+		fields=["name", "parent", "title", "attachment", "view_type", "floors", "hotspots", "ai_generated", "idx"],
 		order_by="parent asc, idx asc",
 	)
 	for row in rows:
@@ -136,6 +141,7 @@ def _media_rows(parent_doctype, parents):
 			"view_type": view_type,
 			"floor_from": floor_from,
 			"floor_to": floor_to,
+			"ai_generated": bool(row.ai_generated),
 		}
 		if view_type == "360 Tour":
 			entry["hotspots"] = _read_hotspots(row.hotspots)
@@ -164,12 +170,14 @@ def projects(company=None):
 	clause, params = company_sql(scope, "company")
 
 	counts = {}
+	samples = {}
 	for row in frappe.db.sql(
-		f"""select project, status, count(*) as n from `tabProperty Unit`
+		f"""select project, status, count(*) as n, sum(is_sample_data) as sample from `tabProperty Unit`
 			where company not like '_Test%%' {clause} group by project, status""",
 		params, as_dict=True,
 	):
 		counts.setdefault(row.project, {})[row.status] = row.n
+		samples[row.project] = samples.get(row.project, 0) + cint(row.sample)
 	floors = dict(frappe.db.sql(
 		f"""select project, count(distinct concat(ifnull(tower, ''), '|', floor_no)) from `tabProperty Unit`
 			where company not like '_Test%%' and ifnull(floor_no, '') != '' {clause} group by project""",
@@ -189,7 +197,7 @@ def projects(company=None):
 	for parent, rows in _media_rows("Project", sorted(names)).items():
 		photo = next((row for row in rows if row["view_type"] == "Photo"), None)
 		if photo:
-			covers[parent] = photo["url"]
+			covers[parent] = photo
 
 	out = []
 	for row in frappe.get_all(
@@ -204,7 +212,10 @@ def projects(company=None):
 			"project_name": row.project_name,
 			"company": row.company,
 			"status": row.status,
-			"cover": covers.get(row.name),
+			"cover": (covers.get(row.name) or {}).get("url"),
+			"cover_ai": bool((covers.get(row.name) or {}).get("ai_generated")),
+			# every unit in the project is sample data, so its numbers are not real inventory
+			"sample": bool(by_status) and samples.get(row.name, 0) == sum(by_status.values()),
 			"total": sum(by_status.values()),
 			"available": by_status.get("Available", 0),
 			"reserved": by_status.get("Reserved", 0),
@@ -222,7 +233,10 @@ def building(project):
 	units = frappe.get_all(
 		"Property Unit",
 		filters={"project": proj.name, "company": proj.company},
-		fields=["name", "unit_code", "tower", "floor_no", "unit_type", "size_sqft", "status", "list_price"],
+		fields=[
+			"name", "unit_code", "tower", "floor_no", "unit_type", "size_sqft", "status", "list_price",
+			"is_sample_data",
+		],
 		order_by="unit_code asc",
 		limit_page_length=0,
 	)
@@ -231,28 +245,38 @@ def building(project):
 		unit.tower = (unit.tower or "").strip()
 		unit.size_sqft = flt(unit.size_sqft) or None
 		unit.list_price = flt(unit.list_price) or None
+		unit.is_sample_data = bool(unit.is_sample_data)
 
 	types = frappe.get_all(
 		"Unit Type", filters={"project": proj.name},
-		fields=["name", "type_name", "kind", "bedrooms", "size_sqft"], order_by="type_name asc",
+		fields=[
+			"name", "type_name", "kind", "bedrooms", "size_sqft", "residence_class", "customisable",
+			"is_sample_data",
+		],
+		order_by="type_name asc",
 	)
 	type_media = _media_rows("Unit Type", [t.name for t in types])
 	unit_types = {
 		t.name: {
 			"name": t.name, "type_name": t.type_name, "kind": t.kind,
 			"bedrooms": cint(t.bedrooms) or None, "size_sqft": flt(t.size_sqft) or None,
+			"residence_class": t.residence_class or None,
+			"customisable": bool(t.customisable),
+			"is_sample_data": bool(t.is_sample_data),
 			"media": type_media[t.name],
 		}
 		for t in types
 	}
 
+	currency = frappe.db.get_value("Company", proj.company, "default_currency")
 	return {
 		"project": {
 			"name": proj.name,
 			"project_name": proj.project_name,
 			"company": proj.company,
 			"status": proj.status,
-			"currency": frappe.db.get_value("Company", proj.company, "default_currency"),
+			"currency": currency,
+			"usd_rate": _usd_rate(currency),
 		},
 		"can_manage": {
 			"project": bool(frappe.has_permission("Project", "write", doc=proj.name)),
@@ -263,6 +287,22 @@ def building(project):
 		"unit_types": unit_types,
 		"units": units,
 	}
+
+
+def _usd_rate(currency):
+	"""The latest stored rate for one US dollar in this currency, with its date, or None.
+
+	Only a rate somebody recorded in Currency Exchange is used; nothing is looked up or guessed."""
+	if not currency or currency == "USD":
+		return None
+	row = frappe.db.get_value(
+		"Currency Exchange",
+		{"from_currency": "USD", "to_currency": currency, "date": ["<=", nowdate()]},
+		["exchange_rate", "date"], order_by="date desc, modified desc", as_dict=True,
+	)
+	if not row or flt(row.exchange_rate) <= 0:
+		return None
+	return {"rate": flt(row.exchange_rate), "date": str(row.date)}
 
 
 @frappe.whitelist(methods=["GET"])
@@ -301,8 +341,12 @@ def _editable_parent(parent_doctype, parent):
 
 
 @frappe.whitelist(methods=["POST"])
-def add_media(parent_doctype, parent, title, view_type, attachment, floor_from=None, floor_to=None):
-	"""Add an uploaded plan, photo, 360° view or 3D model to a Project or Unit Type."""
+def add_media(
+	parent_doctype, parent, title, view_type, attachment, floor_from=None, floor_to=None, ai_generated=0
+):
+	"""Add an uploaded plan, photo, panorama, 360° view, film or 3D model to a Project or Unit Type.
+
+	`ai_generated` marks an AI-made impression, which the Studio labels "AI concept visual"."""
 	doc = _editable_parent(parent_doctype, parent)
 	title = (title or "").strip()
 	if not title:
@@ -333,7 +377,7 @@ def add_media(parent_doctype, parent, title, view_type, attachment, floor_from=N
 
 	row = doc.append("plan_documents", {
 		"title": title, "attachment": attachment, "include_in_client_view": 1,
-		"view_type": view_type, "floors": floors,
+		"view_type": view_type, "floors": floors, "ai_generated": 1 if cint(ai_generated) else 0,
 	})
 	doc.save()
 	return row.name

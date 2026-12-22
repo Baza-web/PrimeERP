@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Studio: what a salesperson shows a client. Projects, then the building, a floor, an apartment
 // and a walk through its rooms. Every number comes from the live inventory; every picture, plan,
-// 360° view and 3D model is one the team uploaded. Nothing here is generated or assumed.
+// film, 360° view and 3D model is one the team uploaded. Pictures made with an AI tool carry an
+// "AI concept visual" label wherever they appear, and sample inventory says it is sample data.
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { call, createResource, Dialog, FileUploader } from 'frappe-ui'
@@ -11,17 +12,21 @@ import { act, setValues } from '../docActions'
 import { activeCompany } from '../companyStore'
 import type { Hotspot } from '../components/studio/PanoViewer.vue'
 import type { StackFloor } from '../components/studio/Building3D.vue'
+import FloorPlate, { type PlateWing } from '../components/studio/FloorPlate.vue'
 
 // three.js is only downloaded when someone opens a building, a tour or a model.
 const Building3D = defineAsyncComponent(() => import('../components/studio/Building3D.vue'))
 const PanoViewer = defineAsyncComponent(() => import('../components/studio/PanoViewer.vue'))
 const ModelViewer = defineAsyncComponent(() => import('../components/studio/ModelViewer.vue'))
+const PanoramaViewer = defineAsyncComponent(() => import('../components/studio/PanoramaViewer.vue'))
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 interface Media {
   row: string
   title: string
   url: string
-  view_type: 'Plan' | 'Photo' | '360 Tour' | '3D Model'
+  view_type: 'Plan' | 'Photo' | 'Panorama' | '360 Tour' | 'Video' | '3D Model'
+  ai_generated?: boolean
   floor_from?: number | null
   floor_to?: number | null
   hotspots?: Hotspot[]
@@ -32,6 +37,9 @@ interface UnitType {
   kind: string
   bedrooms: number | null
   size_sqft: number | null
+  residence_class?: string | null
+  customisable?: boolean
+  is_sample_data?: boolean
   media: Media[]
 }
 interface Unit {
@@ -43,6 +51,7 @@ interface Unit {
   size_sqft: number | null
   status: string
   list_price: number | null
+  is_sample_data?: boolean
 }
 
 const router = useRouter()
@@ -65,7 +74,13 @@ const presenting = ref(false)
 const root = ref<HTMLElement | null>(null)
 
 const data = computed(() => building.data as null | {
-  project: { name: string; project_name: string; company: string; currency: string }
+  project: {
+    name: string
+    project_name: string
+    company: string
+    currency: string
+    usd_rate?: { rate: number; date: string } | null
+  }
   can_manage: { project: boolean; unit_type: boolean; unit: boolean }
   media: Media[]
   unit_types: Record<string, UnitType>
@@ -75,6 +90,8 @@ const data = computed(() => building.data as null | {
 function openProject(name: string) {
   floorKey.value = null
   unitName.value = null
+  band.value = null
+  buildingView.value = 'stack'
   stage.value = 'building'
   building.submit({ project: name })
 }
@@ -82,6 +99,7 @@ function back(to: 'projects' | 'building' | 'floor') {
   if (to === 'projects') stage.value = 'projects'
   if (to !== 'floor') floorKey.value = null
   unitName.value = null
+  hoverUnit.value = null
 }
 
 // ---- the building ---------------------------------------------------------------------
@@ -95,10 +113,39 @@ const floors = computed<StackFloor[]>(() => {
     map.get(key)!.units.push(u)
   }
   const list = [...map.values()]
+  // a level of duplexes rises through two storeys
+  for (const f of list) f.span = f.units.every((u) => classOf(u as Unit) === 'Duplex') ? 2 : 1
   for (const f of list) f.units.sort((a, b) => a.unit_code.localeCompare(b.unit_code, undefined, { numeric: true }))
   return list.sort((a, b) => a.tower.localeCompare(b.tower) || a.floor - b.floor)
 })
-const floorsTopDown = computed(() => [...floors.value].sort((a, b) => a.tower.localeCompare(b.tower) || b.floor - a.floor))
+const classOf = (u: Unit) => (u.unit_type && data.value?.unit_types[u.unit_type]?.residence_class) || ''
+const levelLabel = (floor: number, span = 1) => (span > 1 ? `Levels ${floor}–${floor + span - 1}` : `Level ${floor}`)
+
+// Bands of floors by the kind of home on them (residences, sky residences, duplexes,
+// penthouses), read from the unit types: a quick way to jump to the part of the tower that matters.
+const bands = computed(() => {
+  const map = new Map<string, { key: string; from: number; to: number; homes: number; available: number }>()
+  for (const f of floors.value) {
+    for (const u of f.units) {
+      const key = classOf(u as Unit) || 'Homes'
+      const top = f.floor + (f.span || 1) - 1
+      const b = map.get(key) || { key, from: f.floor, to: top, homes: 0, available: 0 }
+      b.from = Math.min(b.from, f.floor)
+      b.to = Math.max(b.to, top)
+      b.homes++
+      if (u.status === 'Available') b.available++
+      map.set(key, b)
+    }
+  }
+  return [...map.values()].sort((a, b) => a.from - b.from)
+})
+const band = ref<string | null>(null)
+const bandName = (key: string) => ({ Standard: 'Residences', 'Sky Residence': 'Sky residences', Duplex: 'Duplexes', Penthouse: 'Penthouses' })[key] || key
+const floorsTopDown = computed(() =>
+  [...floors.value]
+    .filter((f) => !band.value || f.units.some((u) => (classOf(u as Unit) || 'Homes') === band.value))
+    .sort((a, b) => b.floor - a.floor || a.tower.localeCompare(b.tower)),
+)
 const unplaced = computed(() => (data.value?.units || []).filter((u) => u.floor_no === null || u.floor_no === undefined))
 const currentFloor = computed(
   () => floors.value.find((f) => floorKey.value && f.tower === floorKey.value.tower && f.floor === floorKey.value.floor) || null,
@@ -114,7 +161,67 @@ const floorPlan = computed(() => {
 })
 const projectModel = computed(() => (data.value?.media || []).find((m) => m.view_type === '3D Model') || null)
 const projectPhotos = computed(() => (data.value?.media || []).filter((m) => m.view_type === 'Photo'))
-const buildingView = ref<'stack' | 'model' | 'photos'>('stack')
+const projectFilms = computed(() => (data.value?.media || []).filter((m) => m.view_type === 'Video'))
+const buildingView = ref<'stack' | 'model' | 'photos' | 'films'>('stack')
+
+// ---- the opening: the project's first film over its first photo -------------------------
+const heroFilm = computed(() => projectFilms.value[0] || null)
+const heroCover = computed(() => projectPhotos.value[0] || null)
+const heroAi = computed(() => !!(heroFilm.value?.ai_generated || (!heroFilm.value && heroCover.value?.ai_generated)))
+const allSample = computed(() => !!data.value?.units.length && data.value.units.every((u) => u.is_sample_data))
+const storeys = computed(() => Math.max(0, ...floors.value.map((f) => f.floor + (f.span || 1) - 1)))
+const wings = computed(() => [...new Set(floors.value.map((f) => f.tower).filter(Boolean))])
+const fromPrice = computed(() => {
+  const prices = (data.value?.units || []).filter((u) => u.status === 'Available' && u.list_price).map((u) => u.list_price!)
+  return prices.length ? Math.min(...prices) : null
+})
+const stageEl = ref<HTMLElement | null>(null)
+function explore() {
+  stageEl.value?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
+}
+const film = reactive({ open: false, media: null as Media | null })
+const playFilm = (m: Media) => Object.assign(film, { open: true, media: m })
+
+// ---- daylight over the tower -------------------------------------------------------------
+const hour = ref(17.5)
+const hourLabel = computed(() => {
+  const h = Math.floor(hour.value)
+  const m = Math.round((hour.value - h) * 60)
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+})
+// The stage's sky follows the hour: deep blue at night, bright at noon, warm at dusk.
+const skyStyle = computed(() => {
+  const day = Math.max(0, Math.sin((Math.PI * (hour.value - 6)) / 12.6))
+  const dusk = Math.max(0, 1 - Math.abs(hour.value - 18.2) / 1.6)
+  const top = mix([8, 12, 40], [56, 120, 196], day)
+  const bottom = mix(mix([20, 26, 82], [186, 214, 240], day), [251, 146, 60], dusk * 0.55)
+  return { background: `linear-gradient(180deg, rgb(${top}) 0%, rgb(${bottom}) 100%)` }
+})
+const mix = (a: number[], b: number[], t: number) => a.map((v, i) => Math.round(v + (b[i] - v) * t))
+
+// ---- the level that is open: every wing on that floor ------------------------------------
+const plateWings = computed<PlateWing[]>(() => {
+  const f = floorKey.value
+  if (!f) return []
+  return floors.value
+    .filter((x) => x.floor === f.floor)
+    .map((x) => ({
+      tower: x.tower,
+      units: x.units.map((u) => {
+        const t = data.value?.unit_types[(u as Unit).unit_type || '']
+        return {
+          name: u.name,
+          unit_code: u.unit_code,
+          status: u.status,
+          size: (u as Unit).size_sqft || t?.size_sqft || null,
+          label: t?.type_name || 'Type not set',
+        }
+      }),
+    }))
+})
+const levelUnits = computed(() => plateWings.value.flatMap((w) => w.units))
+const hoverUnit = ref<string | null>(null)
+const hovered = computed(() => (data.value?.units || []).find((u) => u.name === hoverUnit.value) || null)
 
 const count = (list: { status: string }[], status: string) => list.filter((u) => u.status === status).length
 const totals = computed(() => {
@@ -132,36 +239,81 @@ const unit = computed(() => (data.value?.units || []).find((u) => u.name === uni
 const unitType = computed(() => (unit.value?.unit_type && data.value?.unit_types[unit.value.unit_type]) || null)
 const size = computed(() => unit.value?.size_sqft || unitType.value?.size_sqft || null)
 const perSqft = computed(() => (unit.value?.list_price && size.value ? unit.value.list_price / size.value : null))
-const tours = computed(() => (unitType.value?.media || []).filter((m) => m.view_type === '360 Tour'))
-const photos = computed(() => (unitType.value?.media || []).filter((m) => m.view_type === 'Photo'))
-const plans = computed(() => (unitType.value?.media || []).filter((m) => m.view_type === 'Plan'))
-const model = computed(() => (unitType.value?.media || []).find((m) => m.view_type === '3D Model') || null)
+const of = (v: Media['view_type']) => (unitType.value?.media || []).filter((m) => m.view_type === v)
+const tours = computed(() => of('360 Tour'))
+const photos = computed(() => of('Photo'))
+const views = computed(() => of('Panorama'))
+const films = computed(() => of('Video'))
+const plans = computed(() => of('Plan'))
+const model = computed(() => of('3D Model')[0] || null)
 
-type UnitTab = 'tour' | 'photos' | 'plan' | 'model'
-const unitTab = ref<UnitTab>('tour')
+type UnitTab = 'views' | 'film' | 'photos' | 'tour' | 'plan' | 'model'
+const unitTab = ref<UnitTab>('photos')
 const sceneRow = ref<string | null>(null)
 const photoIndex = ref(0)
+const viewIndex = ref(0)
 const scene = computed(() => tours.value.find((t) => t.row === sceneRow.value) || tours.value[0] || null)
-const unitTabs = computed(() =>
-  (
+const allUnitTabs = computed(
+  () =>
     [
+      { key: 'photos', label: 'Rooms', icon: 'lucide-images', n: photos.value.length },
+      { key: 'views', label: 'The view', icon: 'lucide-sunset', n: views.value.length },
+      { key: 'film', label: 'Walkthrough', icon: 'lucide-clapperboard', n: films.value.length },
       { key: 'tour', label: '360° tour', icon: 'lucide-rotate-3d', n: tours.value.length },
-      { key: 'photos', label: 'Photos', icon: 'lucide-images', n: photos.value.length },
       { key: 'plan', label: 'Floor plan', icon: 'lucide-map', n: plans.value.length },
       { key: 'model', label: '3D model', icon: 'lucide-box', n: model.value ? 1 : 0 },
-    ] as { key: UnitTab; label: string; icon: string; n: number }[]
-  ),
+    ] as { key: UnitTab; label: string; icon: string; n: number }[],
 )
+// Only what this home type has; with nothing at all, the Rooms tab says what to upload.
+const unitTabs = computed(() => {
+  const some = allUnitTabs.value.filter((t) => t.n)
+  return some.length ? some : allUnitTabs.value.filter((t) => t.key === 'photos' || (data.value?.can_manage.unit_type && t.key === 'tour'))
+})
+// What is on the stage now, so an AI visual is labelled whichever tab shows it.
+const onStage = computed<Media | null>(() => {
+  if (unitTab.value === 'photos') return photos.value[photoIndex.value] || null
+  if (unitTab.value === 'views') return views.value[viewIndex.value] || null
+  if (unitTab.value === 'film') return films.value[0] || null
+  if (unitTab.value === 'tour') return scene.value
+  if (unitTab.value === 'plan') return plans.value[0] || null
+  return model.value
+})
 function openUnit(u: Unit) {
   unitName.value = u.name
   if (u.floor_no !== null && u.floor_no !== undefined) floorKey.value = { tower: u.tower || '', floor: u.floor_no }
   sceneRow.value = null
   photoIndex.value = 0
+  viewIndex.value = 0
   editing.value = false
-  const type = u.unit_type ? data.value?.unit_types[u.unit_type] : null
-  const has = (v: string) => (type?.media || []).some((m) => m.view_type === v)
-  unitTab.value = has('360 Tour') ? 'tour' : has('Photo') ? 'photos' : has('Plan') ? 'plan' : has('3D Model') ? 'model' : 'tour'
+  unitTab.value = unitTabs.value[0]?.key || 'photos'
 }
+const openUnitByName = (name: string) => {
+  const u = (data.value?.units || []).find((x) => x.name === name)
+  if (u) openUnit(u)
+}
+// "Walk inside": the room views first, then a 360° tour, then the walkthrough film.
+const walkTarget = computed<UnitTab | null>(() => (views.value.length ? 'views' : tours.value.length ? 'tour' : films.value.length ? 'film' : null))
+function walkInside() {
+  if (walkTarget.value) unitTab.value = walkTarget.value
+}
+function bookViewing() {
+  if (!unit.value || !data.value) return
+  router.push({ path: '/prime-os/sales-pipeline', query: { new: 'visit', project: data.value.project.name, unit: unit.value.name } })
+}
+
+// ---- sizes and prices ---------------------------------------------------------------------
+const SQM_PER_SQFT = 0.09290304
+const areaUnit = ref<'ft' | 'm'>('ft')
+const area = (sqft: number | null | undefined) =>
+  !sqft ? '—' : areaUnit.value === 'ft' ? `${number(sqft)} ft²` : `${number(sqft * SQM_PER_SQFT)} m²`
+const perArea = computed(() =>
+  !perSqft.value ? null : areaUnit.value === 'ft' ? perSqft.value : perSqft.value / SQM_PER_SQFT,
+)
+const usd = (v: number | null | undefined) => {
+  const rate = data.value?.project.usd_rate?.rate
+  return v && rate ? `≈ USD ${number(v / rate)}` : null
+}
+const unitSpan = computed(() => (unit.value && classOf(unit.value) === 'Duplex' ? 2 : 1))
 function goScene(target: string) {
   const next = tours.value.find((t) => t.row === target || t.title === target)
   if (next) sceneRow.value = next.row
@@ -207,17 +359,20 @@ const media = reactive({
   floorFrom: null as number | null,
   floorTo: null as number | null,
   url: '',
+  ai: false,
   busy: false,
 })
 const mediaRows = computed(() => (media.parentDoctype === 'Project' ? data.value?.media : data.value?.unit_types[media.parent]?.media) || [])
 const accept: Record<Media['view_type'], string> = {
   Plan: 'image/*,.pdf',
   Photo: 'image/*',
+  Panorama: 'image/*',
   '360 Tour': 'image/*',
+  Video: '.mp4,.webm',
   '3D Model': '.glb',
 }
 function manageMedia(parentDoctype: 'Unit Type' | 'Project', parent: string) {
-  Object.assign(media, { open: true, parentDoctype, parent, title: '', url: '', floorFrom: null, floorTo: null, busy: false })
+  Object.assign(media, { open: true, parentDoctype, parent, title: '', url: '', floorFrom: null, floorTo: null, ai: false, busy: false })
   media.viewType = parentDoctype === 'Project' ? 'Plan' : 'Photo'
 }
 const reload = () => building.submit({ project: data.value!.project.name })
@@ -233,11 +388,12 @@ async function addMedia() {
       attachment: media.url,
       floor_from: media.floorFrom,
       floor_to: media.floorTo,
+      ai_generated: media.ai ? 1 : 0,
     }),
   )
   media.busy = false
   if (ok) {
-    Object.assign(media, { title: '', url: '', floorFrom: null, floorTo: null })
+    Object.assign(media, { title: '', url: '', floorFrom: null, floorTo: null, ai: false })
     reload()
   }
 }
@@ -302,7 +458,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
               <template v-if="currentFloor">
                 <span class="lucide-chevron-right size-3.5 text-gray-400" aria-hidden="true" />
                 <button type="button" class="po-crumb" @click="back('floor')">
-                  {{ currentFloor.tower ? currentFloor.tower + ' · ' : '' }}Floor {{ currentFloor.floor }}
+                  {{ currentFloor.tower ? currentFloor.tower + ' · ' : '' }}{{ levelLabel(currentFloor.floor, currentFloor.span) }}
                 </button>
               </template>
               <template v-if="unit">
@@ -342,9 +498,11 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
         <div v-else class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
           <button v-for="p in projects.data" :key="p.name" type="button" class="po-project-card group" @click="openProject(p.name)">
             <div class="po-project-cover">
-              <img v-if="p.cover" :src="p.cover" :alt="`${p.project_name}`" class="size-full object-cover" />
+              <img v-if="p.cover" :src="p.cover" :alt="`${p.project_name}`" class="size-full object-cover transition-transform duration-700 group-hover:scale-105" />
               <span v-else class="lucide-building-2 size-16 text-white/70" aria-hidden="true" />
               <span class="po-project-badge">{{ p.available }} available</span>
+              <span v-if="p.cover_ai" class="po-ai-tag">AI concept visual</span>
+              <span v-if="p.sample" class="po-sample-tag absolute bottom-3 left-3">Sample data</span>
             </div>
             <div class="p-5 text-left">
               <div class="text-lg font-bold text-gray-900">{{ p.project_name }}</div>
@@ -372,7 +530,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
         </div>
         <template v-else-if="data">
           <!-- 2a. the apartment -->
-          <div v-if="unit" class="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+          <div v-if="unit" class="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
             <div class="min-w-0">
               <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div class="po-tabs" role="tablist" aria-label="Apartment views">
@@ -399,38 +557,72 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                 </div>
               </div>
 
-              <div class="po-stage">
-                <template v-if="unitTab === 'tour'">
-                  <template v-if="scene">
-                    <PanoViewer :src="scene.url" :hotspots="scene.hotspots || []" :editing="editing" @go="goScene" @place="placeSpot" @remove="removeSpot" />
-                    <div class="po-stage-caption">{{ scene.title }}<span v-if="editing"> · click in the room to add a hotspot</span></div>
-                  </template>
-                  <div v-else class="po-stage-empty">
-                    <span class="lucide-rotate-3d size-10" aria-hidden="true" />
-                    <div class="mt-3 font-semibold">No 360° tour for this apartment type yet</div>
-                    <p class="mt-1 max-w-sm text-sm opacity-80">Upload a 360° image of each room (living room, bedroom, balcony) under Manage media and link them with hotspots.</p>
+              <div class="po-stage po-stage-dark">
+                <Transition name="po-fade" mode="out-in">
+                  <div :key="unitTab + (onStage?.row || '')" class="size-full">
+                    <template v-if="unitTab === 'tour'">
+                      <template v-if="scene">
+                        <PanoViewer :src="scene.url" :hotspots="scene.hotspots || []" :editing="editing" @go="goScene" @place="placeSpot" @remove="removeSpot" />
+                        <div class="po-stage-caption">{{ scene.title }}<span v-if="editing"> · click in the room to add a hotspot</span></div>
+                      </template>
+                      <div v-else class="po-stage-empty">
+                        <span class="lucide-rotate-3d size-10" aria-hidden="true" />
+                        <div class="mt-3 font-semibold">No 360° tour for this apartment type yet</div>
+                        <p class="mt-1 max-w-sm text-sm opacity-80">Upload a 360° image of each room (living room, bedroom, balcony) under Manage media and link them with hotspots.</p>
+                      </div>
+                    </template>
+                    <template v-else-if="unitTab === 'views'">
+                      <PanoramaViewer v-if="views[viewIndex]" :src="views[viewIndex].url" :title="views[viewIndex].title" />
+                      <div v-if="views[viewIndex]" class="po-stage-caption">{{ views[viewIndex].title }}</div>
+                    </template>
+                    <template v-else-if="unitTab === 'film'">
+                      <video
+                        v-if="films[0]"
+                        :src="films[0].url"
+                        :poster="photos[0]?.url"
+                        class="size-full object-cover"
+                        controls
+                        playsinline
+                        muted
+                        :autoplay="!reduceMotion"
+                        loop
+                        :aria-label="films[0].title"
+                      />
+                    </template>
+                    <template v-else-if="unitTab === 'photos'">
+                      <img v-if="photos[photoIndex]" :src="photos[photoIndex].url" :alt="photos[photoIndex].title" class="po-kenburns size-full object-cover" />
+                      <div v-else class="po-stage-empty"><span class="lucide-images size-10" aria-hidden="true" /><div class="mt-3 font-semibold">No photos for this apartment type yet</div></div>
+                      <div v-if="photos[photoIndex]" class="po-stage-caption">{{ photos[photoIndex].title }}</div>
+                      <template v-if="photos.length > 1">
+                        <button type="button" class="po-stage-arrow left-3" aria-label="Previous room" @click="photoIndex = (photoIndex + photos.length - 1) % photos.length">
+                          <span class="lucide-chevron-left size-5" aria-hidden="true" />
+                        </button>
+                        <button type="button" class="po-stage-arrow right-3" aria-label="Next room" @click="photoIndex = (photoIndex + 1) % photos.length">
+                          <span class="lucide-chevron-right size-5" aria-hidden="true" />
+                        </button>
+                      </template>
+                    </template>
+                    <template v-else-if="unitTab === 'plan'">
+                      <template v-if="plans[0]">
+                        <a v-if="/\.pdf$/i.test(plans[0].url)" :href="plans[0].url" target="_blank" rel="noopener" class="po-stage-empty underline">Open the floor plan (PDF)</a>
+                        <img v-else :src="plans[0].url" :alt="plans[0].title" class="size-full bg-white object-contain" />
+                      </template>
+                    </template>
+                    <template v-else>
+                      <ModelViewer v-if="model" :src="model.url" />
+                    </template>
                   </div>
-                </template>
-                <template v-else-if="unitTab === 'photos'">
-                  <img v-if="photos[photoIndex]" :src="photos[photoIndex].url" :alt="photos[photoIndex].title" class="size-full rounded-2xl object-cover" />
-                  <div v-else class="po-stage-empty"><span class="lucide-images size-10" aria-hidden="true" /><div class="mt-3 font-semibold">No photos for this apartment type yet</div></div>
-                  <div v-if="photos[photoIndex]" class="po-stage-caption">{{ photos[photoIndex].title }}</div>
-                </template>
-                <template v-else-if="unitTab === 'plan'">
-                  <template v-if="plans[0]">
-                    <a v-if="/\.pdf$/i.test(plans[0].url)" :href="plans[0].url" target="_blank" rel="noopener" class="po-stage-empty underline">Open the floor plan (PDF)</a>
-                    <img v-else :src="plans[0].url" :alt="plans[0].title" class="size-full rounded-2xl bg-white object-contain" />
-                  </template>
-                  <div v-else class="po-stage-empty"><span class="lucide-map size-10" aria-hidden="true" /><div class="mt-3 font-semibold">No floor plan for this apartment type yet</div></div>
-                </template>
-                <template v-else>
-                  <ModelViewer v-if="model" :src="model.url" />
-                  <div v-else class="po-stage-empty"><span class="lucide-box size-10" aria-hidden="true" /><div class="mt-3 font-semibold">No 3D model for this apartment type yet</div><p class="mt-1 max-w-sm text-sm opacity-80">Upload the architect's model as a .glb file under Manage media.</p></div>
-                </template>
+                </Transition>
+                <span v-if="onStage?.ai_generated" class="po-ai-tag">
+                  <span class="lucide-sparkles size-3.5" aria-hidden="true" /> AI concept visual
+                </span>
               </div>
 
               <div v-if="unitTab === 'tour' && tours.length > 1" class="mt-3 flex flex-wrap gap-2">
                 <button v-for="t in tours" :key="t.row" type="button" class="po-chip" :aria-pressed="scene?.row === t.row" @click="sceneRow = t.row">{{ t.title }}</button>
+              </div>
+              <div v-if="unitTab === 'views' && views.length > 1" class="mt-3 flex flex-wrap gap-2">
+                <button v-for="(v, i) in views" :key="v.row" type="button" class="po-chip" :aria-pressed="viewIndex === i" @click="viewIndex = i">{{ v.title }}</button>
               </div>
               <div v-if="unitTab === 'photos' && photos.length > 1" class="mt-3 flex gap-2 overflow-x-auto pb-1">
                 <button v-for="(p, i) in photos" :key="p.row" type="button" class="po-thumb" :aria-pressed="photoIndex === i" :aria-label="p.title" @click="photoIndex = i">
@@ -439,63 +631,139 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
               </div>
             </div>
 
-            <aside class="po-card self-start p-6">
-              <span class="po-pill" :class="tone[unit.status] || 'bg-gray-100 text-gray-700'">{{ statusLabel(unit.status) }}</span>
-              <div class="mt-3 text-2xl font-extrabold tracking-tight text-gray-900">{{ unit.unit_code }}</div>
+            <aside class="po-card po-unit-card self-start p-6">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="po-pill" :class="tone[unit.status] || 'bg-gray-100 text-gray-700'">{{ statusLabel(unit.status) }}</span>
+                <span v-if="unit.is_sample_data" class="po-sample-tag">Sample data</span>
+              </div>
+              <div class="mt-3 text-3xl font-extrabold tracking-tight text-gray-900">{{ unit.unit_code }}</div>
               <div class="text-sm text-gray-600">{{ typeLine(unitType) }}</div>
-              <dl class="mt-5 divide-y divide-gray-100 text-sm">
-                <div class="po-fact"><dt><span class="lucide-building-2" aria-hidden="true" />Project</dt><dd>{{ data.project.project_name }}</dd></div>
-                <div v-if="unit.tower" class="po-fact"><dt><span class="lucide-building" aria-hidden="true" />Tower</dt><dd>{{ unit.tower }}</dd></div>
-                <div class="po-fact"><dt><span class="lucide-layers" aria-hidden="true" />Floor</dt><dd>{{ unit.floor_no ?? '—' }}</dd></div>
-                <div class="po-fact"><dt><span class="lucide-door-open" aria-hidden="true" />Kind</dt><dd>{{ unitType?.kind || '—' }}</dd></div>
-                <div class="po-fact"><dt><span class="lucide-bed-double" aria-hidden="true" />Bedrooms</dt><dd>{{ unitType?.bedrooms || '—' }}</dd></div>
-                <div class="po-fact"><dt><span class="lucide-ruler" aria-hidden="true" />Size</dt><dd>{{ size ? `${number(size)} sq ft` : '—' }}</dd></div>
+              <div v-if="unitType?.residence_class && unitType.residence_class !== 'Standard'" class="po-class-badge mt-3">
+                <span class="lucide-crown size-4" aria-hidden="true" />{{ unitType.residence_class }}
+              </div>
+
+              <div class="mt-5 flex items-center justify-between">
+                <span class="text-xs font-semibold uppercase tracking-wider text-gray-500">Area in</span>
+                <div class="po-seg" role="group" aria-label="Area unit">
+                  <button type="button" :aria-pressed="areaUnit === 'ft'" @click="areaUnit = 'ft'">ft²</button>
+                  <button type="button" :aria-pressed="areaUnit === 'm'" @click="areaUnit = 'm'">m²</button>
+                </div>
+              </div>
+              <dl class="mt-3 grid grid-cols-2 gap-3">
+                <div class="po-spec"><dt>Size</dt><dd>{{ area(size) }}</dd></div>
+                <div class="po-spec"><dt>Bedrooms</dt><dd>{{ unitType?.bedrooms || '—' }}</dd></div>
+                <div class="po-spec"><dt>{{ unitSpan > 1 ? 'Levels' : 'Level' }}</dt><dd>{{ unit.floor_no == null ? '—' : unitSpan > 1 ? `${unit.floor_no}–${unit.floor_no + 1}` : unit.floor_no }}</dd></div>
+                <div class="po-spec"><dt>Wing</dt><dd>{{ unit.tower || '—' }}</dd></div>
               </dl>
-              <div v-if="showPrices" class="mt-5 rounded-xl p-4" style="background: var(--po-brand-soft)">
+
+              <div v-if="showPrices" class="po-price mt-5">
                 <div class="text-xs font-semibold uppercase tracking-wider text-indigo-700">List price</div>
                 <div class="mt-1 text-2xl font-extrabold tabular-nums text-gray-900">{{ money(unit.list_price) }}</div>
-                <div class="mt-1 text-sm text-gray-600">{{ perSqft ? `${money(Math.round(perSqft))} per sq ft` : 'Price per sq ft needs a price and a size' }}</div>
+                <div v-if="usd(unit.list_price)" class="text-sm font-semibold tabular-nums text-gray-700">{{ usd(unit.list_price) }}</div>
+                <div class="mt-1 text-sm text-gray-600">
+                  {{ perArea ? `${money(Math.round(perArea))} per ${areaUnit === 'ft' ? 'ft²' : 'm²'}` : 'Price per area needs a price and a size' }}
+                </div>
+                <div v-if="usd(unit.list_price) && data.project.usd_rate" class="mt-2 text-[11px] text-gray-500">
+                  US dollars at the recorded rate of {{ number(data.project.usd_rate.rate, 2) }} on {{ data.project.usd_rate.date }}.
+                </div>
               </div>
-              <button v-if="!presenting && unit.status === 'Available'" type="button" class="po-btn-primary mt-5 w-full justify-center" @click="router.push('/prime-os/sales-pipeline')">
-                Continue in Sales Pipeline
-              </button>
+
+              <div v-if="unitType?.customisable" class="po-custom mt-4">
+                <span class="lucide-paintbrush size-5 shrink-0" aria-hidden="true" />
+                <div>
+                  <div class="font-semibold">Interior customisation available</div>
+                  <div class="text-sm opacity-90">Offered on this home to buyers purchasing two or more homes in {{ data.project.project_name }}.</div>
+                </div>
+              </div>
+
+              <div class="mt-5 grid grid-cols-1 gap-2">
+                <button type="button" class="po-btn-primary min-h-11 justify-center" :disabled="!walkTarget" @click="walkInside">
+                  <span class="lucide-footprints size-4" aria-hidden="true" /> Walk inside
+                </button>
+                <button type="button" class="po-btn-gold justify-center !rounded-[10px]" :disabled="unit.status !== 'Available'" @click="bookViewing">
+                  <span class="lucide-calendar-check size-4" aria-hidden="true" /> Book a viewing
+                </button>
+              </div>
               <button v-if="!presenting && data.can_manage.unit" type="button" class="po-btn mt-2 w-full justify-center" @click="openPlace">
                 <span class="lucide-layers size-4" aria-hidden="true" /> {{ unit.floor_no == null ? 'Set the floor' : 'Change floor' }}
               </button>
               <button type="button" class="po-btn mt-2 w-full justify-center" @click="back('floor')">
-                <span class="lucide-arrow-left size-4" aria-hidden="true" /> Back to the floor
+                <span class="lucide-arrow-left size-4" aria-hidden="true" /> Back to {{ unit.floor_no == null ? 'the building' : levelLabel(unit.floor_no, unitSpan) }}
               </button>
             </aside>
           </div>
 
           <!-- 2b. the building and its floors -->
           <template v-else>
-            <div class="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
-              <div class="po-kpi po-tone-indigo"><span class="po-kpi-icon"><span class="lucide-building-2" aria-hidden="true" /></span><div class="po-kpi-label">Units</div><div class="po-kpi-value">{{ totals.total }}</div></div>
-              <div class="po-kpi po-tone-emerald"><span class="po-kpi-icon"><span class="lucide-house" aria-hidden="true" /></span><div class="po-kpi-label">Available</div><div class="po-kpi-value">{{ totals.available }}</div></div>
-              <div class="po-kpi po-tone-amber"><span class="po-kpi-icon"><span class="lucide-bookmark-check" aria-hidden="true" /></span><div class="po-kpi-label">Reserved</div><div class="po-kpi-value">{{ totals.reserved }}</div></div>
-              <div class="po-kpi po-tone-violet"><span class="po-kpi-icon"><span class="lucide-badge-check" aria-hidden="true" /></span><div class="po-kpi-label">Sold</div><div class="po-kpi-value">{{ totals.sold }}</div></div>
-            </div>
+            <!-- the opening -->
+            <section class="po-hero" :class="{ 'po-hero-bare': !heroFilm && !heroCover }">
+              <video
+                v-if="heroFilm"
+                :key="heroFilm.row"
+                class="po-hero-media"
+                :src="heroFilm.url"
+                :poster="heroCover?.url"
+                muted
+                loop
+                playsinline
+                :autoplay="!reduceMotion"
+                aria-hidden="true"
+              />
+              <img v-else-if="heroCover" class="po-hero-media po-kenburns" :src="heroCover.url" alt="" />
+              <div class="po-hero-shade" aria-hidden="true" />
+              <div class="po-hero-body">
+                <div class="flex flex-wrap gap-2">
+                  <span v-if="allSample" class="po-sample-tag">Sample data</span>
+                  <span v-if="heroAi" class="po-ai-tag !static"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> AI concept visual</span>
+                </div>
+                <h1 class="po-hero-title">{{ data.project.project_name }}</h1>
+                <p class="po-hero-sub">
+                  {{ data.project.company }}<template v-if="storeys"> · {{ storeys }} storeys</template><template v-if="wings.length > 1"> · {{ wings.length }} wings</template>
+                </p>
+                <dl class="po-hero-stats">
+                  <div><dt>Homes</dt><dd>{{ totals.total }}</dd></div>
+                  <div><dt>Available</dt><dd class="text-emerald-300">{{ totals.available }}</dd></div>
+                  <div><dt>Reserved</dt><dd class="text-amber-300">{{ totals.reserved }}</dd></div>
+                  <div><dt>Sold</dt><dd class="text-indigo-200">{{ totals.sold }}</dd></div>
+                  <div v-if="showPrices && fromPrice"><dt>From</dt><dd>{{ money(fromPrice) }}</dd></div>
+                </dl>
+                <div class="mt-6 flex flex-wrap gap-3">
+                  <button type="button" class="po-btn-gold" @click="explore">
+                    <span class="lucide-building-2 size-4" aria-hidden="true" /> Explore the tower
+                  </button>
+                  <button v-for="f in projectFilms" :key="f.row" type="button" class="po-btn-glass" @click="playFilm(f)">
+                    <span class="lucide-play size-4" aria-hidden="true" /> {{ f.title }}
+                  </button>
+                </div>
+              </div>
+            </section>
 
-            <div class="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+            <div ref="stageEl" class="grid scroll-mt-4 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
               <div class="min-w-0">
                 <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div class="po-tabs" role="tablist" aria-label="Building views">
-                    <button type="button" role="tab" class="po-tab" :class="buildingView === 'stack' ? 'po-tab-active' : ''" :aria-selected="buildingView === 'stack'" @click="buildingView = 'stack'">Building</button>
+                    <button type="button" role="tab" class="po-tab" :class="buildingView === 'stack' ? 'po-tab-active' : ''" :aria-selected="buildingView === 'stack'" @click="buildingView = 'stack'">Tower</button>
+                    <button v-if="projectPhotos.length" type="button" role="tab" class="po-tab" :class="buildingView === 'photos' ? 'po-tab-active' : ''" :aria-selected="buildingView === 'photos'" @click="buildingView = 'photos'">Gallery</button>
+                    <button v-if="projectFilms.length" type="button" role="tab" class="po-tab" :class="buildingView === 'films' ? 'po-tab-active' : ''" :aria-selected="buildingView === 'films'" @click="buildingView = 'films'">Films</button>
                     <button v-if="projectModel" type="button" role="tab" class="po-tab" :class="buildingView === 'model' ? 'po-tab-active' : ''" :aria-selected="buildingView === 'model'" @click="buildingView = 'model'">Architect's model</button>
-                    <button v-if="projectPhotos.length" type="button" role="tab" class="po-tab" :class="buildingView === 'photos' ? 'po-tab-active' : ''" :aria-selected="buildingView === 'photos'" @click="buildingView = 'photos'">Photos</button>
                   </div>
                   <button v-if="!presenting && data.can_manage.project" type="button" class="po-btn" @click="manageMedia('Project', data.project.name)">
                     <span class="lucide-upload size-4" aria-hidden="true" /> Manage media
                   </button>
                 </div>
-                <div class="po-stage po-stage-dark">
+                <div class="po-stage po-stage-dark" :style="buildingView === 'stack' && floors.length ? skyStyle : undefined">
                   <template v-if="buildingView === 'stack'">
-                    <Building3D v-if="floors.length" :floors="floors" :selected="floorKey" @pick="(f) => (floorKey = { tower: f.tower, floor: f.floor })" />
+                    <Building3D v-if="floors.length" :floors="floors" :selected="floorKey" :hour="hour" @pick="(f) => (floorKey = { tower: f.tower, floor: f.floor })" />
                     <div v-else class="po-stage-empty">
                       <span class="lucide-layers size-10" aria-hidden="true" />
                       <div class="mt-3 font-semibold">No unit has a floor number yet</div>
                       <p class="mt-1 max-w-sm text-sm opacity-80">Open a unit from the list and set its floor. The building is drawn from those floors.</p>
+                    </div>
+                    <div v-if="floors.length" class="po-daylight">
+                      <span :class="hour >= 6.3 && hour <= 18.4 ? 'lucide-sun' : 'lucide-moon'" class="size-4" aria-hidden="true" />
+                      <label for="po-hour" class="sr-only">Time of day</label>
+                      <input id="po-hour" v-model.number="hour" type="range" min="6" max="22" step="0.25" :aria-valuetext="hourLabel" />
+                      <span class="w-11 text-right tabular-nums">{{ hourLabel }}</span>
                     </div>
                     <div v-if="floors.length" class="po-legend">
                       <span><i style="background: #10b981" />Available</span>
@@ -505,49 +773,72 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                     </div>
                   </template>
                   <ModelViewer v-else-if="buildingView === 'model' && projectModel" :src="projectModel.url" />
-                  <div v-else class="grid size-full grid-cols-1 gap-2 overflow-auto p-2 md:grid-cols-2">
-                    <img v-for="p in projectPhotos" :key="p.row" :src="p.url" :alt="p.title" class="h-full min-h-48 w-full rounded-xl object-cover" />
+                  <div v-else-if="buildingView === 'films'" class="grid size-full grid-cols-1 gap-3 overflow-auto p-3 md:grid-cols-2">
+                    <figure v-for="f in projectFilms" :key="f.row" class="po-media-tile">
+                      <video :src="f.url" :poster="heroCover?.url" controls muted playsinline preload="metadata" class="size-full object-cover" :aria-label="f.title" />
+                      <figcaption>{{ f.title }}</figcaption>
+                      <span v-if="f.ai_generated" class="po-ai-tag">AI concept visual</span>
+                    </figure>
+                  </div>
+                  <div v-else class="grid size-full grid-cols-1 gap-3 overflow-auto p-3 md:grid-cols-2">
+                    <figure v-for="p in projectPhotos" :key="p.row" class="po-media-tile">
+                      <img :src="p.url" :alt="p.title" loading="lazy" class="size-full object-cover" />
+                      <figcaption>{{ p.title }}</figcaption>
+                      <span v-if="p.ai_generated" class="po-ai-tag">AI concept visual</span>
+                    </figure>
                   </div>
                 </div>
               </div>
 
               <aside class="po-card self-start overflow-hidden">
-                <!-- a floor is open: its apartments -->
+                <!-- a level is open: its homes on a plate -->
                 <template v-if="currentFloor">
                   <div class="flex items-center justify-between border-b border-gray-100 px-5 py-4">
                     <div>
-                      <div class="text-lg font-bold text-gray-900">{{ currentFloor.tower ? currentFloor.tower + ' · ' : '' }}Floor {{ currentFloor.floor }}</div>
-                      <div class="text-sm text-gray-500">{{ count(currentFloor.units, 'Available') }} of {{ currentFloor.units.length }} available</div>
+                      <div class="text-lg font-bold text-gray-900">{{ levelLabel(currentFloor.floor, currentFloor.span) }}</div>
+                      <div class="text-sm text-gray-500">{{ count(levelUnits, 'Available') }} of {{ levelUnits.length }} homes available</div>
                     </div>
-                    <button type="button" class="po-btn" @click="floorKey = null">All floors</button>
+                    <button type="button" class="po-btn" @click="floorKey = null">All levels</button>
                   </div>
-                  <div class="p-5">
+                  <div class="po-plate-wrap p-4">
                     <img v-if="floorPlan && !/\.pdf$/i.test(floorPlan.url)" :src="floorPlan.url" :alt="floorPlan.title" class="mb-4 w-full rounded-xl border border-gray-100 bg-white object-contain" />
                     <a v-else-if="floorPlan" :href="floorPlan.url" target="_blank" rel="noopener" class="po-link mb-4 block">Open the floor plan (PDF)</a>
-                    <div class="grid grid-cols-2 gap-3">
-                      <button v-for="u in currentFloor.units" :key="u.name" type="button" class="po-unit" :class="tile[u.status] || ''" @click="openUnit(u as Unit)">
-                        <span class="text-base font-bold">{{ u.unit_code }}</span>
-                        <span class="text-xs">{{ data.unit_types[(u as Unit).unit_type || '']?.type_name || 'Type not set' }}</span>
-                        <span class="text-xs">{{ (u as Unit).size_sqft || data.unit_types[(u as Unit).unit_type || '']?.size_sqft ? number((u as Unit).size_sqft || data.unit_types[(u as Unit).unit_type || '']?.size_sqft) + ' sq ft' : '' }}</span>
-                        <span class="mt-1 text-[11px] font-semibold uppercase tracking-wide">{{ statusLabel(u.status) }}</span>
-                      </button>
+                    <FloorPlate :wings="plateWings" :selected="hoverUnit" @pick="openUnitByName" @hover="(n) => (hoverUnit = n)" />
+                    <div class="po-plate-card" aria-live="polite">
+                      <template v-if="hovered">
+                        <div class="flex items-center justify-between gap-2">
+                          <span class="font-bold">{{ hovered.unit_code }}</span>
+                          <span class="po-pill" :class="tone[hovered.status] || 'bg-gray-100 text-gray-700'">{{ statusLabel(hovered.status) }}</span>
+                        </div>
+                        <div class="text-sm text-gray-600">
+                          {{ typeLine(data.unit_types[hovered.unit_type || '']) }} · {{ area(hovered.size_sqft || data.unit_types[hovered.unit_type || '']?.size_sqft) }}
+                        </div>
+                        <div v-if="showPrices && hovered.list_price" class="text-sm font-semibold tabular-nums">{{ money(hovered.list_price) }}</div>
+                      </template>
+                      <span v-else class="text-sm text-gray-500">Point at a home to see it; choose one to go inside. Plate drawn from the inventory, not to scale.</span>
                     </div>
                   </div>
                 </template>
-                <!-- no floor open: the list of floors -->
+                <!-- no level open: bands, then the list of levels -->
                 <template v-else>
                   <div class="border-b border-gray-100 px-5 py-4">
-                    <div class="text-lg font-bold text-gray-900">Floors</div>
-                    <div class="text-sm text-gray-500">Choose a floor to see its apartments.</div>
+                    <div class="text-lg font-bold text-gray-900">Levels</div>
+                    <div class="text-sm text-gray-500">Choose a level to see its homes.</div>
+                    <div v-if="bands.length > 1" class="mt-3 flex flex-wrap gap-2">
+                      <button type="button" class="po-chip" :aria-pressed="!band" @click="band = null">All</button>
+                      <button v-for="b in bands" :key="b.key" type="button" class="po-chip" :aria-pressed="band === b.key" @click="band = band === b.key ? null : b.key">
+                        {{ bandName(b.key) }} <span class="opacity-70">· L{{ b.from }}{{ b.to > b.from ? `–${b.to}` : '' }}</span>
+                      </button>
+                    </div>
                   </div>
                   <ul class="max-h-[30rem] divide-y divide-gray-100 overflow-auto">
                     <li v-for="f in floorsTopDown" :key="f.tower + f.floor">
                       <button type="button" class="po-floor-row" @click="floorKey = { tower: f.tower, floor: f.floor }">
-                        <span class="font-semibold text-gray-900">{{ f.tower ? f.tower + ' · ' : '' }}Floor {{ f.floor }}</span>
+                        <span class="font-semibold text-gray-900">{{ f.tower ? f.tower + ' · ' : '' }}{{ levelLabel(f.floor, f.span) }}</span>
                         <span class="flex items-center gap-1" aria-hidden="true">
                           <i v-for="u in f.units" :key="u.name" class="po-dot" :class="tile[u.status]" />
                         </span>
-                        <span class="text-sm text-gray-600">{{ count(f.units, 'Available') }} / {{ f.units.length }} available</span>
+                        <span class="text-sm text-gray-600">{{ count(f.units, 'Available') }} / {{ f.units.length }}</span>
                       </button>
                     </li>
                     <li v-if="!floorsTopDown.length" class="px-5 py-6 text-sm text-gray-500">No floors yet.</li>
@@ -575,7 +866,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
           <ul v-if="mediaRows.length" class="mb-5 divide-y divide-gray-100 rounded-xl border border-gray-100">
             <li v-for="m in mediaRows" :key="m.row" class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
               <span class="min-w-0 truncate"><span class="font-semibold text-gray-900">{{ m.title }}</span>
-                <span class="ml-2 text-gray-500">{{ m.view_type }}{{ m.floor_from != null ? ` · floors ${m.floor_from}–${m.floor_to ?? m.floor_from}` : '' }}</span></span>
+                <span class="ml-2 text-gray-500">{{ m.view_type }}{{ m.floor_from != null ? ` · floors ${m.floor_from}–${m.floor_to ?? m.floor_from}` : '' }}{{ m.ai_generated ? ' · AI concept visual' : '' }}</span></span>
               <button type="button" class="po-link-danger" @click="removeMedia(m.row)">Remove</button>
             </li>
           </ul>
@@ -586,7 +877,9 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
               <select id="media-type" v-model="media.viewType" class="po-input">
                 <option value="Plan">{{ media.parentDoctype === 'Project' ? 'Floor layout / master plan' : 'Floor plan' }}</option>
                 <option value="Photo">Photo or render</option>
+                <option value="Panorama">Wide view (180°, panned left and right)</option>
                 <option v-if="media.parentDoctype === 'Unit Type'" value="360 Tour">360° room view</option>
+                <option value="Video">Film (.mp4)</option>
                 <option value="3D Model">3D model (.glb)</option>
               </select>
             </div>
@@ -612,10 +905,24 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
               </FileUploader>
               <p v-if="media.viewType === '360 Tour'" class="po-help">A 360° image is twice as wide as it is tall (equirectangular), as exported by render software or a 360 camera.</p>
             </div>
+            <label class="flex items-start gap-2 text-sm sm:col-span-2">
+              <input v-model="media.ai" type="checkbox" class="mt-0.5" />
+              <span><span class="font-semibold text-gray-900">Made with an AI tool</span><br /><span class="text-gray-600">It is then labelled "AI concept visual" wherever it is shown, so nobody takes it for the real building.</span></span>
+            </label>
           </div>
         </template>
         <template #actions>
           <DialogActions confirm-label="Add" cancel-label="Close" :busy="media.busy" :disabled="!media.url || !media.title.trim()" @cancel="media.open = false" @confirm="addMedia" />
+        </template>
+      </Dialog>
+
+      <!-- a project film, full size -->
+      <Dialog v-model="film.open" :title="film.media?.title || 'Film'" size="5xl">
+        <template #default>
+          <div v-if="film.media" class="relative overflow-hidden rounded-xl bg-black">
+            <video :src="film.media.url" class="aspect-video w-full" controls autoplay muted playsinline />
+            <span v-if="film.media.ai_generated" class="po-ai-tag">AI concept visual</span>
+          </div>
         </template>
       </Dialog>
 

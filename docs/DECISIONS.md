@@ -45,3 +45,17 @@ none configured and behaves as "not allowed" until the business sets it.
 | # | Question | Default taken | Why | Where to change |
 |---|----------|---------------|-----|-----------------|
 | O1 | Background jobs (overdue alerts) | Built and tested, but the scheduler is switched off on the development site. | It must be switched on deliberately in production. | `bench --site <site> enable-scheduler` (see the deployment runbook). |
+
+## Studio and Prime Marina
+
+| # | Question | Default taken | Why | Where to change |
+|---|----------|---------------|-----|-----------------|
+| P1 | Which company owns Prime Marina? | Prime Melwa (Pvt) Ltd, project name "Prime Marina". | It is the group company with no trading yet; change when the real owner is confirmed. | `property/sample_marina.py` (COMPANY, PROJECT_NAME). |
+| P2 | Is the Prime Marina inventory real? | No. 224 homes, 6 unit types and all prices are sample data, flagged `is_sample_data` and labelled "Sample data" on screen. All homes Available, as asked. | The user will load the real figures later; `sample_marina.remove()` clears the sample homes (refused while any has sales paperwork). | `property/sample_marina.py`. |
+| P3 | How are sample prices set? | A USD price per ft² by type, plus a small rise per floor, converted to LKR at the latest stored USD→LKR rate in Currency Exchange. | No market data was invented beyond the stated mock; the rate used is a recorded one. | `sample_marina.TYPES`, `price()`. |
+| P4 | Duplex floor number | A duplex is stored on its lower floor (19, 21, 23, 25) and shown as "Levels 19–20". | One unit, one floor number; the Studio draws it two storeys tall. | `sample_marina.layout`, `Studio.vue`. |
+| P5 | Who may ask for interior customisation? | Duplexes and penthouses only (from the unit type's residence class), and only a buyer with signed agreements for 2 or more homes in the same project and company, this one included. An open reservation does not count. | Counting reservations let the rule be met with a reservation cancelled right after signing. | `sales_agreement._check_customisation`. |
+| P6 | What if the other home's agreement is cancelled later? | Refused while a signed customised agreement depends on it: cancel or amend the customised one first. | Keeps every signed customisation backed by a second purchase. | `sales_agreement._check_customisation_still_earned`. |
+| P7 | Can a reservation's customer be changed? | No, nor its company. | Agreements and the two-homes rule rely on whose reservation it is. | `reservation.validate`. |
+| P8 | AI-generated pictures and films | Stored as public files (they show no private data), flagged `ai_generated`, and labelled "AI concept visual" wherever shown, including the client view. | A client must never take a concept visual for the real building. | `studio.add_media`, `unit_type.get_client_view`, `Studio.vue`. |
+| P9 | Which exchange rate does the Studio use? | The latest recorded rate dated today or earlier (newest entry on a tie); nothing is fetched or guessed, and the rate's date is shown. | Prices shown to clients must trace to a recorded rate. | `studio._usd_rate`. |

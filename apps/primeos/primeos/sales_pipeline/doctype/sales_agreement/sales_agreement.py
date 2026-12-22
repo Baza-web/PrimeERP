@@ -7,7 +7,25 @@ from frappe.model.document import Document
 from frappe.utils import flt, fmt_money
 
 from primeos.prime_os.access import set_derived_company, stored, unchanged_since_stored
+from primeos.property.doctype.unit_type.unit_type import CUSTOMISABLE_CLASSES
 from primeos.sales_pipeline.discount_approval import check_discount_authority
+
+MIN_HOMES_FOR_CUSTOMISATION = 2
+
+
+def _homes_bought(customer, company, project, exclude=None):
+	"""The homes this customer has signed agreements for in one project of one company."""
+	filters = {"customer": customer, "company": company, "docstatus": 1}
+	if exclude:
+		filters["name"] = ["!=", exclude]
+	units = frappe.get_all("Sales Agreement", filters=filters, pluck="property_unit")
+	if not units:
+		return set()
+	return set(frappe.get_all(
+		"Property Unit",
+		filters={"name": ["in", units], "project": project, "company": company},
+		pluck="name",
+	))
 
 
 class SalesAgreement(Document):
@@ -69,6 +87,54 @@ class SalesAgreement(Document):
 		if flt(self.discount_amount) > 0 and not self._within_approved_quotation(reservation.quotation):
 			check_discount_authority(frappe.session.user, self.sale_price, self.discount_amount)
 
+		self._check_customisation()
+
+	def _check_customisation(self):
+		"""Interior customisation is offered only on a duplex or penthouse, and only to a buyer who
+		is purchasing two or more homes in the same project (this one included). The other homes
+		must already be bought: on a signed agreement of the same company. An open reservation is
+		not a purchase, since it can be cancelled once this agreement is signed."""
+		if not self.customisation_requested:
+			self.customisation_notes = None
+			return
+		unit = frappe.db.get_value(
+			"Property Unit", self.property_unit, ["project", "unit_type"], as_dict=True
+		)
+		# From the class itself, not the stored flag, which a direct database write could leave stale.
+		residence_class = unit.unit_type and frappe.db.get_value("Unit Type", unit.unit_type, "residence_class")
+		if residence_class not in CUSTOMISABLE_CLASSES:
+			frappe.throw(_(
+				"Interior customisation is only offered on duplexes and penthouses. Unit {0} is not one."
+			).format(self.property_unit))
+		held = len(_homes_bought(self.customer, self.company, unit.project, exclude=self.name) | {self.property_unit})
+		if held < MIN_HOMES_FOR_CUSTOMISATION:
+			frappe.throw(_(
+				"Interior customisation is offered to buyers purchasing {0} or more homes in this "
+				"project. {1} has bought {2} here, counting this one. Sign the agreement for the other "
+				"home first."
+			).format(MIN_HOMES_FOR_CUSTOMISATION, self.customer, held))
+
+	def _check_customisation_still_earned(self):
+		"""Cancelling a purchase must not leave a signed customisation without the second home it
+		was granted for."""
+		project = frappe.db.get_value("Property Unit", self.property_unit, "project")
+		for other in frappe.get_all(
+			"Sales Agreement",
+			filters={
+				"customer": self.customer, "company": self.company, "docstatus": 1,
+				"customisation_requested": 1, "name": ["!=", self.name],
+			},
+			fields=["name", "property_unit"],
+		):
+			if frappe.db.get_value("Property Unit", other.property_unit, "project") != project:
+				continue
+			held = _homes_bought(self.customer, self.company, project, exclude=self.name)
+			if len(held) < MIN_HOMES_FOR_CUSTOMISATION:
+				frappe.throw(_(
+					"Agreement {0} includes interior customisation, which needs {1} or more homes in "
+					"this project. Cancel or amend that agreement before cancelling this one."
+				).format(other.name, MIN_HOMES_FOR_CUSTOMISATION))
+
 	def _within_approved_quotation(self, quotation):
 		"""True when this agreement's net price is no lower than the net price approved on the
 		reservation's quotation, for the same unit and customer. Compared on the net price rather
@@ -104,6 +170,7 @@ class SalesAgreement(Document):
 
 	def before_cancel(self):
 		unchanged_since_stored(self, self.FIXED_AT_SIGNING)
+		self._check_customisation_still_earned()
 		# A unit already delivered to the customer cannot be un-sold by cancelling the paperwork.
 		handed_over = frappe.db.get_value(
 			"Property Handover", {"sales_agreement": self.name, "status": "Handed Over"}, "name"

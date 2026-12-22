@@ -21,7 +21,12 @@ class Reservation(Document):
 			# status only moves through cancel_reservation / mark_expired / a signed agreement (each
 			# of which also moves the unit). Both fields are read-only in the form; this stops the
 			# API from changing them and leaving the unit and the reservation out of step.
-			for field, label in (("property_unit", _("Property Unit")), ("status", _("Status"))):
+			# The customer is fixed too: agreements, and the two-homes rule for customisation, rely on
+			# whose reservation it is.
+			for field, label in (
+				("property_unit", _("Property Unit")), ("status", _("Status")),
+				("customer", _("Customer")), ("company", _("Company")),
+			):
 				if self.has_value_changed(field):
 					frappe.throw(_("{0} cannot be changed on an existing reservation.").format(label))
 		if getdate(self.expiry_date) < getdate(self.reserved_on):
