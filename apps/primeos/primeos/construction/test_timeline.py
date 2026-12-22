@@ -16,6 +16,7 @@ from primeos.property.test_studio import _user
 READER_A = "test_timeline_reader_a@primelands.test"
 READER_B = "test_timeline_reader_b@primelands.test"
 SALES_A = "test_timeline_sales_a@primelands.test"
+ENGINEER_A = "test_timeline_engineer_a@primelands.test"
 NO_ROLE = "test_timeline_norole@primelands.test"
 
 
@@ -31,11 +32,13 @@ class TestTimeline(FrappeTestCase):
 		_user(READER_A, ["Projects User"], self.company_a)
 		_user(READER_B, ["Projects User"], self.company_b)
 		_user(SALES_A, ["Sales Executive"], self.company_a)
+		_user(ENGINEER_A, ["Site Engineer"], self.company_a)
 		_user(NO_ROLE, [])
 		tag = frappe.generate_hash(length=6)
 		self.made = []
 		self.project = self.make({"doctype": "Project", "project_name": f"Test Timeline {tag}", "company": self.company_a})
 		self.empty = self.make({"doctype": "Project", "project_name": f"Test Timeline Empty {tag}", "company": self.company_a})
+		self.other = self.make({"doctype": "Project", "project_name": f"Test Timeline Other {tag}", "company": self.company_b})
 
 	def tearDown(self):
 		frappe.set_user("Administrator")
@@ -123,6 +126,60 @@ class TestTimeline(FrappeTestCase):
 			"Notification Log", filters={"document_type": "Construction Milestone"}, pluck="document_name"
 		)
 		self.assertNotIn(self.made[-1].name, names)
+
+	def test_site_engineers_update_their_own_companys_stages_only(self):
+		from frappe.client import set_value
+
+		own = self.stage(1, "Piling", status="In Progress", percent_complete=10)
+		other = self.make({
+			"doctype": "Construction Milestone", "project": self.other.name, "milestone_name": "Elsewhere", "sequence": 1,
+		})
+		set_value_as = lambda user, name, values: self.as_user(  # noqa: E731
+			user, set_value, "Construction Milestone", name, values
+		)
+		set_value_as(ENGINEER_A, own.name, {"percent_complete": 40})
+		self.assertEqual(frappe.db.get_value("Construction Milestone", own.name, "percent_complete"), 40)
+		with self.assertRaises(frappe.PermissionError):
+			set_value_as(ENGINEER_A, other.name, {"percent_complete": 40})
+		# A project reader sees the stages but cannot change them.
+		with self.assertRaises(frappe.PermissionError):
+			set_value_as(READER_A, own.name, {"percent_complete": 90})
+
+		# Progress stays within 0 to 100, and only the sample loader may mark a stage as sample.
+		with self.assertRaises(frappe.ValidationError):
+			set_value_as(ENGINEER_A, own.name, {"percent_complete": 150})
+		set_value_as(ENGINEER_A, own.name, {"is_sample_data": 1})
+		self.assertFalse(frappe.db.get_value("Construction Milestone", own.name, "is_sample_data"))
+
+		# Completing records the date; a completed stage cannot be reopened.
+		set_value_as(ENGINEER_A, own.name, {"status": "Completed", "actual_completion_date": nowdate()})
+		self.assertEqual(frappe.db.get_value("Construction Milestone", own.name, "percent_complete"), 100)
+		with self.assertRaises(frappe.ValidationError):
+			set_value_as(ENGINEER_A, own.name, {"status": "In Progress"})
+
+	def test_site_engineers_see_their_own_companys_projects(self):
+		"""The Construction screen reads the project's name and timeline as the engineer."""
+		self.stage(1, "Piling", status="In Progress", percent_complete=30)
+		self.assertEqual(
+			self.as_user(ENGINEER_A, timeline.project_timeline, self.project.name)["percent_complete"], 30.0
+		)
+		names = self.as_user(ENGINEER_A, frappe.get_list, "Project", pluck="name", limit_page_length=0)
+		self.assertIn(self.project.name, names)
+		self.assertNotIn(self.other.name, names)
+		with self.assertRaises(frappe.PermissionError):
+			self.as_user(ENGINEER_A, timeline.project_timeline, self.other.name)
+		self.assertFalse(self.as_user(ENGINEER_A, frappe.has_permission, "Project", "write", self.project.name))
+
+	def test_site_engineers_file_progress_reports_for_their_company(self):
+		report = {"doctype": "Site Progress Report", "report_date": nowdate(), "overall_percent_complete": 20}
+		filed = self.as_user(
+			ENGINEER_A,
+			lambda: frappe.get_doc({**report, "project": self.project.name, "submitted_by": READER_A}).insert(),
+		)
+		self.made.append(filed)
+		self.assertEqual(filed.submitted_by, ENGINEER_A)  # whoever filed it, not the name sent
+		with self.assertRaises(frappe.PermissionError):
+			self.as_user(ENGINEER_A, lambda: frappe.get_doc({**report, "project": self.other.name}).insert())
 
 	def test_a_project_without_milestones_has_no_progress(self):
 		result = timeline.timeline(self.empty.name)

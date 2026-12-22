@@ -43,11 +43,31 @@ PRIME_OS_ROLES = (
 def after_install():
 	ensure_roles()
 	raise_project_attachment_limit()
+	let_site_engineers_see_projects()
 
 
 def after_migrate():
 	ensure_roles()
 	raise_project_attachment_limit()
+	let_site_engineers_see_projects()
+
+
+def let_site_engineers_see_projects():
+	"""A Site Engineer updates a project's stages and files its site reports, so must be able to
+	see and pick the Project itself, which ERPNext gives only to its own project roles. Read only,
+	and still limited to the user's companies.
+
+	Frappe's own helper is used so that ERPNext's standard Project permissions are first copied
+	(the first custom rule on a doctype replaces all of its standard ones)."""
+	from frappe.permissions import add_permission, update_permission_property
+
+	role = "Site Engineer"
+	if frappe.db.exists("Custom DocPerm", {"parent": "Project", "role": role, "permlevel": 0, "if_owner": 0}):
+		return
+	add_permission("Project", role, 0, "read")
+	for ptype in ("select", "report", "print"):
+		update_permission_property("Project", role, 0, ptype, 1, validate=False)
+	frappe.clear_cache(doctype="Project")
 
 
 def ensure_roles():

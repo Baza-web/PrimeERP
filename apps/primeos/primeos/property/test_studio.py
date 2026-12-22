@@ -518,6 +518,45 @@ class TestStudio(FrappeTestCase):
 			with self.subTest(pins=str(pins)[:60]), self.assertRaises(frappe.ValidationError):
 				save(r, pins)
 
+	def test_a_photo_of_the_building_carries_where_its_floors_are(self):
+		photo = self.as_user(
+			MANAGER, studio.add_media, "Project", self.project.name, "Front", "Photo",
+			self.upload("front.jpg", "Project", self.project.name).file_url,
+		)
+		face = [[10, 80], [40.556, 80], [40, 20], [10, 22]]
+		saved = self.as_user(MANAGER, studio.save_floor_areas, self.project.name, photo, json.dumps([
+			{"tower": " Wing A ", "floor_from": "1", "floor_to": 27, "points": face},
+		]))
+		self.assertEqual(saved, [{
+			"tower": "Wing A", "floor_from": 1, "floor_to": 27,
+			"points": [[10.0, 80.0], [40.56, 80.0], [40.0, 20.0], [10.0, 22.0]],
+		}])
+		media = self.as_user(SALES_A, studio.building, self.project.name)["media"]
+		self.assertEqual(next(m for m in media if m["row"] == photo)["floor_areas"], saved)
+		with self.assertRaises(frappe.PermissionError):
+			self.as_user(SALES_A, studio.save_floor_areas, self.project.name, photo, "[]")
+
+		save = lambda r, areas: self.as_user(MANAGER, studio.save_floor_areas, self.project.name, r, json.dumps(areas))  # noqa: E731
+		area = lambda **over: {"tower": "", "floor_from": 1, "floor_to": 5, "points": face, **over}  # noqa: E731
+		for r, areas in (
+			(photo, [area(points=face[:3])]),  # a face has four corners
+			(photo, [area(points=[[10, 80], [40, 80], [40, 120], [10, 22]])]),  # off the picture
+			(photo, [area(points="here")]),
+			(photo, [area(floor_from=6)]),  # lowest above highest
+			(photo, [area(floor_to="top")]),
+			(photo, [area(floor_to=2.5)]),
+			(photo, [area(floor_to="inf")]),
+			(photo, ["Wing A"]),
+			(photo, [area()] * 13),
+			(self.floor_cutaway(), [area()]),  # only a photo
+		):
+			with self.subTest(areas=str(areas)[:70]), self.assertRaises(frappe.ValidationError):
+				save(r, areas)
+		# none left: the photo is an ordinary photo again
+		self.assertEqual(save(photo, []), [])
+		media = self.as_user(SALES_A, studio.building, self.project.name)["media"]
+		self.assertNotIn("floor_areas", next(m for m in media if m["row"] == photo))
+
 	def test_floor_cutaway_needs_its_floors_and_belongs_to_the_project(self):
 		image = self.upload("floor.jpg", "Project", self.project.name).file_url
 		with self.assertRaises(frappe.ValidationError):

@@ -14,6 +14,8 @@ class ConstructionMilestone(Document):
 	def validate(self):
 		set_derived_company(self, "project", "Project")
 		self.validate_weight()
+		self.validate_percent()
+		self.keep_sample_flag_for_the_sample_loader()
 		self.clear_sample_flag_once_edited()
 		self.validate_completion_fields()
 		self.validate_status_is_not_reversed()
@@ -21,6 +23,20 @@ class ConstructionMilestone(Document):
 	def validate_weight(self):
 		if self.weight and not 0 < self.weight <= 100:
 			frappe.throw(_("A stage's share of the project must be more than 0 and at most 100%."))
+
+	def validate_percent(self):
+		if not 0 <= (self.percent_complete or 0) <= 100:
+			frappe.throw(_("Percent complete must be from 0 to 100."))
+
+	def keep_sample_flag_for_the_sample_loader(self):
+		"""Sample stages raise no alerts, stay out of the group report and go when the sample is
+		removed, so only the sample loader (which saves without permission checks) may mark one:
+		a user cannot hide a real stage by flagging it."""
+		if not self.is_sample_data or self.flags.ignore_permissions:
+			return
+		before = None if self.is_new() else self.get_doc_before_save()
+		if not before or not before.is_sample_data:
+			self.is_sample_data = 0
 
 	def clear_sample_flag_once_edited(self):
 		"""A sample stage that staff update holds real figures from then on: it stops being sample

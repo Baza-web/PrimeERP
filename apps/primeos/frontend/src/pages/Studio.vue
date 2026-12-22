@@ -12,6 +12,8 @@ import { act, setValues } from '../docActions'
 import { activeCompany } from '../companyStore'
 import type { Hotspot } from '../components/studio/PanoViewer.vue'
 import type { StackFloor } from '../components/studio/Building3D.vue'
+import BuildingPicture from '../components/studio/BuildingPicture.vue'
+import type { FloorArea } from '../components/studio/BuildingPicture.vue'
 import FloorPlate, { type PlateWing } from '../components/studio/FloorPlate.vue'
 import CutawayViewer, { type RoomPin } from '../components/studio/CutawayViewer.vue'
 import ProjectTimeline, { type Timeline } from '../components/ProjectTimeline.vue'
@@ -38,6 +40,8 @@ interface Media {
   night_url?: string
   // project photos: the chapter they belong to (Rooftop, Arrival…)
   chapter?: string
+  // a photo of the building: where its floors are on it
+  floor_areas?: FloorArea[]
 }
 interface UnitType {
   name: string
@@ -107,7 +111,10 @@ function openProject(name: string) {
   unitName.value = null
   band.value = null
   buildingView.value = 'stack'
+  choseDiagram = false
   stage.value = 'building'
+  // not the last project's building while this one loads
+  building.reset()
   building.submit({ project: name })
 }
 function back(to: 'projects' | 'building' | 'floor') {
@@ -125,7 +132,9 @@ const floors = computed<StackFloor[]>(() => {
     const tower = u.tower || ''
     const key = `${tower}|${u.floor_no}`
     if (!map.has(key)) map.set(key, { tower, floor: u.floor_no, units: [] })
-    map.get(key)!.units.push(u)
+    // a larger home is drawn wider: its own size, or its type's
+    const size = u.size_sqft || (u.unit_type && data.value?.unit_types[u.unit_type]?.size_sqft) || null
+    map.get(key)!.units.push({ ...u, size })
   }
   const list = [...map.values()]
   // a level of duplexes rises through two storeys
@@ -133,6 +142,15 @@ const floors = computed<StackFloor[]>(() => {
   for (const f of list) f.units.sort((a, b) => a.unit_code.localeCompare(b.unit_code, undefined, { numeric: true }))
   return list.sort((a, b) => a.tower.localeCompare(b.tower) || a.floor - b.floor)
 })
+// "Wing A", "Wing B": parts of one building, joined at the lift core. Towers stand apart.
+const wingsOfOneBuilding = computed(() => {
+  const names = [...new Set(floors.value.map((f) => f.tower))]
+  return names.length > 1 && names.every((n) => /^wing\b/i.test(n))
+})
+// The roof is drawn as a deck with a pool where the project's own pictures show one.
+const hasRoofDeck = computed(() =>
+  (data.value?.media || []).some((m) => m.view_type === 'Photo' && /roof|sky deck|pool/i.test(`${m.chapter || ''} ${m.title || ''}`)),
+)
 const classOf = (u: Unit) => (u.unit_type && data.value?.unit_types[u.unit_type]?.residence_class) || ''
 const levelLabel = (floor: number, span = 1) => (span > 1 ? `Levels ${floor}–${floor + span - 1}` : `Level ${floor}`)
 
@@ -201,7 +219,7 @@ watch([floorKey, floorCutaway], ([f, cut], [oldF]) => {
   if (f !== oldF) pinningHomes.value = false
   if (f && cut) {
     if (f !== oldF) buildingView.value = 'floor'
-  } else if (buildingView.value === 'floor') buildingView.value = 'stack'
+  } else if (buildingView.value === 'floor') buildingView.value = facadePhoto.value && !choseDiagram ? 'picture' : 'stack'
 })
 const homeSlots = computed(() =>
   (currentFloor.value?.units || []).map((u, i) => ({ row: String(i + 1), title: `Home ${i + 1} (${u.unit_code})`, view_type: 'Home' })),
@@ -243,6 +261,25 @@ const chapterShot = computed(() => openChapter.value?.items[chapterPick.value] |
 // 'stack' (the tower), 'floor' (the open level from above), 'model', 'photos', 'films', or
 // 'chapter:<name>' for one chapter of the project's photos
 const buildingView = ref<string>('stack')
+// The building's own picture with its floors marked is how a project opens; the coloured diagram
+// is one tab away (and stays the opening view where no picture has its floors marked).
+// A picture whose areas match no floor (the towers were renamed, the homes removed) has nothing
+// to click, so it does not count.
+const facadePhoto = computed(
+  () =>
+    projectPhotos.value.find((p) =>
+      p.floor_areas?.some((a) => floors.value.some((f) => f.tower === a.tower && f.floor >= a.floor_from && f.floor <= a.floor_to)),
+    ) || null,
+)
+let choseDiagram = false
+watch(
+  facadePhoto,
+  (photo) => {
+    if (photo && buildingView.value === 'stack' && !choseDiagram) buildingView.value = 'picture'
+    if (!photo && buildingView.value === 'picture') buildingView.value = 'stack'
+  },
+  { immediate: true },
+)
 watch(buildingView, () => (chapterPick.value = 0))
 
 // ---- the opening: the project's first film over its first photo -------------------------
@@ -966,7 +1003,10 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
               <div class="min-w-0">
                 <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div class="po-tabs" role="tablist" aria-label="Building views">
-                    <button type="button" role="tab" class="po-tab" :class="buildingView === 'stack' ? 'po-tab-active' : ''" :aria-selected="buildingView === 'stack'" @click="buildingView = 'stack'">Tower</button>
+                    <button v-if="facadePhoto" type="button" role="tab" class="po-tab" :class="buildingView === 'picture' ? 'po-tab-active' : ''" :aria-selected="buildingView === 'picture'" @click="buildingView = 'picture'">Building</button>
+                    <button type="button" role="tab" class="po-tab" :class="buildingView === 'stack' ? 'po-tab-active' : ''" :aria-selected="buildingView === 'stack'" @click="buildingView = 'stack'; choseDiagram = true">
+                      {{ facadePhoto ? 'Availability' : 'Tower' }}
+                    </button>
                     <button v-if="floorCutaway && currentFloor" type="button" role="tab" class="po-tab" :class="buildingView === 'floor' ? 'po-tab-active' : ''" :aria-selected="buildingView === 'floor'" @click="buildingView = 'floor'">
                       {{ levelLabel(currentFloor.floor, currentFloor.span) }}
                     </button>
@@ -997,8 +1037,25 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                   </div>
                 </div>
                 <div class="po-stage po-stage-dark" :style="buildingView === 'stack' && floors.length ? skyStyle : undefined">
-                  <template v-if="buildingView === 'stack'">
-                    <Building3D v-if="floors.length" :floors="floors" :selected="floorKey" :hour="hour" @pick="(f) => (floorKey = { tower: f.tower, floor: f.floor })" />
+                  <BuildingPicture
+                    v-if="buildingView === 'picture' && facadePhoto"
+                    :src="facadePhoto.url"
+                    :title="facadePhoto.title"
+                    :areas="facadePhoto.floor_areas || []"
+                    :floors="floors"
+                    :selected="floorKey"
+                    :ai-generated="facadePhoto.ai_generated"
+                    @pick="(f) => (floorKey = { tower: f.tower, floor: f.floor })"
+                  />
+                  <template v-else-if="buildingView === 'stack'">
+                    <Building3D
+                      v-if="floors.length"
+                      :floors="floors"
+                      :selected="floorKey"
+                      :hour="hour"
+                      :joined="wingsOfOneBuilding"
+                      :roof-garden="hasRoofDeck"
+                      @pick="(f) => (floorKey = { tower: f.tower, floor: f.floor })" />
                     <div v-else class="po-stage-empty">
                       <span class="lucide-layers size-10" aria-hidden="true" />
                       <div class="mt-3 font-semibold">No unit has a floor number yet</div>

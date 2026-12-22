@@ -166,6 +166,10 @@ def _media_rows(parent_doctype, parents):
 			entry["night_url"] = _media_url(parent_doctype, row.parent, row, night=True)
 		if parent_doctype == "Project" and view_type == "Photo" and (row.chapter or "").strip():
 			entry["chapter"] = row.chapter.strip()
+		if parent_doctype == "Project" and view_type == "Photo":
+			areas = [a for a in _read_hotspots(row.hotspots) if isinstance(a, dict) and a.get("points")]
+			if areas:
+				entry["floor_areas"] = areas
 		out[row.parent].append(entry)
 	return out
 
@@ -503,6 +507,52 @@ def save_home_pins(project, row, pins):
 		clean.append({"x": round(x, 2), "y": round(y, 2), "position": position})
 	clean.sort(key=lambda p: p["position"])
 	target.hotspots = json.dumps(clean)
+	doc.save()
+	return clean
+
+
+MAX_FLOOR_AREAS = 12
+
+
+@frappe.whitelist(methods=["POST"])
+def save_floor_areas(project, row, areas):
+	"""Mark, on a photo of the building, where its floors are, so a floor can be chosen by
+	clicking the picture.
+
+	An area is one face of a tower or wing as the photo shows it: its four corners (bottom left,
+	bottom right, top right, top left; x and y as a percentage across and down the picture) and
+	the floors that face holds, lowest at the bottom edge. The floors are spaced evenly between
+	the bottom and top edges. An empty list takes the areas off the photo."""
+	doc = _editable_parent("Project", project)
+	target = next((r for r in doc.plan_documents if r.name == row), None)
+	if target is None or target.view_type != "Photo":
+		frappe.throw(_("That photo is no longer there. Reload and try again."))
+	areas = _pin_list(areas)
+	if not isinstance(areas, list) or len(areas) > MAX_FLOOR_AREAS:
+		frappe.throw(_("A photo can hold up to {0} floor areas.").format(MAX_FLOOR_AREAS))
+	clean = []
+	for area in areas:
+		if not isinstance(area, dict):
+			frappe.throw(_("That floor area could not be read."))
+		points = area.get("points")
+		low, high = area.get("floor_from"), area.get("floor_to")
+		try:
+			if isinstance(low, bool) or isinstance(high, bool) or len(points) != 4:
+				raise ValueError
+			points = [[round(float(x), 2), round(float(y), 2)] for x, y in points]
+			if float(low) != int(float(low)) or float(high) != int(float(high)):
+				raise ValueError
+			low, high = int(float(low)), int(float(high))
+		except (TypeError, ValueError, OverflowError):
+			frappe.throw(_("That floor area could not be read."))
+		if not all(0 <= x <= 100 and 0 <= y <= 100 for x, y in points):
+			frappe.throw(_("That floor area is outside the picture."))
+		if not 0 <= low <= high <= 200:
+			frappe.throw(_("Give the lowest and the highest floor the area shows."))
+		clean.append({
+			"tower": str(area.get("tower") or "").strip()[:60], "floor_from": low, "floor_to": high, "points": points,
+		})
+	target.hotspots = json.dumps(clean) if clean else ""
 	doc.save()
 	return clean
 

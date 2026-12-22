@@ -3,7 +3,12 @@
 The client asked for the building to be set up with placeholder details now ("put mock details ...
 I will update the real one"), so every unit and unit type made here carries `is_sample_data = 1`
 and the Studio shows "Sample data" on them. Sizes and prices below are a design for presentation,
-not Prime Melwa's figures. All homes start Available.
+not Prime Melwa's figures.
+
+The client also asked for "some sold, some reserved and available" as a mock, so the Studio can be
+seen working: `mock_sales` marks a fixed set of the sample homes Sold or Reserved. It sets the
+status only. No customer, reservation, agreement or payment is invented, so Sales, Collections
+and Finance stay empty until real sales are entered. `clear_mock_sales` puts them back.
 
 The building (sample design, DECISIONS.md):
 	Ground      arrival lobby, residents' club, gym (no homes)
@@ -18,7 +23,8 @@ Prices are designed in US dollars a square foot and stored in the company's own 
 latest US dollar rate recorded in Currency Exchange; nothing is fetched from outside.
 
 Run inside the bench:
-	bench --site <site> execute primeos.property.sample_marina.create --kwargs "{'media_dir': '/path'}"
+	bench --site <site> execute primeos.property.sample_marina.create --kwargs "{'media_dir': '/path', 'mock': 1}"
+	bench --site <site> execute primeos.property.sample_marina.clear_mock_sales
 	bench --site <site> execute primeos.property.sample_marina.remove
 `media_dir` (optional) holds the AI concept visuals named as in MEDIA below; they are attached as
 public files and flagged `ai_generated`, so the Studio labels each one "AI concept visual".
@@ -26,6 +32,7 @@ public files and flagged `ai_generated`, so the Studio labels each one "AI conce
 
 import json
 import os
+import zlib
 
 import frappe
 from frappe.utils import flt, nowdate
@@ -65,6 +72,120 @@ def layout():
 			for position, key in enumerate(per_wing, start=1):
 				homes.append((f"{CODE_PREFIX}{wing}{floor:02d}{position:02d}", wing, floor, key))
 	return homes
+
+
+# Where the floors are on the photo "From the marina", so a floor can be chosen by clicking the
+# building: each face of a wing as the picture shows it (corners as % across and down: bottom
+# left, bottom right, top right, top left). The picture is a concept visual and shows fewer
+# storeys than the sample inventory has, so the levels are spread evenly up each face.
+FACADE_PHOTO = "From the marina"
+FACADE = [
+	("Wing A", [(15.7, 72.0), (32.5, 71.8), (32.5, 40.4), (15.7, 37.7)]),
+	("Wing A", [(32.5, 71.8), (42.7, 73.0), (42.7, 36.0), (32.5, 40.4)]),
+	("Wing B", [(49.9, 74.0), (64.6, 75.0), (64.6, 26.8), (49.9, 32.2)]),
+	("Wing B", [(64.6, 75.0), (77.2, 75.5), (77.2, 9.0), (64.6, 13.0)]),
+]
+
+
+def facade(project):
+	"""Mark the floors on the sample photo of the building. Areas somebody set stay."""
+	doc = frappe.get_doc("Project", project)
+	row = next((r for r in doc.plan_documents if r.view_type == "Photo" and r.title == FACADE_PHOTO), None)
+	if row is None or row.hotspots or not row.ai_generated:
+		return 0
+	floors = [floor for _code, _wing, floor, _key in layout()]
+	row.hotspots = json.dumps([
+		{"tower": tower, "floor_from": min(floors), "floor_to": max(floors), "points": [list(p) for p in points]}
+		for tower, points in FACADE
+	])
+	doc.flags.ignore_permissions = True
+	doc.save()
+	return len(FACADE)
+
+
+# The mock sales: of every 100 homes in a band, how many are Sold and how many Reserved. The
+# lower floors have sold furthest, as in a building on sale from the ground up.
+MOCK_SALES = (
+	# floors, sold %, reserved %
+	(range(1, 9), 55, 12),
+	(range(9, 17), 35, 14),
+	(range(17, 19), 25, 17),
+	(range(19, 27), 19, 13),
+	(range(27, 28), 0, 0),
+)
+# The four penthouses are too few to leave to the spread: one sold, one on hold, two to sell.
+MOCK_FIXED = {f"{CODE_PREFIX}A2702": "Sold", f"{CODE_PREFIX}B2701": "Reserved"}
+# every record that can name a home, and the field it names it in
+SALES_RECORDS = {
+	"Reservation": "property_unit", "Property Quotation": "property_unit", "Sales Agreement": "property_unit",
+	"Site Visit": "property_unit", "Property Handover": "property_unit", "Issue": "prime_property_unit",
+}
+
+
+def mock_status(code, floor):
+	"""The mock status of a home: the same every time, spread by the home's code, not by chance."""
+	if code in MOCK_FIXED:
+		return MOCK_FIXED[code]
+	sold, reserved = next(((s, r) for floors, s, r in MOCK_SALES if floor in floors), (0, 0))
+	draw = zlib.crc32(code.encode()) % 100
+	return "Sold" if draw < sold else "Reserved" if draw < sold + reserved else "Available"
+
+
+def _with_records(names):
+	"""The homes among `names` that real sales work has touched: they are never given a mock status
+	and never lose one, and they are not deleted."""
+	touched = set()
+	for doctype, field in SALES_RECORDS.items():
+		if names:
+			touched.update(frappe.get_all(doctype, filters={field: ["in", names]}, pluck=field, distinct=True))
+	return touched
+
+
+def _is_mock(unit):
+	"""A sample home marked Sold or Reserved by `mock_sales`: no reservation holds it."""
+	return unit.status in ("Sold", "Reserved") and not unit.active_reservation
+
+
+def mock_sales(project=None):
+	"""Mark the planned sample homes Sold or Reserved. Only sample homes that are Available and
+	that no sales record mentions are touched, so running it again changes nothing more."""
+	project = project or _project()
+	units = frappe.get_all(
+		"Property Unit", filters={"project": project, "is_sample_data": 1, "status": "Available"},
+		fields=["name", "floor_no"],
+	)
+	touched = _with_records([u.name for u in units])
+	marked = {"Sold": 0, "Reserved": 0}
+	for unit in units:
+		if unit.name in touched or not (unit.floor_no or "").isdigit():
+			continue
+		floor = int(unit.floor_no)
+		if not any(floor in floors for floors, *_ in MOCK_SALES):
+			continue
+		status = mock_status(unit.name, floor)
+		if status != "Available":
+			# straight to the database: the unit's own rules move status only through a reservation
+			frappe.db.set_value("Property Unit", unit.name, "status", status, update_modified=False)
+			marked[status] += 1
+	return marked
+
+
+def clear_mock_sales(project=None):
+	"""Put the mock Sold and Reserved homes back to Available (real sales are left alone)."""
+	project = project or _project()
+	units = frappe.get_all(
+		"Property Unit", filters={"project": project, "is_sample_data": 1, "status": ["in", ["Sold", "Reserved"]]},
+		fields=["name", "status", "active_reservation"],
+	)
+	cleared = 0
+	for unit in units:
+		# a real reservation or sale always holds the home through `active_reservation`; a visit
+		# or a service issue on a mock home must not leave it stuck as sold
+		if _is_mock(unit):
+			frappe.db.set_value("Property Unit", unit.name, "status", "Available", update_modified=False)
+			cleared += 1
+	frappe.db.commit()
+	return {"cleared": cleared}
 
 
 def price(key, floor, wing, rate):
@@ -184,8 +305,11 @@ def milestones(project):
 	return len(MILESTONES)
 
 
-def create(media_dir=None):
-	"""Make the project and its sample inventory, or top it up. Safe to run again."""
+def create(media_dir=None, mock=0):
+	"""Make the project and its sample inventory, or top it up. Safe to run again.
+
+	With `mock`, also mark the mock sales (see `mock_sales`). It is asked for each time, so a later
+	top-up does not put mock sales back after they were cleared for the real figures."""
 	if not frappe.db.exists("Company", COMPANY):
 		frappe.throw(f"Company {COMPANY} does not exist.")
 	project = _project()
@@ -235,10 +359,12 @@ def create(media_dir=None):
 
 	attached = attach_media(project, type_names, media_dir) if media_dir else 0
 	stages = milestones(project)
+	facade(project)
+	sales = mock_sales(project) if frappe.utils.cint(mock) else {"Sold": 0, "Reserved": 0}
 	frappe.db.commit()
 	return {
 		"project": project, "homes": len(homes), "new_homes": made, "media": attached, "milestones": stages,
-		"usd_rate": rate,
+		"mock_sold": sales["Sold"], "mock_reserved": sales["Reserved"], "usd_rate": rate,
 	}
 
 
@@ -355,23 +481,20 @@ def _pin_rooms(key, unit_type, pins):
 def remove():
 	"""Delete the sample homes, unit types and construction stages once the real ones are ready.
 
-	Refuses while any sample home is reserved or sold, so no sale is ever left pointing at a
-	deleted unit. Sample stages a payment plan relies on stay. The project itself and its media stay."""
+	Refuses while any sample home has a real reservation or any sales record, so no sale is ever
+	left pointing at a deleted unit (homes that are only mock Sold or Reserved go with the rest).
+	Sample stages a payment plan relies on stay. The project itself and its media stay."""
 	project = _project()
 	if not project:
 		return {"removed": 0}
 	units = frappe.get_all(
-		"Property Unit", filters={"project": project, "is_sample_data": 1}, fields=["name", "status"]
+		"Property Unit", filters={"project": project, "is_sample_data": 1},
+		fields=["name", "status", "active_reservation"],
 	)
-	taken = {u.name for u in units if u.status != "Available"}
+	taken = {u.name for u in units if u.status != "Available" and not _is_mock(u)}
 	# A home with any sales paperwork, even cancelled, keeps its history: Frappe refuses to delete
 	# a record other records point at, so check them all first and report every one.
-	names = [u.name for u in units]
-	for doctype in ("Reservation", "Property Quotation", "Sales Agreement", "Site Visit", "Issue", "Property Handover"):
-		if names:
-			taken.update(frappe.get_all(
-				doctype, filters={"property_unit": ["in", names]}, pluck="property_unit", distinct=True
-			))
+	taken |= _with_records([u.name for u in units])
 	if taken:
 		taken = sorted(taken)
 		frappe.throw(

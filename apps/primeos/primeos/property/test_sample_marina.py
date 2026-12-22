@@ -79,3 +79,97 @@ class TestSampleMarina(FrappeTestCase):
 		self.assertEqual(set(sample_marina.NIGHT), set(sample_marina.TYPES))
 		project_photos = {m[3] for m in sample_marina.MEDIA if m[1] == "project" and m[2] == "Photo"}
 		self.assertLessEqual(set(sample_marina.CHAPTERS), project_photos)
+
+	def test_the_mock_sales_are_a_fixed_mix_on_every_level(self):
+		homes = sample_marina.layout()
+		plan = {code: sample_marina.mock_status(code, floor) for code, _wing, floor, _key in homes}
+		self.assertEqual(plan, {code: sample_marina.mock_status(code, floor) for code, _w, floor, _k in homes})
+		counts = Counter(plan.values())
+		self.assertEqual(sum(counts.values()), 224)
+		# a believable building on sale: most of it still to sell, a good share gone, some on hold
+		self.assertTrue(70 <= counts["Sold"] <= 110, counts)
+		self.assertTrue(20 <= counts["Reserved"] <= 45, counts)
+		self.assertGreater(counts["Available"], counts["Sold"])
+		# the lower half has sold further than the upper
+		low = Counter(plan[c] for c, _w, floor, _k in homes if floor <= 8)
+		high = Counter(plan[c] for c, _w, floor, _k in homes if 9 <= floor <= 16)
+		self.assertGreater(low["Sold"], high["Sold"])
+		# every band shows all three states somewhere, penthouses included
+		for floors, *_ in sample_marina.MOCK_SALES:
+			with self.subTest(floors=floors):
+				self.assertTrue({plan[c] for c, _w, floor, _k in homes if floor in floors} >= {"Sold", "Available"})
+		self.assertEqual(
+			Counter(plan[c] for c, _w, floor, _k in homes if floor == 27), {"Sold": 1, "Reserved": 1, "Available": 2}
+		)
+
+
+class TestMockSales(FrappeTestCase):
+	"""Mock statuses on sample homes: set and cleared without touching real sales."""
+
+	def setUp(self):
+		import frappe
+
+		self.frappe = frappe
+		tag = frappe.generate_hash(length=6)
+		self.company = frappe.db.get_value("Company", {"name": ["not like", "\\_Test%"]}, "name")
+		self.project = frappe.get_doc({
+			"doctype": "Project", "project_name": f"Test Mock Sales {tag}", "company": self.company,
+		}).insert(ignore_permissions=True)
+		self.units = []
+		for i, (floor, sample) in enumerate([(1, 1), (1, 1), (2, 1), (2, 1), (3, 1), (3, 0)]):
+			self.units.append(frappe.get_doc({
+				"doctype": "Property Unit", "unit_code": f"TMS-{tag}-{i}", "project": self.project.name,
+				"company": self.company, "floor_no": str(floor), "status": "Available", "list_price": 100000,
+				"is_sample_data": sample,
+			}).insert(ignore_permissions=True))
+
+	def tearDown(self):
+		for unit in self.units:
+			self.frappe.delete_doc("Property Unit", unit.name, ignore_permissions=True, force=True)
+		self.frappe.delete_doc("Project", self.project.name, ignore_permissions=True, force=True)
+
+	def status(self, unit):
+		return self.frappe.db.get_value("Property Unit", unit.name, "status")
+
+	def test_only_untouched_sample_homes_take_a_mock_status_and_give_it_back(self):
+		frappe = self.frappe
+		planned = {u.name: sample_marina.mock_status(u.name, int(u.floor_no)) for u in self.units}
+		real, held = self.units[5], self.units[4]
+		# a sample home a real reservation holds is left alone, whatever the plan says
+		frappe.db.set_value("Property Unit", held.name, {"status": "Reserved", "active_reservation": "RES-REAL"})
+		marked = sample_marina.mock_sales(self.project.name)
+		for unit in self.units[:4]:
+			self.assertEqual(self.status(unit), planned[unit.name])
+		self.assertEqual(self.status(real), "Available")  # not sample data: never touched
+		self.assertEqual(sum(marked.values()), sum(1 for u in self.units[:4] if planned[u.name] != "Available"))
+		self.assertEqual(sample_marina.mock_sales(self.project.name), {"Sold": 0, "Reserved": 0})  # nothing more
+
+		# a visit to a mock-sold home must not leave it sold for good
+		visited = next((u for u in self.units[:4] if planned[u.name] != "Available"), None)
+		visit = None
+		if visited:
+			visit = frappe.get_doc({
+				"doctype": "Site Visit", "property_unit": visited.name, "project": self.project.name,
+				"visit_date": frappe.utils.nowdate(),
+			})
+			visit.flags.ignore_mandatory = visit.flags.ignore_validate = visit.flags.ignore_links = True
+			visit.insert(ignore_permissions=True)
+		sample_marina.clear_mock_sales(self.project.name)
+		if visit:
+			frappe.delete_doc("Site Visit", visit.name, ignore_permissions=True, force=True)
+		for unit in self.units[:4]:
+			self.assertEqual(self.status(unit), "Available")
+		self.assertEqual(self.status(held), "Reserved")  # the real one keeps its reservation
+		frappe.db.set_value("Property Unit", held.name, {"status": "Available", "active_reservation": None})
+
+	def test_a_floor_outside_the_sample_building_is_simply_available(self):
+		self.assertEqual(sample_marina.mock_status("TMS-X", 40), "Available")
+
+	def test_the_facade_areas_cover_both_wings_and_stay_on_the_picture(self):
+		self.assertEqual({tower for tower, _points in sample_marina.FACADE}, {"Wing A", "Wing B"})
+		for _tower, points in sample_marina.FACADE:
+			self.assertEqual(len(points), 4)
+			self.assertTrue(all(0 <= x <= 100 and 0 <= y <= 100 for x, y in points))
+			(_blx, bly), (_brx, bry), (_trx, try_), (_tlx, tly) = points
+			self.assertTrue(bly > tly and bry > try_)  # the lowest floor is at the bottom
+

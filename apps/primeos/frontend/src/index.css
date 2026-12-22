@@ -1069,6 +1069,7 @@ i.po-unit-sold {
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  white-space: nowrap;
   color: #92400e;
 }
 .po-stage-arrow {
@@ -1900,6 +1901,38 @@ i.po-unit-sold {
 .po-timeline-compact .po-timeline-title {
   font-size: 16px;
 }
+/* a button holding only an icon: square, still a 44px target on touch screens */
+.po-btn.po-btn-square {
+  min-width: 40px;
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+@media (pointer: coarse) {
+  .po-btn.po-btn-square {
+    min-width: 44px;
+  }
+}
+/* a stage's place in the programme, before its name */
+.po-seq {
+  display: inline-grid;
+  height: 22px;
+  min-width: 22px;
+  place-items: center;
+  margin-right: 6px;
+  border-radius: 999px;
+  background: var(--po-brand-soft);
+  color: var(--po-brand-strong);
+  font-size: 12px;
+  font-weight: 800;
+  vertical-align: 1px;
+}
+/* a slider for a percentage, big enough to drag with a thumb */
+.po-range {
+  height: 44px;
+  accent-color: var(--po-brand);
+  cursor: pointer;
+}
 /* a small progress meter in a list row or a project card */
 .po-mini-progress {
   display: flex;
@@ -2419,5 +2452,122 @@ i.po-unit-sold {
   main table:not(.po-keep-table) > tbody > tr > td.po-row-actions {
     justify-content: flex-end;
     gap: 4px;
+  }
+}
+
+/* ---- the building's own picture, every level clickable on it ---- */
+.po-facade {
+  position: relative;
+  display: flex;
+  height: 100%;
+  width: 100%;
+  flex-direction: column;
+}
+.po-facade-scroll {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  align-items: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+}
+.po-facade-box {
+  position: relative;
+  flex: none;
+  margin: 0 auto;
+}
+.po-facade-box img {
+  display: block;
+  height: 100%;
+  width: 100%;
+  user-select: none;
+}
+.po-facade-box svg {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+}
+.po-facade-band {
+  cursor: pointer;
+  fill: rgba(255, 255, 255, 0);
+  stroke: rgba(255, 255, 255, 0);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  transition:
+    fill 120ms ease,
+    stroke 120ms ease;
+}
+/* the floors show faintly while the pointer is on the building, so it reads as clickable */
+.po-facade-box:hover .po-facade-band {
+  stroke: rgba(255, 255, 255, 0.22);
+}
+.po-facade-band.po-facade-chosen {
+  fill: rgba(99, 102, 241, 0.55);
+  stroke: #c7d2fe;
+}
+.po-facade-band.po-facade-on {
+  fill: rgba(255, 255, 255, 0.5);
+  stroke: #ffffff;
+  stroke-width: 1.5;
+}
+.po-facade-ai {
+  left: 14px;
+  right: auto;
+  top: 14px;
+}
+.po-facade-bar {
+  display: flex;
+  min-height: 56px;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(8, 11, 40, 0.92);
+  padding: 6px 14px;
+  font-size: 14px;
+  color: #e0e7ff;
+}
+/* On a touch screen the bar keeps one height, whatever it says, so the picture never moves
+   under the finger: the level on the first line, the buttons on the second. */
+.po-facade-bar-touch {
+  height: 112px;
+  align-content: center;
+}
+.po-facade-bar-touch .po-facade-label {
+  flex-basis: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.po-facade-bar-touch .po-facade-open {
+  margin-left: auto;
+}
+.po-facade-step,
+.po-facade-open {
+  display: inline-grid;
+  height: 44px;
+  min-width: 44px;
+  place-items: center;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+.po-facade-open {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--po-brand), var(--po-brand-2, #7c3aed));
+  padding: 0 18px;
+  font-weight: 700;
+}
+.po-facade-step:focus-visible,
+.po-facade-open:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .po-facade-band {
+    transition: none;
   }
 }

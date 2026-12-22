@@ -228,6 +228,25 @@ Until this stage every PRIME OS screen was read-only: records were entered in th
 - Prime Marina: nine sample stages, 53% built, completion expected June 2028, labelled "Sample data" until the real programme is entered.
 - Tests: timeline 10 (order, dates, weighting, a finished project, share limits, who may see it, Studio, sample stages turning real, no alerts from sample stages).
 
+### Construction screen: update progress where it is shown — **done**
+- New stage, Edit, **Update %** (a slider, for a phone on site) and **Complete** (records today's date at 100%, after a confirmation) on every stage; New and Edit for site progress reports, which start from the project's current % built.
+- A project's timeline at the top; project chips when there is more than one; the company switcher applies. Changes show at once on the Projects screen and in the Studio.
+- Site Engineers may now add and update stages and reports for their own companies; Projects Users may read them.
+- Tests: timeline 12 (site engineers limited to their company, readers cannot change stages, completed stages stay completed, progress reports by company).
+
+### Studio building matches the project; mock sales on Prime Marina — **done**
+- The building is drawn as the pictures show it: two wings joined by a glass lift core, podium, balcony lines, roof deck with pool and palms; homes still one block each from the inventory, larger homes wider. Fits an upright phone.
+- Prime Marina sample homes carry a mock mix: 87 sold, 23 reserved, 114 available (status only, no invented customers or money). `clear_mock_sales` undoes it.
+- Fixed: removing the sample checked Customer Service issues by the wrong field name.
+- Tests: sample Marina 9.
+
+### Studio opens on the building's own picture; choose a floor on it — **done**
+- The project opens on its building photo. Each floor is clickable on the facade: hover shows the level and how many homes are free, click opens that level. On a phone: tap, step up or down, Open.
+- The coloured diagram is the "Availability" tab; two wings now stand as a U open to the front.
+- Floor areas live on the photo row (`studio.save_floor_areas`); Prime Marina's sample photo has them. Still to build: an on-screen editor to drag the corners.
+- Review fixes: mock sales only when asked (`create(mock=1)`), clearing works after a visit or issue, floors grow about their own wing, less redraw work.
+- Tests: sample Marina 11, Studio 30.
+
 ### First deployment: primeos.baza-boutique.com — **done**
 - Runs on the group's Hostinger VPS beside the sites already there, which were left untouched: its own Docker containers (official `frappe_docker` layout with ERPNext, HR and PRIME OS in one image), listening only on the server itself, with Caddy (already the server's web front) adding HTTPS. DNS: an `A` record for `primeos` pointing at the VPS. How to release a new version and how to restore are in `DEPLOYMENT.md`.
 
