@@ -68,7 +68,7 @@
   "role": "Legal Officer",
   "select": 0,
   "share": 1,
-  "submit": 0,
+  "submit": 1,
   "write": 1
  },
  {

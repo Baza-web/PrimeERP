@@ -76,6 +76,8 @@ ERPNEXT_ACCESS = (
 	("Supplier", "Project Manager", ("select",)),
 	("Supplier", "Site Engineer", ("select",)),
 	("Supplier", "Legal Officer", ("select",)),
+	# a contract's other party may be an employee
+	("Employee", "Legal Officer", ("select",)),
 	("Issue Priority", "Customer Service Officer", ("select",)),
 	("Issue Type", "Customer Service Officer", ("select",)),
 	("Project", "Sales Executive", ("select",)),

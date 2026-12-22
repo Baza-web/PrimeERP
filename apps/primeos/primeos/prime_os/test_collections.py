@@ -39,7 +39,7 @@ class TestCollections(FrappeTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
 		self.company = frappe.get_all(
-			"Company", filters={"name": ["not like", "\\_Test%"], "is_group": 0}, pluck="name", order_by="creation"
+			"Company", filters={"name": ["not like", "_Test%"], "is_group": 0}, pluck="name", order_by="creation"
 		)[0]
 		self.project = frappe.get_all("Project", filters={"company": self.company}, limit=1)[0].name
 		self.cash = frappe.get_all(

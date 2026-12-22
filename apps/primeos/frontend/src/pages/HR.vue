@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { createResource } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
+import DocForm, { type FieldDef } from '../components/DocForm.vue'
+import { can, loadPermissions } from '../permissions'
 import { activeCompany, allCompaniesSubtitle } from '../companyStore'
 
 const headcount = createResource({
@@ -27,16 +29,66 @@ watch(activeCompany, (company) => {
   directory.fetch({ company })
   pendingLeave.fetch({ company })
 })
+
+loadPermissions(['Employee'])
+
+const companyOf = (values: Record<string, any>) => (values.company ? { company: values.company } : {})
+const personFields: FieldDef[] = [
+  { fieldname: 'first_name', label: 'First name', type: 'text', reqd: true },
+  { fieldname: 'last_name', label: 'Last name', type: 'text' },
+  { fieldname: 'gender', label: 'Gender', type: 'link', doctype: 'Gender', reqd: true },
+  { fieldname: 'date_of_birth', label: 'Date of birth', type: 'date', reqd: true },
+  { fieldname: 'date_of_joining', label: 'Joined on', type: 'date', reqd: true },
+  { fieldname: 'company', label: 'Company', type: 'link', doctype: 'Company', reqd: true, readOnlyOnEdit: true },
+  { fieldname: 'department', label: 'Department', type: 'link', doctype: 'Department', filters: companyOf, clearOn: ['company'] },
+  { fieldname: 'designation', label: 'Job title', type: 'link', doctype: 'Designation' },
+  { fieldname: 'cell_number', label: 'Mobile number', type: 'text' },
+]
+const editFields: FieldDef[] = [
+  ...personFields,
+  { fieldname: 'status', label: 'Status', type: 'select', reqd: true, options: ['Active', 'Inactive', 'Suspended', 'Left'] },
+  {
+    fieldname: 'relieving_date',
+    label: 'Last working day',
+    type: 'date',
+    help: 'Needed when the status is Left. Someone who has left is no longer listed here.',
+  },
+]
+
+const newForm = ref(false)
+const editing = ref<string | null>(null)
+const editOpen = computed({
+  get: () => !!editing.value,
+  set: (open: boolean) => {
+    if (!open) editing.value = null
+  },
+})
+const newDefaults = computed(() => ({ company: activeCompany.value || '', status: 'Active' }))
+
+function reload() {
+  const company = activeCompany.value
+  headcount.fetch({ company })
+  directory.fetch({ company })
+}
 </script>
 
 <template>
   <AppShell>
-    <h2 class="po-page-title">HR</h2>
-    <p class="po-page-sub">
-      {{ activeCompany ? activeCompany : allCompaniesSubtitle }} · employees, leave and attendance.
-    </p>
+    <div class="po-page-head">
+      <div>
+        <h2 class="po-page-title">HR</h2>
+        <p class="po-page-sub">
+          {{ activeCompany ? activeCompany : allCompaniesSubtitle }} · employees, leave and attendance.
+        </p>
+      </div>
+      <div class="po-page-actions">
+        <button v-if="can('Employee', 'create')" class="po-btn-primary" @click="newForm = true">
+          <span class="lucide-plus" aria-hidden="true" /> New employee
+        </button>
+      </div>
+    </div>
 
-    <div v-if="headcount.loading" class="text-sm text-gray-500">Loading…</div>
+    <div v-if="headcount.loading && !headcount.data" class="text-sm text-gray-500">Loading…</div>
     <div v-else-if="headcount.error" class="po-alert">
       Could not load HR: {{ (headcount.error as any)?.messages?.[0] || (headcount.error as any)?.message }}
     </div>
@@ -136,7 +188,10 @@ watch(activeCompany, (company) => {
           v-if="!directory.data || directory.data.length === 0"
           class="po-empty"
         >
-          No employees yet.
+          <span>No employees yet.</span>
+          <button v-if="can('Employee', 'create')" class="po-btn-primary" @click="newForm = true">
+            Add the first employee
+          </button>
         </div>
         <table v-else class="w-full text-sm">
           <thead class="text-left text-xs uppercase tracking-wide text-gray-500">
@@ -146,19 +201,46 @@ watch(activeCompany, (company) => {
               <th class="py-2 font-medium">Department</th>
               <th class="py-2 font-medium">Company</th>
               <th class="py-2 font-medium">Joined</th>
+              <th v-if="can('Employee', 'write')" class="py-2 font-medium"><span class="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody class="divide-y divide-gray-100">
             <tr v-for="row in directory.data" :key="row.name">
-              <td class="py-2 font-medium text-gray-900">{{ row.employee_name }}</td>
+              <td class="py-2 font-medium text-gray-900">
+                {{ row.employee_name }}
+                <span v-if="row.status && row.status !== 'Active'" class="po-pill ml-1 bg-gray-100 text-gray-700">
+                  {{ row.status }}
+                </span>
+              </td>
               <td class="py-2 text-gray-600">{{ row.designation || '—' }}</td>
               <td class="py-2 text-gray-600">{{ row.department || '—' }}</td>
               <td class="py-2 text-gray-600">{{ row.company }}</td>
               <td class="py-2 text-gray-600">{{ row.date_of_joining }}</td>
+              <td v-if="can('Employee', 'write')" class="py-2 text-right">
+                <button class="po-btn" :aria-label="`Edit ${row.employee_name}`" @click="editing = row.name">Edit</button>
+              </td>
             </tr>
           </tbody>
         </table>
       </div>
     </template>
+
+    <DocForm
+      v-model="newForm"
+      title="New employee"
+      doctype="Employee"
+      :fields="personFields"
+      :defaults="newDefaults"
+      submit-label="Add employee"
+      @saved="reload"
+    />
+    <DocForm
+      v-model="editOpen"
+      title="Edit employee"
+      doctype="Employee"
+      :name="editing"
+      :fields="editFields"
+      @saved="reload"
+    />
   </AppShell>
 </template>

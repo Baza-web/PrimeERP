@@ -153,7 +153,7 @@ class TestMockSales(FrappeTestCase):
 
 		self.frappe = frappe
 		tag = frappe.generate_hash(length=6)
-		self.company = frappe.db.get_value("Company", {"name": ["not like", "\\_Test%"]}, "name")
+		self.company = frappe.db.get_value("Company", {"name": ["not like", "_Test%"]}, "name")
 		self.project = frappe.get_doc({
 			"doctype": "Project", "project_name": f"Test Mock Sales {tag}", "company": self.company,
 		}).insert(ignore_permissions=True)

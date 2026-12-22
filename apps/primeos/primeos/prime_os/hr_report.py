@@ -75,7 +75,8 @@ def _headcount_by_company(scope):
 @frappe.whitelist()
 def employee_directory(company=None):
     _require_read_permission()
-    filters = _company_filters(company_scope(company), {"status": "Active"})
+    # everyone still with the company: someone set Inactive or Suspended can be set back from here
+    filters = _company_filters(company_scope(company), {"status": ["!=", "Left"]})
     return frappe.get_all(
         "Employee",
         filters=filters,

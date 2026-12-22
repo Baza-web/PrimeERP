@@ -209,6 +209,10 @@ doc_events = {
 	"*": {
 		"before_validate": "primeos.prime_os.access.guard_company_scope",
 	},
+	"Contract": {
+		"validate": "primeos.prime_os.legal.check_signature",
+		"before_update_after_submit": "primeos.prime_os.legal.check_signature",
+	},
 	"Payment Entry": {
 		"validate": "primeos.prime_os.collections.guard_tags",
 		"on_submit": "primeos.prime_os.collections.receipt_submitted",

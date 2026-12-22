@@ -59,7 +59,7 @@ class TestTenantSetup(FrappeTestCase):
 		)
 
 	def test_a_site_belongs_to_one_company(self):
-		existing = frappe.db.get_value("Company", {"name": ["not like", "\\_Test%"]}, "name")
+		existing = frappe.db.get_value("Company", {"name": ["not like", "_Test%"]}, "name")
 		self.assertEqual(tenant_setup.complete_setup(existing, "X"), {"company": existing, "created": False})
 		with self.assertRaises(frappe.ValidationError):
 			tenant_setup.complete_setup("Some Other Business Ltd", "SOB")

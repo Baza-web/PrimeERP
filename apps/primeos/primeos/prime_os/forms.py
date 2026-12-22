@@ -11,7 +11,26 @@ sure the record is still the one the person opened."""
 import frappe
 from frappe import _
 from frappe.model import child_table_fields, default_fields
-from frappe.utils import cstr
+from frappe.utils import cstr, get_datetime, getdate
+
+
+def _as_stored(meta, values):
+	"""Dates as the record holds them. The fields a person did not change come from the database
+	as dates; the changed ones arrive as text. A check that compares two of them (a contract's end
+	against its start) would otherwise be comparing text with a date."""
+	out = dict(values)
+	for fieldname, value in values.items():
+		if not isinstance(value, str) or not value:
+			continue
+		fieldtype = getattr(meta.get_field(fieldname), "fieldtype", None)
+		try:
+			if fieldtype == "Date":
+				out[fieldname] = getdate(value)
+			elif fieldtype == "Datetime":
+				out[fieldname] = get_datetime(value)
+		except (ValueError, TypeError):
+			frappe.throw(_("{0} is not a date.").format(_(meta.get_label(fieldname))))
+	return out
 
 
 @frappe.whitelist(methods=["POST"])
@@ -40,6 +59,6 @@ def save_changes(doctype, name, values, modified=None):
 		)
 
 	doc = frappe.get_doc(doctype, name)
-	doc.update(values)
+	doc.update(_as_stored(doc.meta, values))
 	doc.save()
 	return doc.copy_with_fieldlevel_read_permissions().as_dict()

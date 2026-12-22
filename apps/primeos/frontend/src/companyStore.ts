@@ -11,7 +11,7 @@ export const companies = createListResource({
   fields: ['name', 'is_group', 'default_currency'],
   // Excludes ERPNext's own "_Test Company..." fixtures, left in the DB by its core test suite
   // (bench run-tests seeds and reuses them) — not real Prime Group entities.
-  filters: { name: ['not like', '\\_Test%'] },
+  filters: { name: ['not like', '_Test%'] },
   orderBy: 'name asc',
   pageLength: 20,
 })

@@ -35,6 +35,20 @@ const pending = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
 let seq = 0
 
+// The options listed belong to the doctype they were searched in (a contract's party can be a
+// customer, a supplier or an employee): drop them when it changes.
+watch(
+  () => props.doctype,
+  () => {
+    seq++
+    options.value = []
+    open.value = false
+    // a record picked from the other list is not one of these
+    text.value = ''
+    if (props.modelValue) emit('update:modelValue', null)
+  },
+)
+
 watch(
   () => props.modelValue,
   (v) => {

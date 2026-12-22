@@ -12,7 +12,8 @@ export interface FieldDef {
   label: string
   type: 'text' | 'textarea' | 'number' | 'date' | 'datetime' | 'select' | 'link' | 'check' | 'table'
   options?: string[] // select
-  doctype?: string // link
+  /** link: the doctype searched; a function when it depends on another field (a contract's party). */
+  doctype?: string | ((values: Record<string, any>) => string)
   filters?: Record<string, any> | ((values: Record<string, any>) => Record<string, any>)
   reqd?: boolean
   help?: string
@@ -184,6 +185,9 @@ function selectOptions(field: FieldDef) {
   return current && !options.includes(current) ? [current, ...options] : options
 }
 
+function doctypeOf(field: FieldDef): string {
+  return (typeof field.doctype === 'function' ? field.doctype(values) : field.doctype) || ''
+}
 function locked(field: FieldDef) {
   return !!props.name && !!field.readOnlyOnEdit
 }
@@ -286,7 +290,7 @@ const hasTable = computed(() => props.fields.some((f) => f.type === 'table'))
                     v-if="col.type === 'link'"
                     v-model="row[col.fieldname]"
                     :input-id="`f-${field.fieldname}-${row._k}-${col.fieldname}`"
-                    :doctype="col.doctype!"
+                    :doctype="doctypeOf(col)"
                     :filters="filtersFor(col)"
                   />
                   <select
@@ -342,7 +346,7 @@ const hasTable = computed(() => props.fields.some((f) => f.type === 'table'))
               v-if="field.type === 'link'"
               v-model="values[field.fieldname]"
               :input-id="`f-${field.fieldname}`"
-              :doctype="field.doctype!"
+              :doctype="doctypeOf(field)"
               :filters="filtersFor(field)"
               :disabled="locked(field)"
             />

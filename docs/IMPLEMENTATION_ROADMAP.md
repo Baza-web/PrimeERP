@@ -294,7 +294,7 @@ Until this stage every PRIME OS screen was read-only: records were entered in th
 - **Customer Service**: New ticket (customer, home, priority, type) and Update (status, how it was settled).
 - **Handover**: New handover from a signed sales agreement (the home, customer and company come from it) and Update: inspection, snag list as lines, keys, certificate. The server refuses "Handed Over" while a defect is open or the keys are not issued, and the form shows why.
 - Checked in the browser on a desktop and a 390px phone: each form created and updated its record; the refusals show their reason.
-- Still without "New" buttons: Finance, HR, Legal; stock receipts and issues in Inventory; Sales Pipeline's remaining actions.
+- Still without "New" buttons (as of this round; Legal and HR were added on 2026-12-22, see below): Finance; stock receipts and issues in Inventory.
 
 - Second review (2026-12-22) and its fixes:
   - Every role was checked, with a user holding only that role, against the records its forms ask it to pick. Missing access was added (DECISIONS O2): Sales Executive could not see leads or customers; Project Manager could not pick the agreement for a handover; Customer Service Officer could not pick a customer or home for a ticket.
@@ -305,6 +305,15 @@ Until this stage every PRIME OS screen was read-only: records were entered in th
   - A ticket or record that came without a field the form locks can still be saved. Status can no longer be saved blank. Home type classes include Penthouse.
   - A budget is compared with the approver's total to the cent; a unit of measure cannot change on an approved bill.
 - Known and left for later: tickets written on the desk or by email show their formatting marks in the plain text box; changing a project's company does not re-check its parcel.
+
+### Legal and HR: adding and changing records — **done** (2026-12-22)
+
+- Legal: "New contract" (other party a customer, supplier or employee; our company; dates; terms typed as plain paragraphs), a panel that shows the picked contract with its terms, "Change dates" while it is unsigned, and "Record signature" (who signed and on which day), which makes the contract final (DECISIONS O12). The panel only ever shows the contract that is picked, however fast two are clicked.
+- HR: "New employee" and "Edit" in the directory (DECISIONS O13).
+- Forms: a link field can search a different list depending on another field (the contract's party). An edit that sends one date of two no longer fails on ERPNext's own date check (`forms._as_stored`).
+- Fixed on the way: the pattern that leaves out ERPNext's `_Test` companies matched nothing in five places (the company switcher among them), so those companies showed on a development site. Real sites have none.
+- Tests: `primeos.prime_os.test_legal` (13). Browser check at desktop and 390px: contract written, dates changed, signature recorded (status Active), employee added and edited.
+- Not yet: leave requests and approvals, attendance; cancelling a signed contract from PRIME OS; contract templates and fulfilment checklists; Finance entries.
 
 ### Each site says whose it is — **done** (2026-12-22)
 

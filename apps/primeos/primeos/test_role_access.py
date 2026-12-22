@@ -30,7 +30,7 @@ class TestRoleAccess(FrappeTestCase):
 		super().setUpClass()
 		global COMPANY, OTHER_COMPANY
 		names = frappe.get_all(
-			"Company", filters={"name": ["not like", "\\_Test%"], "is_group": 0}, pluck="name", order_by="creation"
+			"Company", filters={"name": ["not like", "_Test%"], "is_group": 0}, pluck="name", order_by="creation"
 		)
 		COMPANY, OTHER_COMPANY = names[0], (names[1] if len(names) > 1 else None)
 		for email, role in USERS.values():
