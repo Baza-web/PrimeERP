@@ -1,5 +1,7 @@
 """A new tenant's owners: every role, no company restriction, the password they asked for."""
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils.password import check_password, update_password
@@ -57,6 +59,16 @@ class TestTenantSetup(FrappeTestCase):
 			frappe.utils.cint(frappe.db.get_single_value("System Settings", "reset_password_link_expiry_duration")),
 			tenant_setup.LINK_DAYS * 86400,
 		)
+
+	def test_a_link_is_at_the_address_people_reach_the_site_by(self):
+		"""On the server Frappe added its own web server's port to the link (…:8000/update-password),
+		which nobody outside can open."""
+		made = "http://qa.example.com:8000/update-password?key=abc"
+		with patch.dict(frappe.local.conf, {"host_name": "https://qa.example.com"}):
+			self.assertEqual(tenant_setup.at_own_address(made), "https://qa.example.com/update-password?key=abc")
+		# a site that has not been told its address keeps the link Frappe made
+		with patch.dict(frappe.local.conf, {"host_name": ""}):
+			self.assertEqual(tenant_setup.at_own_address(made), made)
 
 	def test_a_site_belongs_to_one_company(self):
 		existing = frappe.db.get_value("Company", {"name": ["not like", "_Test%"]}, "name")

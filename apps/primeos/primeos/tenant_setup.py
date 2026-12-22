@@ -122,8 +122,23 @@ def add_owner(email, first_name=None, password=None, reset_password=False, link=
 	out = {"email": email, "created": created, "roles_added": added}
 	if link:
 		# No password is chosen for the owner: they get a link and choose their own.
-		out["link"] = user._reset_password(send_email=False)
+		out["link"] = at_own_address(user._reset_password(send_email=False))
 	return out
+
+
+def at_own_address(link):
+	"""The link, at the address people reach this site by (site_config `host_name`).
+
+	Frappe builds a link from that address and then adds the port its own web server listens on,
+	where the bench names one (`webserver_port`, as a bench in containers does). Nobody outside
+	the server can open that port: the link has to be at the public address, as it is."""
+	from urllib.parse import urlsplit, urlunsplit
+
+	own = urlsplit((frappe.conf.get("host_name") or "").strip())
+	if own.scheme not in ("http", "https") or not own.netloc:
+		return link
+	made = urlsplit(link)
+	return urlunsplit((own.scheme, own.netloc, made.path, made.query, made.fragment))
 
 
 def _week_long_links():

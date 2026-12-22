@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { login } from '../session'
 import { branding, loadBranding } from '../branding'
 
 loadBranding()
 
-const router = useRouter()
 const route = useRoute()
 
 const usr = ref('')
@@ -16,20 +15,39 @@ const errorMessage = ref('')
 // the email or password was refused (as opposed to no connection, or the server failing)
 const refused = ref(false)
 
+let leaving = false
+
+// Where to go once signed in: the page that was asked for, if it is a page of this app.
+function afterSignIn(): string {
+  const asked = route.query.redirect
+  try {
+    const to = new URL(String((Array.isArray(asked) ? asked[0] : asked) || ''), window.location.origin)
+    const inApp = to.pathname === '/prime-os' || to.pathname.startsWith('/prime-os/')
+    if (to.origin === window.location.origin && inApp) return to.pathname + to.search + to.hash
+  } catch {
+    // not an address at all
+  }
+  return '/prime-os'
+}
+
 async function onSubmit() {
   errorMessage.value = ''
   refused.value = false
   loading.value = true
   try {
     await login(usr.value, pwd.value)
-    const redirect = (route.query.redirect as string) || '/prime-os'
-    router.replace(redirect)
+    // A full page load, not a route change: the page that comes back carries the new session's
+    // CSRF token (www/prime_os.py), which every later request that changes something must send.
+    // Only ever to a page of this app.
+    leaving = true
+    window.location.replace(afterSignIn())
   } catch (e: any) {
     refused.value = e?.status === 401 || e?.exc_type === 'AuthenticationError'
     errorMessage.value =
       e?.messages?.[0] || e?.message || 'Could not sign in — check your email and password.'
   } finally {
-    loading.value = false
+    // while the app loads again, the button stays busy
+    if (!leaving) loading.value = false
   }
 }
 
