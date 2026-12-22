@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { createResource, createListResource } from 'frappe-ui'
+import { computed, reactive, ref } from 'vue'
+import { call, createResource, createListResource, Dialog, toast } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
+import DialogActions from '../components/DialogActions.vue'
+import { errorMessage } from '../docActions'
 
 const activeTab = ref<'commitments' | 'overdue' | 'builder'>('commitments')
 
@@ -33,6 +35,97 @@ const statusStyles: Record<string, string> = {
 function money(value: number | string | undefined) {
   const n = Number(value || 0)
   return n.toLocaleString(undefined, { maximumFractionDigits: 0 })
+}
+
+// Receiving money: who may, and the ways of paying, come from the server. The button shows only
+// for a user who may record receipts; the server checks again on every receipt.
+interface Mode {
+  name: string
+  type: string
+}
+const context = createResource({ url: 'primeos.prime_os.collections.receive_context', auto: true })
+const canReceive = computed(() => !!context.data?.can_receive)
+const modes = computed<Mode[]>(() => context.data?.modes || [])
+
+// In the receipt dialog cents matter: "1,001 left" must not hide 1,000.50.
+function exact(value: number | string | undefined) {
+  return Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })
+}
+
+function today() {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+const receive = reactive({
+  open: false,
+  busy: false,
+  error: '',
+  row: null as any,
+  amount: 0 as number | string,
+  mode: '',
+  date: today(),
+  reference: '',
+  referenceDate: today(),
+})
+const receiveMode = computed(() => modes.value.find((m) => m.name === receive.mode))
+// A bank transfer or cheque is traced by its number. Cash usually has none, but a number may
+// still be given (and the server asks for one when the cash is banked straight away).
+const needsReference = computed(() => !!receiveMode.value && receiveMode.value.type !== 'Cash')
+const receiveProblem = computed(() => {
+  const amount = Number(receive.amount)
+  if (!receive.row) return ''
+  if (!(amount > 0)) return 'Enter the amount received.'
+  if (amount > Number(receive.row.outstanding) + 0.005)
+    return `That is more than this instalment has left to pay (${exact(receive.row.outstanding)}).`
+  if (!receive.mode) return 'Choose how it was paid.'
+  if (!receive.date || receive.date > today()) return 'Give the day it was received (not in the future).'
+  if (needsReference.value && !receive.reference.trim()) return 'Give the transfer or cheque number.'
+  return ''
+})
+
+function openReceive(row: any) {
+  if (receive.busy) return
+  Object.assign(receive, {
+    open: true,
+    busy: false,
+    error: '',
+    row,
+    amount: Math.round(Number(row.outstanding) * 100) / 100,
+    mode: modes.value.length === 1 ? modes.value[0].name : '',
+    date: today(),
+    reference: '',
+    referenceDate: today(),
+  })
+}
+
+async function saveReceive() {
+  if (receive.busy || receiveProblem.value) return
+  receive.busy = true
+  receive.error = ''
+  try {
+    const got = await call('primeos.prime_os.collections.receive_payment', {
+      plan: receive.row.plan,
+      installment_row: receive.row.row_name,
+      amount: Number(receive.amount),
+      mode_of_payment: receive.mode,
+      posting_date: receive.date,
+      reference_no: receive.reference.trim() || null,
+      reference_date: receive.reference.trim() ? receive.referenceDate : null,
+    })
+    toast.success(
+      got.outstanding > 0.005
+        ? `Receipt ${got.payment_entry} recorded. ${exact(got.outstanding)} still to pay on this instalment.`
+        : `Receipt ${got.payment_entry} recorded. This instalment is paid.`,
+    )
+    receive.open = false
+    pending.reload()
+    commitments.reload()
+  } catch (e) {
+    receive.error = errorMessage(e)
+  } finally {
+    receive.busy = false
+  }
 }
 </script>
 
@@ -107,6 +200,7 @@ function money(value: number | string | undefined) {
             <th class="px-4 py-2 font-medium">Due</th>
             <th class="px-4 py-2 font-medium">Outstanding</th>
             <th class="px-4 py-2 font-medium">Status</th>
+            <th v-if="canReceive" class="px-4 py-2 font-medium"><span class="sr-only">Actions</span></th>
           </tr>
         </thead>
         <tbody class="divide-y divide-gray-200">
@@ -122,6 +216,11 @@ function money(value: number | string | undefined) {
                 :class="statusStyles[row.status] || 'bg-gray-100 text-gray-700'"
                 >{{ row.status }}</span
               >
+            </td>
+            <td v-if="canReceive" class="px-4 py-3 text-right" data-label="">
+              <button v-if="Number(row.outstanding) > 0.005" type="button" class="po-btn-primary" @click="openReceive(row)">
+                <span class="lucide-hand-coins" aria-hidden="true" /> Receive payment
+              </button>
             </td>
           </tr>
         </tbody>
@@ -161,5 +260,69 @@ function money(value: number | string | undefined) {
         </li>
       </ul>
     </section>
+
+    <Dialog v-model="receive.open" title="Receive payment">
+      <template #default>
+        <div v-if="receive.row" class="space-y-4">
+          <div class="rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-700">
+            <div class="font-medium text-gray-900">{{ receive.row.customer }}</div>
+            <div>
+              {{ receive.row.property_unit }} · {{ receive.row.period_label || `Instalment ${receive.row.installment_no}` }}
+            </div>
+            <div class="mt-1 text-xs text-gray-500">
+              {{ exact(receive.row.amount) }} due<span v-if="receive.row.due_date"> on {{ receive.row.due_date }}</span
+              >, {{ exact(receive.row.paid_amount) }} paid, {{ exact(receive.row.outstanding) }} left.
+            </div>
+          </div>
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label for="po-rc-amount" class="po-label">Amount received</label>
+              <input id="po-rc-amount" v-model="receive.amount" type="number" min="0" step="0.01" inputmode="decimal" class="po-input" />
+              <p class="mt-1 text-xs text-gray-500">Less than what is left is fine: the rest stays pending.</p>
+            </div>
+            <div>
+              <label for="po-rc-date" class="po-label">Received on</label>
+              <input id="po-rc-date" v-model="receive.date" type="date" :max="today()" class="po-input" />
+            </div>
+            <div>
+              <label for="po-rc-mode" class="po-label">Paid by</label>
+              <select id="po-rc-mode" v-model="receive.mode" class="po-input">
+                <option value="" disabled>Choose…</option>
+                <option v-for="m in modes" :key="m.name" :value="m.name">{{ m.name }}</option>
+              </select>
+              <p v-if="!modes.length" class="mt-1 text-xs font-medium text-amber-700">
+                No ways of paying are set up yet. Ask the accounts team to add them (Mode of Payment).
+              </p>
+            </div>
+            <template v-if="receive.mode">
+              <div>
+                <label for="po-rc-ref" class="po-label">{{
+                  needsReference ? 'Transfer or cheque number' : 'Receipt number (if any)'
+                }}</label>
+                <input id="po-rc-ref" v-model="receive.reference" type="text" class="po-input" autocomplete="off" />
+              </div>
+              <div v-if="needsReference || receive.reference.trim()">
+                <label for="po-rc-refdate" class="po-label">Dated</label>
+                <input id="po-rc-refdate" v-model="receive.referenceDate" type="date" class="po-input" />
+              </div>
+            </template>
+          </div>
+          <p class="text-xs text-gray-500">
+            This posts a receipt to the accounts straight away. To undo one, the accounts team cancels the receipt.
+          </p>
+          <p v-if="receive.error" class="po-alert" role="alert">{{ receive.error }}</p>
+          <p v-else-if="receiveProblem" class="text-xs font-medium text-rose-700" role="alert">{{ receiveProblem }}</p>
+        </div>
+      </template>
+      <template #actions>
+        <DialogActions
+          confirm-label="Record receipt"
+          :busy="receive.busy"
+          :disabled="!!receiveProblem"
+          @cancel="receive.open = false"
+          @confirm="saveReceive"
+        />
+      </template>
+    </Dialog>
   </AppShell>
 </template>

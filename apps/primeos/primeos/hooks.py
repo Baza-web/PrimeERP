@@ -180,6 +180,8 @@ fixtures = [
 					"Contract-company",
 					"Issue-prime_property_unit",
 					"Lead-prime_project",
+					"Payment Entry-prime_installment_row",
+					"Payment Entry-prime_sale_payment_plan",
 					"Lead-prime_unit_interest",
 					"Project-budget_approved_by",
 					"Project-budget_approved_on",
@@ -206,6 +208,11 @@ fixtures = [
 doc_events = {
 	"*": {
 		"before_validate": "primeos.prime_os.access.guard_company_scope",
+	},
+	"Payment Entry": {
+		"validate": "primeos.prime_os.collections.guard_tags",
+		"on_submit": "primeos.prime_os.collections.receipt_submitted",
+		"on_cancel": "primeos.prime_os.collections.receipt_cancelled",
 	},
 	"Project": {
 		"validate": [

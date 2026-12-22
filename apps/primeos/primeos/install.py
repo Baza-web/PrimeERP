@@ -44,12 +44,14 @@ def after_install():
 	ensure_roles()
 	raise_project_attachment_limit()
 	grant_erpnext_access()
+	ensure_payment_modes()
 
 
 def after_migrate():
 	ensure_roles()
 	raise_project_attachment_limit()
 	grant_erpnext_access()
+	ensure_payment_modes()
 
 
 # What PRIME OS's own roles may do on ERPNext's records. ERPNext gives these doctypes to its own
@@ -59,6 +61,14 @@ def after_migrate():
 # ("select",) alone lets a role pick the record in a form without opening or listing it.
 ERPNEXT_ACCESS = (
 	("Customer", "Customer Service Officer", ("select",)),
+	# Receiving a customer's payment (prime_os/collections.py) is done for these roles by the
+	# server. They read receipts and pick accounts; they do not get to make Payment Entries.
+	("Payment Entry", "Finance Officer", ("read",)),
+	("Payment Entry", "Finance Manager", ("read",)),
+	("Payment Entry", "Group Chief Financial Officer", ("read",)),
+	("Account", "Finance Officer", ("select",)),
+	("Account", "Finance Manager", ("select",)),
+	("Account", "Group Chief Financial Officer", ("select",)),
 	("Customer", "Project Manager", ("select",)),
 	("Customer", "Legal Officer", ("select",)),
 	("Customer", "Sales Executive", ("read", "write", "create")),
@@ -131,6 +141,17 @@ def grant_erpnext_access():
 	frappe.db.set_global(ERPNEXT_ACCESS_GRANTED, json.dumps(sorted(granted)))
 	for doctype in changed:
 		frappe.clear_cache(doctype=doctype)
+
+
+def ensure_payment_modes():
+	"""A site set up without ERPNext's wizard has no ways of paying at all, and a receipt needs
+	one. The usual three are made only when there is none; an administrator's own list is kept."""
+	if frappe.db.count("Mode of Payment"):
+		return
+	for name, kind in (("Cash", "Cash"), ("Bank Transfer", "Bank"), ("Cheque", "Bank")):
+		frappe.get_doc({"doctype": "Mode of Payment", "mode_of_payment": name, "type": kind, "enabled": 1}).insert(
+			ignore_permissions=True
+		)
 
 
 def ensure_roles():

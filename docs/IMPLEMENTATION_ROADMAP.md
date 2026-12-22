@@ -294,7 +294,7 @@ Until this stage every PRIME OS screen was read-only: records were entered in th
 - **Customer Service**: New ticket (customer, home, priority, type) and Update (status, how it was settled).
 - **Handover**: New handover from a signed sales agreement (the home, customer and company come from it) and Update: inspection, snag list as lines, keys, certificate. The server refuses "Handed Over" while a defect is open or the keys are not issued, and the form shows why.
 - Checked in the browser on a desktop and a 390px phone: each form created and updated its record; the refusals show their reason.
-- Still without "New" buttons: Finance, HR, Legal; stock receipts and issues in Inventory; Sales Pipeline's remaining actions; Collections "Receive payment".
+- Still without "New" buttons: Finance, HR, Legal; stock receipts and issues in Inventory; Sales Pipeline's remaining actions.
 
 - Second review (2026-12-22) and its fixes:
   - Every role was checked, with a user holding only that role, against the records its forms ask it to pick. Missing access was added (DECISIONS O2): Sales Executive could not see leads or customers; Project Manager could not pick the agreement for a handover; Customer Service Officer could not pick a customer or home for a ticket.
@@ -305,6 +305,16 @@ Until this stage every PRIME OS screen was read-only: records were entered in th
   - A ticket or record that came without a field the form locks can still be saved. Status can no longer be saved blank. Home type classes include Penthouse.
   - A budget is compared with the approver's total to the cent; a unit of measure cannot change on an approved bill.
 - Known and left for later: tickets written on the desk or by email show their formatting marks in the plain text box; changing a project's company does not re-check its parcel.
+
+### Collections: Receive payment — **done** (2026-12-22)
+
+- Collections → Pending / Overdue: each instalment with money left has a "Receive payment" button, for the finance roles only (DECISIONS O8).
+- The dialog takes the amount (the amount left is filled in), the day, how it was paid, and the transfer or cheque number for anything but cash. The server posts and submits an ERPNext Payment Entry and ties it to the instalment.
+- Part payments add up; the instalment shows Partially Paid, then leaves the list when paid. Cancelling a receipt in the accounts takes it off the instalment again.
+- Refused, with a message: more than is left; a future date; a bank receipt without its number; a way of paying with no account set; a foreign-currency account (O10); a user kept to another company.
+- An independent review found that a receipt could be tied to an instalment by routes that skipped the checks (editing the Payment Entry's hidden fields, amending a receipt, an old-style record). All closed (O9) and each has a test.
+- Checked in the browser on desktop and at 390px: part payment, full payment, each refusal. 14 tests in `test_collections.py`.
+- Still to do: receipts in a foreign currency; a receipt printout for the customer; one payment spread over several instalments.
 
 ### Prime Marina: the four wings are the same — **done**
 - Checked: each wing has 112 homes (32 one-bedroom, 32 two-bedroom, 32 three-bedroom, 6 four-bedroom, 8 duplexes, 2 penthouses), the same sizes, 179,460 ft² a wing, the same six homes at the same places on every level.

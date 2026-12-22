@@ -85,5 +85,6 @@ def pending(customer=None):
 			r["outstanding"] = flt(r.amount) - flt(r.paid_amount)
 			out.append(r)
 
-	out.sort(key=lambda r: (r["due_date"] is None, r["due_date"]))
+	# by due date, the undated last; a plan's own instalments stay in their order
+	out.sort(key=lambda r: (r["due_date"] is None, str(r["due_date"] or ""), r["plan"], r["installment_no"] or 0))
 	return out

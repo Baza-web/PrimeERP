@@ -119,25 +119,92 @@ class SalePaymentPlan(Document):
 
 	@frappe.whitelist()
 	def record_payment(self, installment_row_name, payment_entry):
-		"""Manual reconciliation (DATABASE_ARCHITECTURE.md §4): staff pick the ERPNext Payment
-		Entry that pays a given installment row; automated bank-statement matching is out of
-		scope. The row's paid_amount is taken from the Payment Entry itself, never from the caller,
-		so this can't be used to mark a row paid without a real submitted payment."""
-		pe = frappe.get_doc("Payment Entry", payment_entry)
-		if pe.docstatus != 1:
-			frappe.throw(_("{0} is not submitted.").format(payment_entry))
+		"""Tie a receipt the accounts team already posted to one instalment of this plan.
 
+		For money that came in outside Collections (a receipt keyed on the desk). The receipt
+		must be a submitted one from this plan's customer to this plan's company, not already
+		recorded against an instalment, and the user must be allowed both to record receipts and
+		to read that receipt."""
+		from primeos.prime_os.collections import can_receive
+
+		if not can_receive():
+			frappe.throw(_("You are not allowed to record receipts."), frappe.PermissionError)
+		if not isinstance(payment_entry, str) or not isinstance(installment_row_name, str):
+			frappe.throw(_("Name the receipt and the instalment."))
 		# The stored plan, not the caller's copy of it (see access.stored).
-		doc = stored(self, lock=True)
-		row = next((r for r in doc.installments if r.name == installment_row_name), None)
-		if not row:
-			frappe.throw(_("Installment row {0} not found on this plan.").format(installment_row_name))
+		doc = stored(self, ptype="read", lock=True)
+		row = doc.installment(installment_row_name)
+		pe = frappe.get_doc("Payment Entry", payment_entry)
+		pe.check_permission("read")
+		doc.check_receipt(pe)
+		if pe.get("prime_installment_row") and pe.prime_installment_row != row.name:
+			frappe.throw(_("{0} is already recorded against another instalment.").format(pe.name))
+		if not pe.get("prime_installment_row"):
+			frappe.db.set_value(
+				"Payment Entry", pe.name,
+				{"prime_sale_payment_plan": doc.name, "prime_installment_row": row.name},
+				update_modified=False,
+			)
+		return doc.settle(row)
 
-		row.linked_payment_entry = payment_entry
-		row.paid_amount = pe.paid_amount
-		doc.flags.recording_payment = True
-		doc.save()
+	def installment(self, row_name):
+		row = next((r for r in self.installments if r.name == row_name), None)
+		if not row:
+			frappe.throw(_("Installment row {0} not found on this plan.").format(row_name))
 		return row
+
+	def check_receipt(self, pe):
+		"""A receipt counts towards this plan only if it is this customer's money, received by
+		this company, submitted, and in the company's own currency."""
+		if pe.docstatus != 1:
+			frappe.throw(_("{0} is not submitted.").format(pe.name))
+		if pe.payment_type != "Receive" or pe.party_type != "Customer" or pe.party != self.customer:
+			frappe.throw(_("{0} is not a receipt from this plan's customer.").format(pe.name))
+		if pe.company != self.company:
+			frappe.throw(_("{0} was received by another company.").format(pe.name))
+		currency = frappe.get_cached_value("Company", self.company, "default_currency")
+		if {pe.paid_from_account_currency, pe.paid_to_account_currency} - {currency, None, ""}:
+			frappe.throw(_(
+				"{0} is in another currency. Receipts in a foreign currency are matched to the plan by the accounts team."
+			).format(pe.name))
+
+	def settle(self, row, cap=True):
+		"""Work out what an instalment has been paid from its receipts and save it. The caller
+		holds this plan's lock. With `cap`, more than the instalment's amount is refused."""
+		self.refresh_paid(row)
+		if cap and flt(row.paid_amount) > flt(row.amount) + 0.005:
+			frappe.throw(_(
+				"That is more than this instalment is for ({0}). Record the rest against the next instalment."
+			).format(frappe.format_value(flt(row.amount), {"fieldtype": "Currency"})))
+		self.flags.recording_payment = True
+		self.flags.ignore_permissions = True
+		self.save()
+		return row
+
+	def refresh_paid(self, row):
+		"""What an instalment has been paid: this customer's submitted receipts recorded against
+		it, added up. Read with a lock, so a receipt another request has just posted is seen
+		(an ordinary read inside a transaction can show the table as it was when it began)."""
+		pe = frappe.qb.DocType("Payment Entry")
+		receipts = (
+			frappe.qb.from_(pe)
+			.select(pe.name, pe.base_paid_amount)
+			.where(
+				(pe.prime_installment_row == row.name)
+				& (pe.prime_sale_payment_plan == self.name)
+				& (pe.docstatus == 1)
+				& (pe.payment_type == "Receive")
+				& (pe.party_type == "Customer")
+				& (pe.party == self.customer)
+				& (pe.company == self.company)
+			)
+			.orderby(pe.posting_date, order=frappe.qb.desc)
+			.orderby(pe.creation, order=frappe.qb.desc)
+			.for_update()
+			.run(as_dict=True)
+		)
+		row.paid_amount = sum(flt(r.base_paid_amount) for r in receipts)
+		row.linked_payment_entry = receipts[0].name if receipts else None
 
 	@frappe.whitelist()
 	def copy_from_template(self):
