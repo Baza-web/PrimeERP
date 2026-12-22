@@ -74,7 +74,7 @@ Installing it, as root: `mkdir -p /opt/primeos/tenants && chmod 700 /opt/primeos
 - A business is never deleted from the console. To remove one: take a backup, then `bench drop-site <site>` on the server, delete `/opt/primeos/tenants/<site>.ready` and `.making`, and withdraw or delete its `Tenant` record. The same steps free an address whose request was withdrawn after its site was made.
 - `platform.json` may also name `default_site` (the bench's default site, set again after a new site is made).
 
-Tenants today: `primeos.baza-boutique.com` (Prime, the first tenant: the system as built, with its data and Prime's five owners; DECISIONS D7) and `primeholdings.baza-boutique.com` (an empty site made 2026-12-22, kept until the owner decides what to do with it).
+Tenants today: `primeos.baza-boutique.com` (Prime, the first tenant: the system as built, with its data and Prime's five owners; DECISIONS D6a) and `primeholdings.baza-boutique.com` (an empty site made 2026-12-22, kept until the owner decides what to do with it).
 
 ## Backups and restore
 
