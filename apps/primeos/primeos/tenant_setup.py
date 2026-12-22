@@ -38,7 +38,7 @@ def complete_setup(company, abbr, country="Sri Lanka", currency="LKR", timezone=
 	company, abbr = (company or "").strip(), (abbr or "").strip().upper()
 	if not company or not abbr:
 		frappe.throw("Give the company's name and its short code.")
-	from primeos.prime_os.branding import NAME_KEY, TEST_COMPANIES, set_business_name
+	from primeos.prime_os.branding import NAME_KEY, PRODUCT_KEY, PRODUCT_SOLD, TEST_COMPANIES, set_business_name
 
 	if frappe.db.exists("Company", company):
 		# a site set up before sites kept their name
@@ -65,6 +65,7 @@ def complete_setup(company, abbr, country="Sri Lanka", currency="LKR", timezone=
 		frappe.throw("Setup finished without making the company. Nothing more was done.")
 	# what the sign-in page and the menu call this site
 	set_business_name(company)
+	frappe.db.set_global(PRODUCT_KEY, PRODUCT_SOLD)
 	frappe.db.commit()
 	return {"company": company, "created": True}
 

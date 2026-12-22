@@ -6,6 +6,7 @@ import DialogActions from '../components/DialogActions.vue'
 import { act, errorMessage } from '../docActions'
 import { confirmAct } from '../confirm'
 import { platform } from '../platform'
+import PlatformEnquiries from '../components/PlatformEnquiries.vue'
 
 // The platform console: every business that runs on this installation, each on its own site with
 // its own database and sign-ins. This screen only writes down what is wanted; the server sets the
@@ -31,8 +32,22 @@ interface Happening {
   by: string
   at: string
 }
+interface Subscription {
+  plan: string | null
+  starts: string | null
+  until: string | null
+  note: string | null
+  auto_suspend: boolean
+  // counted by the server: 0 on the last day that is paid for, below zero once it is over
+  days_left: number | null
+  ended: boolean
+}
 interface Tenant {
   name: string
+  subscription: Subscription | null
+  suspended_by_end: boolean
+  // what the subscription says now, in short: sent back so a form left open cannot undo a renewal
+  subscription_stamp: string
   business_name: string
   site: string
   company_name: string
@@ -63,7 +78,7 @@ const tone: Record<string, string> = {
   Requested: 'bg-sky-100 text-sky-800',
   'Setting up': 'bg-sky-100 text-sky-800',
   'Waiting for address': 'bg-amber-100 text-amber-800',
-  Suspended: 'bg-slate-200 text-slate-700',
+  Suspended: 'bg-gray-200 text-gray-700',
   Failed: 'bg-rose-100 text-rose-800',
 }
 function label(t: Tenant) {
@@ -100,7 +115,8 @@ function initials(name: string) {
 }
 function when(value: string | null) {
   if (!value) return ''
-  const d = new Date(value.replace(' ', 'T'))
+  // a date with no time is that day wherever it is read, not midnight in Greenwich
+  const d = new Date(value.length === 10 ? value + 'T00:00:00' : value.replace(' ', 'T'))
   return isNaN(d.getTime()) ? value : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 }
 // A set-password link works for seven days from when it was made (counted by the server).
@@ -144,9 +160,16 @@ const fresh = () => ({
   owners: [{ email: '', first_name: '' }],
 })
 const form = reactive(fresh())
-function openNew() {
+function openNew(from?: { business_name?: string; email?: string; person?: string }) {
   Object.assign(form, fresh(), { open: true })
+  if (!from) return
+  form.business_name = from.business_name || ''
+  form.owners = [{ email: from.email || '', first_name: (from.person || '').split(' ')[0] }]
 }
+
+// ---- The two lists: the businesses, and the people who asked on the website ------------
+const tab = ref<'businesses' | 'enquiries'>('businesses')
+const newEnquiries = ref(0)
 const slug = (s: string) =>
   s
     .toLowerCase()
@@ -258,6 +281,94 @@ async function submitLink() {
   }
 }
 
+// ---- Subscription ----------------------------------------------------------------------
+// A note of what the business has subscribed to and the last day that is paid for. It does
+// something by itself only where "suspend when it ends" is ticked.
+const sub = reactive({
+  open: false,
+  busy: false,
+  error: '',
+  tenant: null as Tenant | null,
+  plan: '',
+  starts: '',
+  until: '',
+  auto: false,
+  note: '',
+  was: '',
+})
+// shut by a person, not by the date: a renewal alone does not open it again
+const subStaysShut = computed(() => !!sub.tenant && sub.tenant.wanted === 'Suspended' && !sub.tenant.suspended_by_end)
+function openSub(t: Tenant) {
+  const s = t.subscription
+  Object.assign(sub, {
+    open: true,
+    busy: false,
+    error: '',
+    tenant: t,
+    plan: s?.plan || '',
+    starts: s?.starts || '',
+    until: s?.until || '',
+    auto: s?.auto_suspend || false,
+    note: s?.note || '',
+    was: t.subscription_stamp,
+  })
+}
+const subProblem = computed(() => {
+  if (sub.starts && sub.until && sub.until < sub.starts) return 'The last day cannot be before the first.'
+  if (sub.auto && !sub.until) return 'Give the last day, so there is a day to suspend it on.'
+  return ''
+})
+function extend(months: number) {
+  // from the last day that is paid for, or from today where that has passed or was never given
+  const now = list.data?.today ? new Date(list.data.today + 'T00:00:00') : new Date()
+  const last = sub.until ? new Date(sub.until + 'T00:00:00') : now
+  const from = last > now ? last : now
+  const day = from.getDate()
+  const to = new Date(from.getFullYear(), from.getMonth() + months, 1)
+  // 31 January and one month is the last day of February, not a day in March
+  to.setDate(Math.min(day, new Date(to.getFullYear(), to.getMonth() + 1, 0).getDate()))
+  const two = (n: number) => String(n).padStart(2, '0')
+  sub.until = `${to.getFullYear()}-${two(to.getMonth() + 1)}-${two(to.getDate())}`
+}
+async function submitSub() {
+  if (!sub.tenant || subProblem.value) return
+  const t = sub.tenant
+  sub.busy = true
+  sub.error = ''
+  try {
+    const row = await call(API + 'set_subscription', {
+      tenant: t.name,
+      plan: sub.plan,
+      starts: sub.starts,
+      until: sub.until,
+      auto_suspend: sub.auto ? 1 : 0,
+      note: sub.note,
+      was: sub.was,
+    })
+    sub.open = false
+    toast.success(
+      t.suspended_by_end && row?.wanted === 'Live' ? `Renewed. ${t.business_name} is coming back.` : 'Subscription saved.',
+    )
+    list.reload()
+  } catch (e) {
+    sub.error = errorMessage(e)
+  } finally {
+    sub.busy = false
+  }
+}
+function subLeft(s: Subscription) {
+  const d = s.days_left
+  if (d == null) return 'No end date'
+  if (d < 0) return `Ended ${when(s.until)}`
+  if (d === 0) return 'Last day today'
+  return d === 1 ? '1 day left' : `${d} days left`
+}
+function subTone(s: Subscription) {
+  if (s.days_left == null) return 'bg-gray-100 text-gray-700'
+  if (s.days_left < 0) return 'bg-rose-100 text-rose-800'
+  return s.days_left <= 14 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
+}
+
 // ---- History: who did what -------------------------------------------------------------
 const history = reactive({ open: false, loading: false, error: '', tenant: null as Tenant | null, rows: [] as Happening[] })
 async function openHistory(t: Tenant | null) {
@@ -330,7 +441,7 @@ const shown = computed(() => {
           <span class="lucide-history mr-1.5 size-4" aria-hidden="true" />
           History
         </button>
-        <button type="button" class="po-btn-primary" @click="openNew">
+        <button type="button" class="po-btn-primary" @click="openNew()">
           <span class="lucide-plus mr-1.5 size-4" aria-hidden="true" />
           New business
         </button>
@@ -345,7 +456,29 @@ const shown = computed(() => {
       </p>
     </div>
 
-    <div v-if="summary" class="mb-5 grid grid-cols-2 gap-4 md:grid-cols-4">
+    <div v-if="isAdmin" class="mb-5 flex gap-2" role="tablist" aria-label="Lists">
+      <button
+        v-for="t in [
+          { key: 'businesses', label: 'Businesses' },
+          { key: 'enquiries', label: 'Enquiries' },
+        ] as const"
+        :key="t.key"
+        type="button"
+        role="tab"
+        :aria-selected="tab === t.key"
+        :class="tab === t.key ? 'po-btn-primary' : 'po-btn'"
+        @click="tab = t.key"
+      >
+        {{ t.label }}
+        <span v-if="t.key === 'enquiries' && newEnquiries" class="ml-2 rounded-full bg-amber-400 px-2 text-xs font-bold text-amber-950">
+          {{ newEnquiries }}<span class="sr-only"> new</span>
+        </span>
+      </button>
+    </div>
+
+    <PlatformEnquiries v-if="isAdmin" v-show="tab === 'enquiries'" @count="newEnquiries = $event" @open-business="openNew" />
+
+    <div v-if="summary && tab === 'businesses'" class="mb-5 grid grid-cols-2 gap-4 md:grid-cols-4">
       <div class="po-kpi po-tone-indigo">
         <span class="po-kpi-icon"><span class="lucide-building-2" aria-hidden="true" /></span>
         <div class="po-kpi-label">Businesses</div>
@@ -355,6 +488,9 @@ const shown = computed(() => {
         <span class="po-kpi-icon"><span class="lucide-circle-check" aria-hidden="true" /></span>
         <div class="po-kpi-label">Live</div>
         <div class="po-kpi-value">{{ summary.live }}</div>
+        <div v-if="summary.ending || summary.ended" class="po-kpi-hint">
+          {{ [summary.ending && `${summary.ending} ending soon`, summary.ended && `${summary.ended} ended`].filter(Boolean).join(', ') }}
+        </div>
       </div>
       <div class="po-kpi po-tone-amber">
         <span class="po-kpi-icon"><span class="lucide-loader" aria-hidden="true" /></span>
@@ -374,7 +510,7 @@ const shown = computed(() => {
     <div v-if="isAdmin && list.error && list.data" class="po-alert mb-4" role="alert">
       Could not refresh the list just now: {{ errorMessage(list.error) }}. What is shown may be a minute old.
     </div>
-    <template v-if="!isAdmin" />
+    <template v-if="!isAdmin || tab !== 'businesses'" />
     <div v-else-if="list.loading && !list.data" class="text-sm text-gray-500">Loading…</div>
     <div v-else-if="list.error && !list.data" class="po-alert" role="alert">
       Could not load the businesses: {{ errorMessage(list.error) }}
@@ -383,7 +519,7 @@ const shown = computed(() => {
     <div v-else-if="!tenants.length" class="po-empty">
       <span class="lucide-building-2 mb-2 size-8 text-gray-300" aria-hidden="true" />
       No businesses yet.
-      <button type="button" class="po-btn-primary mt-3" @click="openNew">Open the first one</button>
+      <button type="button" class="po-btn-primary mt-3" @click="openNew()">Open the first one</button>
     </div>
     <template v-else>
       <div v-if="tenants.length > 6" class="mb-4 max-w-sm">
@@ -433,7 +569,7 @@ const shown = computed(() => {
             {{ t.note || 'The setting up failed.' }}
           </p>
           <p v-else-if="t.status === 'Suspended'" class="px-4 pb-3 text-[13px] text-gray-600">
-            Nobody can sign in. The data is kept.
+            {{ t.suspended_by_end ? 'The subscription ended. ' : '' }}Nobody can sign in. The data is kept.
           </p>
 
           <dl v-if="t.status === 'Live' || t.status === 'Suspended'" class="grid grid-cols-3 gap-2 border-t px-4 py-3 text-[13px]" style="border-color: var(--po-line)">
@@ -450,6 +586,36 @@ const shown = computed(() => {
               <dd class="font-semibold" style="color: var(--po-ink)">{{ when(t.set_up_on) || '—' }}</dd>
             </div>
           </dl>
+
+          <section
+            v-if="!isThisSite(t)"
+            class="border-t px-4 py-3 text-[13px]"
+            style="border-color: var(--po-line)"
+            :aria-label="`Subscription of ${t.business_name}`"
+          >
+            <div class="mb-1.5 flex items-center justify-between">
+              <h4 class="text-[12px] font-semibold uppercase tracking-wide text-gray-500">Subscription</h4>
+              <button
+                type="button"
+                class="po-link"
+                :aria-label="`${t.subscription ? 'Change' : 'Add'} the subscription of ${t.business_name}`"
+                @click="openSub(t)"
+              >
+                {{ t.subscription ? 'Change' : 'Add' }}
+              </button>
+            </div>
+            <p v-if="!t.subscription" class="text-gray-500">None written down.</p>
+            <template v-else>
+              <div class="flex items-center justify-between gap-2">
+                <span class="min-w-0 truncate font-medium" style="color: var(--po-ink)">{{ t.subscription.plan || 'No plan named' }}</span>
+                <span class="po-pill shrink-0" :class="subTone(t.subscription)">{{ subLeft(t.subscription) }}</span>
+              </div>
+              <p v-if="t.subscription.until && !t.subscription.ended" class="mt-0.5 text-gray-600">
+                Until {{ when(t.subscription.until) }}{{ t.subscription.auto_suspend ? ', then suspended by itself' : '' }}
+              </p>
+              <p v-if="t.subscription.note" class="mt-0.5 break-words text-gray-600">{{ t.subscription.note }}</p>
+            </template>
+          </section>
 
           <section class="border-t px-4 py-3" style="border-color: var(--po-line)" :aria-label="`Owners of ${t.business_name}`">
             <div class="mb-1.5 flex items-center justify-between">
@@ -521,7 +687,16 @@ const shown = computed(() => {
               Suspend
             </button>
             <button
-              v-if="t.status === 'Suspended' && t.wanted === 'Suspended'"
+              v-if="t.status === 'Suspended' && t.wanted === 'Suspended' && t.suspended_by_end"
+              type="button"
+              class="po-btn-success"
+              :aria-label="`Renew ${t.business_name}`"
+              @click="openSub(t)"
+            >
+              Renew
+            </button>
+            <button
+              v-else-if="t.status === 'Suspended' && t.wanted === 'Suspended'"
               type="button"
               class="po-btn-success"
               :aria-label="`Bring back ${t.business_name}`"
@@ -696,6 +871,57 @@ const shown = computed(() => {
       </template>
       <template #actions>
         <DialogActions confirm-label="Make the link" :busy="link.busy" :disabled="!linkOk" @cancel="link.open = false" @confirm="submitLink" />
+      </template>
+    </Dialog>
+
+    <Dialog v-model="sub.open" :title="sub.tenant ? `Subscription of ${sub.tenant.business_name}` : 'Subscription'">
+      <template #default>
+        <form class="space-y-4" novalidate @submit.prevent="!subProblem && !sub.busy && submitSub()">
+          <div>
+            <label for="po-sub-plan" class="po-label">Plan</label>
+            <input id="po-sub-plan" v-model="sub.plan" type="text" maxlength="80" class="po-input" autocomplete="off" aria-describedby="po-sub-plan-help" />
+            <p id="po-sub-plan-help" class="po-help">Your own name for it, such as Monthly or Yearly.</p>
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label for="po-sub-from" class="po-label">First day</label>
+              <input id="po-sub-from" v-model="sub.starts" type="date" class="po-input" />
+            </div>
+            <div>
+              <label for="po-sub-until" class="po-label">Last day paid for</label>
+              <input id="po-sub-until" v-model="sub.until" type="date" class="po-input" :aria-invalid="!!subProblem" aria-describedby="po-sub-until-help" />
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Move the last day on">
+            <button type="button" class="po-btn" @click="extend(1)">+ 1 month</button>
+            <button type="button" class="po-btn" @click="extend(3)">+ 3 months</button>
+            <button type="button" class="po-btn" @click="extend(12)">+ 1 year</button>
+          </div>
+          <p id="po-sub-until-help" class="po-help" :class="{ '!text-rose-700': subProblem }">
+            {{ subProblem || 'Leave the last day empty if it has no end.' }}
+          </p>
+          <label class="flex min-h-[44px] cursor-pointer items-start gap-2.5 text-sm" style="color: var(--po-ink-2)">
+            <input v-model="sub.auto" type="checkbox" class="mt-0.5 size-5 rounded border-gray-400" aria-describedby="po-sub-auto-help" />
+            <span>
+              <span class="font-medium" style="color: var(--po-ink)">Suspend it when the subscription ends</span>
+              <span id="po-sub-auto-help" class="block text-gray-600">
+                The day after the last day, nobody can sign in until you renew it here. The data is kept. Left unticked, the date is only a reminder to you.
+              </span>
+            </span>
+          </label>
+          <div>
+            <label for="po-sub-note" class="po-label">Note</label>
+            <textarea id="po-sub-note" v-model="sub.note" rows="2" maxlength="500" class="po-input" />
+          </div>
+          <p v-if="subStaysShut" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+            This business was suspended by a person. Saving here does not open it again: use Bring back on its card for that.
+          </p>
+          <p v-if="sub.error" class="po-alert" role="alert">{{ sub.error }}</p>
+          <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">Save</button>
+        </form>
+      </template>
+      <template #actions>
+        <DialogActions confirm-label="Save" :busy="sub.busy" :disabled="!!subProblem" @cancel="sub.open = false" @confirm="submitSub" />
       </template>
     </Dialog>
 

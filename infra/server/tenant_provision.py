@@ -428,7 +428,13 @@ class Provisioner:
 
 	def suspend(self, job):
 		self.maintenance(job["site"], "on")
-		self.report(job["site"], status="Suspended", note="")
+		try:
+			self.report(job["site"], status="Suspended", note="")
+		except Exception:
+			# Not written down, so the console still says Live: the site must not stay shut under
+			# that. If it is still to be suspended, the next run does both again.
+			self.maintenance(job["site"], "off")
+			raise
 
 	def resume(self, job):
 		self.maintenance(job["site"], "off")

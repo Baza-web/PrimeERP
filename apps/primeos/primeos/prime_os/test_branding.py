@@ -32,7 +32,7 @@ class TestBranding(FrappeTestCase):
 		self.assertEqual(got["business_name"], "Test Realty Group")
 		self.assertEqual(got["companies"], ["Test Homes Ltd", "Test Land Ltd"])
 		# nothing else about the site is told to a stranger
-		self.assertEqual(set(got), {"business_name", "companies"})
+		self.assertEqual(set(got), {"business_name", "companies", "product"})
 
 	def test_companies_are_listed_only_where_the_site_chose_to(self):
 		branding.set_business_name("Test Realty Group", [])
@@ -55,4 +55,4 @@ class TestBranding(FrappeTestCase):
 	def test_the_platform_site_names_no_business(self):
 		branding.set_business_name("Test Realty Group", ["Test Homes Ltd"])
 		with patch("primeos.tenant_setup.is_platform_site", return_value=True):
-			self.assertEqual(branding.get(), {"business_name": "", "companies": []})
+			self.assertEqual(branding.get(), {"business_name": "", "companies": [], "product": branding.product_name()})

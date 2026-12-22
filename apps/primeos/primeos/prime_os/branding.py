@@ -17,6 +17,11 @@ import frappe
 
 NAME_KEY = "primeos_business_name"
 COMPANIES_KEY = "primeos_login_companies"
+# what the product calls itself here. The first site is Prime's own system, PRIME OS; a business
+# that takes the product from the platform gets it under the name it is sold by.
+PRODUCT_KEY = "primeos_product_name"
+PRODUCT = "PRIME OS"
+PRODUCT_SOLD = "RealtyOS"
 # the companies ERPNext's own tests leave behind on a development site. No backslash before the
 # underscore: frappe escapes the pattern again, and an escaped one matches nothing.
 TEST_COMPANIES = "_Test%"
@@ -28,6 +33,10 @@ def business_name():
 		return name
 	companies = frappe.get_all("Company", filters={"name": ["not like", TEST_COMPANIES]}, pluck="name", limit=2)
 	return companies[0] if len(companies) == 1 else ""
+
+
+def product_name():
+	return (frappe.db.get_global(PRODUCT_KEY) or "").strip() or PRODUCT
 
 
 def set_business_name(name, login_companies=None):
@@ -56,5 +65,5 @@ def get():
 	from primeos.tenant_setup import is_platform_site
 
 	if is_platform_site():
-		return {"business_name": "", "companies": []}
-	return {"business_name": business_name(), "companies": login_companies_listed()}
+		return {"business_name": "", "companies": [], "product": product_name()}
+	return {"business_name": business_name(), "companies": login_companies_listed(), "product": product_name()}

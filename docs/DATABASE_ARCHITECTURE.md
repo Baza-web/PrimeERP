@@ -117,7 +117,8 @@ Kept only on the platform site (module `SaaS Platform`). No business's data is h
 
 | DocType | Purpose | Key fields |
 |---|---|---|
-| `Tenant` | One business and its site | `site` (name, unique), `business_name`, `company_name`, `abbr`, `status` (Requested / Setting up / Waiting for address / Live / Suspended / Failed), `wanted` (Live / Suspended), `note`, `users`, `last_seen`, `set_up_on`, `site_made` (the server has made its site), `request_id` (tells a request from an earlier one for the same address) |
+| `Tenant` | One business and its site | `site` (name, unique), `business_name`, `company_name`, `abbr`, `status` (Requested / Setting up / Waiting for address / Live / Suspended / Failed), `wanted` (Live / Suspended), `note`, `users`, `last_seen`, `set_up_on`, `plan`, `sub_from`, `sub_until` (last day paid for), `sub_auto_suspend` (off unless ticked), `sub_ended` (suspended by the date, not by a person), `sub_note`, `site_made` (the server has made its site), `request_id` (tells a request from an earlier one for the same address) |
+| `Platform Enquiry` | Someone who asked on the public website | `person`, `email`, `phone`, `business_name`, `plan`, `size`, `message`, `status` (New / In talks / Won / Closed), `handled_by` |
 | `Tenant Owner` (child) | An owner of the business | `email`, `first_name`, `state` (Waiting / Added), `wants_link`, `password_link`, `link_made_on` |
 
 Permissions: no role at all, and changes are not tracked (a set-password link must not be copied into a history). The console's calls (`saas_platform/api.py`) check for a `Platform Admin` and then write with the permission check off; the provisioner reads and writes through `saas_platform/run_job.py` and `jobs.py`, never through the web. `has_permission` and `permission_query_conditions` hooks, and the document's own `validate`, refuse a `Tenant` on any site that is not the platform's.

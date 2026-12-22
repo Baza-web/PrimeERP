@@ -2,7 +2,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
-from frappe.utils import add_days, add_to_date, now_datetime
+from frappe.utils import add_days, add_to_date, now_datetime, today
 
 from primeos import tenant_setup
 from primeos.saas_platform import api, jobs
@@ -338,7 +338,8 @@ class TestPlatform(FrappeTestCase):
 		frappe.set_user(STAFF)
 		self.assertEqual(api.context(), {"platform": True, "admin": False, "domain": DOMAIN})
 		for call in (api.tenants, lambda: self._ask("iota"), lambda: api.set_wanted(site, "Suspended"),
-				lambda: api.add_owner(site, "x@y.test"), lambda: api.withdraw(site)):
+				lambda: api.add_owner(site, "x@y.test"), lambda: api.withdraw(site),
+				lambda: api.set_subscription(site, "Yearly")):
 			self.assertRaises(frappe.PermissionError, call)
 		self.assertFalse(frappe.has_permission("Tenant", "read"))
 		self.assertRaises(frappe.PermissionError, frappe.get_list, "Tenant")
@@ -379,6 +380,127 @@ class TestPlatform(FrappeTestCase):
 		self.assertRaises(frappe.PermissionError, make.insert, ignore_permissions=True)
 		self.assertRaises(frappe.PermissionError, frappe.get_doc("Tenant", site).save, ignore_permissions=True)
 		self.assertRaises(frappe.PermissionError, frappe.delete_doc, "Tenant", site, force=True)
+
+	def _live(self, address):
+		site = self._ask(address)["site"]
+		jobs.report(site, status="Live", note="", owners=[{"email": "owner@acme.test"}])
+		return site
+
+	def _kinds(self, site):
+		return [j["kind"] for j in jobs.pending() if j["site"] == site]
+
+	def _seen(self, site):
+		return next(t for t in api.tenants()["tenants"] if t["site"] == site)
+
+	def test_a_subscription_is_only_a_note_unless_it_is_set_to_suspend(self):
+		site = self._live("sigma")
+		self.assertIsNone(self._seen(site)["subscription"])
+		out = api.set_subscription(site, " Yearly ", add_days(today(), -400), add_days(today(), -35), 0, "Paid by transfer")
+		sub = out["subscription"]
+		self.assertEqual((sub["plan"], sub["days_left"], sub["ended"], sub["auto_suspend"]), ("Yearly", -35, True, False))
+		self.assertEqual(self._kinds(site), [])  # long over, and nothing happens by itself
+		self.assertEqual(self._seen(site)["wanted"], "Live")
+		self.assertEqual(api.tenants()["summary"]["ended"], 1)
+		# no last day: it runs until someone says otherwise
+		self.assertEqual(api.set_subscription(site, "Open")["subscription"]["days_left"], None)
+		self.assertIsNone(api.set_subscription(site)["subscription"])
+
+	def test_a_subscription_that_ends_suspends_and_renewing_brings_back(self):
+		site = self._live("tau")
+		api.set_subscription(site, "Yearly", None, today(), 1)
+		self.assertEqual(self._kinds(site), [])  # its last day is a paid day
+		self.assertEqual(api.tenants()["summary"]["ending"], 1)
+		frappe.db.set_value("Tenant", site, "sub_until", add_days(today(), -1))
+		self.assertEqual(self._kinds(site), ["suspend"])
+		self.assertEqual(self._kinds(site), ["suspend"])  # asked for once, written down once
+		jobs.report(site, status="Suspended", note="")
+		said = [h["action"] for h in api.history(site)]
+		self.assertEqual(said.count("Suspended by itself: the subscription ended"), 1)
+		self.assertTrue(self._seen(site)["suspended_by_end"])
+
+		# bringing it back without renewing would only suspend it again a minute later: said so
+		self.assertRaises(frappe.ValidationError, api.set_wanted, site, "Live")
+		out = api.set_subscription(site, "Yearly", None, add_days(today(), 365), 1)
+		self.assertEqual((out["wanted"], out["suspended_by_end"]), ("Live", False))
+		self.assertEqual(self._kinds(site), ["resume"])
+		self.assertIn("Brought back: the subscription was renewed", [h["action"] for h in api.history(site)])
+
+	def test_renewing_does_not_undo_a_suspension_a_person_made(self):
+		site = self._live("upsilon")
+		api.set_wanted(site, "Suspended")
+		jobs.report(site, status="Suspended", note="")
+		self.assertEqual(api.set_subscription(site, "Yearly", None, add_days(today(), 30), 1)["wanted"], "Suspended")
+		self.assertEqual(self._kinds(site), [])
+
+	def test_a_subscription_that_makes_no_sense_is_refused(self):
+		site = self._live("phi")
+		for bad in (
+			{"until": None, "auto_suspend": 1},
+			{"until": add_days(today(), -1), "auto_suspend": 1},  # would stop a running business at once
+			{"starts": today(), "until": add_days(today(), -1)},
+			{"until": "soon"},
+			{"plan": "x" * 81},
+		):
+			self.assertRaises(frappe.ValidationError, api.set_subscription, site, **bad)
+		with patch.object(api, "this_site", return_value=site):
+			self.assertRaises(frappe.ValidationError, api.set_subscription, site, "Yearly")
+			frappe.db.set_value("Tenant", site, {"sub_auto_suspend": 1, "sub_until": add_days(today(), -9)})
+			self.assertEqual(jobs.end_subscriptions(), [])  # the platform never suspends itself
+
+	def test_a_form_left_open_does_not_undo_a_renewal(self):
+		site = self._live("chi")
+		old = api.set_subscription(site, "Yearly", None, add_days(today(), 5), 1)["subscription_stamp"]
+		api.set_subscription(site, "Yearly", None, add_days(today(), 370), 1, was=old)
+		self.assertRaises(
+			frappe.ValidationError, api.set_subscription, site, "Yearly", None, add_days(today(), 5), 1, "a note", old,
+		)
+		self.assertEqual(self._seen(site)["subscription"]["days_left"], 370)
+
+	def test_clearing_the_date_is_not_a_renewal_and_one_failure_holds_nobody_up(self):
+		site = self._live("psi")
+		api.set_subscription(site, "Yearly", None, today(), 1)
+		frappe.db.set_value("Tenant", site, "sub_until", add_days(today(), -1))
+		self.assertEqual(self._kinds(site), ["suspend"])
+		jobs.report(site, status="Suspended", note="")
+		self.assertEqual(api.set_subscription(site)["wanted"], "Suspended")
+		self.assertEqual(api.set_wanted(site, "Live")["wanted"], "Live")  # a person may still open it
+		with patch.object(jobs, "end_subscriptions", side_effect=Exception("no such column")):
+			self.assertEqual(self._kinds(site), ["resume"])
+
+	def test_an_enquiry_from_the_website(self):
+		from primeos.saas_platform import enquiries
+		who = "visitor.test@example.com"
+		frappe.db.delete("Platform Enquiry", {"email": who})
+		self.addCleanup(frappe.db.delete, "Platform Enquiry", {"email": who})
+		frappe.set_user("Guest")
+		self.assertEqual(enquiries.enquire("Ann", who.upper(), message="<b>Hi</b>\x00", plan="Agency"), {"ok": True})
+		self.assertEqual(enquiries.enquire("Bot", who, website="http://spam"), {"ok": True})
+		self.assertRaises(frappe.ValidationError, enquiries.enquire, "Ann", "not an address")
+		self.assertRaises(frappe.ValidationError, enquiries.enquire, "", who)
+		self.assertRaises(frappe.PermissionError, enquiries.enquiries)
+		frappe.set_user(STAFF)
+		self.assertRaises(frappe.PermissionError, enquiries.enquiries)
+		self.assertFalse(frappe.has_permission("Platform Enquiry", "read"))
+
+		frappe.set_user(ADMIN)
+		mine = [e for e in enquiries.enquiries()["enquiries"] if e.email == who]
+		self.assertEqual([(e.person, e.status, e.plan) for e in mine], [("Ann", "New", "Agency")])
+		self.assertNotIn("\x00", mine[0].message)
+		enquiries.set_status(mine[0].name, "In talks")
+		self.assertRaises(frappe.ValidationError, enquiries.set_status, mine[0].name, "Whatever")
+		self.assertEqual(frappe.db.get_value("Platform Enquiry", mine[0].name, ["status", "handled_by"]), ("In talks", ADMIN))
+		enquiries.remove(mine[0].name)
+
+		# a flood is held to a few a person and so many an hour
+		frappe.set_user("Guest")
+		for _i in range(6):
+			enquiries.enquire("Ann", who)
+		self.assertEqual(frappe.db.count("Platform Enquiry", {"email": who}), enquiries.PER_EMAIL_A_DAY)
+		with patch.object(enquiries, "PER_HOUR", 1):
+			self.assertRaises(frappe.ValidationError, enquiries.enquire, "Bob", "other.visitor@example.com")
+		frappe.set_user("Administrator")
+		frappe.conf.primeos_platform = 0
+		self.assertRaises(frappe.PermissionError, enquiries.enquire, "Ann", who)
 
 	def test_adopting_a_site_that_already_runs(self):
 		frappe.set_user("Administrator")

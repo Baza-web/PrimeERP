@@ -21,12 +21,13 @@ is written down (`Tenant Event`, read with `history`): who, when, which business
 Never the link.
 """
 
+import hashlib
 import json
 import math
 import re
 
 import frappe
-from frappe.utils import add_days, cint, get_datetime, now_datetime
+from frappe.utils import add_days, cint, date_diff, formatdate, get_datetime, getdate, now_datetime, today
 
 from primeos.tenant_setup import LINK_DAYS, PLATFORM_ROLE, is_platform_site  # noqa: F401
 
@@ -37,6 +38,8 @@ RESERVED = {
 	"primeos", "status", "support", "help", "billing", "static", "cdn", "autodiscover", "webmail",
 }
 OPEN = ("Requested", "Setting up", "Waiting for address")
+# the console points out a subscription with this many days left, or fewer
+ENDS_SOON_DAYS = 14
 
 
 def this_site():
@@ -85,7 +88,8 @@ def _has_password(o):
 
 
 def _note(doc, action, email=None):
-	"""Write one line of history. Who is taken from the session, never from the caller."""
+	"""Write one line of history. Who is taken from the session, never from the caller. What the
+	server does by itself (jobs.end_subscriptions) is written as Administrator."""
 	frappe.get_doc({
 		"doctype": "Tenant Event", "tenant": doc.site, "business_name": doc.business_name,
 		"action": action, "email": (email or "")[:140], "by": frappe.session.user,
@@ -109,8 +113,35 @@ def _owner_row(o):
 	}
 
 
+def days_left(doc):
+	"""Whole days the subscription still runs, today included as 0 on its last day. Below zero once
+	it has ended. None where no end is written down."""
+	return date_diff(doc.sub_until, today()) if doc.sub_until else None
+
+
+def has_ended(doc):
+	"""`sub_until` is the last day that is paid for: it ends when that day is over."""
+	return bool(doc.sub_until) and days_left(doc) < 0
+
+
+def _stamp(doc):
+	"""What the subscription says now, in short: two forms that read the same agree on it."""
+	parts = [doc.plan or "", doc.sub_from or "", doc.sub_until or "", cint(doc.sub_auto_suspend), doc.sub_note or ""]
+	return hashlib.sha256(json.dumps([str(p) for p in parts]).encode()).hexdigest()[:16]
+
+
+def _subscription(doc):
+	if not (doc.plan or doc.sub_from or doc.sub_until or doc.sub_note):
+		return None
+	return {
+		"plan": doc.plan, "starts": doc.sub_from, "until": doc.sub_until, "note": doc.sub_note,
+		"auto_suspend": bool(doc.sub_auto_suspend), "days_left": days_left(doc), "ended": has_ended(doc),
+	}
+
+
 def _row(doc):
 	return {
+		"subscription": _subscription(doc), "subscription_stamp": _stamp(doc), "suspended_by_end": bool(doc.sub_ended),
 		"name": doc.name, "business_name": doc.business_name, "site": doc.site,
 		"company_name": doc.company_name, "abbr": doc.abbr, "status": doc.status, "wanted": doc.wanted,
 		"note": doc.note, "users": doc.users, "last_seen": doc.last_seen, "set_up_on": doc.set_up_on,
@@ -128,13 +159,20 @@ def tenants():
 		"domain": domain(),
 		"server_ip": frappe.conf.get("primeos_server_ip") or "",
 		"this_site": this_site(),
+		"today": today(),  # the day the subscriptions are counted by
 		"tenants": rows,
 		"summary": {
 			"total": len(rows), "live": count("Live"), "open": count(*OPEN),
 			"suspended": count("Suspended"), "failed": count("Failed"),
 			"people": sum(r["users"] or 0 for r in rows),
+			"ending": sum(1 for r in rows if _ends_soon(r["subscription"])),
+			"ended": sum(1 for r in rows if r["subscription"] and r["subscription"]["ended"]),
 		},
 	}
+
+
+def _ends_soon(sub):
+	return bool(sub) and sub["days_left"] is not None and 0 <= sub["days_left"] <= ENDS_SOON_DAYS
 
 
 def _owners(owners):
@@ -269,11 +307,64 @@ def set_wanted(tenant, wanted):
 	_not_the_platform(doc)
 	if doc.status not in ("Live", "Suspended"):
 		frappe.throw(f"{doc.business_name} is not set up yet.")
+	if wanted == "Live" and doc.sub_auto_suspend and has_ended(doc):
+		frappe.throw(
+			f"The subscription of {doc.business_name} ended on {formatdate(doc.sub_until)}, and it is set to be "
+			"suspended when that happens. Write down a later date, or turn that setting off, then bring it back."
+		)
 	changed = doc.wanted != wanted
 	doc.wanted = wanted
+	doc.sub_ended = 0  # from here on it is a person's decision, not the date's
 	out = _save(doc)
 	if changed:
 		_note(doc, "Suspended" if wanted == "Suspended" else "Brought back")
+	return out
+
+
+@frappe.whitelist(methods=["POST"])
+def set_subscription(tenant, plan=None, starts=None, until=None, auto_suspend=0, note=None, was=None):
+	"""Write down what a business has subscribed to. `until` is the last day that is paid for;
+	empty means no end. Nothing is charged from here and no price is kept.
+
+	Only where `auto_suspend` is on does the date do anything by itself: the day after, the server
+	suspends the business (jobs.end_subscriptions). A business suspended that way comes back when
+	a date that has not passed is written down; one that a person suspended does not.
+
+	`was` is the subscription's `stamp` as the form was opened with. A form left open on another
+	screen would otherwise put an old last day back over a renewal, and close a paying business."""
+	doc = _tenant(tenant)
+	_not_the_platform(doc)
+	if was is not None and was != _stamp(doc):
+		frappe.throw("This subscription has been changed since you opened it. Close this, look at it again, then make your change.")
+	plan, note = (plan or "").strip(), (note or "").strip()
+	auto = cint(auto_suspend)
+	try:
+		starts = getdate(starts) if starts else None
+		until = getdate(until) if until else None
+	except Exception:
+		frappe.throw("Give the dates as year-month-day.")
+	if len(plan) > 80:
+		frappe.throw("The plan's name can be 80 letters at most.")
+	if len(note) > 500:
+		frappe.throw("The note can be 500 letters at most.")
+	if starts and until and until < starts:
+		frappe.throw("The last day cannot be before the first.")
+	if auto and not until:
+		frappe.throw("Give the last day: without one there is nothing to suspend it on.")
+	if auto and until < getdate(today()) and not doc.sub_ended:
+		frappe.throw("That day has passed. To stop the business now, use Suspend.")
+	doc.plan, doc.sub_from, doc.sub_until = plan, starts, until
+	doc.sub_auto_suspend, doc.sub_note = auto, note
+	# only a later last day brings it back: clearing the date is not a renewal
+	back = bool(doc.sub_ended) and bool(until) and not has_ended(doc)
+	if back:
+		doc.wanted = "Live"
+		doc.sub_ended = 0
+	out = _save(doc)
+	what = f"Subscription: {plan or 'no plan named'}, " + (f"until {until}" if until else "no end")
+	_note(doc, what + (", suspended when it ends" if auto else ""))
+	if back:
+		_note(doc, "Brought back: the subscription was renewed")
 	return out
 
 

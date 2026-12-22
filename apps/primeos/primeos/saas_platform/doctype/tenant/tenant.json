@@ -15,6 +15,14 @@
   "note",
   "section_break_1",
   "owners",
+  "section_break_sub",
+  "plan",
+  "sub_from",
+  "sub_until",
+  "column_break_sub",
+  "sub_auto_suspend",
+  "sub_ended",
+  "sub_note",
   "section_break_2",
   "users",
   "last_seen",
@@ -88,6 +96,49 @@
    "fieldtype": "Table",
    "label": "Owners",
    "options": "Tenant Owner"
+  },
+  {
+   "fieldname": "section_break_sub",
+   "fieldtype": "Section Break",
+   "label": "Subscription"
+  },
+  {
+   "fieldname": "plan",
+   "fieldtype": "Data",
+   "label": "Plan",
+   "length": 80
+  },
+  {
+   "fieldname": "sub_from",
+   "fieldtype": "Date",
+   "label": "Starts"
+  },
+  {
+   "fieldname": "sub_until",
+   "fieldtype": "Date",
+   "label": "Paid until"
+  },
+  {
+   "fieldname": "column_break_sub",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "sub_auto_suspend",
+   "fieldtype": "Check",
+   "label": "Suspend when it ends",
+   "default": "0"
+  },
+  {
+   "fieldname": "sub_ended",
+   "fieldtype": "Check",
+   "label": "Suspended because it ended",
+   "default": "0",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sub_note",
+   "fieldtype": "Small Text",
+   "label": "Subscription note"
   },
   {
    "fieldname": "section_break_2",

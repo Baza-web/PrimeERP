@@ -1,0 +1,84 @@
+{
+ "actions": [],
+ "creation": "2026-12-22 19:30:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "person",
+  "email",
+  "phone",
+  "business_name",
+  "plan",
+  "size",
+  "message",
+  "status",
+  "handled_by"
+ ],
+ "fields": [
+  {
+   "fieldname": "person",
+   "fieldtype": "Data",
+   "label": "Name",
+   "reqd": 1
+  },
+  {
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "label": "Email",
+   "reqd": 1
+  },
+  {
+   "fieldname": "phone",
+   "fieldtype": "Data",
+   "label": "Phone"
+  },
+  {
+   "fieldname": "business_name",
+   "fieldtype": "Data",
+   "label": "Business"
+  },
+  {
+   "fieldname": "plan",
+   "fieldtype": "Data",
+   "label": "Plan asked about"
+  },
+  {
+   "fieldname": "size",
+   "fieldtype": "Data",
+   "label": "How many homes"
+  },
+  {
+   "fieldname": "message",
+   "fieldtype": "Small Text",
+   "label": "Message"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "New\nIn talks\nWon\nClosed",
+   "default": "New"
+  },
+  {
+   "fieldname": "handled_by",
+   "fieldtype": "Data",
+   "label": "Last changed by",
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 19:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "SaaS Platform",
+ "name": "Platform Enquiry",
+ "naming_rule": "Random",
+ "autoname": "hash",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

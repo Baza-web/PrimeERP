@@ -138,7 +138,7 @@ const currentNav = computed(() => {
   for (const group of navGroups.value) {
     for (const item of group.items) if (item.to === path.value) return { group: group.title, label: item.label }
   }
-  return { group: 'PRIME OS', label: '' }
+  return { group: branding.product, label: '' }
 })
 
 const displayName = computed(() => session.fullName || session.user || '')
@@ -183,10 +183,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         <span
           class="flex size-9 items-center justify-center rounded-xl text-base font-extrabold text-white"
           style="background: var(--po-grad); box-shadow: 0 10px 20px -10px rgba(124, 58, 237, 0.9)"
-          >P</span
+          >{{ branding.product[0] }}</span
         >
         <div class="min-w-0 leading-tight">
-          <div class="text-[15px] font-bold tracking-tight text-white">PRIME OS</div>
+          <div class="text-[15px] font-bold tracking-tight text-white">{{ branding.product }}</div>
           <div class="truncate text-[11px] font-medium text-indigo-200/70" :title="onPlatform ? undefined : branding.name">
             {{ onPlatform ? 'Platform' : branding.name }}
           </div>
@@ -269,7 +269,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
             class="flex size-9 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold text-white sm:hidden"
             style="background: var(--po-grad)"
             aria-hidden="true"
-            >P</span
+            >{{ branding.product[0] }}</span
           >
           <button
             type="button"

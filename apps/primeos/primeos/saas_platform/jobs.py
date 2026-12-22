@@ -11,7 +11,7 @@ Nothing here commits: run_job does that when the function returns.
 """
 
 import frappe
-from frappe.utils import now_datetime
+from frappe.utils import now_datetime, today
 
 from primeos.saas_platform import api
 from primeos.tenant_setup import PLATFORM_ROLE
@@ -22,8 +22,45 @@ def _platform_only():
 		frappe.throw("This is not the platform's site.")
 
 
+def end_subscriptions():
+	"""Suspend the businesses whose paid time is over, where the platform admin has asked for that
+	(`sub_auto_suspend`). It only writes down that a suspension is wanted, as the console's own
+	button does; the provisioner then carries it out. A business without that setting is never
+	touched, however old its date."""
+	_platform_only()
+	ended = []
+	names = frappe.get_all(
+		"Tenant",
+		filters={
+			"status": "Live", "wanted": "Live", "sub_auto_suspend": 1, "sub_until": ["<", today()],
+			"site": ["!=", api.this_site()],
+		},
+		pluck="name",
+	)
+	for name in names:
+		frappe.db.savepoint("subscription")
+		try:
+			doc = frappe.get_doc("Tenant", name)
+			if not api.has_ended(doc) or doc.wanted != "Live":
+				continue
+			doc.wanted = "Suspended"
+			doc.sub_ended = 1
+			doc.save(ignore_permissions=True)
+			api._note(doc, "Suspended by itself: the subscription ended")
+			ended.append(name)
+		except Exception:
+			# changed in the console at this very moment, say: looked at again in a minute
+			frappe.db.rollback(save_point="subscription")
+	return ended
+
+
 def pending():
 	_platform_only()
+	try:
+		end_subscriptions()
+	except Exception:
+		# e.g. new code on a site not migrated yet: the other businesses' work must still be done
+		frappe.log_error("Subscriptions could not be looked at")
 	jobs = []
 	for name in frappe.get_all("Tenant", pluck="name", order_by="creation"):
 		doc = frappe.get_doc("Tenant", name)

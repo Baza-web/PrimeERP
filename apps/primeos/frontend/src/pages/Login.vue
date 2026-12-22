@@ -94,10 +94,10 @@ const showPassword = ref(false)
       />
       <div class="relative flex items-center gap-3">
         <span class="flex size-10 items-center justify-center rounded-xl bg-white text-lg font-extrabold text-indigo-700"
-          >P</span
+          >{{ branding.product[0] }}</span
         >
         <div class="leading-tight">
-          <div class="text-base font-bold tracking-tight">PRIME OS</div>
+          <div class="text-base font-bold tracking-tight">{{ branding.product }}</div>
           <div v-if="branding.name" class="max-w-xs truncate text-xs text-indigo-100/80">{{ branding.name }}</div>
         </div>
       </div>
@@ -138,7 +138,7 @@ const showPassword = ref(false)
       </div>
 
       <p class="relative text-xs text-indigo-200/80">
-        © 2026 {{ branding.name || 'PRIME OS' }}. Internal use only.
+        © 2026 {{ branding.name || branding.product }}. Internal use only.
       </p>
     </div>
 
@@ -148,9 +148,9 @@ const showPassword = ref(false)
           <span
             class="flex size-9 items-center justify-center rounded-xl text-base font-extrabold text-white"
             style="background: var(--po-grad)"
-            >P</span
+            >{{ branding.product[0] }}</span
           >
-          <span class="text-base font-bold tracking-tight" style="color: var(--po-ink)">PRIME OS</span>
+          <span class="text-base font-bold tracking-tight" style="color: var(--po-ink)">{{ branding.product }}</span>
         </div>
         <h2 class="mb-1 text-2xl font-bold tracking-tight" style="color: var(--po-ink)">Welcome back</h2>
         <p class="mb-6 text-sm" style="color: var(--po-muted)">
