@@ -2,6 +2,7 @@ import { reactive } from 'vue'
 import { call } from 'frappe-ui'
 import { resetCompanyContext } from './companyStore'
 import { resetPermissions } from './permissions'
+import { resetPlatform } from './platform'
 
 interface SessionState {
   user: string | null
@@ -38,6 +39,7 @@ export async function login(usr: string, pwd: string) {
   await call('login', { usr, pwd })
   resetCompanyContext()
   resetPermissions()
+  resetPlatform()
   fetchSession()
 }
 
@@ -45,6 +47,7 @@ export async function logout() {
   await call('logout')
   resetCompanyContext()
   resetPermissions()
+  resetPlatform()
   session.user = null
   session.fullName = null
 }

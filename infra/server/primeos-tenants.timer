@@ -1,0 +1,10 @@
+[Unit]
+Description=PRIME OS: check the Platform console every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=60
+AccuracySec=5
+
+[Install]
+WantedBy=timers.target

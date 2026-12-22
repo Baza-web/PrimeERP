@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { Dropdown } from 'frappe-ui'
 import { session, logout } from '../session'
 import { activeCompany, allCompaniesLabel, companies, loadCompanyContext } from '../companyStore'
+import { platform } from '../platform'
 
 const router = useRouter()
 const route = useRoute()
@@ -17,12 +18,17 @@ interface NavItem {
   icon: string
 }
 
-const navTop: NavItem[] = [
+// The platform's own site shows the console and nothing else.
+const onPlatform = computed(() => platform.platform)
+
+const businessTop: NavItem[] = [
   { label: 'Executive Dashboard', to: '/prime-os', icon: 'lucide-layout-dashboard' },
   { label: 'My Workspace', to: '/prime-os/workspace', icon: 'lucide-briefcase-business' },
 ]
+const platformTop: NavItem[] = [{ label: 'Businesses', to: '/prime-os/platform', icon: 'lucide-building-2' }]
+const navTop = computed(() => (onPlatform.value ? platformTop : businessTop))
 
-const navGroups: { title: string; items: NavItem[] }[] = [
+const businessGroups: { title: string; items: NavItem[] }[] = [
   {
     title: 'Development',
     items: [
@@ -89,13 +95,15 @@ const navGroups: { title: string; items: NavItem[] }[] = [
   },
 ]
 
+const navGroups = computed(() => (onPlatform.value ? [] : businessGroups))
+
 const initials = computed(() => {
   const name = session.fullName || session.user || ''
   const parts = name.trim().split(/\s+/)
   return (parts[0]?.[0] || '') + (parts[1]?.[0] || '')
 })
 
-loadCompanyContext(session.user)
+if (!onPlatform.value) loadCompanyContext(session.user)
 
 const companySwitcherLabel = computed(() => activeCompany.value || allCompaniesLabel.value)
 
@@ -123,8 +131,8 @@ const userMenuOptions = [{ label: 'Sign out', onClick: signOut }]
 const path = computed(() => route.path.replace(/(.)\/+$/, '$1'))
 
 const currentNav = computed(() => {
-  for (const item of navTop) if (item.to === path.value) return { group: 'Home', label: item.label }
-  for (const group of navGroups) {
+  for (const item of navTop.value) if (item.to === path.value) return { group: onPlatform.value ? 'Platform' : 'Home', label: item.label }
+  for (const group of navGroups.value) {
     for (const item of group.items) if (item.to === path.value) return { group: group.title, label: item.label }
   }
   return { group: 'PRIME OS', label: '' }
@@ -176,7 +184,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         >
         <div class="leading-tight">
           <div class="text-[15px] font-bold tracking-tight text-white">PRIME OS</div>
-          <div class="text-[11px] font-medium text-indigo-200/70">Prime Group</div>
+          <div class="text-[11px] font-medium text-indigo-200/70">{{ onPlatform ? 'Platform' : 'Prime Group' }}</div>
         </div>
         <button
           type="button"
@@ -279,7 +287,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
               }}</span>
             </nav>
             <!-- On a phone the company in view sits under the page title, where there is room for its name. -->
-            <div class="sm:hidden">
+            <div v-if="!onPlatform" class="sm:hidden">
               <Dropdown :options="companyOptions">
                 <template #default="{ open }">
                   <button
@@ -303,7 +311,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         </div>
 
         <div class="flex shrink-0 items-center gap-2.5">
-          <div class="hidden sm:block">
+          <div v-if="!onPlatform" class="hidden sm:block">
             <Dropdown :options="companyOptions">
               <template #default="{ open }">
                 <button
@@ -345,7 +353,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       </main>
     </div>
 
-    <nav class="po-tabbar lg:hidden" aria-label="Quick">
+    <nav v-if="!onPlatform" class="po-tabbar lg:hidden" aria-label="Quick">
       <router-link
         v-for="item in tabBar"
         :key="item.to"

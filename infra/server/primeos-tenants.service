@@ -1,0 +1,15 @@
+[Unit]
+Description=PRIME OS: do what the Platform console asks for (new businesses, owners, suspend)
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/primeos/tenant_provision.py
+# To the journal, which looks after its own size: journalctl -u primeos-tenants
+# (a file here would need its folder to exist before the unit starts, and would grow by a line
+# for every waiting request every minute)
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=primeos-tenants
+# a run makes at most one new site (up to an hour), then the rest of what is waiting
+TimeoutStartSec=5400

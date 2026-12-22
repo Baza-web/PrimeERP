@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { fetchSession, isLoggedIn, session } from '../session'
+import { loadPlatform, platform } from '../platform'
 
 const placeholder = (title: string, phase?: string) => ({
   component: () => import('../pages/ComingSoon.vue'),
@@ -142,6 +143,11 @@ const routes = [
     name: 'CurrencyExchange',
     component: () => import('../pages/CurrencyExchange.vue'),
   },
+  {
+    path: '/prime-os/platform',
+    name: 'Platform',
+    component: () => import('../pages/Platform.vue'),
+  },
 ]
 
 const router = createRouter({
@@ -158,6 +164,12 @@ router.beforeEach(async (to) => {
   }
   if (to.name === 'Login' && isLoggedIn()) {
     return { name: 'Dashboard' }
+  }
+  if (to.name !== 'Login') {
+    // The platform's own site has one screen, the console; a business's site has every screen but it.
+    await loadPlatform()
+    if (platform.platform && to.name !== 'Platform') return { name: 'Platform' }
+    if (!platform.platform && to.name === 'Platform') return { name: 'Dashboard' }
   }
   return true
 })

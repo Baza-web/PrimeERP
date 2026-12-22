@@ -19,10 +19,18 @@ import json
 import sys
 
 import frappe
-from frappe.utils import getdate, nowdate
+from frappe.utils import cint, getdate, nowdate
 
 # roles every signed-in user has anyway, or that stand for the system itself
 AUTOMATIC_ROLES = ("Administrator", "Guest", "All", "Desk User")
+# the role that runs the Platform console. It means something only on the platform's own site,
+# and an owner of a business is never given it.
+PLATFORM_ROLE = "Platform Admin"
+
+
+def is_platform_site():
+	"""Is this the platform's own site (the one with the console), not a business's?"""
+	return cint(frappe.conf.get("primeos_platform")) == 1
 
 
 def complete_setup(company, abbr, country="Sri Lanka", currency="LKR", timezone="Asia/Colombo", language="en"):
@@ -58,12 +66,16 @@ def owner_roles():
 	return frappe.get_all(
 		"Role",
 		# desk roles only: Customer, Supplier and the like are for people outside the business
-		filters={"disabled": 0, "desk_access": 1, "name": ["not in", AUTOMATIC_ROLES]},
+		filters={"disabled": 0, "desk_access": 1, "name": ["not in", (*AUTOMATIC_ROLES, PLATFORM_ROLE)]},
 		pluck="name", order_by="name",
 	)
 
 
-def add_owner(email, first_name=None, password=None, reset_password=False):
+# how long a set-password link handed to a new owner works
+LINK_DAYS = 7
+
+
+def add_owner(email, first_name=None, password=None, reset_password=False, link=False):
 	"""Make an owner account, or bring an existing one up to an owner's roles.
 
 	An owner's company access is not restricted (no Company user permission), and no welcome email
@@ -71,6 +83,8 @@ def add_owner(email, first_name=None, password=None, reset_password=False):
 	already there keeps the password its owner has, unless `reset_password` is given.
 
 	Nothing is committed here: the caller does that."""
+	if is_platform_site():
+		frappe.throw("This is the platform's own site. It has platform admins, not owners.")
 	email = (email or "").strip().lower()
 	if not email or "@" not in email:
 		frappe.throw("Give the owner's email address.")
@@ -97,7 +111,48 @@ def add_owner(email, first_name=None, password=None, reset_password=False):
 		from frappe.utils.password import update_password
 
 		update_password(email, password)
-	return {"email": email, "created": created, "roles_added": added}
+	out = {"email": email, "created": created, "roles_added": added}
+	if link:
+		# No password is chosen for the owner: they get a link and choose their own.
+		out["link"] = user._reset_password(send_email=False)
+	return out
+
+
+def _week_long_links():
+	"""A set-password link from this site works for LINK_DAYS (Frappe's own default is 20
+	minutes). The setting is the site's: it covers its forgotten-password links too."""
+	if cint(frappe.db.get_single_value("System Settings", "reset_password_link_expiry_duration")) != LINK_DAYS * 86400:
+		frappe.db.set_single_value("System Settings", "reset_password_link_expiry_duration", LINK_DAYS * 86400)
+
+
+def setup(company, abbr, owners=None):
+	"""Set this site up for a business and hand back a set-password link for each owner. Used by
+	the Platform console's provisioner (saas_platform/run_job.py); no password passes through it.
+	The caller commits."""
+	out = {"setup": complete_setup(company, abbr)}
+	out["owners"] = owner_links(owners)
+	return out
+
+
+def owner_links(owners):
+	"""Add owners to a site that is already set up, or give them a fresh link. The caller commits.
+
+	One owner who cannot be added (an address the site will not take, say) does not hold up the
+	rest: what was done for that one is undone, and the answer carries {"email", "error"} in
+	place of a link."""
+	if is_platform_site():
+		frappe.throw("This is the platform's own site. It has platform admins, not owners.")
+	_week_long_links()
+	out = []
+	for o in owners or []:
+		frappe.db.savepoint("primeos_owner")
+		try:
+			out.append(add_owner(o["email"], o.get("first_name"), link=True))
+		except Exception as error:
+			frappe.db.rollback(save_point="primeos_owner")
+			frappe.clear_messages()
+			out.append({"email": (o.get("email") or "").strip().lower(), "error": str(error)[:300] or type(error).__name__})
+	return out
 
 
 def run(site):

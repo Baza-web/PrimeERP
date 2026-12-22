@@ -1,0 +1,176 @@
+"""The provisioner's side of the Platform console. Run by root on the server
+(infra/server/tenant_provision.py, through saas_platform/run_job.py); nothing here can be called
+from a browser.
+
+    pending()                  what is waiting to be done, worked out from the Tenant records
+    report(site, ...)          what the provisioner did, written back
+    adopt(site, ...)           note down a site that was set up by hand before the console
+    site_stats(owners)         run on a business's own site: how many people, last sign-in
+
+Nothing here commits: run_job does that when the function returns.
+"""
+
+import frappe
+from frappe.utils import now_datetime
+
+from primeos.saas_platform import api
+from primeos.tenant_setup import PLATFORM_ROLE
+
+
+def _platform_only():
+	if not api.is_platform_site():
+		frappe.throw("This is not the platform's site.")
+
+
+def pending():
+	_platform_only()
+	jobs = []
+	for name in frappe.get_all("Tenant", pluck="name", order_by="creation"):
+		doc = frappe.get_doc("Tenant", name)
+		if doc.site == api.this_site():
+			continue  # the platform's own site is never set up, suspended or given owners from here
+		owners = [{"email": o.email, "first_name": o.first_name} for o in doc.owners]
+		base = {"site": doc.site, "business_name": doc.business_name, "note": doc.note, "request_id": doc.request_id}
+		# "Setting up" still there when a run starts means the last run died part way: go on
+		if doc.status in ("Requested", "Setting up"):
+			jobs.append({**base, "kind": "create", "company": doc.company_name, "abbr": doc.abbr, "owners": owners})
+		elif doc.status == "Waiting for address":
+			jobs.append({**base, "kind": "address"})
+		elif doc.status == "Live" and doc.wanted == "Suspended":
+			jobs.append({**base, "kind": "suspend"})
+		elif doc.status == "Suspended" and doc.wanted == "Live":
+			jobs.append({**base, "kind": "resume"})
+		if doc.status in ("Live", "Waiting for address"):
+			todo = [
+				{"email": o.email, "first_name": o.first_name}
+				for o in doc.owners if o.state == "Waiting" or o.wants_link
+			]
+			if todo:
+				jobs.append({**base, "kind": "owners", "owners": todo})
+	return jobs
+
+
+def live_sites():
+	"""The businesses that are running, each with the owners whose set-password link is still
+	shown in the console (the only people the business's site is asked about)."""
+	_platform_only()
+	out = []
+	for name in frappe.get_all("Tenant", filters={"status": "Live", "site": ["!=", api.this_site()]}, pluck="name"):
+		doc = frappe.get_doc("Tenant", name)
+		out.append({
+			"site": doc.site, "request_id": doc.request_id,
+			"owners": [o.email for o in doc.owners if o.password_link],
+		})
+	return out
+
+
+def report(
+	site, status=None, note=None, owners=None, users=None, last_seen=None, link_used=None, site_made=None,
+	request_id=None,
+):
+	"""Write back what was done. `owners`: [{"email", "link"}] made or given a new link.
+	`link_used`: owners who have chosen their password, so their link is spent. `site_made`:
+	the site and its database now exist.
+
+	`request_id` says which request the provisioner is speaking of. The list it works from was
+	read when its run started: a request withdrawn since, or withdrawn and asked for again under
+	the same address, is another request, and answers `gone` with nothing written. With nothing
+	to write, this only answers where the request stands now and what is wanted of it."""
+	_platform_only()
+	if not frappe.db.exists("Tenant", site):
+		return {"site": site, "gone": True}
+	doc = frappe.get_doc("Tenant", site)
+	if request_id and doc.request_id != request_id:
+		return {"site": site, "gone": True}
+	if all(v is None for v in (status, note, owners, users, last_seen, link_used, site_made)):
+		return {"site": site, "status": doc.status, "wanted": doc.wanted}
+	if status:
+		if status == "Live" and not doc.set_up_on:
+			doc.set_up_on = now_datetime()
+		doc.status = status
+	if site_made is not None:
+		doc.site_made = 1 if site_made else 0
+	if note is not None:
+		doc.note = (note or "")[:1000]
+	by_email = {o.email: o for o in doc.owners}
+	fresh = set()
+	for o in owners or []:
+		row = by_email.get((o.get("email") or "").lower())
+		# one the site could not add stays waiting: it is not shown as added
+		if not row or o.get("error"):
+			continue
+		row.state = "Added"
+		row.wants_link = 0
+		if o.get("link"):
+			row.password_link = o["link"]
+			row.link_made_on = now_datetime()
+			fresh.add(row.email)
+	for email in link_used or []:
+		row = by_email.get((email or "").lower())
+		# a link made in this very report is newer than what the site was asked
+		if row and row.password_link and row.email not in fresh and not row.wants_link:
+			row.password_link = None
+	if users is not None:
+		doc.users = users
+	if last_seen:
+		doc.last_seen = last_seen
+	doc.save(ignore_permissions=True)
+	return {"site": site, "status": doc.status, "wanted": doc.wanted}
+
+
+def adopt(site, business_name, company_name=None, abbr="CO", owners=None):
+	"""Note down a business whose site already runs. Safe to run again."""
+	_platform_only()
+	if frappe.db.exists("Tenant", site):
+		return {"site": site, "adopted": False}
+	doc = frappe.get_doc({
+		"doctype": "Tenant", "business_name": business_name, "site": site,
+		"company_name": company_name or business_name, "abbr": abbr, "status": "Live", "wanted": "Live",
+		"note": "Set up before the console; noted here.", "set_up_on": now_datetime(), "site_made": 1,
+		"owners": [{"email": e, "state": "Added"} for e in owners or []],
+	})
+	doc.insert(ignore_permissions=True)
+	return {"site": site, "adopted": True}
+
+
+def site_stats(owners=None):
+	"""Run on a business's own site. Counts, and for the owners the platform names (it already
+	holds their emails) whether each has chosen a password: the site drops the reset key when
+	the link is used. Nobody else's name leaves the site."""
+	people = frappe.get_all(
+		"User",
+		filters={"enabled": 1, "user_type": "System User", "name": ["not in", ("Administrator", "Guest")]},
+		fields=["name", "last_login"],
+	)
+	seen = [p.last_login for p in people if p.last_login]
+	asked = [(e or "").strip().lower() for e in owners or []]
+	keys = dict(frappe.get_all("User", filters={"name": ["in", asked]}, fields=["name", "reset_password_key"], as_list=True)) if asked else {}
+	return {
+		"users": len(people),
+		"last_seen": str(max(seen)) if seen else None,
+		"link_used": [e for e in asked if e in keys and not keys[e]],
+	}
+
+
+def add_platform_admin(email, first_name=None):
+	"""Give a person the platform console on this site. Their password is set separately."""
+	_platform_only()
+	ensure_admin_role()
+	email = email.strip().lower()
+	if not frappe.db.exists("User", email):
+		user = frappe.get_doc({
+			"doctype": "User", "email": email, "first_name": first_name or email.split("@")[0].title(),
+			"enabled": 1, "send_welcome_email": 0, "user_type": "System User",
+		})
+		user.flags.no_welcome_mail = True
+		user.insert(ignore_permissions=True)
+	user = frappe.get_doc("User", email)
+	user.add_roles(PLATFORM_ROLE)
+	return {"email": email, "roles": [r.role for r in user.roles]}
+
+
+def ensure_admin_role():
+	"""The role that runs the console exists only where there is a console."""
+	_platform_only()
+	if not frappe.db.exists("Role", PLATFORM_ROLE):
+		frappe.get_doc({"doctype": "Role", "role_name": PLATFORM_ROLE, "desk_access": 1}).insert(ignore_permissions=True)

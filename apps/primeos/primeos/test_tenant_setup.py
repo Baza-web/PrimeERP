@@ -25,6 +25,8 @@ class TestTenantSetup(FrappeTestCase):
 		# every role there is, but for the ones HR keeps for people on the payroll
 		self.assertTrue(set(tenant_setup.owner_roles()) - roles <= {"Employee", "Employee Self Service"})
 		self.assertTrue(roles <= set(tenant_setup.owner_roles()))
+		# never the role that runs the platform's console, even where that role exists
+		self.assertNotIn(tenant_setup.PLATFORM_ROLE, roles)
 		self.assertFalse(roles & set(tenant_setup.AUTOMATIC_ROLES))
 		# an owner sees every company: no Company restriction
 		self.assertFalse(frappe.get_all("User Permission", filters={"user": OWNER}))
@@ -41,6 +43,20 @@ class TestTenantSetup(FrappeTestCase):
 		# only when asked to
 		tenant_setup.add_owner(OWNER, "Owner", "Owner123", reset_password=True)
 		self.assertEqual(check_password(OWNER, "Owner123"), OWNER)
+
+	def test_an_owner_can_be_given_a_link_instead_of_a_password(self):
+		made = tenant_setup.owner_links([{"email": OWNER, "first_name": "Owner"}])[0]
+		self.assertTrue(made["created"])
+		self.assertIn("/update-password?key=", made["link"])
+		self.assertTrue(frappe.db.get_value("User", OWNER, "reset_password_key"))
+		again = tenant_setup.owner_links([{"email": OWNER}])[0]
+		self.assertFalse(again["created"])
+		self.assertNotEqual(again["link"], made["link"])
+		# the link works for a week, wherever it was made (Frappe's own default is 20 minutes)
+		self.assertEqual(
+			frappe.utils.cint(frappe.db.get_single_value("System Settings", "reset_password_link_expiry_duration")),
+			tenant_setup.LINK_DAYS * 86400,
+		)
 
 	def test_a_site_belongs_to_one_company(self):
 		existing = frappe.db.get_value("Company", {"name": ["not like", "\\_Test%"]}, "name")
