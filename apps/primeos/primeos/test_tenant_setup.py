@@ -2,7 +2,7 @@
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
-from frappe.utils.password import check_password
+from frappe.utils.password import check_password, update_password
 
 from primeos import tenant_setup
 
@@ -16,7 +16,7 @@ class TestTenantSetup(FrappeTestCase):
 			frappe.delete_doc("User", OWNER, ignore_permissions=True, force=True)
 
 	def test_an_owner_holds_every_role_and_signs_in_with_the_password_given(self):
-		made = tenant_setup.add_owner(f"  {OWNER.upper()} ", "owner", "Owner123")
+		made = tenant_setup.add_owner(f"  {OWNER.upper()} ", "Owner", "Owner123")
 		self.assertEqual((made["email"], made["created"]), (OWNER, True))
 		user = frappe.get_doc("User", OWNER)
 		self.assertEqual((user.enabled, user.user_type, user.first_name), (1, "System User", "Owner"))
@@ -33,8 +33,13 @@ class TestTenantSetup(FrappeTestCase):
 
 	def test_running_it_again_changes_nothing_and_keeps_the_password(self):
 		tenant_setup.add_owner(OWNER, "Owner", "Owner123")
-		again = tenant_setup.add_owner(OWNER)
+		# setting the tenant up again, same file, after the owner changed their password
+		update_password(OWNER, "Changed-by-the-owner-77")
+		again = tenant_setup.add_owner(OWNER, "Owner", "Owner123")
 		self.assertEqual((again["created"], again["roles_added"]), (False, 0))
+		self.assertEqual(check_password(OWNER, "Changed-by-the-owner-77"), OWNER)
+		# only when asked to
+		tenant_setup.add_owner(OWNER, "Owner", "Owner123", reset_password=True)
 		self.assertEqual(check_password(OWNER, "Owner123"), OWNER)
 
 	def test_a_site_belongs_to_one_company(self):

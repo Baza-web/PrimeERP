@@ -96,19 +96,37 @@ const label = (f: StackFloor) => {
 
 // ---- the picture open at a level ------------------------------------------------------------
 const chosen = computed(() => (props.split && props.selected ? props.floors.find((f) => same(f, props.selected)) || null : null))
-const opened = computed(() => !!chosen.value)
+const opened = ref(false)
+// set for the one frame in which a closed picture moves its parting line, so that does not animate
+const jump = ref(false)
 // where the picture parts: the middle of the chosen level on it, % down. It stays where it was
 // while the picture closes, so the two parts meet where they left.
 const cutAt = ref(50)
 watch(
   [chosen, bands],
   () => {
-    if (!chosen.value) return
+    if (!chosen.value) {
+      opened.value = false
+      return
+    }
     const ys = bands.value
       .filter((b) => same(b.floor, chosen.value))
       .flatMap((b) => b.points.split(' ').map((p) => Number(p.split(',')[1])))
-    cutAt.value = ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : 50
+    const next = ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : 50
     active.value = null
+    if (opened.value) {
+      cutAt.value = next
+      return
+    }
+    // closed: put the parting line on the level first, then open from there
+    jump.value = true
+    cutAt.value = next
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        jump.value = false
+        opened.value = !!chosen.value
+      }),
+    )
   },
   { immediate: true },
 )
@@ -116,7 +134,7 @@ const TILT = 9
 const geo = computed(() => {
   const H = view.value.h
   const P = box.value.h
-  const cut = (cutAt.value / 100) * P
+  const cut = Math.round((cutAt.value / 100) * P)
   const y = Math.max(0, (H - P) / 2) + cut // the parting line, down the stage
   const strip = Math.min(120, Math.max(48, H * 0.17)) // how much of each part stays in view
   const top = Math.min(y, strip)
@@ -139,10 +157,13 @@ const floorStyle = computed(() => ({
   clipPath: opened.value ? 'inset(0 0 0 0)' : `inset(${geo.value.up}px 0 ${Math.max(0, geo.value.floor - geo.value.up)}px 0)`,
 }))
 // the level above or below the open one, in the same tower
-function stepOpen(by: number) {
-  if (!chosen.value) return
+function beside(by: number) {
+  if (!chosen.value) return null
   const own = props.floors.filter((f) => f.tower === chosen.value!.tower).sort((a, b) => a.floor - b.floor)
-  const next = own[own.findIndex((f) => f.floor === chosen.value!.floor) + by]
+  return own[own.findIndex((f) => f.floor === chosen.value!.floor) + by] || null
+}
+function stepOpen(by: number) {
+  const next = beside(by)
   if (next) emit('pick', next)
 }
 
@@ -164,7 +185,7 @@ watch(
 </script>
 
 <template>
-  <div class="po-facade" :class="{ 'is-open': opened }">
+  <div class="po-facade" :class="{ 'is-open': opened, 'po-facade-jump': jump }">
     <div ref="host" class="po-facade-scroll">
       <div class="po-facade-box" :style="{ width: box.w + 'px', height: box.h + 'px', perspectiveOrigin: `50% ${geo.cut}px` }">
         <!-- the picture twice, each showing one side of the parting line -->
@@ -196,10 +217,10 @@ watch(
     <div class="po-facade-bar" :class="{ 'po-facade-bar-touch': coarse }" aria-live="polite">
       <template v-if="chosen">
         <span class="po-facade-label font-semibold">{{ label(chosen) }}</span>
-        <button type="button" class="po-facade-step" aria-label="One level down" @click="stepOpen(-1)">
+        <button type="button" class="po-facade-step" aria-label="One level down" :disabled="!beside(-1)" @click="stepOpen(-1)">
           <span class="lucide-chevron-down size-5" aria-hidden="true" />
         </button>
-        <button type="button" class="po-facade-step" aria-label="One level up" @click="stepOpen(1)">
+        <button type="button" class="po-facade-step" aria-label="One level up" :disabled="!beside(1)" @click="stepOpen(1)">
           <span class="lucide-chevron-up size-5" aria-hidden="true" />
         </button>
         <button type="button" class="po-facade-open" @click="emit('close')">Whole building</button>

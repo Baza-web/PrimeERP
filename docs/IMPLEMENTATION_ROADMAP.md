@@ -259,6 +259,8 @@ Until this stage every PRIME OS screen was read-only: records were entered in th
 - The four floor pictures ("Residences", "Sky residences", "Duplexes", "Penthouses from above") have night views for the day and night slider. They are the day pictures graded to night, not new renders.
 - Fixed: on Arrival, Rooftop and Amenities the next picture took 18 seconds to appear (the fade waited for the slow zoom on the picture to end).
 
+- Review fixes: opening a home no longer flips the stage back to the picture; the level opens from its own line on the first open; a home with no size on record is not drawn as a sliver; setting a tenant up again keeps an owner's changed password; owners get desk roles only; the tests leave no account behind.
+
 ### Tenants: one site per business; Prime Holdings — **in progress**
 - Done: the live server routes by address; `primeholdings.baza-boutique.com` is a separate site (own database) with the company Prime Holdings and five owner accounts. `tenant_setup.py` (company setup without the wizard, owners) with 3 tests.
 - Still to build: the Platform console (list of tenants, open a new one, Platform Admin role), registering the first site as a tenant, daily backups for each tenant.

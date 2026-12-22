@@ -11,7 +11,8 @@ or, with the owners (their passwords come on standard input, never on the comman
 kept in the repository):
 	cd sites && ../env/bin/python ../apps/primeos/primeos/tenant_setup.py <site> < tenant.json
 where tenant.json is {"company": "...", "abbr": "...", "owners": [{"email": "...", "first_name": "...", "password": "..."}]}.
-Both are safe to run again: a company or an owner already there is left as it is.
+Both are safe to run again: a company or an owner already there is left as it is, and so is
+that owner's password (give "reset_password": true for an owner to set it again).
 """
 
 import json
@@ -55,23 +56,28 @@ def complete_setup(company, abbr, country="Sri Lanka", currency="LKR", timezone=
 def owner_roles():
 	"""Every role a person can hold: an owner sees and does everything in their own business."""
 	return frappe.get_all(
-		"Role", filters={"disabled": 0, "name": ["not in", AUTOMATIC_ROLES]}, pluck="name", order_by="name"
+		"Role",
+		# desk roles only: Customer, Supplier and the like are for people outside the business
+		filters={"disabled": 0, "desk_access": 1, "name": ["not in", AUTOMATIC_ROLES]},
+		pluck="name", order_by="name",
 	)
 
 
-def add_owner(email, first_name=None, password=None):
+def add_owner(email, first_name=None, password=None, reset_password=False):
 	"""Make an owner account, or bring an existing one up to an owner's roles.
 
 	An owner's company access is not restricted (no Company user permission), and no welcome email
-	is sent: the password is the one the business asked for, set here. A password already set on an
-	existing account is left alone unless a new one is given."""
+	is sent: the password is the one the business asked for, set here on a new account. An account
+	already there keeps the password its owner has, unless `reset_password` is given.
+
+	Nothing is committed here: the caller does that."""
 	email = (email or "").strip().lower()
 	if not email or "@" not in email:
 		frappe.throw("Give the owner's email address.")
 	created = not frappe.db.exists("User", email)
 	if created:
 		user = frappe.get_doc({
-			"doctype": "User", "email": email, "first_name": (first_name or email.split("@")[0]).strip().title(),
+			"doctype": "User", "email": email, "first_name": (first_name or email.split("@")[0].title()).strip(),
 			"enabled": 1, "send_welcome_email": 0, "user_type": "System User",
 		})
 		user.flags.no_welcome_mail = True
@@ -85,13 +91,12 @@ def add_owner(email, first_name=None, password=None):
 		user.reload()
 	# some roles do not stay on a person who is not on the payroll (HR takes them off again)
 	added = len({r.role for r in user.roles} - have)
-	if password:
+	if password and (created or reset_password):
 		# The owner chose this password. It is set as given, even where the site's own strength
 		# rule would refuse it; the owner is told to change it after first sign-in.
 		from frappe.utils.password import update_password
 
 		update_password(email, password)
-	frappe.db.commit()
 	return {"email": email, "created": created, "roles_added": added}
 
 
@@ -104,8 +109,10 @@ def run(site):
 		frappe.set_user("Administrator")
 		out = {"setup": complete_setup(spec["company"], spec["abbr"])}
 		out["owners"] = [
-			add_owner(o["email"], o.get("first_name"), o.get("password")) for o in spec.get("owners") or []
+			add_owner(o["email"], o.get("first_name"), o.get("password"), bool(o.get("reset_password")))
+			for o in spec.get("owners") or []
 		]
+		frappe.db.commit()
 		print(json.dumps(out))
 	finally:
 		frappe.destroy()

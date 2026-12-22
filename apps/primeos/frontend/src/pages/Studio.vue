@@ -218,12 +218,14 @@ const pinningHomes = ref(false)
 // Otherwise a level with a floor cutaway opens on it; leaving it (or a level without one) goes
 // back to the tower.
 watch([floorKey, floorCutaway], ([f, cut], [oldF]) => {
-  if (f !== oldF) pinningHomes.value = false
+  // the same level set again (opening one of its homes does that) is not a change of level
+  const moved = f ? !oldF || f.tower !== oldF.tower || f.floor !== oldF.floor : !!oldF
+  if (moved) pinningHomes.value = false
   const onPicture = !!facadePhoto.value && !choseDiagram
-  if (f && f !== oldF && onPicture) buildingView.value = 'picture'
+  if (f && moved && onPicture) buildingView.value = 'picture'
   else if (buildingView.value === 'picture') return
   else if (f && cut) {
-    if (f !== oldF) buildingView.value = 'floor'
+    if (moved) buildingView.value = 'floor'
   } else if (buildingView.value === 'floor') buildingView.value = onPicture ? 'picture' : 'stack'
 })
 // the plan of a level has room for its wings side by side on a wide stage
@@ -1011,7 +1013,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
               <div class="min-w-0">
                 <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div class="po-tabs" role="tablist" aria-label="Building views">
-                    <button v-if="facadePhoto" type="button" role="tab" class="po-tab" :class="buildingView === 'picture' ? 'po-tab-active' : ''" :aria-selected="buildingView === 'picture'" @click="buildingView = 'picture'">Building</button>
+                    <button v-if="facadePhoto" type="button" role="tab" class="po-tab" :class="buildingView === 'picture' ? 'po-tab-active' : ''" :aria-selected="buildingView === 'picture'" @click="buildingView = 'picture'; choseDiagram = false">Building</button>
                     <button type="button" role="tab" class="po-tab" :class="buildingView === 'stack' ? 'po-tab-active' : ''" :aria-selected="buildingView === 'stack'" @click="buildingView = 'stack'; choseDiagram = true">
                       {{ facadePhoto ? 'Availability' : 'Tower' }}
                     </button>

@@ -163,12 +163,12 @@ function drawHome(unit: PlateUnit, x: number, y: number, w: number, h: number, o
       // sliding doors to the balcony
       glass.push(line(bx + bw * 0.18, yFacade, bx + bw * 0.82, yFacade))
       out.pinAt = { x: bx + bw / 2 + s * 6, y: main.y + main.h / 2 }
-      if (bw >= 54) out.labels.push({ x: bx + bw / 2 + s * 6, y: outerUp ? yFacade + 12 : yFacade - 7, text: beds ? 'Living' : 'Studio' })
+      if (bw >= 54) out.labels.push({ x: bx + bw / 2 + s * 6, y: outerUp ? yFacade + 12 : yFacade - 7, text: beds || unit.bedrooms == null ? 'Living' : 'Studio' })
       if (!beds) {
         // a studio: a bathroom in the corner by the entrance
         const bwid = Math.min(fw - 2, 30)
         const bxx = mirror ? bx + 1 : bx + bw - bwid - 1
-        out.rooms.push({ x: bxx, y: main.y + (outerUp ? main.h - 22 : 0), w: bwid, h: 22, cls: 'bath' })
+        if (bwid > 4) out.rooms.push({ x: bxx, y: main.y + (outerUp ? main.h - 22 : 0), w: bwid, h: 22, cls: 'bath' })
       }
     } else {
       // a bedroom, the hall outside its door and its bathroom
@@ -212,14 +212,18 @@ function drawHome(unit: PlateUnit, x: number, y: number, w: number, h: number, o
   return out
 }
 
-function rowHomes(units: PlateUnit[], x0: number, y: number, outerUp: boolean, offset: number): Home[] {
-  const weights = units.map((u) => u.size || 1)
+// `place`: where the home at position i of this row comes in the floor's own order
+function rowHomes(units: PlateUnit[], x0: number, y: number, outerUp: boolean, place: (i: number) => number): Home[] {
+  // a home with no size on record takes an average share, and none is drawn as a sliver
+  const known = units.map((u) => u.size || 0).filter((v) => v > 0)
+  const mean = known.length ? known.reduce((a, b) => a + b, 0) / known.length : 1
+  const weights = units.map((u) => Math.max(u.size || mean, mean * 0.4))
   const total = weights.reduce((a, b) => a + b, 0) || 1
   let x = x0
   return units.map((unit, i) => {
     const w = (ROW_W * weights[i]) / total
     // homes pair up back to back, so their kitchens and bathrooms share a wall
-    const home = drawHome(unit, x, y, w, ROW_H, outerUp, i % 2 === 1, pinOf(unit.unit_code, offset + i))
+    const home = drawHome(unit, x, y, w, ROW_H, outerUp, i % 2 === 1, pinOf(unit.unit_code, place(i)))
     x += w
     return home
   })
@@ -245,7 +249,10 @@ const layout = computed(() => {
     const yBack = y0 + TOP
     const yCorridor = yBack + ROW_H
     const yFront = yCorridor + CORRIDOR
-    const homes = [...rowHomes(front, x0, yFront, false, 0), ...(back.length ? rowHomes(back, x0, yBack, true, half) : [])]
+    const homes = [
+      ...rowHomes(front, x0, yFront, false, (i) => i),
+      ...(back.length ? rowHomes(back, x0, yBack, true, (i) => wing.units.length - 1 - i) : []),
+    ]
     return { tower: wing.tower, x0, y0, yCorridor, homes, oneRow: !back.length }
   })
   const rows = Math.ceil((props.wings.length || 1) / cols)
@@ -274,12 +281,6 @@ function keyPick(e: KeyboardEvent, name: string) {
     role="group"
     aria-label="Floor plan of this level. Choose a home to see it."
   >
-    <defs>
-      <pattern id="po-plate-deck" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-        <rect width="4" height="4" fill="#e3ecdf" />
-        <line x1="0" y1="0" x2="0" y2="4" stroke="#c5d4bf" stroke-width="1" />
-      </pattern>
-    </defs>
     <g v-for="wing in layout.wings" :key="wing.tower">
       <text :x="wing.x0" :y="wing.y0 + TOP - 11" class="po-plate-wing">{{ wing.tower || 'Level' }}</text>
       <text :x="wing.x0 + ROW_W" :y="wing.y0 + TOP - 11" class="po-plate-note">Sample layout</text>
