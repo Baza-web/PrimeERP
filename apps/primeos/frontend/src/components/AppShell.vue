@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Dropdown } from 'frappe-ui'
 import { session, logout } from '../session'
@@ -39,11 +39,19 @@ const navGroups: { title: string; items: NavItem[] }[] = [
     items: [
       { label: 'Studio', to: '/prime-os/studio', icon: 'lucide-sparkles' },
       { label: 'CRM', to: '/prime-os/crm', icon: 'lucide-users' },
-      { label: 'Sales Pipeline', to: '/prime-os/sales-pipeline', icon: 'lucide-square-kanban' },
+      {
+        label: 'Sales Pipeline',
+        to: '/prime-os/sales-pipeline',
+        icon: 'lucide-square-kanban',
+      },
       { label: 'Sales Agents', to: '/prime-os/sales-agents', icon: 'lucide-user-round' },
       { label: 'Properties', to: '/prime-os/properties', icon: 'lucide-house' },
       { label: 'Collections', to: '/prime-os/collections', icon: 'lucide-wallet' },
-      { label: 'Payment Plans', to: '/prime-os/payment-plans', icon: 'lucide-calendar-range' },
+      {
+        label: 'Payment Plans',
+        to: '/prime-os/payment-plans',
+        icon: 'lucide-calendar-range',
+      },
       { label: 'Property Handover', to: '/prime-os/handover', icon: 'lucide-key-round' },
     ],
   },
@@ -54,7 +62,11 @@ const navGroups: { title: string; items: NavItem[] }[] = [
       { label: 'HR', to: '/prime-os/hr', icon: 'lucide-users-round' },
       { label: 'Legal', to: '/prime-os/legal', icon: 'lucide-scale' },
       { label: 'Documents', to: '/prime-os/documents', icon: 'lucide-file-text' },
-      { label: 'Customer Service', to: '/prime-os/customer-service', icon: 'lucide-headset' },
+      {
+        label: 'Customer Service',
+        to: '/prime-os/customer-service',
+        icon: 'lucide-headset',
+      },
     ],
   },
   {
@@ -68,7 +80,11 @@ const navGroups: { title: string; items: NavItem[] }[] = [
     title: 'System',
     items: [
       { label: 'Admin Panel', to: '/prime-os/admin-panel', icon: 'lucide-shield-check' },
-      { label: 'Currency Exchange', to: '/prime-os/currency-exchange', icon: 'lucide-coins' },
+      {
+        label: 'Currency Exchange',
+        to: '/prime-os/currency-exchange',
+        icon: 'lucide-coins',
+      },
     ],
   },
 ]
@@ -88,6 +104,8 @@ const companyOptions = computed(() => {
     { label: allCompaniesLabel.value, onClick: () => (activeCompany.value = null) },
   ]
   for (const c of companies.data || []) {
+    // ERPNext's own test fixtures ("_Test Company…") are never a real company to pick.
+    if (c.name.startsWith('_Test')) continue
     opts.push({ label: c.name, onClick: () => (activeCompany.value = c.name) })
   }
   return opts
@@ -101,19 +119,44 @@ async function signOut() {
 const userMenuOptions = [{ label: 'Sign out', onClick: signOut }]
 
 // Where the user is, for the top bar: the menu group and the page.
+// The path without a trailing slash, so /prime-os/ and /prime-os are the same page.
+const path = computed(() => route.path.replace(/(.)\/+$/, '$1'))
+
 const currentNav = computed(() => {
-  for (const item of navTop) if (item.to === route.path) return { group: 'Home', label: item.label }
+  for (const item of navTop) if (item.to === path.value) return { group: 'Home', label: item.label }
   for (const group of navGroups) {
-    for (const item of group.items) if (item.to === route.path) return { group: group.title, label: item.label }
+    for (const item of group.items) if (item.to === path.value) return { group: group.title, label: item.label }
   }
   return { group: 'PRIME OS', label: '' }
 })
 
 const displayName = computed(() => session.fullName || session.user || '')
+
+// Phones and tablets: the four places people go most sit in a tab bar under the thumb; the
+// rest of the menu opens from "Menu". The bar is a second way in, not a second menu: every
+// destination is still in the drawer.
+const tabBar: NavItem[] = [
+  { label: 'Home', to: '/prime-os', icon: 'lucide-layout-dashboard' },
+  { label: 'Studio', to: '/prime-os/studio', icon: 'lucide-sparkles' },
+  { label: 'CRM', to: '/prime-os/crm', icon: 'lucide-users' },
+  { label: 'Sales', to: '/prime-os/sales-pipeline', icon: 'lucide-square-kanban' },
+]
+const onTabBar = computed(() => tabBar.some((t) => t.to === path.value))
+
+// A new page starts closed, and Escape closes the menu.
+watch(
+  () => route.path,
+  () => (drawerOpen.value = false),
+)
+function onKey(e: KeyboardEvent) {
+  if (e.key === 'Escape') drawerOpen.value = false
+}
+onMounted(() => window.addEventListener('keydown', onKey))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 </script>
 
 <template>
-  <div class="po-app flex h-screen overflow-hidden">
+  <div class="po-app po-shell flex overflow-hidden">
     <div
       v-if="drawerOpen"
       class="fixed inset-0 z-30 bg-black/40 lg:hidden"
@@ -121,10 +164,11 @@ const displayName = computed(() => session.fullName || session.user || '')
       @click="drawerOpen = false"
     />
     <aside
-      class="po-sidebar fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col transition-[transform,visibility] duration-200 lg:static lg:translate-x-0"
+      id="po-drawer"
+      class="po-sidebar fixed inset-y-0 left-0 z-40 flex w-[min(18rem,86vw)] shrink-0 lg:w-64 flex-col transition-[transform,visibility] duration-200 lg:static lg:translate-x-0"
       :class="drawerOpen ? 'visible translate-x-0' : 'invisible -translate-x-full lg:visible'"
     >
-      <div class="flex items-center gap-3 px-5 pb-4 pt-5">
+      <div class="po-sidebar-head flex items-center gap-3 px-5 pb-4 pt-5">
         <span
           class="flex size-9 items-center justify-center rounded-xl text-base font-extrabold text-white"
           style="background: var(--po-grad); box-shadow: 0 10px 20px -10px rgba(124, 58, 237, 0.9)"
@@ -134,6 +178,14 @@ const displayName = computed(() => session.fullName || session.user || '')
           <div class="text-[15px] font-bold tracking-tight text-white">PRIME OS</div>
           <div class="text-[11px] font-medium text-indigo-200/70">Prime Group</div>
         </div>
+        <button
+          type="button"
+          class="ml-auto flex size-11 cursor-pointer items-center justify-center rounded-xl text-indigo-100 hover:bg-white/10 lg:hidden"
+          aria-label="Close menu"
+          @click="drawerOpen = false"
+        >
+          <span class="lucide-x size-5" aria-hidden="true" />
+        </button>
       </div>
 
       <nav class="flex-1 space-y-5 overflow-y-auto px-3 pb-4" aria-label="Main">
@@ -170,19 +222,21 @@ const displayName = computed(() => session.fullName || session.user || '')
         </div>
       </nav>
 
-      <div class="m-3 flex items-center gap-3 rounded-xl bg-white/[0.07] p-3">
+      <div class="po-sidebar-foot m-3 flex items-center gap-3 rounded-xl bg-white/[0.07] p-3">
         <span
           class="flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-bold uppercase text-white"
           style="background: var(--po-grad-warm)"
           >{{ initials || '?' }}</span
         >
         <div class="min-w-0 flex-1 leading-tight">
-          <div class="truncate text-[13px] font-semibold text-white">{{ displayName }}</div>
+          <div class="truncate text-[13px] font-semibold text-white">
+            {{ displayName }}
+          </div>
           <div class="truncate text-[11px] text-indigo-200/70">{{ session.user }}</div>
         </div>
         <button
           type="button"
-          class="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-indigo-100 hover:bg-white/10 hover:text-white"
+          class="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-indigo-100 hover:bg-white/10 hover:text-white"
           title="Sign out"
           aria-label="Sign out"
           @click="signOut"
@@ -194,49 +248,86 @@ const displayName = computed(() => session.fullName || session.user || '')
 
     <div class="flex min-w-0 flex-1 flex-col">
       <header
-        class="z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b px-4 backdrop-blur lg:px-8"
-        style="border-color: var(--po-line); background: rgba(255, 255, 255, 0.82)"
+        class="po-topbar z-20 flex shrink-0 items-center justify-between gap-3 border-b px-4 backdrop-blur lg:px-8"
+        style="border-color: var(--po-line); background: rgba(255, 255, 255, 0.86)"
       >
         <div class="flex min-w-0 flex-1 items-center gap-3">
+          <span
+            class="flex size-9 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold text-white sm:hidden"
+            style="background: var(--po-grad)"
+            aria-hidden="true"
+            >P</span
+          >
           <button
             type="button"
-            class="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 lg:hidden"
+            class="hidden size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 sm:flex lg:hidden"
             aria-label="Open menu"
             @click="drawerOpen = true"
           >
             <span class="lucide-menu size-5" aria-hidden="true" />
           </button>
-          <nav class="flex min-w-0 items-center gap-2 text-[13px]" aria-label="Breadcrumb">
-            <span class="hidden font-medium sm:inline" style="color: var(--po-faint)">{{ currentNav.group }}</span>
-            <span class="lucide-chevron-right hidden size-3.5 sm:block" style="color: var(--po-faint)" aria-hidden="true" />
-            <span class="truncate font-semibold" style="color: var(--po-ink)">{{ currentNav.label }}</span>
-          </nav>
+          <div class="min-w-0">
+            <nav class="flex min-w-0 items-center gap-2 text-[13px]" aria-label="Breadcrumb">
+              <span class="hidden font-medium sm:inline" style="color: var(--po-faint)">{{ currentNav.group }}</span>
+              <span
+                class="lucide-chevron-right hidden size-3.5 sm:block"
+                style="color: var(--po-faint)"
+                aria-hidden="true"
+              />
+              <span class="po-topbar-title truncate font-semibold" style="color: var(--po-ink)">{{
+                currentNav.label
+              }}</span>
+            </nav>
+            <!-- On a phone the company in view sits under the page title, where there is room for its name. -->
+            <div class="sm:hidden">
+              <Dropdown :options="companyOptions">
+                <template #default="{ open }">
+                  <button
+                    type="button"
+                    class="po-topbar-company flex max-w-full cursor-pointer items-center gap-1 text-[12.5px] font-semibold"
+                    style="color: var(--po-brand)"
+                    :aria-label="`Companies in view: ${companySwitcherLabel}`"
+                  >
+                    <span class="lucide-building-2 size-3.5 shrink-0" aria-hidden="true" />
+                    <span class="truncate">{{ companySwitcherLabel }}</span>
+                    <span
+                      class="lucide-chevron-down size-3.5 shrink-0 transition-transform"
+                      :class="{ 'rotate-180': open }"
+                      aria-hidden="true"
+                    />
+                  </button>
+                </template>
+              </Dropdown>
+            </div>
+          </div>
         </div>
 
-        <div class="flex items-center gap-2.5">
-          <Dropdown :options="companyOptions">
-            <template #default="{ open }">
-              <button
-                type="button"
-                class="flex h-9 cursor-pointer items-center gap-2 rounded-full border bg-white px-3.5 text-[13px] font-semibold hover:bg-gray-50"
-                style="border-color: var(--po-line); color: var(--po-ink-2)"
-              >
-                <span class="lucide-building-2 size-4" style="color: var(--po-brand)" aria-hidden="true" />
-                <span class="max-w-[220px] truncate">{{ companySwitcherLabel }}</span>
-                <span
-                  class="lucide-chevron-down size-4 text-gray-400 transition-transform"
-                  :class="{ 'rotate-180': open }"
-                  aria-hidden="true"
-                />
-              </button>
-            </template>
-          </Dropdown>
+        <div class="flex shrink-0 items-center gap-2.5">
+          <div class="hidden sm:block">
+            <Dropdown :options="companyOptions">
+              <template #default="{ open }">
+                <button
+                  type="button"
+                  class="flex h-10 cursor-pointer items-center gap-2 rounded-full border bg-white px-3.5 text-[13px] font-semibold hover:bg-gray-50"
+                  style="border-color: var(--po-line); color: var(--po-ink-2)"
+                >
+                  <span class="lucide-building-2 size-4" style="color: var(--po-brand)" aria-hidden="true" />
+                  <span class="max-w-[220px] truncate">{{ companySwitcherLabel }}</span>
+                  <span
+                    class="lucide-chevron-down size-4 text-gray-400 transition-transform"
+                    :class="{ 'rotate-180': open }"
+                    aria-hidden="true"
+                  />
+                </button>
+              </template>
+            </Dropdown>
+          </div>
 
           <Dropdown :options="userMenuOptions">
             <template #default>
               <button
                 type="button"
-                class="flex size-9 cursor-pointer items-center justify-center rounded-full text-xs font-bold uppercase text-white"
+                class="flex size-10 cursor-pointer items-center justify-center rounded-full text-xs font-bold uppercase text-white"
                 style="background: var(--po-grad)"
                 :aria-label="`Account: ${displayName}`"
               >
@@ -247,11 +338,37 @@ const displayName = computed(() => session.fullName || session.user || '')
         </div>
       </header>
 
-      <main class="flex-1 overflow-y-auto px-4 py-6 lg:px-8">
+      <main class="po-main flex-1 overflow-y-auto px-4 py-5 sm:py-6 lg:px-8">
         <div class="mx-auto max-w-[1500px]">
           <slot />
         </div>
       </main>
     </div>
+
+    <nav class="po-tabbar lg:hidden" aria-label="Quick">
+      <router-link
+        v-for="item in tabBar"
+        :key="item.to"
+        :to="item.to"
+        class="po-tabbar-item"
+        :class="{ 'po-tabbar-active': path === item.to && !drawerOpen }"
+        :aria-current="path === item.to ? 'page' : undefined"
+      >
+        <span class="po-tabbar-icon"><span :class="item.icon" aria-hidden="true" /></span>
+        {{ item.label }}
+      </router-link>
+      <button
+        type="button"
+        class="po-tabbar-item"
+        :class="{ 'po-tabbar-active': drawerOpen || !onTabBar }"
+        :aria-expanded="drawerOpen"
+        aria-controls="po-drawer"
+        aria-label="Menu: every screen"
+        @click="drawerOpen = !drawerOpen"
+      >
+        <span class="po-tabbar-icon"><span class="lucide-layout-grid" aria-hidden="true" /></span>
+        Menu
+      </button>
+    </nav>
   </div>
 </template>

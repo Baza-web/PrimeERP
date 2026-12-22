@@ -174,14 +174,14 @@ const summary = computed(() => users.data?.summary)
           <td class="px-4 py-3">
             <div class="flex justify-end gap-2">
               <button
-                class="rounded border border-gray-200 px-2 py-1 text-xs font-medium text-gray-600 hover:bg-gray-50"
+                class="po-btn"
                 @click="openEdit(row)"
               >
                 Access
               </button>
               <button
-                class="rounded border border-gray-200 px-2 py-1 text-xs font-medium hover:bg-gray-50"
-                :class="row.enabled ? 'text-red-600' : 'text-green-700'"
+                class="po-btn"
+                :class="row.enabled ? 'po-btn-text-danger' : 'po-btn-text-success'"
                 @click="toggleStatus(row)"
               >
                 {{ row.enabled ? 'Disable' : 'Enable' }}

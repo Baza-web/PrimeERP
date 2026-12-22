@@ -809,7 +809,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
           <!-- 2b. the building and its floors -->
           <template v-else>
             <!-- the opening -->
-            <section class="po-hero" :class="{ 'po-hero-bare': !heroFilm && !heroCover }">
+            <section class="po-cine" :class="{ 'po-cine-bare': !heroFilm && !heroCover }">
               <video
                 v-if="heroFilm"
                 :key="heroFilm.row"

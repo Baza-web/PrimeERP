@@ -334,12 +334,12 @@ function errorText(resource: any) {
                   </select>
                 </td>
                 <td v-if="isSalePlan" class="px-3 py-1.5 text-gray-500">{{ fmtDate(row.due_date) }}</td>
-                <td class="px-3 py-1.5 text-right whitespace-nowrap">
+                <td class="po-row-actions px-3 py-1.5 text-right whitespace-nowrap">
                   <span v-if="isLocked(row)" class="text-xs text-gray-500" title="Has a recorded payment">Paid · locked</span>
                   <template v-else>
-                    <button class="px-1 text-gray-400 hover:text-gray-900 disabled:opacity-30" :disabled="!canMove(i, -1)" title="Move up" @click="move(i, -1)">↑</button>
-                    <button class="px-1 text-gray-400 hover:text-gray-900 disabled:opacity-30" :disabled="!canMove(i, 1)" title="Move down" @click="move(i, 1)">↓</button>
-                    <button class="px-1 text-gray-400 hover:text-red-600" title="Remove row" @click="removeRow(i)">✕</button>
+                    <button type="button" class="po-icon-btn" :disabled="!canMove(i, -1)" title="Move up" aria-label="Move this row up" @click="move(i, -1)"><span class="lucide-arrow-up size-4" aria-hidden="true" /></button>
+                    <button type="button" class="po-icon-btn" :disabled="!canMove(i, 1)" title="Move down" aria-label="Move this row down" @click="move(i, 1)"><span class="lucide-arrow-down size-4" aria-hidden="true" /></button>
+                    <button type="button" class="po-icon-btn po-icon-btn-danger" title="Remove row" aria-label="Remove this row" @click="removeRow(i)"><span class="lucide-x size-4" aria-hidden="true" /></button>
                   </template>
                 </td>
               </tr>
@@ -347,7 +347,7 @@ function errorText(resource: any) {
           </table>
 
           <div class="flex flex-wrap items-center gap-3 border-t border-gray-200 px-4 py-3 text-sm">
-            <button class="rounded-md border border-gray-300 px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-50" @click="addRow">
+            <button type="button" class="po-btn" @click="addRow">
               + Add installment row
             </button>
             <div class="flex items-center gap-2 text-gray-600">

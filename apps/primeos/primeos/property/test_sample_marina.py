@@ -49,4 +49,9 @@ class TestSampleMarina(FrappeTestCase):
 	def test_every_visual_is_assigned_once(self):
 		names = [m[0] for m in sample_marina.MEDIA]
 		self.assertEqual(len(names), len(set(names)))
-		self.assertEqual(len(names), 62)  # 12 project + 6 types x 8 + 2 night interiors
+		# 12 project + 6 types x 8 + 2 night interiors + a cutaway per type + 2 fly-ins
+		self.assertEqual(len(names), 70)
+		cutaways = [m[1] for m in sample_marina.MEDIA if m[2] == "Cutaway"]
+		self.assertEqual(sorted(cutaways), sorted(set(cutaways)))
+		self.assertEqual(len(cutaways), 6)
+		self.assertEqual(len([m for m in sample_marina.MEDIA if m[2] == "Fly-in"]), 2)

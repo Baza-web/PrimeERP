@@ -202,6 +202,12 @@ Until this stage every PRIME OS screen was read-only: records were entered in th
 - Fixed: a bookmarked or refreshed PRIME OS page (for example `/prime-os/studio`) returned 404; every `/prime-os/...` path now loads the app.
 - Tests: Studio 22, Sales Agreement 38, Reservation 15, sample Prime Marina 5. Verified live: every currency on the opening and the unit card, the phone layout at 390 px, and reduced motion.
 
+### Mobile first — **done**
+- Tab bar on phones and tablets, compact top bar, safe areas (notch and home bar), 100dvh.
+- Every table becomes one card per row under 640px; tab rows scroll sideways; 44px touch targets; 16px fields.
+- Checked on a 390px phone across all 24 screens (no sideways scroll, no small targets), and at 768px and 1440px.
+- Fixed on the way: the Studio's cinematic hero shared a class with the dashboard banner (it showed as a black block).
+
 ### Studio: the home from above (cutaway with room pins) — **done**
 - New media kinds on a home type: **Cutaway** (picture with room pins) and **Fly-in** (film from the tower onto the cutaway).
 - Prime Marina sample: an AI cutaway for each of the six home types with five room pins, and fly-ins for the penthouse and the duplex (AI concept visuals, about 90 Higgsfield credits).

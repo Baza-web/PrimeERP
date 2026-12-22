@@ -924,7 +924,7 @@ i.po-unit-sold {
 }
 
 /* ---- Studio: cinematic presentation ------------------------------------------------------ */
-.po-hero {
+.po-cine {
   position: relative;
   isolation: isolate;
   display: flex;
@@ -936,7 +936,7 @@ i.po-unit-sold {
   background: #05081f;
   box-shadow: 0 30px 60px -30px rgba(5, 8, 31, 0.65);
 }
-.po-hero-bare {
+.po-cine-bare {
   min-height: 340px;
   background:
     radial-gradient(700px 400px at 85% 0%, rgba(124, 58, 237, 0.5), transparent 70%),
@@ -1593,4 +1593,394 @@ i.po-unit-sold {
 @media (prefers-reduced-motion: reduce) {
   .po-cutaway-picture { transition: none; }
   .po-pin, .po-pin-dot::after { animation: none; }
+}
+
+/* ==== Mobile first ======================================================================
+   PRIME OS is used on site, in show flats and in cars as much as at a desk. On a phone:
+   the screen is the visible viewport (dvh), nothing sits under the notch or the home bar,
+   the places people go most are in a tab bar under the thumb, everything tappable is at
+   least 44px, and a table is read as one card per row. */
+.po-shell {
+  height: 100vh;
+  height: 100dvh;
+}
+.po-topbar {
+  min-height: calc(64px + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+}
+.po-sidebar-head {
+  padding-top: calc(20px + env(safe-area-inset-top));
+}
+.po-sidebar-foot {
+  margin-bottom: calc(12px + env(safe-area-inset-bottom));
+}
+@media (min-width: 1024px) {
+  .po-topbar {
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+}
+
+/* The tab bar. */
+.po-tabbar {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 25;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  padding: 6px max(8px, env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom))
+    max(8px, env(safe-area-inset-right));
+  border-top: 1px solid var(--po-line);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: saturate(1.6) blur(16px);
+  -webkit-backdrop-filter: saturate(1.6) blur(16px);
+  box-shadow: 0 -12px 30px -22px rgba(30, 27, 75, 0.45);
+}
+.po-tabbar-item {
+  display: flex;
+  min-height: 52px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border-radius: 14px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--po-muted);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.15s ease;
+}
+.po-tabbar-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 28px;
+  border-radius: 999px;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+.po-tabbar-icon > span {
+  width: 21px;
+  height: 21px;
+}
+.po-tabbar-item:active .po-tabbar-icon {
+  transform: scale(0.92);
+}
+.po-tabbar-active {
+  color: var(--po-brand);
+}
+.po-tabbar-active .po-tabbar-icon {
+  background: var(--po-grad);
+  color: #fff;
+  box-shadow: 0 8px 16px -10px rgba(79, 70, 229, 0.9);
+}
+.po-tabbar-item:focus-visible {
+  outline: 2px solid var(--po-brand);
+  outline-offset: -2px;
+}
+@media (max-width: 1023px) {
+  /* Room for the last card above the tab bar. */
+  .po-main {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 639px) {
+  .po-topbar-title {
+    font-size: 16px;
+  }
+  .po-main {
+    padding-left: max(14px, env(safe-area-inset-left));
+    padding-right: max(14px, env(safe-area-inset-right));
+  }
+}
+
+/* Fingers, not pointers: 44px targets wherever the screen is touched. */
+@media (pointer: coarse) {
+  .po-btn,
+  .po-btn-primary,
+  .po-btn-success,
+  .po-btn-danger,
+  .po-btn-gold,
+  .po-btn-glass,
+  .po-tab,
+  .po-nav-item,
+  .po-input {
+    min-height: 44px;
+  }
+  .po-nav-item {
+    font-size: 15px;
+  }
+}
+
+/* iOS zooms into any field under 16px; on a phone they are 16px. */
+@media (max-width: 639px) {
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Tab rows run the width of the screen and scroll sideways rather than wrap. */
+@media (max-width: 767px) {
+  .po-tabs {
+    display: flex;
+    width: 100%;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+  }
+  .po-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .po-tab {
+    flex: 1 0 auto;
+    scroll-snap-align: start;
+  }
+}
+
+/* Tables, one card per row. The first cell is the card's title; every other cell shows its
+   column name beside it (data-label, filled in from the table's own header by
+   tableLabels.ts). A table can opt out with .po-keep-table. */
+@media (max-width: 639px) {
+  main table:not(.po-keep-table) {
+    display: block;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    white-space: normal;
+  }
+  main table:not(.po-keep-table) > thead {
+    display: none;
+  }
+  main table:not(.po-keep-table) > tbody {
+    display: grid;
+    gap: 10px;
+  }
+  main table:not(.po-keep-table) > tbody > tr {
+    display: block;
+    border: 1px solid var(--po-line) !important;
+    border-radius: 14px;
+    padding: 4px 14px;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+  }
+  main table:not(.po-keep-table) > tbody > tr > td {
+    display: flex;
+    min-height: 36px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    border-top: 1px dashed #e9ebf5 !important;
+    padding: 8px 0 !important;
+    text-align: right !important;
+    white-space: normal;
+  }
+  main table:not(.po-keep-table) > tbody > tr > td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    max-width: 46%;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--po-muted);
+  }
+  main table:not(.po-keep-table) > tbody > tr > td:first-child {
+    border-top: 0 !important;
+    justify-content: flex-start;
+    text-align: left !important;
+    font-size: 15px;
+    font-weight: 650;
+    color: var(--po-ink);
+  }
+  main table:not(.po-keep-table) > tbody > tr > td:first-child::before,
+  main table:not(.po-keep-table) > tbody > tr > td[colspan]::before,
+  main table:not(.po-keep-table) > tbody > tr > td:not([data-label])::before,
+  main table:not(.po-keep-table) > tbody > tr > td[data-label='']::before {
+    display: none;
+  }
+  main table:not(.po-keep-table) > tbody > tr > td[colspan] {
+    justify-content: center;
+    text-align: center !important;
+  }
+  main table:not(.po-keep-table) > tbody > tr > td:empty {
+    display: none;
+  }
+  main table:not(.po-keep-table) > tbody > tr > td > :is(input, select) {
+    max-width: 58%;
+  }
+  main table:not(.po-keep-table) > tbody > tr.po-row-selected {
+    border-color: var(--po-brand) !important;
+    box-shadow: 0 0 0 2px var(--po-brand-soft);
+  }
+  main table:not(.po-keep-table) > tfoot {
+    display: block;
+    margin-top: 10px;
+  }
+  /* A card whose only content is the table gives up its frame: the rows are the cards. */
+  main .po-card:has(> table:only-child) {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  main .po-card :is(table) > tbody > tr {
+    box-shadow: none;
+  }
+}
+
+/* Dashboard banner and KPI tiles on a phone. */
+@media (max-width: 639px) {
+  .po-hero {
+    padding: 20px;
+    border-radius: 16px;
+  }
+  .po-kpi {
+    min-height: 88px;
+    padding: 14px 14px 14px 17px;
+  }
+  .po-kpi-icon {
+    top: 12px;
+    right: 12px;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+  }
+  .po-kpi-label {
+    padding-right: 38px;
+    font-size: 10.5px;
+  }
+  .po-kpi-value {
+    font-size: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .po-tabbar-item,
+  .po-tabbar-icon {
+    transition: none;
+  }
+  .po-tabbar-item:active .po-tabbar-icon {
+    transform: none;
+  }
+}
+
+/* A small cutaway (a phone): the room names would cover each other on the picture, so the
+   pins become numbered dots and the numbered list of rooms underneath names them. A pin's
+   name still shows when it has keyboard focus. */
+.po-pin-num,
+.po-cutaway-num {
+  display: none;
+}
+@container (max-width: 560px) {
+  .po-pin {
+    width: 44px;
+    justify-content: center;
+    padding-right: 0;
+    transform: translate(-50%, -50%);
+    animation-name: po-pin-in-centred;
+  }
+  .po-pin-dot {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-width: 2px;
+  }
+  .po-pin-num {
+    display: block;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+    color: #1f1500;
+  }
+  .po-pin-label {
+    display: none;
+  }
+  .po-pin:focus-visible .po-pin-label {
+    position: absolute;
+    left: 50%;
+    bottom: 100%;
+    display: block;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  .po-cutaway-num {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    margin-left: -6px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #fbbf24, #f59e0b);
+    font-size: 11px;
+    font-weight: 800;
+    color: #1f1500;
+  }
+  .po-cutaway-room {
+    min-height: 40px;
+  }
+}
+
+/* A small icon-only action in a row (move up, move down, remove): 32px on a desk, 44px to
+   a finger, always with an aria-label. */
+.po-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  color: var(--po-muted);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.po-icon-btn:hover:not(:disabled) {
+  background: #f1f2fb;
+  color: var(--po-ink);
+}
+.po-icon-btn-danger:hover:not(:disabled) {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+.po-icon-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.po-icon-btn:focus-visible {
+  outline: 2px solid var(--po-brand);
+  outline-offset: 1px;
+}
+@media (pointer: coarse) {
+  .po-icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .po-crumb {
+    min-height: 44px;
+  }
+  /* A link that is a row's name gets a finger-sized band around it. */
+  main td a.po-link {
+    display: inline-block;
+    padding-block: 11px;
+  }
+}
+
+@keyframes po-pin-in-centred {
+  from { opacity: 0; transform: translate(-50%, -30%) scale(0.6); }
+  to { opacity: 1; transform: translate(-50%, -50%); }
+}
+.po-btn.po-btn-text-danger {
+  color: #b91c1c;
+}
+.po-btn.po-btn-text-success {
+  color: #0f6b3f;
+}
+@media (max-width: 639px) {
+  main table:not(.po-keep-table) > tbody > tr > td.po-row-actions {
+    justify-content: flex-end;
+    gap: 4px;
+  }
 }

@@ -140,7 +140,7 @@ function place(event: MouseEvent) {
             :aria-label="editing ? `Remove the ${pin.label} pin` : `Go into the ${pin.label}`"
             @click.stop="editing ? draft.splice(i, 1) : enter(pin)"
           >
-            <span class="po-pin-dot" aria-hidden="true" />
+            <span class="po-pin-dot" aria-hidden="true"><span class="po-pin-num">{{ i + 1 }}</span></span>
             <span class="po-pin-label">{{ pin.label }}<span v-if="editing" class="lucide-x ml-1 size-3.5" aria-hidden="true" /></span>
           </button>
         </template>
@@ -152,7 +152,7 @@ function place(event: MouseEvent) {
       <template v-if="!editing">
         <div class="flex flex-wrap gap-1.5" role="list" aria-label="Rooms">
           <button v-for="(pin, i) in pins" :key="i" type="button" role="listitem" class="po-cutaway-room" @click="enter(pin)">
-            {{ pin.label }}
+            <span class="po-cutaway-num" aria-hidden="true">{{ i + 1 }}</span>{{ pin.label }}
           </button>
         </div>
         <button v-if="flyIn && !reduceMotion" type="button" class="po-cutaway-room" @click="replay">
