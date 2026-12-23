@@ -1,0 +1,52 @@
+{
+  "order": 2,
+  "plan": "Street",
+  "name": "Sales agencies and brokers",
+  "title": "Software for property agencies and brokers | RealtyOS",
+  "description": "One live list of homes for every agent, reservations that cannot clash, discounts that need approval and commission from signed sales.",
+  "headline": "Ten agents. One list. No double bookings.",
+  "lead": "Every agent works from the same live list. When one of them reserves a home, nobody else can.",
+  "shot": "reservations",
+  "alt": "Reservations with home, customer, agent and expiry date",
+  "problem": {
+    "head": "Your agents are quicker than your spreadsheet.",
+    "text": "Homes come from many owners, and several agents show the same ones. Availability is a group chat. One day two of them promise the same home to two families."
+  },
+  "day": [
+    {
+      "title": "Nine o’clock, twelve enquiries",
+      "text": "Each goes in with its project and a status. You can see who has had a reply and who has not.",
+      "feature": "crm"
+    },
+    {
+      "title": "A buyer wants it today",
+      "text": "Reserve the home on your phone. It is off the list for everyone before you have put the phone away.",
+      "feature": "reservations"
+    },
+    {
+      "title": "They ask for a little off",
+      "text": "The discount waits for whoever may approve it. Nothing is promised that has not been agreed.",
+      "feature": "quotations"
+    },
+    {
+      "title": "They sign",
+      "text": "The home is marked sold and the agent’s commission is recorded. Then you create the payment plan from a template.",
+      "feature": "agreements"
+    },
+    {
+      "title": "Payday",
+      "text": "Commission comes from signed agreements, so there is nothing to argue about.",
+      "feature": "sales-agents"
+    }
+  ],
+  "faq": [
+    {
+      "q": "Can outside brokers be included?",
+      "a": "Yes. Add them as agents with their own commission rate."
+    },
+    {
+      "q": "Can agents see each other’s leads?",
+      "a": "People see the leads of the companies you give them. Within a company the list is shared, and each lead shows who is looking after it."
+    }
+  ]
+}

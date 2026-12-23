@@ -1,0 +1,71 @@
+{
+  "order": 11,
+  "group": "Build",
+  "name": "Projects and construction",
+  "includes": [
+    "projects",
+    "construction"
+  ],
+  "title": "Construction stages, budgets and site reports | RealtyOS",
+  "description": "Follow each project stage by stage, have budgets approved before they are spent, and let buyers’ instalments follow the real building work.",
+  "headline": "The office sees the site as it is.",
+  "lead": "Break a project into stages, each with its share of the work and a date. Update the site once and sales, collections and the board all see the same progress.",
+  "shot": "construction",
+  "alt": "Construction stages with progress bars, share of the project and target dates",
+  "problem": {
+    "head": "The site knows. The office guesses.",
+    "text": "The roof is a month late, but the payment that depends on it still says the first of the month. Progress reaches the office as photographs, and the board asks how far along it is and gets an opinion."
+  },
+  "steps": [
+    {
+      "title": "Set out the stages",
+      "text": "Order, target date and share of the whole. The project’s overall progress is worked out from them."
+    },
+    {
+      "title": "Update from the site",
+      "text": "Change how far a stage has got in two taps on a phone."
+    },
+    {
+      "title": "File a site report",
+      "text": "The date, what happened, how far along the work is and who says so."
+    },
+    {
+      "title": "Read the timeline",
+      "text": "Each project shows its stages in order, done, under way and to come.",
+      "shot": "project",
+      "alt": "Project page with the share built and a timeline of stages"
+    },
+    {
+      "title": "Approve the budget",
+      "text": "Budget lines are submitted, then approved or sent back, before the money is spent."
+    }
+  ],
+  "rules": {
+    "head": "What is joined together",
+    "items": [
+      {
+        "title": "Instalments follow stages",
+        "text": "If a stage slips, the payments tied to it move with it."
+      },
+      {
+        "title": "Late stages speak up",
+        "text": "Project managers are told when a stage passes its date."
+      },
+      {
+        "title": "Progress is weighted",
+        "text": "A stage counts for its share of the work, not simply as one more tick."
+      }
+    ]
+  },
+  "faq": [
+    {
+      "q": "Can I use it without selling homes?",
+      "a": "Yes. Projects, stages and reports work on their own."
+    }
+  ],
+  "related": [
+    "engineering",
+    "collections",
+    "purchasing"
+  ]
+}

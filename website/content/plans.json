@@ -1,30 +1,75 @@
 {
-  "note": "price is null until the owner gives one. The page then says \"Price on request\". Never fill in a price that did not come from the owner. What each plan includes is in apps/primeos/primeos/plans.json, which the software obeys too.",
+  "note": "Prices come from the owner and nowhere else. They are for the whole business, by the month; a year costs ten months. USD is the main list. LKR and INR have their own lists. Every other currency is worked out from USD by prices.mjs, with the rates in money.json, into prices.json. price and extra_user are {USD, LKR, INR}; users is how many people are included and extra_user is what one more costs a month. If price is null the page says \"Price on request\". What each plan includes is in apps/primeos/primeos/plans.json, which the software obeys too; build.mjs copies it to included.json.",
+  "terms": "Prices are for the whole business. Pay for the year and it costs ten months, not twelve. Taxes are added where they apply.",
   "plans": [
     {
       "key": "House",
       "for": "Rentals and small landlords",
       "pitch": "You let a handful of homes and keep it all in your head, your phone and a notebook.",
-      "next": "Being built next: monthly rent schedules and reminders.",
-      "price": null
+      "price": {
+        "USD": 29,
+        "LKR": 6900,
+        "INR": 1799
+      },
+      "page": "landlords",
+      "users": 3,
+      "extra_user": {
+        "USD": 5,
+        "LKR": 1200,
+        "INR": 299
+      },
+      "next": "Being built next: monthly rent schedules and reminders."
     },
     {
       "key": "Street",
       "for": "Sales agencies and brokers",
       "pitch": "You sell for many owners, with several agents working the same homes.",
-      "price": null
+      "price": {
+        "USD": 99,
+        "LKR": 22500,
+        "INR": 5999
+      },
+      "page": "agencies",
+      "users": 10,
+      "extra_user": {
+        "USD": 6,
+        "LKR": 1400,
+        "INR": 349
+      }
     },
     {
       "key": "Tower",
       "for": "Developers with a project",
       "pitch": "You are building and selling at once, and buyers pay as the work moves.",
-      "price": null
+      "price": {
+        "USD": 249,
+        "LKR": 59000,
+        "INR": 14999
+      },
+      "page": "developers",
+      "users": 25,
+      "extra_user": {
+        "USD": 7,
+        "LKR": 1600,
+        "INR": 399
+      }
     },
     {
       "key": "Skyline",
       "for": "Builder groups, many companies",
       "pitch": "You run land, building, sales and finance across several companies.",
-      "price": null
+      "price": {
+        "USD": 699,
+        "LKR": 149000,
+        "INR": 42999
+      },
+      "page": "builder-groups",
+      "users": 60,
+      "extra_user": {
+        "USD": 7,
+        "LKR": 1600,
+        "INR": 399
+      }
     }
   ],
   "sizes": [

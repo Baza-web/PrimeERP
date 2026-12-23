@@ -1,0 +1,76 @@
+{
+  "order": 20,
+  "group": "Sell",
+  "name": "AI Studio",
+  "includes": [
+    "studio"
+  ],
+  "title": "AI Studio: present a building by its floors | RealtyOS",
+  "description": "Open the building at a floor, show what is free, walk a buyer through your pictures and tours, and book the viewing. Part of the Skyline plan.",
+  "headline": "Show the home before it is there.",
+  "lead": "Choose a floor and the building opens to show it. Pick a home, look at its plan and its pictures, and see whether it is free, all while the buyer is watching.",
+  "shot": "studio",
+  "alt": "AI Studio with the building opened at one floor beside the floor plan and the homes on it",
+  "problem": {
+    "head": "It is hard to sell a drawing.",
+    "text": "The building is a hole in the ground, and the buyer is looking at a printed plan and trying to imagine a view. Meanwhile the agent is texting the office to ask if the home is still free."
+  },
+  "steps": [
+    {
+      "title": "Open the building",
+      "text": "It is drawn from your own register of homes, with what is available, reserved and sold in colour."
+    },
+    {
+      "title": "Choose a floor",
+      "text": "The building parts at that level and the floor plan appears beside it."
+    },
+    {
+      "title": "Step into the home",
+      "text": "Rooms, views, round tours, films and models that your team has added, with a walk through made from your pictures."
+    },
+    {
+      "title": "Change the light",
+      "text": "Move the hour from morning to evening."
+    },
+    {
+      "title": "Present it",
+      "text": "Fill the screen, show or hide prices, show them in US, Canadian, Australian or New Zealand dollars or Indian rupees, and book the viewing when they are ready."
+    }
+  ],
+  "rules": {
+    "head": "Plain dealing",
+    "items": [
+      {
+        "title": "Availability is live",
+        "text": "It is the same record your agents reserve from."
+      },
+      {
+        "title": "Made pictures say so",
+        "text": "A picture made with AI is marked “AI concept visual”, so a buyer always knows what they are looking at."
+      },
+      {
+        "title": "Your pictures, your project",
+        "text": "You add the renders, tours and films. AI Studio puts them where the buyer is looking."
+      }
+    ]
+  },
+  "faq": [
+    {
+      "q": "Which plan is it in?",
+      "a": "Skyline only."
+    },
+    {
+      "q": "Does it make the pictures?",
+      "a": "No. You bring them, from an architect, a photographer or an AI tool, and AI Studio presents them."
+    },
+    {
+      "q": "Is the floor plan exact?",
+      "a": "You can upload your own. Until you do, a sample layout is drawn and marked as one."
+    }
+  ],
+  "related": [
+    "homes",
+    "site-visits",
+    "currency"
+  ]
+}

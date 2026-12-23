@@ -1,0 +1,52 @@
+{
+  "date": "2026-12-22",
+  "name": "Payment plans that follow the building",
+  "title": "Payment plans that follow the building | RealtyOS",
+  "description": "How to set out instalments for homes sold before they are finished: which rows to tie to stages, which to dates, and what to do when the work slips.",
+  "headline": "Payment plans that follow the building",
+  "lead": "If you sell homes before they are finished, the payment plan is a promise on both sides. Here is how to write one that still makes sense when the programme changes.",
+  "sections": [
+    {
+      "head": "Decide what each payment is for",
+      "text": [
+        "Give every instalment a reason the buyer can see: the reservation, the agreement, the foundation, the roof, the keys. A payment with a reason is paid sooner than one with only a date."
+      ]
+    },
+    {
+      "head": "Use dates and stages together",
+      "text": [
+        "Dates suit the early payments, before much has been built. Stages suit the large ones, because the buyer can see what they are paying for. Many developers finish with a last payment at handover."
+      ]
+    },
+    {
+      "head": "Choose stages anyone can recognise",
+      "text": [
+        "“Roof complete” is clear. “Structure mostly finished” is an argument waiting to happen. Write down who decides that a stage is done, and how the buyer is told."
+      ]
+    },
+    {
+      "head": "Make the rows add up first",
+      "text": [
+        "Check that the instalments come to the full price before the buyer sees them. It is a small thing that is awkward to put right after a signature."
+      ]
+    },
+    {
+      "head": "Plan for the delay",
+      "text": [
+        "Stages slip. If a payment is tied to a stage, its date should move with it and nobody should be chased for work that has not been done. Look over the list each time the programme changes."
+      ]
+    },
+    {
+      "head": "How RealtyOS does it",
+      "text": [
+        "Each instalment can follow a calendar month or, on Tower and Skyline, a construction stage. Move the stage’s date and the payments tied to it move too. Rows that have been paid are locked, and a plan that does not come to the full price cannot be saved.",
+        "This guide is general. Ask your lawyer what the rules are where you sell."
+      ]
+    }
+  ],
+  "related": [
+    "collections",
+    "construction",
+    "agreements"
+  ]
+}

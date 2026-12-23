@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://realtysaas.baza-boutique.com/sitemap.xml

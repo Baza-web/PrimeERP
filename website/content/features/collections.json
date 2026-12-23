@@ -1,0 +1,86 @@
+{
+  "order": 6,
+  "group": "Collect",
+  "name": "Payment plans and collections",
+  "includes": [
+    "collections"
+  ],
+  "title": "Payment plans and instalment collections | RealtyOS",
+  "description": "Set each buyer’s instalments by month or, on Tower and Skyline, by building stage. See what is still to pay and post a receipt as the money arrives.",
+  "headline": "See what is due before it is late.",
+  "lead": "Every buyer’s instalments, what came in this month and what did not. Record a payment and the receipt is in the accounts at the same moment.",
+  "shot": "due",
+  "alt": "List of instalments still to pay, with customer, home, amount outstanding and a button to receive payment",
+  "problem": {
+    "head": "The money is owed. Who is asking for it?",
+    "text": "Forty buyers, each with a different schedule, in a sheet only one person understands. Late instalments are found at the end of the month, and the accounts are a week behind the bank."
+  },
+  "steps": [
+    {
+      "title": "Build a plan once",
+      "text": "Make your first template from two numbers: the share paid on signing, and the months for the rest. After that, copy a plan you like and save it as a new template for the next buyer."
+    },
+    {
+      "title": "Shape it for the buyer",
+      "text": "Change the rows for one customer without touching the template. If only the last part is left, let it fill in the rest.",
+      "shot": "payment-plan",
+      "alt": "Payment plan editor with instalment rows, due dates and totals"
+    },
+    {
+      "title": "Tie a row to the building",
+      "text": "An instalment can fall due on a calendar month or, on Tower and Skyline, when a construction stage is reached. If the stage’s date moves, the due date moves too."
+    },
+    {
+      "title": "Work down the list",
+      "text": "One screen shows what is due this period, what has been collected and what is outstanding. Another lists everything still to pay, earliest first, with a mark on what is overdue."
+    },
+    {
+      "title": "Take the money in",
+      "text": "Enter a full or part payment with its date, method and reference. The receipt posts to the accounts straight away and the instalment shows what is left.",
+      "shot": "receive",
+      "alt": "Receive payment form with amount, date and method"
+    }
+  ],
+  "rules": {
+    "head": "What keeps it honest",
+    "items": [
+      {
+        "title": "Paid rows are locked",
+        "text": "Nobody can rewrite an instalment that has money against it."
+      },
+      {
+        "title": "The total must match",
+        "text": "A plan that does not add up to the sale price cannot be saved."
+      },
+      {
+        "title": "One nudge, not twenty",
+        "text": "Your finance team is told once when an instalment passes its date and is not paid in full."
+      }
+    ]
+  },
+  "phone": {
+    "shot": "phone-due",
+    "alt": "The list of what is still to pay, on a phone: one card for each instalment with a button to receive the payment",
+    "head": "What is still to pay, on your phone.",
+    "text": "Each instalment is a card with the customer, the home and what is left to pay. Record the money while you are still with them."
+  },
+  "faq": [
+    {
+      "q": "Do buyers get reminders?",
+      "a": "Not automatically. Your team sees what is overdue and makes the call."
+    },
+    {
+      "q": "Can I collect rent with this?",
+      "a": "Not yet. These plans follow a sale. Monthly rent schedules and reminders are being built next, for the House plan."
+    },
+    {
+      "q": "Can buyers pay by card?",
+      "a": "Not through RealtyOS. You record money that reached you by bank, cheque or cash."
+    }
+  ],
+  "related": [
+    "agreements",
+    "finance",
+    "construction"
+  ]
+}

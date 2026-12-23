@@ -1,0 +1,52 @@
+{
+  "order": 3,
+  "plan": "Tower",
+  "name": "Property developers",
+  "title": "Software for property developers | RealtyOS",
+  "description": "Sell while you build. Construction stages, buyers’ instalments, budgets, quantities and purchasing in one system, all showing the same progress.",
+  "headline": "Sell the tenth floor while you pour the fifth.",
+  "lead": "Sales, site and collections in one system. When a stage moves, the payments that depend on it move as well.",
+  "shot": "project",
+  "alt": "Project page with the share built and a timeline of construction stages",
+  "problem": {
+    "head": "Two businesses under one hoarding.",
+    "text": "One is building and the other is selling, and they meet on Fridays. Buyers are asked to pay for a floor that is not finished, and the site does not know what the sales team has promised."
+  },
+  "day": [
+    {
+      "title": "The foundation is done",
+      "text": "The site marks the stage complete from a phone.",
+      "feature": "construction"
+    },
+    {
+      "title": "So an instalment falls due",
+      "text": "Payments tied to that stage take its date, and appear on the collections list.",
+      "feature": "collections"
+    },
+    {
+      "title": "The next order goes in",
+      "text": "It carries the project it is for and the store it goes to.",
+      "feature": "purchasing"
+    },
+    {
+      "title": "Finance looks before the money leaves",
+      "text": "Budgets and bills of quantities are approved, then locked.",
+      "feature": "engineering"
+    },
+    {
+      "title": "The first keys",
+      "text": "Snags closed, certificate written, home handed over.",
+      "feature": "handover"
+    }
+  ],
+  "faq": [
+    {
+      "q": "Can I run several projects?",
+      "a": "Yes. Each has its own homes, stages, budget and stores."
+    },
+    {
+      "q": "Can I present the building on a screen?",
+      "a": "That is AI Studio, and it is part of the Skyline plan."
+    }
+  ]
+}

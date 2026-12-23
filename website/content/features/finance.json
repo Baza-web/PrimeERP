@@ -1,0 +1,70 @@
+{
+  "order": 14,
+  "group": "Run",
+  "name": "Finance",
+  "includes": [
+    "finance"
+  ],
+  "title": "Property accounts from the real ledger | RealtyOS",
+  "description": "Income, costs, cash and unpaid invoices, read from a full double-entry ledger. On Street and above, buyers’ receipts post to it directly.",
+  "headline": "The figures, straight from the ledger.",
+  "lead": "Income, costs, profit, cash and the invoices still unpaid. Nothing is copied into a report: it is read from the books.",
+  "shot": "finance",
+  "alt": "Finance screen with revenue, expenses, profit, receivables by age and recent transactions",
+  "problem": {
+    "head": "Sales has one number. Accounts has another.",
+    "text": "The sales sheet says the instalment came in. The books do not. Somebody spends the first week of each month finding out why."
+  },
+  "steps": [
+    {
+      "title": "Money comes in through collections",
+      "text": "On Street and above, a buyer’s payment posts its receipt to the accounts as soon as it is recorded.",
+      "shot": "receive",
+      "alt": "Recording a payment, which posts a receipt to the accounts"
+    },
+    {
+      "title": "See the year at a glance",
+      "text": "Income, costs and profit for the financial year, with cash and overdue bills."
+    },
+    {
+      "title": "See how old the unpaid invoices are",
+      "text": "Invoices still to be paid, split by how long they have been outstanding. Buyers’ instalments are followed in collections, on Street and above."
+    },
+    {
+      "title": "Compare your companies",
+      "text": "On Skyline, see income for each company side by side, or open one alone."
+    }
+  ],
+  "rules": {
+    "head": "Under the screen",
+    "items": [
+      {
+        "title": "Proper double-entry books",
+        "text": "A full ledger for each company, not a list of figures."
+      },
+      {
+        "title": "In every plan",
+        "text": "A landlord with four homes gets the same ledger as a group."
+      },
+      {
+        "title": "Only for those you choose",
+        "text": "Finance opens for the people whose role needs it."
+      }
+    ]
+  },
+  "faq": [
+    {
+      "q": "Do I still need an accountant?",
+      "a": "Yes. RealtyOS keeps the books. Your accountant still does the judging, the tax and the filing."
+    },
+    {
+      "q": "Which currency are the books in?",
+      "a": "Your own. It is set when we open your site, by your country or as you ask."
+    }
+  ],
+  "related": [
+    "collections",
+    "companies-and-access",
+    "currency"
+  ]
+}

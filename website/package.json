@@ -4,8 +4,9 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs && python3 check.py",
+    "prices": "node prices.mjs && node build.mjs",
     "check": "python3 check.py",
-    "bundle": "esbuild src/main.js --bundle --splitting --format=esm --minify --target=es2020 --outdir=public/assets --entry-names=[name] --chunk-names=[name] && node build.mjs"
+    "bundle": "esbuild src/main.js --bundle --splitting --format=esm --minify --target=es2020 --outdir=public/assets --entry-names=[name] --chunk-names=[name] && node build.mjs --bundled"
   },
   "devDependencies": { "esbuild": "^0.25.0", "three": "0.188.0" }
 }

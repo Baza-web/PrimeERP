@@ -1,0 +1,64 @@
+{
+  "order": 17,
+  "group": "Build",
+  "name": "Land bank",
+  "includes": [
+    "land"
+  ],
+  "title": "Land bank from first look to title | RealtyOS",
+  "description": "Track each plot you are considering, its owners and their shares, the asking price and the deed, then turn it into a project.",
+  "headline": "Buy the land with your eyes open.",
+  "lead": "Each plot with its size, asking price, owners and where the talks stand. From the first look to the deed, then on to a project.",
+  "shot": "land",
+  "alt": "Land bank with plots, extent, asking price and status",
+  "problem": {
+    "head": "Land goes wrong slowly.",
+    "text": "Five owners, one of them abroad. A survey that was asked for and never arrived. When it matters, the history of the plot is in somebody’s head."
+  },
+  "steps": [
+    {
+      "title": "Add the plot",
+      "text": "Where it is, its extent, the asking price and which of your companies is looking."
+    },
+    {
+      "title": "List the owners",
+      "text": "Each with a share. The shares must make up the whole."
+    },
+    {
+      "title": "Keep notes as you go",
+      "text": "List the checks to clear before you buy, such as title, survey and zoning, each with a date and a status."
+    },
+    {
+      "title": "Move it on, or drop it",
+      "text": "From prospecting through negotiation to acquired, or rejected."
+    },
+    {
+      "title": "Make it a project",
+      "text": "An acquired plot becomes a project once, with its history behind it."
+    }
+  ],
+  "rules": {
+    "head": "What acquired means here",
+    "items": [
+      {
+        "title": "A price, a deed and a date",
+        "text": "A plot cannot be marked as acquired without all three."
+      },
+      {
+        "title": "Shares add up",
+        "text": "Ownership has to come to the whole plot."
+      }
+    ]
+  },
+  "faq": [
+    {
+      "q": "Which units does it use?",
+      "a": "Extent is kept in perches."
+    }
+  ],
+  "related": [
+    "construction",
+    "contracts",
+    "companies-and-access"
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "note": "The front page follows one made-up home through the system. Every picture is of the same sample business.",
+  "home": "LT-503",
+  "steps": [
+    {
+      "title": "Somebody asks",
+      "text": "The enquiry goes in once, with the project they like and the person looking after it.",
+      "shot": "crm-lead",
+      "alt": "CRM list with a lead open at the side",
+      "feature": "crm",
+      "link": "More about the CRM"
+    },
+    {
+      "title": "They come to see it, and get a price",
+      "text": "The visit is booked against the home. The quotation has an end date, and any discount waits for approval.",
+      "shot": "quotations",
+      "alt": "Quotations, among them the one for home LT-503",
+      "feature": "quotations",
+      "link": "More about quotations"
+    },
+    {
+      "title": "LT-503 is theirs to decide on",
+      "text": "Reserved, and closed to everyone else in the same moment. If the hold runs out, the home goes back on sale.",
+      "shot": "reservations",
+      "alt": "Reservations with the home, the agent and the expiry date",
+      "feature": "reservations",
+      "link": "More about reservations"
+    },
+    {
+      "title": "They sign",
+      "text": "The home is marked sold and the agent’s commission is recorded. The payment plan is made next, from a template.",
+      "shot": "agreements",
+      "alt": "Signed agreements, with home LT-503 at the top",
+      "feature": "agreements",
+      "link": "More about agreements"
+    },
+    {
+      "title": "They pay, month by month or stage by stage",
+      "text": "Each payment you record posts a receipt to the accounts. What is still to pay is on one list.",
+      "shot": "payment-plan",
+      "alt": "The payment plan for home LT-503 with ten instalments",
+      "feature": "collections",
+      "link": "More about payments"
+    },
+    {
+      "title": "They move in",
+      "text": "Snags closed, keys issued, certificate written. Later requests stay with the same home.",
+      "shot": "handover",
+      "alt": "New handover form",
+      "feature": "handover",
+      "link": "More about handover"
+    }
+  ]
+}

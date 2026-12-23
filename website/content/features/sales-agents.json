@@ -1,0 +1,64 @@
+{
+  "order": 7,
+  "group": "Sell",
+  "name": "Sales agents",
+  "includes": [
+    "agents"
+  ],
+  "title": "Property sales agents and commission | RealtyOS",
+  "description": "Keep each agent’s profile and commission rate, and see homes sold, value and commission worked out from signed agreements only.",
+  "headline": "Commission that settles its own arguments.",
+  "lead": "Each agent’s sales, value and commission, taken from signed agreements. Not from promises, and not from memory.",
+  "shot": "agents",
+  "alt": "Sales agents with homes sold, sales value, commission earned and commission rates",
+  "problem": {
+    "head": "Month end should not be a debate.",
+    "text": "Who brought the buyer, what rate was agreed, whether that sale counts yet. If the answers sit in messages, every payday begins with a disagreement."
+  },
+  "steps": [
+    {
+      "title": "Add your agents",
+      "text": "Staff, brokers and outside partners, with the company and project they sell for and who they report to."
+    },
+    {
+      "title": "Set the rate",
+      "text": "Write down their commission rates. The first is the standard one and is used for each sale."
+    },
+    {
+      "title": "Name them on the reservation",
+      "text": "The credit goes with the home from there to the agreement."
+    },
+    {
+      "title": "Sign, and it is recorded",
+      "text": "A commission entry is made when the agreement is signed, and the agent’s totals move."
+    }
+  ],
+  "rules": {
+    "head": "What the figures count",
+    "items": [
+      {
+        "title": "Signed agreements only",
+        "text": "A reservation is not a sale, so it is not counted as one."
+      },
+      {
+        "title": "Commission, agent by agent",
+        "text": "See what each agent has earned from signed sales, and mark each commission as paid. The payment itself is entered in your accounts."
+      },
+      {
+        "title": "A top performer, by value",
+        "text": "Shown from the same signed sales, so it cannot be argued with."
+      }
+    ]
+  },
+  "faq": [
+    {
+      "q": "Can different tiers apply by themselves?",
+      "a": "Not today. You can record tiers and their conditions, and the standard rate is the one applied to a sale."
+    }
+  ],
+  "related": [
+    "agreements",
+    "reservations",
+    "staff-and-reports"
+  ]
+}

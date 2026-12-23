@@ -1,0 +1,131 @@
+{
+  "note": "Written by build.mjs from apps/primeos/primeos/plans.json. Do not edit.",
+  "plans": [
+    "House",
+    "Street",
+    "Tower",
+    "Skyline"
+  ],
+  "features": [
+    {
+      "key": "homes",
+      "from": "House",
+      "name": "Homes register",
+      "text": "Every home with its size, price and status"
+    },
+    {
+      "key": "crm",
+      "from": "House",
+      "name": "Enquiries and customers",
+      "text": "Who asked, about what, and how far it has got"
+    },
+    {
+      "key": "visits",
+      "from": "House",
+      "name": "Viewings",
+      "text": "Dates, homes and who shows them"
+    },
+    {
+      "key": "contracts",
+      "from": "House",
+      "name": "Contracts and documents",
+      "text": "Signatures and end dates on record"
+    },
+    {
+      "key": "service",
+      "from": "House",
+      "name": "Customer requests",
+      "text": "Followed until they are closed"
+    },
+    {
+      "key": "finance",
+      "from": "House",
+      "name": "Accounts",
+      "text": "Income, costs and balances"
+    },
+    {
+      "key": "sales",
+      "from": "Street",
+      "name": "Quotations, reservations, agreements",
+      "text": "A home can be reserved once; discounts wait for approval"
+    },
+    {
+      "key": "agents",
+      "from": "Street",
+      "name": "Sales agents and commission",
+      "text": "Results from signed agreements"
+    },
+    {
+      "key": "collections",
+      "from": "Street",
+      "name": "Payment plans and collections",
+      "text": "What is due, paid and late"
+    },
+    {
+      "key": "handover",
+      "from": "Street",
+      "name": "Handover checklists",
+      "text": "Item by item, on the day"
+    },
+    {
+      "key": "currency",
+      "from": "Street",
+      "name": "Prices in a buyer's currency",
+      "text": "At the rate on record"
+    },
+    {
+      "key": "projects",
+      "from": "Tower",
+      "name": "Projects and budgets",
+      "text": "Budgets approved before they are spent"
+    },
+    {
+      "key": "construction",
+      "from": "Tower",
+      "name": "Construction stages and site reports",
+      "text": "Payments can follow a finished stage"
+    },
+    {
+      "key": "engineering",
+      "from": "Tower",
+      "name": "Bills of quantities",
+      "text": "Items, rates and totals by project"
+    },
+    {
+      "key": "stores",
+      "from": "Tower",
+      "name": "Purchasing and site stores",
+      "text": "Orders and stock for each project"
+    },
+    {
+      "key": "studio",
+      "from": "Skyline",
+      "name": "AI Studio",
+      "text": "Open the building at a floor and show a buyer the plan"
+    },
+    {
+      "key": "land",
+      "from": "Skyline",
+      "name": "Land bank",
+      "text": "From first look to title transfer"
+    },
+    {
+      "key": "companies",
+      "from": "Skyline",
+      "name": "Several companies",
+      "text": "Together or one at a time, with access for each person"
+    },
+    {
+      "key": "people",
+      "from": "Skyline",
+      "name": "Staff records",
+      "text": "Departments, roles and joining dates"
+    },
+    {
+      "key": "reports",
+      "from": "Skyline",
+      "name": "Group reports",
+      "text": "Companies side by side"
+    }
+  ]
+}

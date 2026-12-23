@@ -2,11 +2,15 @@
   "faq": [
     {
       "q": "What does it cost?",
-      "a": "We quote for your size. Tell us roughly how many homes you handle and we will come back with a price."
+      "a": "One price for the whole business, by plan, with a number of people included. The prices are on this page, by the month or the year, in the currency of the country you are visiting from, or in US dollars where we have no local price. We read the country from your connection and keep no record of it. Taxes are added where they apply."
     },
     {
       "q": "What is the difference between the plans?",
-      "a": "Each one opens more of RealtyOS. House has what a landlord needs, Street adds selling, Tower adds building, and Skyline adds land, staff and several companies. Move up whenever you like: your data stays where it is."
+      "a": "Each opens more of RealtyOS. House has what a landlord needs. Street adds selling. Tower adds building. Skyline adds land, staff, several companies and AI Studio. Move up when you like: your data stays where it is."
+    },
+    {
+      "q": "What happens if our team grows?",
+      "a": "Add people for a monthly amount each, shown beside each plan. When another plan suits you better, move up to it."
     },
     {
       "q": "Can another company see our data?",
@@ -14,7 +18,7 @@
     },
     {
       "q": "Can I limit what my staff see?",
-      "a": "Yes. You choose which companies each person can open, and their role decides which screens they can use."
+      "a": "Yes. You choose who can sign in, and their role decides which screens they can use. On Skyline you also choose which companies each person can open."
     },
     {
       "q": "Does it work on a phone?",
@@ -25,12 +29,16 @@
       "a": "Not yet. Today a rental business can keep its homes, enquiries, viewings, contracts and requests in it. Monthly rent schedules and reminders are being built next, for the House plan."
     },
     {
-      "q": "Which currencies can it show?",
-      "a": "You keep your books in your own currency. When presenting homes to a buyer abroad, prices can also be shown in US, Canadian, Australian or New Zealand dollars or Indian rupees, at the rate on record."
+      "q": "Can we use it outside Sri Lanka?",
+      "a": "Yes. We set your site up for your country, and your prices and books are kept in its currency, or in another you ask for. Choose with care: it cannot be changed once anything has been posted."
     },
     {
-      "q": "How do we start?",
-      "a": "Send the form below. We talk through how you work, open a site for your business, and give the owner a sign-in."
+      "q": "Can it show a price in a buyer’s currency?",
+      "a": "Yes, from Street upwards. A home’s price stays in your own currency and can also be shown in others, at the public rate on record."
+    },
+    {
+      "q": "How do we start, and how do we pay?",
+      "a": "Send the form below. We talk through how you work, agree the plan and how you will pay, open a site for your business and give the owner a sign-in."
     }
   ]
 }

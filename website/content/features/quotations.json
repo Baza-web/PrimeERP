@@ -1,0 +1,64 @@
+{
+  "order": 3,
+  "group": "Sell",
+  "name": "Quotations",
+  "includes": [
+    "sales"
+  ],
+  "title": "Property quotations with discount approval | RealtyOS",
+  "description": "Give a buyer a written price with an end date. Any discount waits for someone with the authority to approve it, on the figures they were shown.",
+  "headline": "No discount without a name behind it.",
+  "lead": "Quote a price for a home, with a date it runs to. The moment a discount goes in, the quotation waits until the right person says yes.",
+  "shot": "quotations",
+  "alt": "Quotations with quoted price, discount, final price and approval status",
+  "problem": {
+    "head": "Discounts slip out quietly.",
+    "text": "An agent promises a little off to close a sale. Somebody hears about it when the agreement is typed. By then the buyer has been told, and the price is no longer yours to decide."
+  },
+  "steps": [
+    {
+      "title": "Quote the home",
+      "text": "Choose the customer and the home. Its list price is the starting point."
+    },
+    {
+      "title": "Add a discount if you must",
+      "text": "The final price is worked out for you, and the quotation is marked as waiting for approval."
+    },
+    {
+      "title": "The right person decides",
+      "text": "You set how much each role may approve. They approve or refuse the exact figures in front of them."
+    },
+    {
+      "title": "Carry on to a reservation",
+      "text": "An approved, unexpired quotation can be used to reserve the home."
+    }
+  ],
+  "rules": {
+    "head": "What an approval covers",
+    "items": [
+      {
+        "title": "Only what was approved",
+        "text": "Change the customer, the home, the price or the discount and the approval falls away."
+      },
+      {
+        "title": "Only while it is valid",
+        "text": "A quotation past its date cannot be used to reserve."
+      },
+      {
+        "title": "No way round it",
+        "text": "Lowering the list price needs the same authority as giving the discount."
+      }
+    ]
+  },
+  "faq": [
+    {
+      "q": "Can an agent approve their own discount?",
+      "a": "Only if you have given their role authority for a discount of that size."
+    }
+  ],
+  "related": [
+    "reservations",
+    "agreements",
+    "crm"
+  ]
+}

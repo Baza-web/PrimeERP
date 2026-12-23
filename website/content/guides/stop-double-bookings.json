@@ -1,0 +1,51 @@
+{
+  "date": "2026-12-22",
+  "name": "How to stop a home being sold twice",
+  "title": "How to stop a home being sold twice | RealtyOS",
+  "description": "Double bookings are not caused by careless agents. They come from lists that are a few minutes old. Five habits that end them, with or without software.",
+  "headline": "How to stop a home being sold twice",
+  "lead": "Double bookings are rarely carelessness. They come from two people trusting two copies of a list. Here is how to be rid of them.",
+  "sections": [
+    {
+      "head": "Why it happens",
+      "text": [
+        "Availability is only true at the moment you look. If an agent checks a sheet at ten and promises the home at a quarter past, a colleague has had fifteen minutes to do the same. The busier the launch, the shorter the gap that causes trouble."
+      ]
+    },
+    {
+      "head": "Keep one list, and only one",
+      "text": [
+        "Choose where the truth lives and stop sending copies. A list in a message is out of date as soon as it is sent. Share the place, not the file."
+      ]
+    },
+    {
+      "head": "Make reserving one single act",
+      "text": [
+        "Asking whether a home is free and then taking it are two steps, and somebody can come between them. Whoever runs the list should mark the home as reserved first and tell the buyer second. Never the other way round."
+      ]
+    },
+    {
+      "head": "Give every hold an end",
+      "text": [
+        "A hold with no date is a sale nobody made. Agree a length, write it down, and release the home when it runs out. Tell the buyer the date at the beginning, so that nobody is surprised."
+      ]
+    },
+    {
+      "head": "Write down who holds it",
+      "text": [
+        "Put the buyer and the agent beside every reservation. If a question comes up, it is answered in a minute and not in a meeting."
+      ]
+    },
+    {
+      "head": "Let the system refuse",
+      "text": [
+        "The first four habits work with a whiteboard. With several agents on several phones, you want something that says no. In RealtyOS the home is locked while it is being reserved, so the second person is refused, and holds that run out are released each day."
+      ]
+    }
+  ],
+  "related": [
+    "reservations",
+    "quotations",
+    "homes"
+  ]
+}

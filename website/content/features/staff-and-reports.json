@@ -1,0 +1,59 @@
+{
+  "order": 19,
+  "group": "Run",
+  "name": "Staff and group reports",
+  "includes": [
+    "people",
+    "reports"
+  ],
+  "title": "Staff records and group reports | RealtyOS",
+  "description": "Employees, departments and leave beside a group report that follows sales from visit to agreement. What happened, never a forecast.",
+  "headline": "The people, and how the group is doing.",
+  "lead": "Who works for you, who is away today, and one report that follows every company from first visit to signed agreement.",
+  "shot": "reports",
+  "alt": "Group report with visits, quotations, reservations and signed agreements",
+  "problem": {
+    "head": "The board pack takes a week.",
+    "text": "Someone collects a sheet from each company, makes them agree, and turns them into slides. It is out of date by the time it is read."
+  },
+  "steps": [
+    {
+      "title": "Keep staff in one list",
+      "text": "Department, role, company and the day they joined.",
+      "shot": "staff",
+      "alt": "Staff screen with headcount, leave and the employee directory"
+    },
+    {
+      "title": "See who is here",
+      "text": "Attendance and leave as recorded for today, with requests waiting for an answer."
+    },
+    {
+      "title": "Read the report",
+      "text": "Visits, quotations, reservations and agreements, then late instalments and building stages, for the group or one company."
+    }
+  ],
+  "rules": {
+    "head": "What the report is not",
+    "items": [
+      {
+        "title": "Not a forecast",
+        "text": "It counts what has happened. It does not guess what will."
+      },
+      {
+        "title": "Not a second set of figures",
+        "text": "It reads the same records your team works in."
+      }
+    ]
+  },
+  "faq": [
+    {
+      "q": "Does it run payroll?",
+      "a": "Payroll is not part of RealtyOS’s screens today."
+    }
+  ],
+  "related": [
+    "companies-and-access",
+    "sales-agents",
+    "finance"
+  ]
+}

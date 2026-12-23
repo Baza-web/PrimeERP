@@ -1,0 +1,51 @@
+{
+  "order": 1,
+  "plan": "House",
+  "name": "Landlords and rentals",
+  "title": "Software for landlords and small rentals | RealtyOS",
+  "description": "Keep your homes, enquiries, viewings, contracts and requests in one place. For landlords who have run out of room in the notebook.",
+  "headline": "A few homes deserve a proper system too.",
+  "lead": "Your homes, the people asking about them, the contracts and the repairs, in one place you can open from your phone.",
+  "shot": "service",
+  "alt": "Tenant requests, each linked to a home and shown with its status",
+  "problem": {
+    "head": "You are the system.",
+    "text": "The rent is in your head, the lease is in a drawer and the plumber’s number is in an old message. It works, until you are away for a week or take on one home too many."
+  },
+  "day": [
+    {
+      "title": "Somebody asks about the flat",
+      "text": "Take the name and number, and book the viewing against the home itself.",
+      "feature": "crm"
+    },
+    {
+      "title": "They say yes",
+      "text": "Keep the contract with its dates, its terms and who signed.",
+      "feature": "contracts"
+    },
+    {
+      "title": "The tap drips in March",
+      "text": "Log it against the home. Next time you will know what was done and when.",
+      "feature": "customer-service"
+    },
+    {
+      "title": "The year ends",
+      "text": "Your accounts sit in a proper double-entry ledger, in your own currency. Ask us to open the Accounts department and you can enter income and costs yourself.",
+      "feature": "finance"
+    }
+  ],
+  "next": {
+    "head": "Rent, still to come",
+    "text": "Monthly rent schedules and reminders are being built next. Today House keeps the homes, people, contracts and requests. We would rather say so now than after you have signed."
+  },
+  "faq": [
+    {
+      "q": "Is it too much for four homes?",
+      "a": "House is priced for a small landlord, with three people included. Use the homes, enquiries, viewings, contracts and requests, and leave the rest until you need it."
+    },
+    {
+      "q": "What if I start selling homes too?",
+      "a": "Move up to Street. Everything you have entered stays where it is."
+    }
+  ]
+}

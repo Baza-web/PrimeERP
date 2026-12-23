@@ -1,0 +1,70 @@
+{
+  "order": 4,
+  "group": "Sell",
+  "name": "Reservations",
+  "includes": [
+    "sales"
+  ],
+  "title": "Property reservations that cannot clash | RealtyOS",
+  "description": "Hold a home for a buyer until a date you set. Two people cannot reserve the same home, and a hold that runs out is released by itself.",
+  "headline": "One home. One buyer. Never two.",
+  "lead": "Reserve a home and it is off the table for everyone, at once. If two agents try in the same second, the first has it and the second is told.",
+  "shot": "reservations",
+  "alt": "Reservations with the home, customer, agent, expiry date and status",
+  "problem": {
+    "head": "The worst call in property.",
+    "text": "Two agents, one home, two deposits. Somebody has to ring a family and take back a promise. It happens because availability lives on a shared sheet that is always a few minutes behind."
+  },
+  "steps": [
+    {
+      "title": "Pick the home and the customer",
+      "text": "Bring in a quotation if there is one, and the agent who should be credited."
+    },
+    {
+      "title": "Set the fee and the end date",
+      "text": "The hold has a beginning and an end, so nothing sits half sold for months."
+    },
+    {
+      "title": "The home changes everywhere",
+      "text": "It shows as reserved in the homes register, on the dashboard and in every list from that moment."
+    },
+    {
+      "title": "Draw up the agreement, or let it go",
+      "text": "Go straight on to the agreement. Or cancel, and the home is free again.",
+      "shot": "agreements",
+      "alt": "Agreements list with sale price, date, payment plan and status"
+    }
+  ],
+  "rules": {
+    "head": "How the clash is prevented",
+    "items": [
+      {
+        "title": "The home is locked while it is being reserved",
+        "text": "The database lets one person through at a time for each home. This is not a warning on a screen: the second reservation is refused."
+      },
+      {
+        "title": "Holds end by themselves",
+        "text": "Each day, reservations past their date are released, unless an agreement has already been drafted."
+      },
+      {
+        "title": "Only good quotations count",
+        "text": "A quotation that has lapsed, been refused or has a discount still waiting cannot be used."
+      }
+    ]
+  },
+  "faq": [
+    {
+      "q": "Can I extend a hold?",
+      "a": "Yes. Press Extend and choose a new date, as long as no agreement has been drafted."
+    },
+    {
+      "q": "Is the reservation fee collected online?",
+      "a": "No. Record the fee when you receive it. RealtyOS does not take card payments."
+    }
+  ],
+  "related": [
+    "agreements",
+    "quotations",
+    "homes"
+  ]
+}

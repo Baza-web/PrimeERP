@@ -1,0 +1,61 @@
+{
+  "order": 13,
+  "group": "Build",
+  "name": "Purchasing and stores",
+  "includes": [
+    "stores"
+  ],
+  "title": "Purchase orders and site stores by project | RealtyOS",
+  "description": "Raise purchase orders against a project, keep suppliers and contractors with their trade and licence, and set up a store for each site.",
+  "headline": "Know what was ordered, and for which site.",
+  "lead": "Orders carry the project they are for and the store they go to. Suppliers and contractors are kept with their trade and licence number.",
+  "shot": "order",
+  "alt": "New purchase order with supplier, company, project, delivery store and items",
+  "problem": {
+    "head": "Cement does not say who ordered it.",
+    "text": "Materials turn up at the wrong gate, two people order the same steel, and the cost of a project cannot be split from the cost of the one next door."
+  },
+  "steps": [
+    {
+      "title": "Keep one list of suppliers",
+      "text": "Contractors too, each with a trade and licence number."
+    },
+    {
+      "title": "Raise the order",
+      "text": "Choose the supplier, the project and when you need it."
+    },
+    {
+      "title": "Say where it goes",
+      "text": "Each project can have its own store on site."
+    },
+    {
+      "title": "Submit it",
+      "text": "A draft can be changed. A submitted order is placed."
+    }
+  ],
+  "rules": {
+    "head": "What you can see",
+    "items": [
+      {
+        "title": "Orders by project",
+        "text": "And how many are still to be received."
+      },
+      {
+        "title": "Stores by project",
+        "text": "With the movements recorded against each."
+      }
+    ]
+  },
+  "next": "Being built next: booking deliveries into a store from this screen.",
+  "faq": [
+    {
+      "q": "Does it approve orders?",
+      "a": "An order is a draft until someone allowed to submit it does so."
+    }
+  ],
+  "related": [
+    "engineering",
+    "construction",
+    "finance"
+  ]
+}

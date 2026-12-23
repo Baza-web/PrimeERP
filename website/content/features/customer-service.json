@@ -1,0 +1,60 @@
+{
+  "order": 10,
+  "group": "Collect",
+  "name": "Customer service",
+  "includes": [
+    "service"
+  ],
+  "title": "Customer requests linked to the home | RealtyOS",
+  "description": "Log each request from a buyer or tenant against their home, give it a priority and follow it to the day it is settled.",
+  "headline": "Every request has a home, and an ending.",
+  "lead": "A leaking tap, a parking tag, a door that sticks. Each request is tied to the customer and the home, and stays on the list until it is settled.",
+  "shot": "service",
+  "alt": "Customer requests with the home, date opened and status of each",
+  "problem": {
+    "head": "“I told somebody about that.”",
+    "text": "They did. It was in a phone call, or a message to a person who has changed jobs. Without one list, small things become the reason people stop recommending you."
+  },
+  "steps": [
+    {
+      "title": "Log the request",
+      "text": "Subject, customer, home, type and how pressing it is."
+    },
+    {
+      "title": "See the whole list",
+      "text": "Open, in progress and resolved are counted at the top."
+    },
+    {
+      "title": "Move it along",
+      "text": "Change its status as work begins."
+    },
+    {
+      "title": "Write how it was settled",
+      "text": "The answer stays with the home for the next time."
+    }
+  ],
+  "rules": {
+    "head": "Useful from the first let",
+    "items": [
+      {
+        "title": "In every plan",
+        "text": "Landlords get it in House, the smallest plan."
+      },
+      {
+        "title": "The home keeps its history",
+        "text": "Look back at what has gone wrong in a home before you send someone round."
+      }
+    ]
+  },
+  "faq": [
+    {
+      "q": "Can tenants send requests themselves?",
+      "a": "Not yet. Your team logs what they are told."
+    }
+  ],
+  "related": [
+    "handover",
+    "crm",
+    "contracts"
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "order": 8,
+  "group": "Sell",
+  "name": "Homes register",
+  "includes": [
+    "homes"
+  ],
+  "title": "A property register that is always right | RealtyOS",
+  "description": "Every home with its project, floor, type, size, price and status. From Street upwards the status moves by itself as homes are sold.",
+  "headline": "One list of homes. Always today’s.",
+  "lead": "Every home you own, sell or let, with its size, price and status. Find one by its number in a second.",
+  "shot": "homes",
+  "alt": "Homes register filtered to one building, with type, size, price and status",
+  "problem": {
+    "head": "Which sheet is the right one?",
+    "text": "There is the price list from June, the one with the new prices, and the one an agent saved on a laptop. A buyer asks if a home is free and three people give three answers."
+  },
+  "steps": [
+    {
+      "title": "Describe your home types",
+      "text": "Set up a type once, with its bedrooms and size, and use it for every home that shares it."
+    },
+    {
+      "title": "Add the homes",
+      "text": "Each has its number, project, block, floor, size and list price."
+    },
+    {
+      "title": "Let sales change the status",
+      "text": "On Street and above, reserved, sold and handed over follow the reservation, the agreement and the keys."
+    },
+    {
+      "title": "Look anything up",
+      "text": "Search by number. The counts at the top tell you what is left."
+    }
+  ],
+  "rules": {
+    "head": "Why you can rely on it",
+    "items": [
+      {
+        "title": "Status is not typed",
+        "text": "With the sales screens in Street and above, it comes from what happened to the home."
+      },
+      {
+        "title": "The price holds",
+        "text": "Once a home is reserved, on Street and above, its list price is fixed."
+      },
+      {
+        "title": "Prices are not lowered quietly",
+        "text": "Bringing one down needs the same authority as a discount."
+      }
+    ]
+  },
+  "faq": [
+    {
+      "q": "Can I use it for homes I let?",
+      "a": "Yes. Keep them in the register with their contracts, enquiries and requests. Monthly rent schedules are being built next."
+    }
+  ],
+  "related": [
+    "reservations",
+    "ai-studio",
+    "crm"
+  ]
+}

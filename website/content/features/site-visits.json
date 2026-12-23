@@ -1,0 +1,64 @@
+{
+  "order": 2,
+  "group": "Sell",
+  "name": "Site visits",
+  "includes": [
+    "visits"
+  ],
+  "title": "Site visits and viewings, planned in one list | RealtyOS",
+  "description": "Book a viewing against a lead and a home, say who will show it, and keep what the buyer thought of it with the rest of their record.",
+  "headline": "Every viewing has a time, a home and a host.",
+  "lead": "Book the visit against the person and the home they want to see. The day’s visits are one list, and what the buyer said afterwards is kept.",
+  "shot": "visits",
+  "alt": "Site visits with lead, project, home, date and status",
+  "problem": {
+    "head": "A missed viewing is a lost buyer.",
+    "text": "Visits agreed by phone live in one person’s diary. The buyer arrives and the key is somewhere else, or two agents have promised the same home for the same hour. Later nobody remembers what the buyer liked."
+  },
+  "steps": [
+    {
+      "title": "Choose the lead",
+      "text": "Start from someone already in the CRM, so the visit joins their history."
+    },
+    {
+      "title": "Choose the home",
+      "text": "Pick the project and then the home. Only homes in that project are offered."
+    },
+    {
+      "title": "Set the time and the host",
+      "text": "Say when it is and who will show it."
+    },
+    {
+      "title": "Write down what they said",
+      "text": "Mark the visit done and note the buyer’s thoughts while they are fresh. The lead’s stage has already moved on."
+    }
+  ],
+  "rules": {
+    "head": "Why it stays tidy",
+    "items": [
+      {
+        "title": "The visit moves the lead",
+        "text": "Booking one is enough to show the lead has reached the visit stage."
+      },
+      {
+        "title": "The home must match the project",
+        "text": "You cannot send a buyer to a home that is not in the project they came for."
+      },
+      {
+        "title": "Good for rentals too",
+        "text": "Viewings are in the House plan, so a landlord can use them for lets."
+      }
+    ]
+  },
+  "faq": [
+    {
+      "q": "Does the buyer get a message?",
+      "a": "Not from RealtyOS. You confirm the time with them in your own way."
+    }
+  ],
+  "related": [
+    "crm",
+    "quotations",
+    "homes"
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "order": 15,
+  "group": "Run",
+  "name": "Contracts and documents",
+  "includes": [
+    "contracts"
+  ],
+  "title": "Property contracts, signatures and documents | RealtyOS",
+  "description": "Keep each contract with its party, dates and signature, and see at a glance which contracts are still unsigned and which have lapsed.",
+  "headline": "Find the paper before you need it.",
+  "lead": "Who signed, when, and when it ends. Every contract in one list, with what is still to be signed at the top.",
+  "shot": "contract",
+  "alt": "New contract form with the other party, company, start and end dates and terms",
+  "problem": {
+    "head": "It is in a folder. Which folder?",
+    "text": "A lease ran out in March and nobody noticed. The signed copy is on a phone. The person who scanned it has left."
+  },
+  "steps": [
+    {
+      "title": "Write the contract in",
+      "text": "The other party, your company, the dates and the terms."
+    },
+    {
+      "title": "Record the signature",
+      "text": "Who signed and when. After that the contract is final."
+    },
+    {
+      "title": "Watch the dates",
+      "text": "Unsigned and lapsed contracts are counted at the top."
+    },
+    {
+      "title": "Find the files",
+      "text": "Add a scan to a contract, an agreement, a handover, a customer or a plot. The Documents screen lists them all."
+    }
+  ],
+  "rules": {
+    "head": "Who can see what",
+    "items": [
+      {
+        "title": "Files follow the record",
+        "text": "If you may not open a record, you do not see its files either."
+      },
+      {
+        "title": "Signed means signed",
+        "text": "The terms do not change after the signature."
+      }
+    ]
+  },
+  "faq": [
+    {
+      "q": "Can people sign on screen?",
+      "a": "No. You record a signature that has already been given on paper or elsewhere."
+    },
+    {
+      "q": "Will it warn me before a lease ends?",
+      "a": "You can see end dates and what has lapsed. Automatic reminders for rentals are being built next."
+    }
+  ],
+  "related": [
+    "customer-service",
+    "companies-and-access",
+    "land-bank"
+  ]
+}

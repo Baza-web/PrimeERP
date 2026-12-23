@@ -1,0 +1,66 @@
+{
+  "order": 5,
+  "group": "Sell",
+  "name": "Sale agreements",
+  "includes": [
+    "sales"
+  ],
+  "title": "Property sale agreements, drawn from the hold | RealtyOS",
+  "description": "Turn a reservation into a signed agreement. The home is marked sold, the agent’s commission is recorded, and the payment plan is one button away.",
+  "headline": "Sign once. The home and the commission follow.",
+  "lead": "The agreement is drawn from the reservation, so the home, the buyer and the agent are already right. Signing it marks the home sold. The payment plan is made next, from a template.",
+  "shot": "agreements",
+  "alt": "Agreements with sale price, date, payment plan number and signed status",
+  "problem": {
+    "head": "After the signature comes the typing.",
+    "text": "The home has to be marked sold, the instalments typed into a sheet, the agent’s commission worked out and the target board changed. Each is a chance to get a figure wrong."
+  },
+  "steps": [
+    {
+      "title": "Start from the reservation",
+      "text": "The home, customer and agent come across. There is nothing to retype."
+    },
+    {
+      "title": "Check the price",
+      "text": "It can fall below the list price only as a recorded discount that somebody has approved."
+    },
+    {
+      "title": "Sign",
+      "text": "The home becomes sold. The agent’s commission is entered and their results move."
+    },
+    {
+      "title": "Create the payment plan",
+      "text": "Press the button on the signed agreement and choose a template. Then change the rows for this buyer if you need to.",
+      "shot": "payment-plan",
+      "alt": "A buyer’s payment plan with ten monthly instalments and due dates"
+    }
+  ],
+  "rules": {
+    "head": "If things change",
+    "items": [
+      {
+        "title": "A draft can be thrown away",
+        "text": "Nothing is final until it is signed."
+      },
+      {
+        "title": "If a signed sale falls through",
+        "text": "Someone with the authority cancels the agreement. The home goes back to reserved and the commission is withdrawn. Money already paid stays in the accounts until you refund it."
+      },
+      {
+        "title": "Not after the keys",
+        "text": "Once a home has been handed over, its agreement can no longer be cancelled."
+      }
+    ]
+  },
+  "faq": [
+    {
+      "q": "Does it write the legal document?",
+      "a": "No. Your lawyer’s document stays yours. RealtyOS keeps the record of the sale: the home, the buyer, the price and the day it was signed. You can keep the signed copy with it."
+    }
+  ],
+  "related": [
+    "collections",
+    "sales-agents",
+    "handover"
+  ]
+}

@@ -4,7 +4,7 @@
 import {
   WebGLRenderer, Scene, OrthographicCamera, DirectionalLight, HemisphereLight, Mesh, InstancedMesh, Group,
   BoxGeometry, ConeGeometry, CylinderGeometry, IcosahedronGeometry, PlaneGeometry, CircleGeometry, MeshLambertMaterial, MeshBasicMaterial,
-  Color, Matrix4, Vector3, Vector2, Quaternion, Raycaster, PCFSoftShadowMap, SRGBColorSpace,
+  Color, Matrix4, Vector3, Vector2, Quaternion, Raycaster, PCFSoftShadowMap, SRGBColorSpace, RingGeometry, CanvasTexture, AdditiveBlending, DoubleSide,
 } from 'three'
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v))
@@ -12,17 +12,17 @@ const lerp = (a, b, t) => a + (b - a) * t
 const smooth = (t) => t * t * (3 - 2 * t)
 const backOut = (t) => 1 + 2.1 * Math.pow(t - 1, 3) + 1.1 * Math.pow(t - 1, 2)
 
-// four sizes of business: how much is in view, and the hour of the day
+// four sizes of business: how much is in view, and the light it stands in
 const STAGES = [
-  { view: 11.5, at: [0, 1.3, 0.5], r: 5.4, sun: '#ffe3c4', sunI: 2.6, sky: '#e6eefa', ground: '#c4cf9f', skyI: 1.7, dir: [9, 8, 3], night: 0.1, land: '#b4cf8f' },
-  { view: 30, at: [-2.6, 1.6, 1.4], r: 14.4, sun: '#fff7e8', sunI: 3.0, sky: '#e6f1fb', ground: '#a5bb8c', skyI: 1.5, dir: [6, 14, 7], night: 0, land: '#a9cf8a' },
-  { view: 52, at: [-7, 8, -4.4], r: 22, sun: '#ffc6a0', sunI: 2.7, sky: '#d9d2f5', ground: '#c79f94', skyI: 1.7, dir: [14, 9, -1], night: 0.35, land: '#b7c78e' },
-  { view: 82, at: [-16, 9, -16], r: 39, sun: '#9aa6ff', sunI: 1.3, sky: '#5a68c4', ground: '#3a2f66', skyI: 1.6, dir: [-4, 14, 9], night: 1, land: '#55699a' },
+  { view: 11.5, at: [0, 1.3, 0.5], r: 5.4, sun: '#ffd3a1', sunI: 1.5, sky: '#7fa9d6', ground: '#24505a', skyI: 1.5, dir: [9, 8, 3], night: 0.6, land: '#4b8478' },
+  { view: 30, at: [-2.6, 1.6, 1.4], r: 14.4, sun: '#d6e6ff', sunI: 1.5, sky: '#7fb4d8', ground: '#1f4d58', skyI: 1.45, dir: [6, 14, 7], night: 0.8, land: '#3f7a72' },
+  { view: 52, at: [-7, 8, -4.4], r: 22, sun: '#c4d2ff', sunI: 1.6, sky: '#7c9ee6', ground: '#1d4a5c', skyI: 1.45, dir: [14, 9, -1], night: 0.9, land: '#326469' },
+  { view: 82, at: [-16, 9, -16], r: 39, sun: '#a8f5e0', sunI: 1.5, sky: '#7c80f0', ground: '#1c3a5e', skyI: 1.5, dir: [-4, 14, 9], night: 1, land: '#28525f' },
 ]
 const STATUS = [
-  { key: 'available', day: new Color('#5b83ad'), night: new Color('#2c3f86') },
-  { key: 'reserved', day: new Color('#ff7d6b'), night: new Color('#ff7d72') },
-  { key: 'taken', day: new Color('#ffc14d'), night: new Color('#ffcf6b') },
+  { key: 'available', day: new Color('#5b83ad'), night: new Color('#2b4c78'), glow: new Color('#000000') },
+  { key: 'reserved', day: new Color('#ff8fa3'), night: new Color('#ff94ab'), glow: new Color('#6b2436') },
+  { key: 'taken', day: new Color('#ffcf7a'), night: new Color('#ffdc97'), glow: new Color('#6e4416') },
 ]
 
 // a small repeatable random, so the city is the same city every time
@@ -31,14 +31,14 @@ const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
 const pick = (list) => list[Math.floor(rnd() * list.length)]
 
 const WALLS = ['#f6f1e7', '#ebe4f1', '#e2eaf1', '#f7e6d6', '#eef0ea', '#e6dfd4']
-const ROOFS = ['#d9694f', '#c4553f', '#5a6c9c', '#8a5a7d']
+const ROOFS = ['#a95c5c', '#8d4f60', '#4f6391', '#6d5a8c']
 
 function plan() {
   const b = []
   const house = (x, z, from, turn = false) =>
     b.push({ kind: 'house', x, z, w: turn ? 2.4 : 3, d: turn ? 3 : 2.4, floors: 2, fh: 1.15, from, wall: pick(WALLS), roof: pick(ROOFS) })
   // the first house, then its street on both sides of the road
-  b.push({ kind: 'house', x: 0, z: 0, w: 3.2, d: 2.8, floors: 2, fh: 1.2, from: -1, wall: '#f8f2e6', roof: '#d9694f' })
+  b.push({ kind: 'house', x: 0, z: 0, w: 3.2, d: 2.8, floors: 2, fh: 1.2, from: -1, wall: '#f8f2e6', roof: '#b0605c' })
   ;[-10.4, -5.2, 5.2].forEach((x, i) => house(x, 0, 0.25 + i * 0.12))
   ;[-10.4, -5.2, 0, 5.2].forEach((x, i) => house(x, 8.2, 0.38 + i * 0.09))
   house(-10.4, -5.6, 0.7, true)
@@ -70,6 +70,19 @@ function plan() {
   return b
 }
 
+function glowTexture() {
+  const c = document.createElement('canvas')
+  c.width = c.height = 64
+  const g = c.getContext('2d')
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32)
+  r.addColorStop(0, 'rgba(255,255,255,1)')
+  r.addColorStop(0.35, 'rgba(255,255,255,0.42)')
+  r.addColorStop(1, 'rgba(255,255,255,0)')
+  g.fillStyle = r
+  g.fillRect(0, 0, 64, 64)
+  return new CanvasTexture(c)
+}
+
 export function start(canvas, { onCount, onPoint, calm = false } = {}) {
   let renderer
   try {
@@ -99,8 +112,14 @@ export function start(canvas, { onCount, onPoint, calm = false } = {}) {
   const ground = new Mesh(new CircleGeometry(1, 128), land)
   ground.rotation.x = -Math.PI / 2
   ground.receiveShadow = true
-  const edge = new Mesh(new CylinderGeometry(1, 0.985, 1, 128, 1, true), new MeshLambertMaterial({ color: '#c98d6b' }))
-  scene.add(ground, edge)
+  const edge = new Mesh(new CylinderGeometry(1, 0.985, 1, 128, 1, true), new MeshLambertMaterial({ color: '#1b4552' }))
+  // a line of light round the plate and a soft glow under it
+  const soft = glowTexture()
+  const rim = new Mesh(new RingGeometry(0.996, 1.004, 160), new MeshBasicMaterial({ color: '#9ff5dc', transparent: true, opacity: 0.75, side: DoubleSide }))
+  const halo = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: soft, color: '#2f9c8a', transparent: true, blending: AdditiveBlending, depthWrite: false }))
+  rim.rotation.x = halo.rotation.x = -Math.PI / 2
+  halo.renderOrder = -1
+  scene.add(ground, edge, rim, halo)
   const box = new BoxGeometry(1, 1, 1)
 
   // roads run on for ever and are cut off at the edge of the plate
@@ -118,7 +137,7 @@ export function start(canvas, { onCount, onPoint, calm = false } = {}) {
     }
     return material
   }
-  const tar = cut(new MeshLambertMaterial({ color: '#717892' }))
+  const tar = cut(new MeshLambertMaterial({ color: '#4a5a74' }))
   const paint = cut(new MeshLambertMaterial({ color: '#f1ecdd' }))
   const flat = (w, d, x, z, m, y) => {
     const p = new Mesh(new PlaneGeometry(w, d), m)
@@ -232,6 +251,11 @@ export function start(canvas, { onCount, onPoint, calm = false } = {}) {
   windows.frustumCulled = false
   const turned = [new Quaternion(), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2)]
   scene.add(windows)
+  // each lit window spills a little light
+  const spill = new InstancedMesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: soft, transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false }), homes.length)
+  spill.frustumCulled = false
+  spill.renderOrder = 2
+  scene.add(spill)
 
   // ---- trees, cars ----
   const spots = []
@@ -245,7 +269,7 @@ export function start(canvas, { onCount, onPoint, calm = false } = {}) {
     if (!onRoad && !inWall) spots.push([x, z, 0.7 + rnd() * 0.9])
   }
   ;[[-2.7, 1.6, 0.8], [2.7, -1.8, 1.15], [-2.6, -2.3, 1.3], [2.5, 1.7, 0.6]].forEach((s) => spots.unshift(s))
-  const crowns = new InstancedMesh(new IcosahedronGeometry(0.85, 1), new MeshLambertMaterial({ color: '#5f9468', flatShading: true }), spots.length)
+  const crowns = new InstancedMesh(new IcosahedronGeometry(0.85, 1), new MeshLambertMaterial({ color: '#3f8a78', flatShading: true }), spots.length)
   const trunks = new InstancedMesh(new CylinderGeometry(0.1, 0.13, 1, 5), new MeshLambertMaterial({ color: '#7a5b48' }), spots.length)
   Q.identity()
   function plant() {
@@ -304,16 +328,20 @@ export function start(canvas, { onCount, onPoint, calm = false } = {}) {
       c1.copy(s.day).lerp(s.night, night)
       if (i === hot) c1.lerp(hotColor, 0.55)
       windows.setColorAt(i, c1)
+      spill.setColorAt(i, c2.copy(s.glow).multiplyScalar(night))
     })
-    windows.instanceColor.needsUpdate = true
+    windows.instanceColor.needsUpdate = spill.instanceColor.needsUpdate = true
   }
   function placeWindows() {
     homes.forEach((h, i) => {
       const on = h.b.g * h.b.h > h.y + 0.3 ? 1 : 0
       M.compose(P.set(h.x, h.y, h.z), turned[h.face], K.set(h.w * on, h.b.fh * 0.5 * on, 0.05 * on))
       windows.setMatrixAt(i, M)
+      const lit = on && h.status ? 1 : 0
+      M.compose(P.set(h.x + (h.face ? 0.09 : 0), h.y, h.z + (h.face ? 0 : 0.09)), turned[h.face], K.set(h.w * 3.4 * lit, h.b.fh * 2.1 * lit, 1))
+      spill.setMatrixAt(i, M)
     })
-    windows.instanceMatrix.needsUpdate = true
+    windows.instanceMatrix.needsUpdate = spill.instanceMatrix.needsUpdate = true
     windows.computeBoundingSphere()
   }
   function count() {
@@ -344,6 +372,10 @@ export function start(canvas, { onCount, onPoint, calm = false } = {}) {
       const deep = radius * 0.05
       edge.scale.set(radius, deep, radius)
       edge.position.set(L.x, -deep / 2, L.z)
+      rim.scale.setScalar(radius)
+      rim.position.set(L.x, 0.03, L.z)
+      halo.scale.setScalar(radius * 3.3)
+      halo.position.set(L.x, -deep - 0.05, L.z)
       plant()
     }
     // a wide window sees more to the sides, a phone less: hold the model to the shorter side
@@ -431,8 +463,8 @@ export function start(canvas, { onCount, onPoint, calm = false } = {}) {
     height = Math.max(1, r.height)
     renderer.setSize(width, height, false)
     const tall = height > width
-    shift = tall ? 0 : width > 1000 ? 0.21 : 0.18
-    lift = tall ? -0.19 : 0
+    shift = tall ? 0 : width > 1000 ? 0.225 : 0.2
+    lift = tall ? 0.17 : 0
     dirty = true
     wake()
   }
@@ -485,6 +517,7 @@ export function start(canvas, { onCount, onPoint, calm = false } = {}) {
     const i = homeAt(e)
     if (i < 0) return onPoint?.(null)
     homes[i].status = (homes[i].status + 1) % 3
+    placeWindows()
     dirty = true
     count()
     say(i, e)

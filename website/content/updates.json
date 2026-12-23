@@ -2,15 +2,60 @@
   "note": "Newest first. One entry per thing a customer would notice. No client names, no numbers that cannot be checked, nothing that is not live yet.",
   "seen_commit": "",
   "updates": [
-    { "date": "2026-12-22", "title": "Write a contract and record its signature", "text": "Contracts have their own form, with who signed and when. Staff records can be added and edited too." },
-    { "date": "2026-12-22", "title": "Take a buyer's payment against an instalment", "text": "Record what came in, and the plan shows what is paid, part paid and still due." },
-    { "date": "2026-12-22", "title": "Your name on the door", "text": "The sign-in page and the menu now carry your own business name." },
-    { "date": "2026-12-22", "title": "The building opens at the floor you choose", "text": "In Studio, pick a floor and the building parts to show its plan and which homes are free." },
-    { "date": "2026-12-22", "title": "Made for the phone", "text": "A tab bar at your thumb, lists that turn into cards, and buttons big enough to hit on site." },
-    { "date": "2026-12-22", "title": "Prices in a buyer's currency", "text": "Show a home's price in US, Canadian, Australian or New Zealand dollars or Indian rupees, at the rate on record." },
-    { "date": "2026-12-16", "title": "Build your own payment plans", "text": "Set the instalments yourself. Ones already paid are locked, so history stays put." },
-    { "date": "2026-12-15", "title": "Purchasing and site stores", "text": "Purchase orders by project, and what each site store holds." },
-    { "date": "2026-12-14", "title": "A nudge when something is late", "text": "Late instalments and late building stages raise an alert." },
-    { "date": "2026-12-13", "title": "Handover checklists and customer requests", "text": "Hand over a home item by item, then follow every request linked to it." }
+    {
+      "date": "2026-12-22",
+      "title": "Prices are on the website",
+      "text": "One price for the whole business, by the month or the year, shown in the currency of the country you are visiting from."
+    },
+    {
+      "date": "2026-12-22",
+      "title": "Write a contract and record its signature",
+      "text": "Contracts have their own form, with who signed and when. Staff records can be added and edited too."
+    },
+    {
+      "date": "2026-12-22",
+      "title": "Take a buyer's payment against an instalment",
+      "text": "Record what came in, and the plan shows what is paid, part paid and still due."
+    },
+    {
+      "date": "2026-12-22",
+      "title": "Your name on the door",
+      "text": "The sign-in page and the menu now carry your own business name."
+    },
+    {
+      "date": "2026-12-22",
+      "title": "The building opens at the floor you choose",
+      "text": "In AI Studio, pick a floor and the building parts to show its plan and which homes are free. Part of the Skyline plan."
+    },
+    {
+      "date": "2026-12-22",
+      "title": "Made for the phone",
+      "text": "A tab bar at your thumb, lists that turn into cards, and buttons big enough to hit on site."
+    },
+    {
+      "date": "2026-12-22",
+      "title": "Prices in a buyer's currency",
+      "text": "Show a home's price in US, Canadian, Australian or New Zealand dollars or Indian rupees, at the rate on record."
+    },
+    {
+      "date": "2026-12-16",
+      "title": "Build your own payment plans",
+      "text": "Set the instalments yourself. Ones already paid are locked, so history stays put."
+    },
+    {
+      "date": "2026-12-15",
+      "title": "Purchasing and site stores",
+      "text": "Purchase orders by project, and what each site store holds."
+    },
+    {
+      "date": "2026-12-14",
+      "title": "A nudge when something is late",
+      "text": "Late instalments and late building stages raise an alert."
+    },
+    {
+      "date": "2026-12-13",
+      "title": "Handover checklists and customer requests",
+      "text": "Hand over a home item by item, then follow every request linked to it."
+    }
   ]
 }

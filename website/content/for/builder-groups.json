@@ -1,0 +1,52 @@
+{
+  "order": 4,
+  "plan": "Skyline",
+  "name": "Builder groups",
+  "title": "Software for builder groups with many companies | RealtyOS",
+  "description": "Land, construction, sales, finance and staff across several companies. See the group as one, open a company alone, and present homes in AI Studio.",
+  "headline": "Many companies. One clear view.",
+  "lead": "Land, building, sales, finance and staff for the whole group. Look at it together, or open one company and leave the rest closed.",
+  "shot": "dashboard",
+  "alt": "Group dashboard with homes available, reserved and sold and the value of open and signed sales",
+  "problem": {
+    "head": "Every company has an answer. They do not agree.",
+    "text": "Each has its own system, its own month end and its own idea of what counts as sold. The owner’s view of the group is a slide somebody made last week."
+  },
+  "day": [
+    {
+      "title": "A plot worth looking at",
+      "text": "Owners, shares and the asking price, followed from the first visit to the deed.",
+      "feature": "land-bank"
+    },
+    {
+      "title": "It becomes a project",
+      "text": "With its stages, budget and homes, under the company that will build it.",
+      "feature": "construction"
+    },
+    {
+      "title": "The launch",
+      "text": "Open the building floor by floor in front of a buyer, with live availability.",
+      "feature": "ai-studio"
+    },
+    {
+      "title": "Each team keeps to its own",
+      "text": "People open the companies they work for. You open all of them.",
+      "feature": "companies-and-access"
+    },
+    {
+      "title": "The board meets",
+      "text": "One report from first visit to signed agreement, for the group or any company in it.",
+      "feature": "staff-and-reports"
+    }
+  ],
+  "faq": [
+    {
+      "q": "Does each company keep its own books?",
+      "a": "Yes. Each has its own ledger, and you can see their income side by side."
+    },
+    {
+      "q": "Is AI Studio in any other plan?",
+      "a": "No. It is only in Skyline."
+    }
+  ]
+}

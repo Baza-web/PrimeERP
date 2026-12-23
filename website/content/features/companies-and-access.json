@@ -1,0 +1,70 @@
+{
+  "order": 18,
+  "group": "Run",
+  "name": "Companies and access",
+  "includes": [
+    "companies"
+  ],
+  "title": "Several property companies, one view | RealtyOS",
+  "description": "Look at the whole group or open one company. Give each person the companies they work for, and take access back the same day.",
+  "headline": "See the group. Open one company. Close the rest.",
+  "lead": "Several companies in one place, each with its own books. You choose which of them each person can open.",
+  "shot": "access",
+  "alt": "Users and access, with the companies each person may open",
+  "problem": {
+    "head": "Everybody can see everything.",
+    "text": "Or nobody can see enough. As a group grows, the sales team of one company ends up with the figures of another, and the owner still cannot get one view of the whole."
+  },
+  "steps": [
+    {
+      "title": "Add your companies",
+      "text": "Each keeps its own projects, homes and accounts."
+    },
+    {
+      "title": "Give each person their companies",
+      "text": "One, several or all."
+    },
+    {
+      "title": "Switch the view",
+      "text": "Look at the group together, or choose one company and every screen follows.",
+      "shot": "dashboard",
+      "alt": "Dashboard for the whole group, with homes available, reserved and sold"
+    },
+    {
+      "title": "Take a key back",
+      "text": "Turn a person off when they leave. Their work stays."
+    }
+  ],
+  "rules": {
+    "head": "How the walls work",
+    "items": [
+      {
+        "title": "Checked on the server",
+        "text": "A person who may not open a company is not sent its homes, leads, sales or figures. They are not merely hidden."
+      },
+      {
+        "title": "Customers are one list",
+        "text": "A customer’s name, mobile and email can be seen by everyone who may open customers, whichever company they work for. The homes they hold stay with the company that sold them."
+      },
+      {
+        "title": "Roles as well as companies",
+        "text": "A person’s role decides which screens they use."
+      },
+      {
+        "title": "Your group is alone",
+        "text": "Your site and database are yours. No other business shares them."
+      }
+    ]
+  },
+  "faq": [
+    {
+      "q": "Do smaller plans have access control?",
+      "a": "Yes. You choose who can sign in and their role on every plan. Working with several companies is part of Skyline."
+    }
+  ],
+  "related": [
+    "finance",
+    "staff-and-reports",
+    "land-bank"
+  ]
+}

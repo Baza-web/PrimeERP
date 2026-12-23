@@ -1,0 +1,64 @@
+{
+  "order": 9,
+  "group": "Collect",
+  "name": "Handover",
+  "includes": [
+    "handover"
+  ],
+  "title": "Property handover and snag lists | RealtyOS",
+  "description": "Schedule the inspection, list the defects, issue the keys and the certificate. A home cannot be handed over while a defect is open.",
+  "headline": "Hand over the keys, not the problems.",
+  "lead": "Inspection, snag list, keys and certificate in one record. The home is not marked as handed over until every defect is closed.",
+  "shot": "handover",
+  "alt": "New handover form with the signed agreement, date and remarks",
+  "problem": {
+    "head": "The last day is the one they remember.",
+    "text": "A buyer waits years, then finds a door that will not close and nobody with the list. Snags written on paper are fixed twice or not at all."
+  },
+  "steps": [
+    {
+      "title": "Open it from the agreement",
+      "text": "The home and the buyer come from the signed agreement. Each agreement has one handover."
+    },
+    {
+      "title": "Walk round and list the snags",
+      "text": "Note each defect, how serious it is and where it stands."
+    },
+    {
+      "title": "Close them one by one",
+      "text": "Record the date each was put right."
+    },
+    {
+      "title": "Issue the keys and certificate",
+      "text": "With nothing left open, mark the home as handed over and write down the certificate number."
+    }
+  ],
+  "rules": {
+    "head": "What it will not let you do",
+    "items": [
+      {
+        "title": "No keys over open defects",
+        "text": "A handover cannot be completed while a snag is outstanding."
+      },
+      {
+        "title": "No handover without a sale",
+        "text": "It only starts from a signed agreement."
+      },
+      {
+        "title": "No undoing the sale afterwards",
+        "text": "Once handed over, the agreement cannot be cancelled."
+      }
+    ]
+  },
+  "faq": [
+    {
+      "q": "What happens to problems found later?",
+      "a": "They become requests in Customer service, linked to the same home."
+    }
+  ],
+  "related": [
+    "customer-service",
+    "agreements",
+    "homes"
+  ]
+}

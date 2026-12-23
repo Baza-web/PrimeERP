@@ -1,0 +1,60 @@
+{
+  "order": 12,
+  "group": "Build",
+  "name": "Bills of quantities",
+  "includes": [
+    "engineering"
+  ],
+  "title": "Bills of quantities with finance approval | RealtyOS",
+  "description": "Write a bill of quantities for each project with items, units, quantities and rates. Once finance approves it, the figures are locked.",
+  "headline": "Quantities that stay as agreed.",
+  "lead": "Items, units, quantities and rates, added up as you type. When finance approves the bill, its items lock.",
+  "shot": "quantities",
+  "alt": "New bill of quantities with category, description, unit, quantity and rate",
+  "problem": {
+    "head": "Which version did we approve?",
+    "text": "The bill of quantities goes round by email. A rate is changed in one copy, and the site orders from another. When the cost runs over, there is no agreed starting point to compare it with."
+  },
+  "steps": [
+    {
+      "title": "Start from the project",
+      "text": "Each bill belongs to one project."
+    },
+    {
+      "title": "Enter the items",
+      "text": "Category, description, unit, quantity and rate. The totals are worked out for you."
+    },
+    {
+      "title": "Send it to finance",
+      "text": "Only a finance manager or the group finance head can approve."
+    },
+    {
+      "title": "Reopen it properly",
+      "text": "If something has to change, the bill is reopened and approved again. It is not altered quietly."
+    }
+  ],
+  "rules": {
+    "head": "The point of the lock",
+    "items": [
+      {
+        "title": "Approved means fixed",
+        "text": "No item can be edited after approval."
+      },
+      {
+        "title": "The people who pay decide",
+        "text": "Whoever writes the bill does not get to approve it unless they hold a finance role."
+      }
+    ]
+  },
+  "faq": [
+    {
+      "q": "Can I bring in a bill from a spreadsheet?",
+      "a": "Tell us how yours is laid out when you write to us. Items are entered on screen today."
+    }
+  ],
+  "related": [
+    "purchasing",
+    "construction",
+    "finance"
+  ]
+}

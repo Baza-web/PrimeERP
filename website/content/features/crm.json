@@ -1,0 +1,114 @@
+{
+  "order": 1,
+  "group": "Sell",
+  "name": "CRM",
+  "includes": [
+    "crm"
+  ],
+  "title": "Property CRM for leads and customers | RealtyOS",
+  "description": "Keep every property enquiry in one list, see how far each has really got, and turn a lead into a customer in one step without typing it twice.",
+  "headline": "Know every buyer before they call back.",
+  "lead": "Every enquiry in one place, with the project they asked about, the person looking after it, and a stage that moves by itself as visits and quotations happen.",
+  "shot": "crm-lead",
+  "alt": "CRM list of leads with status, pipeline stage, project of interest and owner, with one lead open at the side",
+  "problem": {
+    "head": "Enquiries arrive everywhere. They get lost there too.",
+    "text": "A call on the site phone, a message to one agent, a card left at an open day. Each person keeps their own list, two people ring the same buyer, and nobody can say how many live enquiries there are. When an agent leaves, their list leaves with them."
+  },
+  "steps": [
+    {
+      "title": "Write the enquiry down once",
+      "text": "A name or an organisation is enough to begin. Add a mobile number, an email address, where they heard of you and the project they asked about when you have them.",
+      "shot": "crm-new",
+      "alt": "New lead form with name, mobile, email, source, company and project of interest"
+    },
+    {
+      "title": "See who is looking after it",
+      "text": "Each lead shows who follows it up, and you can pass it to somebody else. Set a status as the talk moves on: Open, Replied, Interested or Do Not Contact."
+    },
+    {
+      "title": "Let the work move the stage",
+      "text": "Book a site visit, or raise a quotation on Street and above, and the lead’s stage follows. Nobody updates it by hand, so nobody can forget to, and nobody can make it look better than it is.",
+      "shot": "visits",
+      "alt": "Site visits list with the lead, project, home and time of each"
+    },
+    {
+      "title": "Turn the lead into a customer",
+      "text": "One button. Choose whether they are a person, a company or a partnership, and the details come across. The customer stays linked to the lead they came from."
+    },
+    {
+      "title": "See what they hold",
+      "text": "Open a customer and see their contact details. From Street upwards, the homes they have reserved or signed for are listed beside them.",
+      "shot": "crm-customers",
+      "alt": "Customers list with one customer open, showing the home linked to them"
+    }
+  ],
+  "table": {
+    "head": "What each stage means",
+    "text": "The stage is worked out from real records each time you open the list. It is never typed in.",
+    "rows": [
+      [
+        "New",
+        "An enquiry with nothing booked yet."
+      ],
+      [
+        "Site Visit",
+        "A visit to a home has been arranged for this person."
+      ],
+      [
+        "Quotation",
+        "They have been given a price. Quotations come with Street and above."
+      ],
+      [
+        "Converted",
+        "They are now a customer."
+      ]
+    ]
+  },
+  "rules": {
+    "head": "Small rules that save trouble",
+    "items": [
+      {
+        "title": "A lead becomes a customer once",
+        "text": "Even if two people press the button together, you get one customer, not two."
+      },
+      {
+        "title": "A project belongs to its company",
+        "text": "A lead can only be tied to a project of the company it is with."
+      },
+      {
+        "title": "People see their own companies",
+        "text": "A person with access to one company sees that company’s leads and nobody else’s. Customers are one list for the whole group."
+      },
+      {
+        "title": "Works at the gate",
+        "text": "On a phone the list becomes cards, with buttons large enough to press while you are walking a buyer round."
+      }
+    ]
+  },
+  "phone": {
+    "shot": "phone-crm",
+    "alt": "The CRM on a phone, with counts at the top and leads as cards",
+    "head": "The same list, in your hand.",
+    "text": "Take down an enquiry while the buyer is still standing in front of you. It is on the office screen straight away."
+  },
+  "faq": [
+    {
+      "q": "Does it ring or message buyers for me?",
+      "a": "No. It shows where each enquiry stands and who is looking after it. The call is still yours."
+    },
+    {
+      "q": "Can a business be a lead?",
+      "a": "Yes. Enter the organisation instead of a person’s name, and make it a company when you convert it."
+    },
+    {
+      "q": "Can I use the CRM without selling through it?",
+      "a": "Yes. A landlord on the House plan can keep enquiries, viewings and customers here and never open a sales screen."
+    }
+  ],
+  "related": [
+    "site-visits",
+    "quotations",
+    "customer-service"
+  ]
+}

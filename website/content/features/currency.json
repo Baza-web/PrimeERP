@@ -1,0 +1,60 @@
+{
+  "order": 16,
+  "group": "Sell",
+  "name": "Prices in other currencies",
+  "includes": [
+    "currency"
+  ],
+  "title": "Show home prices in a buyer’s currency | RealtyOS",
+  "description": "See a home’s price in dollars, euros, pounds and more, at a public rate that is updated each day and kept on record with its date.",
+  "headline": "A price your buyer abroad can feel.",
+  "lead": "Homes are priced in your own currency. Pick one and see its price in each currency that has a rate on record.",
+  "shot": "currency",
+  "alt": "Currency screen with daily rates and one home’s price in several currencies",
+  "problem": {
+    "head": "“What is that in dollars?”",
+    "text": "A buyer overseas asks, an agent does it on a phone with whatever rate comes up, and next week the figure is quoted back to you."
+  },
+  "steps": [
+    {
+      "title": "Rates arrive each day",
+      "text": "They are fetched and kept with their date."
+    },
+    {
+      "title": "Choose a home",
+      "text": "Its list price is shown in each currency that has a rate on record."
+    },
+    {
+      "title": "Sell in your own currency",
+      "text": "The quotation, the sale and the books stay in it, so there is one true price."
+    }
+  ],
+  "rules": {
+    "head": "Good to know",
+    "items": [
+      {
+        "title": "Every rate has a date",
+        "text": "You can say which day’s rate you used."
+      },
+      {
+        "title": "Change is shown",
+        "text": "Each rate is compared with the last one recorded."
+      }
+    ]
+  },
+  "faq": [
+    {
+      "q": "Can I price homes and keep books in another currency?",
+      "a": "Yes. We set the currency when we open your site, by your country or as you ask. It cannot be changed once anything has been posted."
+    },
+    {
+      "q": "Is the rate the one my bank will give?",
+      "a": "No. It is a public daily rate, for guidance. Your bank sets its own."
+    }
+  ],
+  "related": [
+    "quotations",
+    "homes",
+    "finance"
+  ]
+}
