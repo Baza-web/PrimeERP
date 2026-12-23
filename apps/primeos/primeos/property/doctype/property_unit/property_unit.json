@@ -18,6 +18,7 @@
   "size_sqft",
   "status",
   "qr_off",
+  "qr_key",
   "section_break_1",
   "list_price",
   "peak_list_price",
@@ -55,7 +56,7 @@
    "fieldtype": "Column Break"
   },
   {
-   "description": "Plain text for now — becomes a Link to a Unit Type child/doctype once the Project Plans module (§9) is built in Phase 3.",
+   "description": "Plain text for now \u2014 becomes a Link to a Unit Type child/doctype once the Project Plans module (\u00a79) is built in Phase 3.",
    "fieldname": "unit_type",
    "fieldtype": "Link",
    "label": "Unit Type",
@@ -103,6 +104,16 @@
    "description": "The printed QR code of this home then opens nothing."
   },
   {
+   "fieldname": "qr_key",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "QR Key",
+   "no_copy": 1,
+   "read_only": 1,
+   "search_index": 1,
+   "description": "What the home's printed QR code holds. It stays when the home is renamed, so printed codes keep working."
+  },
+  {
    "fieldname": "section_break_1",
    "fieldtype": "Section Break"
   },
@@ -121,7 +132,7 @@
    "description": "The highest list price this unit has carried. Price reductions are measured from it."
   },
   {
-   "description": "Set only by Reservation's own insert/cancel flow — never edited directly.",
+   "description": "Set only by Reservation's own insert/cancel flow \u2014 never edited directly.",
    "fieldname": "active_reservation",
    "fieldtype": "Link",
    "label": "Active Reservation",

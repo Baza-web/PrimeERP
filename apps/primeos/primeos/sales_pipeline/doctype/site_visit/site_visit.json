@@ -18,7 +18,8 @@
   "request_note",
   "buyer_link",
   "section_break_1",
-  "feedback"
+  "feedback",
+  "is_sample_data"
  ],
  "fields": [
   {
@@ -30,7 +31,7 @@
    "reqd": 1
   },
   {
-   "description": "Optional — a visit can cover a project generally, not one specific unit.",
+   "description": "Optional \u2014 a visit can cover a project generally, not one specific unit.",
    "fieldname": "property_unit",
    "fieldtype": "Link",
    "in_list_view": 1,
@@ -103,6 +104,16 @@
    "fieldname": "feedback",
    "fieldtype": "Small Text",
    "label": "Feedback"
+  },
+  {
+   "default": "0",
+   "fieldname": "is_sample_data",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "label": "Sample Data",
+   "no_copy": 1,
+   "read_only": 1,
+   "description": "Asked for on a sample home: it goes when the sample data goes, and nobody is told about it."
   }
  ],
  "grid_page_length": 50,

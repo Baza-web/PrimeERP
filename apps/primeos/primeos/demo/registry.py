@@ -63,6 +63,16 @@ def note(made):
 	return number
 
 
+def add(doctype, name):
+	"""One more sample record, made after the loading: it is removed before those it was built on."""
+	stamps = frappe.db.get_value(doctype, name, ["modified", "creation"])
+	last = frappe.db.sql(f"select max(sequence) from `tab{DOCTYPE}`")[0][0] or 0
+	frappe.get_doc({
+		"doctype": DOCTYPE, "reference_doctype": doctype, "reference_name": name, "sequence": last + 1,
+		"record_modified": str(stamps[0]), "record_created": str(stamps[1]),
+	}).db_insert()
+
+
 def records():
 	return frappe.get_all(
 		DOCTYPE, fields=["name", "reference_doctype", "reference_name", "sequence", "record_modified", "record_created"],

@@ -1,0 +1,58 @@
+{
+ "actions": [],
+ "creation": "2026-12-23 15:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "quiet",
+  "escalate_after",
+  "last_run",
+  "rules"
+ ],
+ "fields": [
+  {
+   "fieldname": "quiet",
+   "fieldtype": "Check",
+   "label": "Tell Nobody",
+   "default": "0",
+   "description": "The panel still shows what is missed; nobody is told."
+  },
+  {
+   "fieldname": "escalate_after",
+   "fieldtype": "Int",
+   "label": "Days Before a Manager Is Told",
+   "default": "2",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "last_run",
+   "fieldtype": "Datetime",
+   "label": "Last Check",
+   "read_only": 1
+  },
+  {
+   "fieldname": "rules",
+   "fieldtype": "Table",
+   "label": "Checks Changed",
+   "options": "Watch Rule Setting"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-23 15:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Prime OS",
+ "name": "Watch Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "issingle": 1
+}

@@ -1,0 +1,244 @@
+# Copyright (c) 2026, Prime Lands PLC and Contributors
+# See license.txt
+
+"""The Management Panel (prime_os/watch.py): what counts as coming up, waiting and missed, who sees
+it, and who is told, once, when work is missed."""
+
+import frappe
+from frappe.tests.utils import FrappeTestCase
+from frappe.utils import add_days, add_to_date, now_datetime, nowdate
+
+from primeos.prime_os import watch
+from primeos.property.test_studio import NO_ROLE, SALES_A, SALES_B, _user
+
+MANAGER = "test_watch_manager@primelands.test"
+ADMIN = "test_watch_admin@primelands.test"
+
+
+class TestWatch(FrappeTestCase):
+	def setUp(self):
+		frappe.set_user("Administrator")
+		companies = frappe.get_all("Company", filters={"name": ["not like", "_Test%"]}, pluck="name")
+		self.company = companies[0]
+		_user(SALES_A, ["Sales Executive"], companies[0])
+		_user(SALES_B, ["Sales Executive"], companies[1])
+		_user(MANAGER, ["Sales Manager"], companies[0])
+		_user(ADMIN, ["System Manager"])
+		_user(NO_ROLE, [])
+		# only this test's records are in play
+		for doctype, field in (("Site Visit", "status"), ("Lead", "status")):
+			frappe.db.sql(f"update `tab{doctype}` set `{field}` = 'Cancelled' where `{field}` in ('Requested', 'Scheduled')" if doctype == "Site Visit" else "update `tabLead` set status = 'Replied' where status in ('Lead', 'Open')")
+		frappe.db.delete("Watch Alert")
+		frappe.db.delete("Notification Log")
+		settings = frappe.get_doc("Watch Settings")
+		settings.update({"quiet": 0, "escalate_after": 2, "rules": []})
+		settings.save()
+		tag = self.tag = frappe.generate_hash(length=6)
+		self.project = frappe.get_doc({"doctype": "Project", "project_name": f"Test Watch {tag}", "company": self.company}).insert()
+		self.unit = frappe.get_doc({
+			"doctype": "Property Unit", "unit_code": f"TW-{tag}", "project": self.project.name, "company": self.company, "floor_no": "1",
+		}).insert()
+		self.agent = frappe.get_doc({
+			"doctype": "Sales Agent", "agent_name": f"Agent {tag}", "user": SALES_A, "company": self.company, "is_active": 1,
+			"agent_type": "Internal Executive",
+		}).insert()
+		self.lead = frappe.get_doc({
+			"doctype": "Lead", "first_name": f"Kumari {tag}", "company": self.company, "status": "Replied",
+		}).insert()
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback()
+
+	def visit(self, status="Requested", asked_days_ago=0, on=None):
+		doc = frappe.get_doc({
+			"doctype": "Site Visit", "lead": self.lead.name, "property_unit": self.unit.name, "project": self.project.name,
+			"scheduled_on": on or add_to_date(now_datetime(), days=5), "status": status, "conducted_by": self.agent.name,
+		}).insert()
+		if asked_days_ago:
+			frappe.db.set_value("Site Visit", doc.name, "creation", add_to_date(now_datetime(), days=-asked_days_ago), update_modified=False)
+		return doc
+
+	def rule(self, key, user=SALES_A, **more):
+		frappe.set_user(user)
+		data = watch.panel(**more)
+		frappe.set_user("Administrator")
+		return next((r for d in data["departments"] for r in d["rules"] if r["key"] == key), None), data
+
+	def told(self, user):
+		return frappe.get_all("Notification Log", filters={"for_user": user}, pluck="subject")
+
+	# ---- what counts as what
+
+	def test_states_by_date(self):
+		today = nowdate()
+		day = lambda n: add_days(today, n)
+		self.assertEqual(watch.state("since", day(0), 2, today=today), ("waiting", 0))
+		self.assertEqual(watch.state("since", day(-2), 2, today=today), ("waiting", 2))
+		self.assertEqual(watch.state("since", day(-3), 2, today=today), ("missed", 3))
+		self.assertEqual(watch.state("due", day(4), 0, 3, today), (None, -4))
+		self.assertEqual(watch.state("due", day(3), 0, 3, today), ("soon", -3))
+		self.assertEqual(watch.state("due", day(0), 0, 3, today), ("soon", 0))
+		self.assertEqual(watch.state("due", day(-1), 0, 3, today), ("missed", 1))
+		self.assertEqual(watch.state("due", day(-1), 1, 3, today), ("waiting", 1))
+		self.assertEqual(watch.state("due", day(-2), 1, 3, today), ("missed", 2))
+		self.assertEqual(watch.state("due", None, 1, 3, today), (None, 0))
+
+	def test_a_visit_request_waits_and_is_then_missed(self):
+		fresh = self.visit()
+		rule, data = self.rule("visit_requests")
+		self.assertEqual((rule["waiting"], rule["missed"]), (1, 0))
+		self.assertEqual([(i["name"], i["mine"], i["title"]) for i in rule["items"]], [(fresh.name, True, self.lead.lead_name)])
+		self.assertIn(self.unit.unit_code, rule["items"][0]["detail"])
+		self.assertEqual([i["name"] for i in data["mine"]], [fresh.name])
+		old = self.visit(asked_days_ago=2)
+		rule, data = self.rule("visit_requests")
+		self.assertEqual((rule["waiting"], rule["missed"]), (1, 1))
+		self.assertEqual(rule["items"][0]["name"], old.name)  # the missed one first
+		self.assertEqual(next(d for d in data["departments"] if d["key"] == "sales")["missed"], 1)
+		# asked for a day that has come already
+		frappe.db.set_value("Site Visit", fresh.name, "scheduled_on", add_to_date(now_datetime(), hours=-2))
+		self.assertEqual(self.rule("visit_requests")[0]["missed"], 2)
+
+	def test_a_visit_is_coming_up_then_waits_for_its_outcome(self):
+		self.visit("Scheduled", on=add_to_date(now_datetime(), days=1))
+		self.visit("Scheduled", on=add_to_date(now_datetime(), days=9))
+		self.visit("Scheduled", on=add_to_date(now_datetime(), days=-1))
+		self.visit("Scheduled", on=add_to_date(now_datetime(), days=-4))
+		rule, _data = self.rule("visit_outcomes")
+		self.assertEqual((rule["soon"], rule["waiting"], rule["missed"]), (1, 1, 1))
+
+	# ---- who sees it
+
+	def test_each_person_sees_their_own_companies_and_what_they_may_read(self):
+		self.visit(asked_days_ago=3)
+		self.assertEqual(self.rule("visit_requests", MANAGER)[0]["missed"], 1)
+		rule, data = self.rule("visit_requests", SALES_B)
+		self.assertEqual((rule["missed"], data["mine"]), (0, []))
+		rule, data = self.rule("visit_requests", NO_ROLE)
+		self.assertIsNone(rule)
+		self.assertEqual(data["departments"], [])
+		frappe.set_user(SALES_B)
+		self.assertRaises(frappe.PermissionError, watch.panel, self.company)
+		self.assertEqual(watch.items("visit_requests")["items"], [])
+		frappe.set_user(NO_ROLE)
+		self.assertRaises(frappe.PermissionError, watch.items, "visit_requests")
+		frappe.set_user(SALES_A)
+		self.assertRaises(frappe.ValidationError, watch.items, "no_such")
+		listed = watch.items("visit_requests")
+		self.assertEqual((listed["total"], listed["days"], listed["off"]), (1, 1, False))
+
+	def test_a_manager_is_asked_only_when_nobody_is_named(self):
+		visit = self.visit(asked_days_ago=3)
+		self.assertEqual(self.rule("visit_requests", MANAGER)[1]["mine"], [])
+		frappe.db.set_value("Site Visit", visit.name, "conducted_by", None)
+		self.assertEqual([i["name"] for i in self.rule("visit_requests", MANAGER)[1]["mine"]], [visit.name])
+
+	# ---- who is told
+
+	def test_the_person_responsible_is_told_once_then_their_manager(self):
+		visit = self.visit(asked_days_ago=3)
+		self.visit()  # waiting, not missed: nobody is told
+		watch.notify()
+		watch.notify()
+		self.assertEqual(len(self.told(SALES_A)), 1)
+		self.assertIn(self.lead.lead_name, self.told(SALES_A)[0])
+		self.assertEqual(self.told(MANAGER), [])
+		self.assertEqual(frappe.db.get_value("Notification Log", {"for_user": SALES_A}, ["document_type", "document_name"]), ("Site Visit", visit.name))
+		# two days on and still not confirmed
+		frappe.db.set_value("Watch Alert", {"reference_name": visit.name, "level": 1}, "creation", add_to_date(now_datetime(), days=-2), update_modified=False)
+		watch.notify()
+		watch.notify()
+		self.assertEqual(len(self.told(SALES_A)), 1)
+		self.assertEqual(len(self.told(MANAGER)), 1)
+		self.assertTrue(self.told(MANAGER)[0].startswith("Still not done."))
+		self.assertTrue(frappe.db.get_single_value("Watch Settings", "last_run"))
+
+	def test_work_done_is_forgotten_and_a_later_miss_is_told_again(self):
+		visit = self.visit(asked_days_ago=3)
+		watch.notify()
+		frappe.db.set_value("Site Visit", visit.name, "status", "Scheduled")
+		watch.notify()
+		self.assertEqual(frappe.db.count("Watch Alert"), 0)
+		frappe.db.set_value("Site Visit", visit.name, "status", "Requested")
+		watch.notify()
+		self.assertEqual(len(self.told(SALES_A)), 2)
+
+	def test_with_nobody_named_those_who_hold_the_role_in_that_company_are_told(self):
+		visit = self.visit(asked_days_ago=3)
+		frappe.db.set_value("Site Visit", visit.name, "conducted_by", None)
+		_user("test_watch_other_manager@primelands.test", ["Sales Manager"], frappe.get_all("Company", filters={"name": ["not like", "_Test%"]}, pluck="name")[1])
+		watch.notify()
+		self.assertEqual(len(self.told(MANAGER)), 1)
+		self.assertEqual(self.told("test_watch_other_manager@primelands.test"), [])
+		self.assertEqual(self.told(SALES_A), [])
+
+	def test_nobody_is_told_of_sample_records_or_when_it_is_switched_off(self):
+		visit = self.visit(asked_days_ago=3)
+		frappe.get_doc({"doctype": "Demo Record", "reference_doctype": "Site Visit", "reference_name": visit.name}).insert(ignore_permissions=True)
+		watch.notify()
+		self.assertEqual(self.told(SALES_A), [])
+		rule, _data = self.rule("visit_requests")
+		self.assertEqual((rule["missed"], rule["items"][0]["sample"]), (1, True))
+		frappe.db.delete("Demo Record", {"reference_name": visit.name})
+		frappe.set_user(ADMIN)
+		watch.set_telling(quiet=1)
+		watch.notify()
+		self.assertEqual(self.told(SALES_A), [])
+		watch.set_telling(quiet=0, escalate_after=0)
+		watch.set_rule("visit_requests", off=1)
+		watch.notify()
+		self.assertEqual(self.told(SALES_A), [])
+		self.assertIsNone(self.rule("visit_requests")[0])
+		frappe.set_user(ADMIN)
+		watch.set_rule("visit_requests", off=0)
+		watch.notify()
+		# with no days between, the manager hears in the same hour
+		self.assertEqual((len(self.told(SALES_A)), len(self.told(MANAGER))), (1, 1))
+
+	def test_a_manager_waits_two_days_until_the_business_sets_its_own(self):
+		frappe.db.delete("Singles", {"doctype": "Watch Settings"})
+		frappe.clear_document_cache("Watch Settings", "Watch Settings")
+		visit = self.visit(asked_days_ago=3)
+		watch.notify()  # writes the time of the check, and nothing else
+		watch.notify()
+		self.assertEqual((len(self.told(SALES_A)), self.told(MANAGER)), (1, []))
+		frappe.set_user(ADMIN)
+		self.assertEqual(watch.panel()["escalate_after"], 2)
+		self.assertEqual(watch.set_rule("visit_requests", 4)["days"], 4)
+		self.assertEqual(frappe.db.get_single_value("Watch Settings", "escalate_after"), 2)
+		self.assertTrue(visit.name)
+
+	# ---- setting it
+
+	def test_only_a_system_manager_sets_the_checks(self):
+		self.visit(asked_days_ago=3)
+		for user in (SALES_A, MANAGER, NO_ROLE):
+			frappe.set_user(user)
+			self.assertRaises(frappe.PermissionError, watch.set_rule, "visit_requests", 5)
+			self.assertRaises(frappe.PermissionError, watch.set_telling, 1)
+		frappe.set_user(ADMIN)
+		self.assertEqual(watch.set_rule("visit_requests", 5), {"days": 5, "off": False})
+		self.assertRaises(frappe.ValidationError, watch.set_rule, "visit_requests", 999)
+		self.assertRaises(frappe.ValidationError, watch.set_rule, "no_such", 1)
+		rule, _data = self.rule("visit_requests")
+		self.assertEqual((rule["waiting"], rule["missed"]), (1, 0))
+		# overdue money is counted the same way everywhere: its days stay
+		frappe.set_user(ADMIN)
+		self.assertEqual(watch.set_rule("instalments", 9)["days"], 0)
+
+	# ---- the bell
+
+	def test_the_bell_shows_a_persons_own_notices(self):
+		self.visit(asked_days_ago=3)
+		watch.notify()
+		frappe.set_user(SALES_A)
+		mine = watch.bell()
+		self.assertEqual((mine["unread"], mine["rows"][0]["route"], mine["rows"][0]["read"]), (1, "sales-pipeline", False))
+		frappe.set_user(SALES_B)
+		self.assertEqual(watch.bell(), {"unread": 0, "rows": []})
+		# another person's notice cannot be marked
+		self.assertEqual(watch.seen(mine["rows"][0]["name"])["unread"], 0)
+		frappe.set_user(SALES_A)
+		self.assertEqual(watch.bell()["unread"], 1)
+		self.assertEqual(watch.seen(mine["rows"][0]["name"])["unread"], 0)

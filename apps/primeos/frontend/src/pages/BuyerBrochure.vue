@@ -83,10 +83,11 @@ onBeforeUnmount(() => {
         <p>Check your connection and try again.</p>
         <button type="button" class="po-btn-gold mt-6" @click="load">Try again</button>
       </template>
-      <p v-else-if="!page && !refused" role="status">Making your brochure…</p>
+      <p v-else-if="!page && !refused" role="status">Making the brochure…</p>
       <template v-else>
         <h1>{{ page?.sold ? 'This home has been sold' : 'This link no longer opens' }}</h1>
         <p v-if="page?.sold">Ask our sales team which homes are still available.</p>
+        <p v-else-if="token.startsWith('q.')">This code is not in use at the moment. Ask our sales team about the home.</p>
         <p v-else>Private links work for a limited time. Ask the person who sent it to you for a new one.</p>
       </template>
     </div>

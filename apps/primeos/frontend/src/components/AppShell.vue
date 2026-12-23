@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import NotifyBell from './NotifyBell.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Dropdown } from 'frappe-ui'
@@ -27,6 +28,7 @@ const onPlatform = computed(() => platform.platform)
 
 const businessTop: NavItem[] = [
   { label: 'Executive Dashboard', to: '/prime-os', icon: 'lucide-layout-dashboard' },
+  { label: 'Management Panel', to: '/prime-os/panel', icon: 'lucide-radar' },
   { label: 'My Workspace', to: '/prime-os/workspace', icon: 'lucide-briefcase-business' },
 ]
 const platformTop: NavItem[] = [{ label: 'Businesses', to: '/prime-os/platform', icon: 'lucide-building-2' }]
@@ -360,6 +362,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
             </Dropdown>
           </div>
 
+          <NotifyBell v-if="!onPlatform" />
           <Dropdown :options="userMenuOptions">
             <template #default>
               <button

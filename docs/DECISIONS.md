@@ -257,3 +257,32 @@ filter, "where to cut cost" hints.
   moves the request instead of adding one. The page never says whether the number was already known.
 - `npm test` now also checks the types of our screens. The command used before (`vue-tsc -p .`) read no files, so it
   always passed.
+- After review (same decision): a home's printed code holds the home's own key, not its name, so a renamed home keeps
+  its code. A number typed at a printed code never moves a request a buyer made on their private page. A private link
+  has one visit ahead of it; moving a confirmed one makes it wait to be confirmed again. A lead is also found by email,
+  and an email already on another lead is left off the new one. At most 20 requests from one printed code wait at a
+  time. A visit asked for on a sample home is sample data and goes with it. The days offered are the business's
+  calendar days, not the visitor's. A wing with more than 300 homes is printed some levels at a time.
+
+## D40 — The Management Panel: every department's dated work on one screen, and a word when it is missed
+
+Asked for by the owner after seeing a "company run by 100 AI agents" screen: one panel so that nothing is missed, and a
+notice to the person responsible when something is.
+
+- `prime_os/watch.py` holds 14 checks in 8 departments. Each reads records the business already keeps and sorts them by
+  one date into coming up, waiting and missed. They are plain rules run by the scheduler every hour. No AI model is
+  asked anything, so the panel costs nothing to run, and the screen does not call the checks "AI agents".
+- The number of days in each check is a starting point we chose, not a policy of the business. A System Manager changes
+  it or switches a check off on the panel itself.
+- When a record is missed, the person responsible is told once in the bell (the salesperson of a visit, the owner of a
+  lead, the person who made a quotation or order; where nobody is named, those who hold the department's role and can
+  see that company). If it is still missed two days later (changeable), their manager is told once, or the Super Admin
+  where there is no manager above. `Watch Alert` remembers who was told; the memory goes when the record is no longer
+  missed.
+- Nobody is told about sample records. The panel shows them with a "Sample" tag.
+- Overdue instalments and construction stages keep the daily alert they had (`automation.py`); the panel shows them and
+  leaves the telling there, so nobody is told twice.
+- A person sees only what they may read anyway: each check goes through the doctype's permissions and the person's
+  companies. A check whose records the plan does not include is not shown.
+- Notices go to the bell inside PRIME OS only. Sending them by WhatsApp or email, or an AI-written morning summary,
+  would cost money and has not been built; it waits for the owner's approval.

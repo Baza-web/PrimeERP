@@ -251,6 +251,8 @@ doc_events = {
 scheduler_events = {
 	# the support mailbox: does nothing on a business's own site, nor before one is set up
 	"cron": {"*/5 * * * *": ["primeos.saas_platform.support_mail.run"]},
+	# the Management Panel: tells whoever is responsible for work that has been missed
+	"hourly": ["primeos.prime_os.watch.notify"],
 	"daily": [
 		"primeos.currency_sync.sync_exchange_rates",
 		"primeos.sales_pipeline.doctype.reservation.reservation.expire_lapsed",

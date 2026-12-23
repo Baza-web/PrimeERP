@@ -1,0 +1,46 @@
+{
+ "actions": [],
+ "creation": "2026-12-23 15:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "rule",
+  "off",
+  "days"
+ ],
+ "fields": [
+  {
+   "fieldname": "rule",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Check",
+   "reqd": 1
+  },
+  {
+   "fieldname": "off",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Switched Off",
+   "default": "0"
+  },
+  {
+   "fieldname": "days",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Days",
+   "non_negative": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-23 15:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Prime OS",
+ "name": "Watch Rule Setting",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1
+}

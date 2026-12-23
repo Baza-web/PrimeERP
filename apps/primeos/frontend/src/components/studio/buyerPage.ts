@@ -38,6 +38,8 @@ export interface BuyerPage {
   homes: HomeCard[]
   visit: VisitAsked | null
   knows_phone: boolean
+  /** the first and last day a visit may be asked for, by the business's calendar */
+  visit_days: { first: string; last: string }
   business: string
   buyer: string
   expires_on: string | null

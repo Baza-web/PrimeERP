@@ -22,6 +22,8 @@ const token = String(route.params.token || '')
 /** which of the link's homes is on show, from 0; in the address so that Back works */
 const n = computed(() => Math.max(0, (Number(route.query.home) || 1) - 1))
 const page = ref<BuyerPage | null>(null)
+/** with several homes on the page, each part says which home it is about */
+const several = computed(() => (page.value?.homes?.length || 0) > 1)
 const failed = ref(false)
 const refused = ref(false)
 let asking = 0
@@ -129,10 +131,11 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
         <p>Check your connection and try again.</p>
         <button type="button" class="po-btn-gold mt-6" @click="load">Try again</button>
       </template>
-      <p v-else-if="!page && !refused" role="status">Opening your home…</p>
+      <p v-else-if="!page && !refused" role="status">Opening the home…</p>
       <template v-else>
         <h1>{{ page?.sold ? 'This home has been sold' : 'This link no longer opens' }}</h1>
         <p v-if="page?.sold">Ask our sales team which homes are still available.</p>
+        <p v-else-if="token.startsWith('q.')">This code is not in use at the moment. Ask our sales team about the home.</p>
         <p v-else>Private links work for a limited time. Ask the person who sent it to you for a new one.</p>
       </template>
     </div>
@@ -202,7 +205,7 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
         </section>
 
         <section v-if="cutaway || rooms.length" ref="inside" class="scroll-mt-4">
-          <h2>Look inside</h2>
+          <h2>{{ several ? `Look inside ${home.code}` : 'Look inside' }}</h2>
           <p v-if="cutaway && !room" class="po-buyer-hint">Tap a room to step into it.</p>
           <div class="po-stage po-stage-dark">
             <button v-if="room && cutaway" type="button" class="po-stage-back" @click="shown = null"><span class="lucide-arrow-left size-4" aria-hidden="true" /> The whole home</button>
@@ -250,18 +253,18 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
         </section>
 
         <section v-if="light.ready">
-          <h2>Sunlight in your home</h2>
+          <h2>{{ page.qr ? 'Sunlight in this home' : several ? `Sunlight in ${home.code}` : 'Sunlight in your home' }}</h2>
           <div class="po-stage po-stage-dark"><SunStage :light="light" /></div>
           <SunTimes :light="light" class="mt-4" />
         </section>
 
         <section>
-          <h2>Your home</h2>
+          <h2>{{ page.qr ? 'This home' : several ? `Home ${home.code}` : 'Your home' }}</h2>
           <p class="po-buyer-hint">{{ [home.type_name, status].filter(Boolean).join(' · ') }} <span v-if="home.sample" class="po-sample-tag ml-1">Sample data</span></p>
           <dl class="po-buyer-facts">
             <div v-for="f in facts" :key="f.label"><dt>{{ f.label }}</dt><dd>{{ f.value }}</dd></div>
           </dl>
-          <router-link :to="`/prime-os/home/${encodeURIComponent(token)}/brochure`" class="po-btn mt-4 min-h-11"><span class="lucide-book-open size-4" aria-hidden="true" /> Your brochure, to print or keep</router-link>
+          <router-link :to="`/prime-os/home/${encodeURIComponent(token)}/brochure`" class="po-btn mt-4 min-h-11"><span class="lucide-book-open size-4" aria-hidden="true" /> {{ page.qr ? 'A brochure' : 'Your brochure' }}, to print or keep</router-link>
           <div v-for="d in drawings" :key="d.row" class="mt-4">
             <a v-if="/\.pdf($|\?)/i.test(d.url)" :href="d.url" target="_blank" rel="noopener" class="po-btn min-h-11">Open {{ d.title }}</a>
             <img v-else :src="d.url" :alt="d.title" class="w-full rounded-2xl bg-white" loading="lazy" />
@@ -269,7 +272,7 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
         </section>
 
         <section v-if="page.price">
-          <h2>Price</h2>
+          <h2>{{ several ? `Price of ${home.code}` : 'Price' }}</h2>
           <p class="po-buyer-price">{{ money(page.price.amount) }}</p>
           <template v-if="page.price.plan">
             <p class="po-buyer-hint">How it could be paid</p>
@@ -294,6 +297,8 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
             :code="home.code"
             :homes="page.homes.length || 1"
             :asked="page.visit"
+            :first="page.visit_days.first"
+            :last="page.visit_days.last"
             :needs-name="!page.buyer"
             :needs-phone="!page.knows_phone"
             :who="contact.name || 'Our sales team'"

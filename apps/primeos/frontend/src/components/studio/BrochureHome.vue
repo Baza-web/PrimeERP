@@ -54,7 +54,7 @@ const payments = computed(() => {
         <figcaption>{{ main.title }}<template v-if="main.ai_generated"> · AI concept visual</template></figcaption>
       </figure>
       <div class="po-bro-text">
-        <p class="po-bro-eye">Your home</p>
+        <p class="po-bro-eye">{{ page.qr ? 'The home' : 'Your home' }}</p>
         <h2>{{ home.type_name || home.code }}</h2>
         <p class="po-bro-lead">{{ [home.code, bedrooms, where].filter(Boolean).join(' · ') }}</p>
         <dl class="po-bro-facts">

@@ -238,7 +238,9 @@ def _with_records(names):
 	touched = set()
 	for doctype, field in SALES_RECORDS.items():
 		if names:
-			touched.update(frappe.get_all(doctype, filters={field: ["in", names]}, pluck=field, distinct=True))
+			# a visit a passer-by asked for on a sample home is sample too (buyer_link.ask_visit)
+			real = {"is_sample_data": 0} if doctype == "Site Visit" else {}
+			touched.update(frappe.get_all(doctype, filters={field: ["in", names], **real}, pluck=field, distinct=True))
 	return touched
 
 
@@ -616,6 +618,10 @@ def remove():
 			f"{len(taken)} sample homes have sales records, so nothing was removed: "
 			f"{', '.join(taken[:20])}{' …' if len(taken) > 20 else ''}"
 		)
+	for visit in frappe.get_all(
+		"Site Visit", filters={"property_unit": ["in", [u.name for u in units]], "is_sample_data": 1}, pluck="name"
+	) if units else []:
+		frappe.delete_doc("Site Visit", visit, ignore_permissions=True, force=True)
 	for unit in units:
 		frappe.delete_doc("Property Unit", unit.name, ignore_permissions=True)
 	# Sample milestones go too, unless a payment plan already counts on one.

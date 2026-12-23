@@ -31,6 +31,11 @@ const routes = [
     component: () => import('../pages/ExecutiveDashboard.vue'),
   },
   {
+    path: '/prime-os/panel',
+    name: 'ManagementPanel',
+    component: () => import('../pages/ManagementPanel.vue'),
+  },
+  {
     path: '/prime-os/workspace',
     name: 'Workspace',
     ...placeholder('My Workspace', 'in a later phase'),

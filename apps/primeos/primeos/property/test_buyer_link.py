@@ -439,6 +439,113 @@ class TestBuyerLink(FrappeTestCase):
 		self.assertNotIn("Dilani", json.dumps(answer, default=str))
 		self.assertNotIn(known.name, json.dumps(answer, default=str))
 
+	def test_a_number_typed_at_a_printed_code_cannot_move_a_buyers_own_request(self):
+		frappe.db.set_value("Company", self.company, "country", "Sri Lanka")
+		_made, private = self.send(mobile="077 555 0104")
+		soon = add_days(nowdate(), 3)
+		buyer_link.ask_visit(private, soon, "10:00", note="Our own time")
+		(own,) = self.visits()
+		_rows, code = self.qr()
+		buyer_link.ask_visit(code, add_days(nowdate(), 9), "16:00", "Somebody", "0775550104", "Mine now")
+		own = frappe.get_doc("Site Visit", own.name)
+		self.assertEqual((str(own.scheduled_on), own.request_note, bool(own.buyer_link)), (f"{soon} 10:00:00", "Our own time", True))
+		self.assertEqual(len(self.visits()), 2)
+		self.assertEqual(str(buyer_link.home(private)["visit"]["scheduled_on"]), f"{soon} 10:00:00")
+		# the same passer-by asking again moves their own request, and makes no third
+		buyer_link.ask_visit(code, add_days(nowdate(), 10), "09:00", "Somebody", "0775550104")
+		self.assertEqual(len(self.visits()), 2)
+
+	def test_only_so_many_requests_wait_at_one_printed_code(self):
+		frappe.db.set_value("Company", self.company, "country", "Sri Lanka")
+		_rows, code = self.qr()
+		real, buyer_link.MAX_WAITING = buyer_link.MAX_WAITING, 2
+		self.addCleanup(setattr, buyer_link, "MAX_WAITING", real)
+		soon = add_days(nowdate(), 3)
+		for n in (1, 2):
+			buyer_link.ask_visit(code, soon, "10:00", f"Guest {n}", f"077555020{n}")
+		self.assertRaises(frappe.ValidationError, buyer_link.ask_visit, code, soon, "10:00", "Guest 3", "0775550203")
+		# one who has asked already may still move their time
+		buyer_link.ask_visit(code, soon, "11:00", "Guest 2", "0775550202")
+		self.assertEqual(len(self.visits()), 2)
+
+	def test_a_confirmed_visit_that_is_moved_waits_to_be_confirmed_again(self):
+		frappe.db.set_value("Company", self.company, "country", "Sri Lanka")
+		# no number on the link: the buyer types one, and another the next time
+		_made, token = self.send()
+		soon = add_days(nowdate(), 3)
+		buyer_link.ask_visit(token, soon, "10:00", phone="0775550301")
+		(visit,) = self.visits()
+		frappe.db.set_value("Site Visit", visit.name, "status", "Scheduled")
+		buyer_link.ask_visit(token, soon, "14:00", phone="0775550302")
+		(again,) = self.visits()
+		self.assertEqual((again.name, again.status, str(again.scheduled_on), again.lead), (visit.name, "Requested", f"{soon} 14:00:00", visit.lead))
+
+	def test_a_buyer_known_by_email_is_found_and_an_address_is_never_refused(self):
+		frappe.db.set_value("Company", self.company, "country", "Sri Lanka")
+		frappe.set_user("Administrator")
+		known = frappe.get_doc({"doctype": "Lead", "first_name": "Known By Mail", "company": self.company, "email_id": f"k{self.tag}@example.com"}).insert()
+		other_company = next(c for c in frappe.get_all("Company", filters={"name": ["not like", "_Test%"]}, pluck="name") if c != self.company)
+		frappe.get_doc({"doctype": "Lead", "first_name": "Elsewhere", "company": other_company, "email_id": f"e{self.tag}@example.com"}).insert()
+		soon = add_days(nowdate(), 3)
+		_made, token = self.send(mobile="077 555 0401", email=f"k{self.tag}@example.com")
+		buyer_link.ask_visit(token, soon, "10:00")
+		self.assertEqual(self.visits()[0].lead, known.name)
+		# the address is on a lead of another company: a lead is made here, without it
+		_made, token = self.send(mobile="077 555 0402", email=f"e{self.tag}@example.com")
+		answer = buyer_link.ask_visit(token, soon, "10:00")
+		self.assertTrue(answer["open"])
+		made = frappe.get_doc("Lead", {"mobile_no": "+94775550402"})
+		self.assertEqual((made.company, made.email_id or None), (self.company, None))
+
+	def test_a_visit_asked_for_on_a_sample_home_is_sample_data(self):
+		frappe.db.set_value("Company", self.company, "country", "Sri Lanka")
+		_made, token = self.send(mobile="077 555 0501")
+		buyer_link.ask_visit(token, add_days(nowdate(), 3), "10:00")
+		self.assertEqual(self.visits()[0].is_sample_data, 0)
+		frappe.set_user("Administrator")
+		frappe.db.set_value("Property Unit", self.other.name, "is_sample_data", 1)
+		frappe.get_doc({"doctype": "Demo Record", "reference_doctype": "Property Unit", "reference_name": self.other.name, "sequence": 1}).insert(ignore_permissions=True)
+		frappe.set_user(SALES_A)
+		token = buyer_link.create(self.other.name, "Mr Perera", mobile="077 555 0502")["path"].rsplit("/", 1)[-1]
+		frappe.set_user("Guest")
+		buyer_link.ask_visit(token, add_days(nowdate(), 3), "10:00")
+		visit = next(v for v in self.visits() if v.property_unit == self.other.name)
+		self.assertEqual(visit.is_sample_data, 1)
+		self.assertFalse(frappe.db.get_value("Lead", visit.lead, "prime_unit_interest"))
+		from primeos.demo import names
+		self.assertIn(visit.name, names("Site Visit"))
+		self.assertIn(visit.lead, names("Lead"))
+		order = dict(frappe.get_all("Demo Record", filters={"reference_name": ["in", [visit.name, visit.lead]]}, fields=["reference_name", "sequence"], as_list=True))
+		self.assertGreater(order[visit.name], order[visit.lead])  # the visit goes first
+		from primeos.property import sample_marina
+		self.assertEqual(sample_marina._with_records([self.other.name, self.unit.name]), {self.unit.name})
+
+	def test_a_renamed_home_keeps_its_printed_code(self):
+		_rows, token = self.qr()
+		frappe.set_user("Administrator")
+		new = frappe.rename_doc("Property Unit", self.unit.name, f"TLR/{self.tag}", force=True)
+		frappe.set_user("Guest")
+		self.assertTrue(buyer_link.home(token)["open"])
+		rows, again = self.qr(property_unit=new)
+		self.assertEqual(again, token)
+		self.assertNotIn("/", token)
+
+	def test_very_many_codes_are_printed_some_levels_at_a_time(self):
+		frappe.set_user("Administrator")
+		frappe.db.set_value("Property Unit", self.other.name, "floor_no", "2")
+		real, buyer_link.MAX_CODES = buyer_link.MAX_CODES, 1
+		self.addCleanup(setattr, buyer_link, "MAX_CODES", real)
+		frappe.set_user(SALES_A)
+		answer = buyer_link.qr_codes(project=self.project.name)
+		self.assertEqual((answer["homes"], answer["too_many"]), ([], True))
+		self.assertEqual(answer["parts"], [{"from": 2, "to": 2, "homes": 1}, {"from": 3, "to": 3, "homes": 1}])
+		part = buyer_link.qr_codes(project=self.project.name, floor_from=2, floor_to=2)
+		self.assertEqual([h["unit_code"] for h in part["homes"]], [self.other.unit_code])
+
+	def test_the_days_offered_are_the_business_calendars(self):
+		_made, token = self.send()
+		self.assertEqual(buyer_link.home(token)["visit_days"], {"first": add_days(nowdate(), 1), "last": add_days(nowdate(), 60)})
+
 	def test_a_visit_is_on_a_day_ahead_at_a_time_offered(self):
 		_made, token = self.send(mobile="+94775550103")
 		for day, time in ((nowdate(), "10:00"), (add_days(nowdate(), 61), "10:00"), (add_days(nowdate(), 2), "03:00"), ("soon", "10:00"), (None, "10:00"), (add_days(nowdate(), 2), None)):

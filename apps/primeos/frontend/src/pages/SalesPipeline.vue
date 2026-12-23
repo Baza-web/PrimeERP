@@ -540,7 +540,7 @@ async function createPlan() {
             <td class="px-4 py-3 text-gray-600">{{ dateTime(row.scheduled_on) }}</td>
             <td class="px-4 py-3">
               <span class="po-pill" :class="visitStatusStyles[row.status] || 'bg-gray-100 text-gray-700'">{{ row.status }}</span>
-              <div v-if="row.request_note" class="mt-1 max-w-60 whitespace-pre-line text-xs text-gray-600">{{ row.request_note }}</div>
+              <div v-if="row.request_note" class="mt-1 max-w-60 whitespace-pre-line break-words text-xs text-gray-600" style="overflow-wrap: anywhere">{{ row.request_note }}</div>
             </td>
             <td class="whitespace-nowrap px-4 py-3 text-right">
               <button v-if="row.status === 'Requested' && can('Site Visit', 'write')" class="po-link mr-4" @click="confirmVisit(row)">Confirm</button>

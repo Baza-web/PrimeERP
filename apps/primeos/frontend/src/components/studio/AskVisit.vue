@@ -6,18 +6,18 @@ import { call } from 'frappe-ui'
 import { errorMessage } from '../../docActions'
 import type { VisitAsked } from './buyerPage'
 
-const props = defineProps<{ token: string; n: number; code: string; homes: number; asked: VisitAsked | null; needsName: boolean; needsPhone: boolean; who: string }>()
+const props = defineProps<{ token: string; n: number; code: string; homes: number; asked: VisitAsked | null; needsName: boolean; needsPhone: boolean; who: string; first: string; last: string }>()
 const emit = defineEmits<{ asked: [visit: VisitAsked] }>()
 const TIMES = Array.from({ length: 9 }, (_, i) => `${String(i + 9).padStart(2, '0')}:00`)
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+// "Tomorrow" is the business's tomorrow, which the page was told: the visitor may be in another time zone.
 const ahead = (n: number) => {
-  const d = new Date()
-  d.setDate(d.getDate() + n)
-  return d
+  const [y, m, d] = props.first.split('-').map(Number)
+  return new Date(y, m - 1, d + n)
 }
 // the next week as buttons, any other day from the calendar
-const near = Array.from({ length: 6 }, (_, i) => ahead(i + 1)).map((d) => ({ key: iso(d), week: d.toLocaleDateString('en-GB', { weekday: 'short' }), date: d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) }))
+const near = Array.from({ length: 6 }, (_, i) => ahead(i)).map((d) => ({ key: iso(d), week: d.toLocaleDateString('en-GB', { weekday: 'short' }), date: d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) }))
 const on = ref('')
 const at = ref('')
 const name = ref('')
@@ -47,7 +47,7 @@ async function send() {
     if (answer.open) {
       changing.value = false
       emit('asked', answer.visit)
-    } else error.value = 'This page has closed. Ask the person who sent it to you.'
+    } else error.value = 'This page has closed. Please call us to arrange your visit.'
   } catch (e) {
     error.value = errorMessage(e)
   }
@@ -70,7 +70,7 @@ async function send() {
       <div class="po-visit-days">
         <button v-for="d in near" :key="d.key" type="button" :aria-pressed="on === d.key" @click="on = d.key"><small>{{ d.week }}</small>{{ d.date }}</button>
       </div>
-      <label class="po-visit-other">Another day <input v-model="on" type="date" :min="iso(ahead(1))" :max="iso(ahead(60))" /></label>
+      <label class="po-visit-other">Another day <input v-model="on" type="date" :min="first" :max="last" /></label>
     </fieldset>
     <fieldset>
       <legend>What time?</legend>

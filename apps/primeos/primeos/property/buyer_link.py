@@ -31,6 +31,8 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils import add_days, add_to_date, cint, cstr, flt, getdate, now_datetime, nowdate, quote
 
 from primeos import plans
+from primeos.demo import names as demo_names
+from primeos.demo import registry as demo_registry
 from primeos.prime_os.access import company_filters, company_scope
 from primeos.prime_os.branding import business_name
 from primeos.property import studio
@@ -42,6 +44,7 @@ MAX_PICTURES = 24
 VISIT_TIMES = tuple(f"{hour:02d}:00" for hour in range(9, 18))
 VISIT_DAYS = 60
 MAX_CODES = 300
+MAX_WAITING = 20  # requests from one home's printed code that wait to be confirmed
 QR = "q."
 # coming back within this time is the same visit
 SAME_VISIT_MINUTES = 30
@@ -63,8 +66,18 @@ def token_of(name):
 	return f"{name}-{_signature(name)}"
 
 
-def qr_token(property_unit):
-	return f"{QR}{property_unit}-{_signature(QR + property_unit)}"
+def qr_key(property_unit, known=None):
+	"""What a home's printed code holds: its own key, not its name, so a renamed home keeps its code."""
+	key = known or frappe.db.get_value("Property Unit", property_unit, "qr_key")
+	if not key:
+		key = frappe.generate_hash(length=16)
+		frappe.db.set_value("Property Unit", property_unit, "qr_key", key, update_modified=False)
+	return key
+
+
+def qr_token(property_unit, known=None):
+	key = QR + qr_key(property_unit, known)
+	return f"{key}-{_signature(key)}"
 
 
 def _link(token):
@@ -73,7 +86,7 @@ def _link(token):
 	if not name or not hmac.compare_digest(signature.encode(), _signature(name).encode()):
 		return None
 	if name.startswith(QR):
-		unit = frappe.db.get_value("Property Unit", name[len(QR):], ["name", "qr_off", "company"], as_dict=True)
+		unit = frappe.db.get_value("Property Unit", {"qr_key": name[len(QR):]}, ["name", "qr_off", "company"], as_dict=True)
 		if not unit or unit.qr_off:
 			return None
 		return frappe._dict(
@@ -229,9 +242,10 @@ def _address(token):
 
 
 @frappe.whitelist()
-def qr_codes(project=None, property_unit=None, tower=None):
-	"""The QR code of one home, or of every home of a project or of one of its wings, to show or print.
-	A project with very many homes is printed a wing at a time: then only its wings come back."""
+def qr_codes(project=None, property_unit=None, tower=None, floor_from=None, floor_to=None):
+	"""The QR code of one home, or of every home of a project, of one of its wings, or of some of its
+	levels, to show or print. Very many homes are printed a part at a time: then only the wings and
+	the parts (levels that fit together on one printing) come back."""
 	frappe.has_permission("Buyer Link", "create", throw=True)
 	towers = []
 	if property_unit:
@@ -245,22 +259,45 @@ def qr_codes(project=None, property_unit=None, tower=None):
 		frappe.throw(_("Choose a project or a home."))
 	rows = frappe.get_list(
 		"Property Unit", filters=filters,
-		fields=["name", "unit_code", "tower", "floor_no", "status", "qr_off", "unit_type"], limit_page_length=MAX_CODES + 1,
+		fields=["name", "unit_code", "tower", "floor_no", "status", "qr_off", "qr_key", "unit_type"], limit_page_length=0,
 	)
-	if len(rows) > MAX_CODES:
-		return {"homes": [], "towers": towers, "too_many": True}
+	for row in rows:
+		row.floor = studio.parse_floor(row.pop("floor_no"))
+	if floor_from not in (None, "") and floor_to not in (None, ""):
+		low, high = sorted((cint(floor_from), cint(floor_to)))
+		rows = [r for r in rows if r.floor is not None and low <= r.floor <= high]
+		whole_level = low == high
+	else:
+		whole_level = False
+	if len(rows) > MAX_CODES and not whole_level:
+		return {"homes": [], "towers": towers, "too_many": True, "parts": _parts(rows)}
 	kinds = {k.name: k for k in frappe.get_all(
 		"Unit Type", filters={"name": ["in", list({r.unit_type for r in rows if r.unit_type})]}, fields=["name", "type_name", "bedrooms"],
 	)}
-	rows.sort(key=lambda u: (cstr(u.tower), studio.parse_floor(u.floor_no) or 0, _natural(u.unit_code)))
+	rows.sort(key=lambda u: (cstr(u.tower), u.floor or 0, _natural(u.unit_code)))
 	for row in rows:
 		kind = kinds.get(row.pop("unit_type")) or frappe._dict()
-		token = qr_token(row.name)
+		token = qr_token(row.name, row.pop("qr_key"))
 		row.update({
-			"type_name": kind.type_name, "bedrooms": cint(kind.bedrooms) or None, "floor": studio.parse_floor(row.pop("floor_no")),
+			"type_name": kind.type_name, "bedrooms": cint(kind.bedrooms) or None,
 			"gone": row.status in GONE, "path": PAGE + quote(token), "svg": _square(_address(token)),
 		})
-	return {"homes": rows, "towers": towers, "too_many": False}
+	return {"homes": rows, "towers": towers, "too_many": False, "parts": []}
+
+
+def _parts(rows):
+	"""Levels put together so that each part has no more homes than one printing takes."""
+	levels = {}
+	for row in rows:
+		if row.floor is not None:
+			levels[row.floor] = levels.get(row.floor, 0) + 1
+	parts = []
+	for level in sorted(levels):
+		if parts and parts[-1]["homes"] + levels[level] <= MAX_CODES:
+			parts[-1].update(to=level, homes=parts[-1]["homes"] + levels[level])
+		else:
+			parts.append({"from": level, "to": level, "homes": levels[level]})
+	return parts
 
 
 @frappe.whitelist(methods=["POST"])
@@ -397,6 +434,8 @@ def home(token=None, n=0):
 		"homes": [_card(link, _unit(link, i), token) for i in range(len(link.homes))] if len(link.homes) > 1 else [],
 		"visit": _visit_of(link.name) if link.name else None,
 		"knows_phone": bool(link.get("mobile")),
+		# by the business's own calendar, not the visitor's
+		"visit_days": {"first": add_days(nowdate(), 1), "last": add_days(nowdate(), VISIT_DAYS)},
 		"expires_on": link.expires_on,
 		"contact": {"name": link.contact_name or "", "phone": cstr(link.contact_phone).lstrip("+")},
 		"project": {
@@ -472,19 +511,38 @@ def _visit_of(name):
 	)
 
 
-def _lead(name, phone, email, unit, owner):
-	"""The lead with that number in this company, or a new one. The guest is never told which."""
+def _lead(name, phone, email, unit, owner, sample):
+	"""(the lead with that number or email in this company or a new one, whether it is new).
+	The guest is never told which."""
+	tail = f"%{phone[-9:]}"
+	digits = "regexp_replace(ifnull({0}, ''), '[^0-9]', '') like %s"
 	known = frappe.db.sql(
-		"""select name from `tabLead` where company = %s and status != 'Do Not Contact'
-		and regexp_replace(ifnull(mobile_no, ''), '[^0-9]', '') like %s order by modified desc limit 1""",
-		(unit.company, f"%{phone[-9:]}"),
+		f"""select name from `tabLead` where company = %s and status != 'Do Not Contact'
+		and ({digits.format('mobile_no')} or {digits.format('phone')} or {digits.format('whatsapp_no')})
+		order by modified desc limit 1""",
+		(unit.company, tail, tail, tail),
 	)
+	if not known and email:
+		known = frappe.db.sql(
+			"select name from `tabLead` where company = %s and status != 'Do Not Contact' and email_id = %s order by modified desc limit 1",
+			(unit.company, email),
+		)
 	if known:
-		return known[0][0]
-	return frappe.get_doc({
-		"doctype": "Lead", "first_name": name, "mobile_no": f"+{phone}", "email_id": email or None, "company": unit.company,
-		"prime_project": unit.project, "prime_unit_interest": unit.unit_type, "lead_owner": owner,
-	}).insert(ignore_permissions=True).name
+		return known[0][0], False
+	# ERPNext keeps an email address to one lead on the whole site: a second lead goes without it
+	if email and frappe.db.exists("Lead", {"email_id": email}):
+		email = None
+	try:
+		return frappe.get_doc({
+			"doctype": "Lead", "first_name": name, "mobile_no": f"+{phone}", "email_id": email or None, "company": unit.company,
+			# a sample home's type goes with the sample data, and a lead must not hold it back
+			"prime_project": unit.project, "prime_unit_interest": None if sample else unit.unit_type, "lead_owner": owner,
+		}).insert(ignore_permissions=True).name, True
+	except frappe.ValidationError:
+		# what went wrong may name other people's records: it is for the log, not for the guest
+		frappe.log_error(title="A visit request could not make its lead")
+		frappe.clear_messages()
+		frappe.throw(_("We could not take your request here. Please call us and we will arrange your visit."))
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
@@ -510,22 +568,49 @@ def ask_visit(token=None, day=None, time=None, name=None, phone=None, note=None,
 	if not number:
 		frappe.throw(_("Give a phone number we can call, like 077 123 4567."))
 	owner = link.owner if link.owner and frappe.db.get_value("User", link.owner, "enabled") else None
-	lead = _lead(name, number, link.email, unit, owner)
+	in_registry = unit.name in demo_names("Property Unit")
+	sample = bool(unit.is_sample_data) or in_registry
 	words = cstr(note).strip()[:500]
 	if cint(all_homes) and len(link.homes) > 1:
 		words = "\n".join(filter(None, [_("Wants to see all of these: {0}").format(", ".join(link.homes)), words]))
-	# asking again moves the same request, it does not make another
-	waiting = {"status": "Requested", "lead": lead, "buyer_link": link.name} if link.name else {
-		"status": "Requested", "lead": lead, "property_unit": unit.name,
-	}
-	before = frappe.db.get_value("Site Visit", waiting)
-	visit = frappe.get_doc("Site Visit", before) if before else frappe.new_doc("Site Visit")
+
+	# Asking again moves the same request, it does not make another.
+	before, lead, new_lead = None, None, False
+	if link.name:
+		# a private link has one visit ahead of it, whoever's number is typed and whether or not
+		# it was confirmed meanwhile: a confirmed one that is moved waits to be confirmed again
+		before = frappe.db.get_value(
+			"Site Visit", {"buyer_link": link.name, "status": ["in", ["Requested", "Scheduled"]], "scheduled_on": [">=", nowdate()]},
+			["name", "lead"], as_dict=True, order_by="creation desc",
+		)
+		lead = before.lead if before else None
+	if not lead:
+		lead, new_lead = _lead(name, number, link.email, unit, owner, sample)
+	if not link.name:
+		# From a printed code anybody can type anybody's number: only a request that also came from
+		# the code is moved, never one a buyer made on their own private page.
+		waiting = {"status": "Requested", "property_unit": unit.name, "buyer_link": ["is", "not set"]}
+		before = frappe.db.get_value("Site Visit", {**waiting, "lead": lead}, ["name", "lead"], as_dict=True)
+		if not before and frappe.db.count("Site Visit", waiting) >= MAX_WAITING:
+			frappe.throw(_("Many people have asked to see this home. Please call us and we will arrange your visit."))
+	if before:
+		visit = frappe.get_doc("Site Visit", before.name)
+	else:
+		visit = frappe.new_doc("Site Visit")
+		visit.update({
+			"lead": lead, "buyer_link": link.name or None, "is_sample_data": 1 if sample else 0,
+			"conducted_by": frappe.db.get_value("Sales Agent", {"user": owner}) if owner else None,
+		})
 	visit.update({
-		"lead": lead, "property_unit": unit.name, "project": unit.project, "scheduled_on": f"{on} {time}:00",
-		"status": "Requested", "request_note": words, "buyer_link": link.name or "",
-		"conducted_by": frappe.db.get_value("Sales Agent", {"user": owner}) if owner else None,
+		"property_unit": unit.name, "project": unit.project, "scheduled_on": f"{on} {time}:00", "status": "Requested", "request_note": words,
 	})
 	visit.save(ignore_permissions=True)
+	if in_registry:
+		# asked for on a sample home: it is sample data too, and goes when that goes
+		if new_lead:
+			demo_registry.add("Lead", lead)
+		if not before:
+			demo_registry.add("Site Visit", visit.name)
 	return {"open": True, "visit": {"scheduled_on": visit.scheduled_on, "status": visit.status}}
 
 
