@@ -27,6 +27,8 @@ const props = defineProps<{
   split?: boolean
   /** the level is on its way out: the building comes together while its plan is still shown */
   closing?: boolean
+  /** the homes a buyer is looking for: their levels stay bright and the rest of the building dims */
+  matches?: Set<string> | null
 }>()
 const emit = defineEmits<{ pick: [floor: StackFloor]; close: [] }>()
 
@@ -89,12 +91,14 @@ const bands = computed(() => {
   })
   return out
 })
+const fits = (f: StackFloor) => (props.matches ? f.units.filter((u) => props.matches!.has(u.name)).length : 0)
 const same = (a: StackFloor, b?: { tower: string; floor: number } | null) => !!b && a.tower === b.tower && a.floor === b.floor
 const label = (f: StackFloor) => {
   const span = Math.max(1, f.span || 1)
   const level = span > 1 ? `Levels ${f.floor}–${f.floor + span - 1}` : `Level ${f.floor}`
   const free = f.units.filter((u) => u.status === 'Available').length
-  return `${f.tower ? f.tower + ' · ' : ''}${level} · ${free} of ${f.units.length} available`
+  const what = props.matches ? `${fits(f)} of ${f.units.length} fit` : `${free} of ${f.units.length} available`
+  return `${f.tower ? f.tower + ' · ' : ''}${level} · ${what}`
 }
 
 // ---- the picture open at a level ------------------------------------------------------------
@@ -210,12 +214,19 @@ watch(
           <img v-if="part === 'top'" :src="src" :alt="title" draggable="false" @load="loaded" />
           <img v-else :src="src" alt="" draggable="false" />
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <template v-if="matches && !opened">
+              <mask :id="`po-find-${part}`">
+                <rect width="100" height="100" fill="#fff" />
+                <polygon v-for="b in bands.filter((x) => fits(x.floor))" :key="b.key" :points="b.points" fill="#000" />
+              </mask>
+              <rect width="100" height="100" class="po-facade-dim" :mask="`url(#po-find-${part})`" />
+            </template>
             <polygon
               v-for="b in bands"
               :key="b.key"
               :points="b.points"
               class="po-facade-band"
-              :class="{ 'po-facade-on': same(b.floor, active), 'po-facade-chosen': same(b.floor, selected) }"
+              :class="{ 'po-facade-on': same(b.floor, active), 'po-facade-chosen': same(b.floor, selected), 'po-facade-fit': !opened && fits(b.floor) }"
               @pointerenter="!coarse && (active = b.floor)"
               @pointerleave="!coarse && (active = null)"
               @click.stop="choose(b.floor)"

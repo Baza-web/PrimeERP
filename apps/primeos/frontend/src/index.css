@@ -3600,3 +3600,335 @@ i.po-unit-sold {
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
+
+/* ---- Studio: find my home, the welcome, and holding a home from the picture ---- */
+.po-find {
+  border-radius: 18px;
+  background: linear-gradient(135deg, #1e1b4b 0%, #3730a3 60%, #5b21b6 100%);
+  padding: 16px 18px;
+  color: #ffffff;
+}
+.po-find-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.po-find-title {
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+.po-find-count {
+  font-size: 14px;
+  color: #e0e7ff;
+}
+.po-find-count strong {
+  font-size: 1.15rem;
+  color: #fcd34d;
+}
+.po-find-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 30px;
+  margin-top: 14px;
+}
+.po-find-field {
+  min-width: 0;
+}
+.po-find-field:has(input) {
+  flex: 1 1 240px;
+}
+.po-find-field label,
+.po-find-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #e0e7ff;
+}
+.po-find-value {
+  margin-left: 6px;
+  font-variant-numeric: tabular-nums;
+  color: #fcd34d;
+}
+.po-find-field input[type='range'] {
+  height: 44px;
+  width: 100%;
+  cursor: pointer;
+  accent-color: #fbbf24;
+}
+.po-find-chip {
+  min-height: 44px;
+  min-width: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  padding: 0 16px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+.po-find-chip:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+.po-find-chip[aria-pressed='true'] {
+  border-color: transparent;
+  background: linear-gradient(135deg, #fcd34d 0%, #f59e0b 100%);
+  color: #3b2300;
+}
+.po-find-chip:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+.po-facade-dim {
+  fill: rgba(6, 9, 32, 0.66);
+  pointer-events: none;
+  animation: po-appear 0.7s ease both;
+}
+.po-facade-band.po-facade-fit {
+  fill: rgba(251, 191, 36, 0.3);
+  stroke: #fde68a;
+  stroke-width: 1.5;
+  animation: po-glow 2.4s ease-in-out infinite;
+}
+.po-facade-band.po-facade-fit.po-facade-on {
+  fill: rgba(253, 230, 138, 0.7);
+  animation: none;
+}
+@keyframes po-glow {
+  50% {
+    fill: rgba(251, 191, 36, 0.52);
+  }
+}
+@keyframes po-appear {
+  from {
+    opacity: 0;
+  }
+}
+.po-plate-unit {
+  transition: opacity 0.5s ease;
+}
+.po-plate-unit.is-unfit {
+  opacity: 0.28;
+}
+.po-fit-row {
+  display: flex;
+  width: 100%;
+  min-height: 64px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 20px;
+  text-align: left;
+  cursor: pointer;
+}
+.po-fit-row:hover {
+  background: #fffbeb;
+}
+.po-fit-row:focus-visible {
+  outline: 2px solid var(--po-brand);
+  outline-offset: -2px;
+}
+.po-sell {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(8, 11, 40, 0.55);
+  animation: po-appear 0.25s ease both;
+}
+.po-sell-panel {
+  display: flex;
+  height: 100%;
+  width: min(480px, 100%);
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #ffffff;
+  outline: none;
+  animation: po-slide-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes po-slide-in {
+  from {
+    transform: translateX(60px);
+  }
+}
+.po-sell-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  background: linear-gradient(135deg, #1e1b4b 0%, #4338ca 100%);
+  padding: calc(18px + env(safe-area-inset-top)) 22px 18px;
+  color: #ffffff;
+}
+.po-sell-body {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 22px 22px calc(26px + env(safe-area-inset-bottom));
+}
+.po-sell-title {
+  margin-bottom: 10px;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--po-ink);
+}
+.po-sell-plan li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  border-bottom: 1px solid var(--po-line);
+  padding: 9px 0;
+}
+.po-sell-choice {
+  display: flex;
+  min-height: 44px;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 6px 0 12px;
+  color: var(--po-ink);
+  cursor: pointer;
+}
+.po-sell-choice input {
+  margin-top: 3px;
+  height: 20px;
+  width: 20px;
+  flex: none;
+}
+.po-sell-done {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 24px;
+  text-align: center;
+}
+.po-sell-tick {
+  display: grid;
+  height: 76px;
+  width: 76px;
+  place-items: center;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #34d399, #059669);
+  color: #ffffff;
+  animation: po-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes po-pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+.po-greet {
+  margin: auto;
+  width: min(440px, calc(100% - 32px));
+  border-radius: 20px;
+  background: #ffffff;
+  padding: 26px;
+}
+.po-welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  overflow: hidden;
+  background: #050818;
+  transition: opacity 0.9s ease;
+}
+.po-welcome.is-leaving {
+  opacity: 0;
+}
+.po-welcome-shot {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 1.4s ease;
+}
+.po-welcome-shot.is-on {
+  opacity: 1;
+}
+.po-welcome-shot img {
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+}
+.po-welcome-shot.is-on:not(.is-still) img {
+  animation: po-welcome-in 7s ease-out both;
+}
+.po-welcome-shot.is-wide.is-on:not(.is-still) img {
+  animation-name: po-welcome-fly;
+}
+@keyframes po-welcome-in {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.14);
+  }
+}
+/* a slow pass along the skyline, close enough that the sky does not take the whole screen */
+.po-welcome-shot.is-wide img {
+  transform-origin: 50% 82%;
+  transform: scale(1.45);
+  object-position: 1% 50%;
+}
+@keyframes po-welcome-fly {
+  from {
+    object-position: 0% 50%;
+    transform: scale(1.6);
+  }
+  to {
+    object-position: 7% 50%;
+    transform: scale(1.38);
+  }
+}
+.po-welcome-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(5, 8, 24, 0.2) 0%, rgba(5, 8, 24, 0.72) 100%);
+}
+.po-welcome-words {
+  position: absolute;
+  inset: auto 24px 20% 24px;
+  text-align: center;
+  color: #ffffff;
+  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.6);
+}
+.po-welcome-small {
+  font-size: clamp(1rem, 2vw, 1.5rem);
+  font-weight: 600;
+  color: #fde68a;
+}
+.po-welcome-name {
+  font-size: clamp(2.2rem, 7vw, 5.5rem);
+  font-weight: 800;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+.po-welcome-words > * {
+  animation: po-rise 1.2s 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes po-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+.po-welcome-skip {
+  position: absolute;
+  right: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+}
+@media (prefers-reduced-motion: reduce) {
+  .po-facade-dim,
+  .po-facade-band.po-facade-fit,
+  .po-sell,
+  .po-sell-panel,
+  .po-sell-tick,
+  .po-welcome-words > * {
+    animation: none;
+  }
+}

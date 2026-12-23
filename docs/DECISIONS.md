@@ -138,6 +138,7 @@ none configured and behaves as "not allowed" until the business sets it.
 | D30 | When does a Sri Lankan business's financial year start? | In April, as the tax year does, for businesses opened from now on. Sites already set up keep the year they have. | The other choice, January, is changed on the site before anything is posted. |
 | D31 | Sample staff and HRMS's birthday and anniversary emails. | While sample data is on a site both reminders are off, and removing the sample puts them back. Sample staff have no email address. | Nobody is congratulated who does not exist. |
 | D32 | A sample record whose number was given to a real one. | Sample records are known by the moment they were made, not only by number, so the real one is never removed. A renamed one is followed; files a person added to one stop the removal. | |
+| D33 | Holding and quoting a home from the Studio (`studio.sell_home`). | One request makes the customer (if new, in the "Individual" group), the quotation at the list price and the reservation, each with its own permissions and rules; if one is refused, none is kept. Holds last 1 to 60 days. Discounts stay on the Sales Pipeline screen, where they are approved. | A buyer's name typed for the welcome is not saved unless a home is held or quoted for them. |
 
 ## Accounts department (D28, 22 December 2026)
 

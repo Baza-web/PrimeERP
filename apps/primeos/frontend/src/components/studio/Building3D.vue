@@ -50,6 +50,8 @@ const props = defineProps<{
   from?: string | null
   /** what the inventory says of a home, to draw its rooms from */
   plan?: (unit: StackUnit) => PlateUnit
+  /** the homes a buyer is looking for: they glow and the others go quiet */
+  matches?: Set<string> | null
 }>()
 const emit = defineEmits<{ pick: [floor: StackFloor]; open: [unit: StackUnit, floor: StackFloor] }>()
 
@@ -62,6 +64,10 @@ const STATUS_COLOR: Record<string, number> = {
   Sold: 0x6366f1,
   'Handed Over': 0x6366f1,
 }
+
+// a home that fits what the buyer asked for, and one that does not
+const FIT = new THREE.Color(0xfbbf24)
+const QUIET = new THREE.Color(0x47536b)
 
 let renderer: THREE.WebGLRenderer | null = null
 let scene: THREE.Scene
@@ -1007,6 +1013,19 @@ function paint() {
       const m = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial
       const unit = o.userData.unit as StackUnit | undefined
       const pointed = !!unit && unit.name === hoveredUnit
+      const fit = unit && props.matches ? props.matches.has(unit.name) : null
+      if (unit && fit !== null && !pointed) {
+        const tint = fit ? FIT : QUIET
+        m.color.copy(tint)
+        if (o.userData.band) m.emissive.copy(tint)
+        m.emissiveIntensity = o.userData.band ? (fit ? 1.15 : 0.04) : fit ? 0.25 + night * 0.6 : night * 0.05
+        return
+      }
+      if (unit && o.userData.band) {
+        const own = STATUS_COLOR[unit.status] ?? 0x94a3b8
+        m.color.set(own)
+        m.emissive.set(own)
+      }
       if (o.userData.band) {
         // the balcony front glows a little, more on the floor or home in hand
         m.emissiveIntensity = (pointed ? 1.1 : isSelected ? 0.75 : f === hovered ? 0.55 : 0.35) + night * 0.35
@@ -1219,6 +1238,7 @@ watch(
 )
 watch(() => props.around?.src, surround)
 watch(() => props.hour, light)
+watch(() => props.matches, paint)
 
 // Where the sun stands over Colombo (6.93° N) at this hour today: the usual declination and
 // hour-angle formulas, as in an ordinary sunlight study. Night is simply the sun below the horizon.

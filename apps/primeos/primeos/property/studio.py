@@ -21,10 +21,11 @@ import re
 
 import frappe
 from frappe import _
-from frappe.utils import cint, flt, nowdate
+from frappe.utils import add_days, cint, flt, nowdate
 
 from primeos.construction.timeline import timeline, timelines
 from primeos.prime_os.access import company_scope, company_sql
+from primeos.prime_os.payment_plan_utils import resolve_installment_due_date, split_total
 
 VIEW_TYPES = ("Plan", "Photo", "Panorama", "360 Tour", "Video", "3D Model", "Cutaway", "Fly-in", "Floor Cutaway")
 # What each kind of parent may carry. A walk-through (360° rooms), the cutaway of the home (the
@@ -680,3 +681,110 @@ def save_room_pins(unit_type, row, pins):
 	rows[row].hotspots = json.dumps(clean)
 	doc.save()
 	return clean
+
+
+# ---- selling from the picture ------------------------------------------------------------------
+MAX_HOLD_DAYS = 60
+
+
+def _home_for_sale(property_unit):
+	unit = frappe.get_doc("Property Unit", property_unit)
+	unit.check_permission("read")
+	company_scope(unit.company)
+	return unit
+
+
+@frappe.whitelist()
+def sale_terms(property_unit):
+	"""What each payment plan template makes of this home's list price: the instalments, with the
+	dates they would fall due if the sale were signed today. Shown to a buyer, kept nowhere. The
+	figures come from the same code that makes a sale's own plan."""
+	unit = _home_for_sale(property_unit)
+	price = flt(unit.list_price)
+	if price <= 0 or not frappe.has_permission("Payment Plan Template", "read"):
+		return {"price": price or None, "plans": []}
+	templates = frappe.get_list(
+		"Payment Plan Template", filters={"project": ["in", ["", unit.project]]},
+		fields=["name", "template_name", "is_default", "project"], order_by="is_default desc, template_name asc",
+		limit_page_length=20,
+	)
+	plans = []
+	for template in templates:
+		installments = frappe.get_all(
+			"Payment Plan Installment Row",
+			filters={"parent": template.name, "parenttype": "Payment Plan Template"},
+			fields=["installment_no", "period_label", "percent_of_price", "due_date_basis", "milestone"],
+			order_by="idx asc",
+		)
+		if not installments:
+			continue
+		amounts = split_total(price, [row.percent_of_price for row in installments])
+		plans.append({
+			"name": template.name,
+			"title": template.template_name,
+			"rows": [
+				{
+					"label": row.period_label,
+					"percent": flt(row.percent_of_price),
+					"amount": amount,
+					"due": resolve_installment_due_date(nowdate(), row.installment_no, row.due_date_basis, row.milestone),
+					"on_stage": row.due_date_basis == "Construction Milestone",
+				}
+				for row, amount in zip(installments, amounts, strict=True)
+			],
+		})
+	return {"price": price, "plans": plans}
+
+
+def _buyer(customer, buyer_name, mobile):
+	"""The customer picked, or a new one from the name a buyer gives in the showroom."""
+	if customer:
+		doc = frappe.get_doc("Customer", customer)
+		doc.check_permission("select" if not frappe.has_permission("Customer", "read") else "read")
+		return doc.name
+	buyer_name = str(buyer_name or "").strip()[:140]
+	if not buyer_name:
+		frappe.throw(_("Choose the customer, or type the buyer's name."))
+	if not frappe.db.exists("Customer Group", {"name": "Individual", "is_group": 0}):
+		frappe.throw(_("Add the buyer under CRM first, then choose them here."))
+	doc = frappe.get_doc({
+		"doctype": "Customer", "customer_name": buyer_name, "customer_type": "Individual",
+		"customer_group": "Individual", "mobile_no": str(mobile or "").strip()[:30] or None,
+	}).insert()
+	return doc.name
+
+
+@frappe.whitelist(methods=["POST"])
+def sell_home(property_unit, customer=None, buyer_name=None, mobile=None, hold_days=None, quote=0):
+	"""Hold a home, write its quotation, or both, for a buyer looking at it in the Studio.
+
+	One request, so it either all happens or none of it does: a home somebody else reserved a
+	moment earlier leaves no customer and no quotation behind. Each record is made the usual way,
+	with its own permission checks and rules; the quotation is at the list price, and a discount is
+	asked for on the Sales Pipeline screen, where it waits for approval."""
+	unit = _home_for_sale(property_unit)
+	hold, quote = cint(hold_days), cint(quote)
+	if not hold and not quote:
+		frappe.throw(_("Choose to hold the home, to quote it, or both."))
+	if hold and not 1 <= hold <= MAX_HOLD_DAYS:
+		frappe.throw(_("A home can be held for 1 to {0} days.").format(MAX_HOLD_DAYS))
+	if flt(unit.list_price) <= 0 and quote:
+		frappe.throw(_("{0} has no list price to quote.").format(unit.unit_code))
+	if unit.status != "Available":
+		frappe.throw(_("{0} is {1}. Choose another home.").format(unit.unit_code, _(unit.status)))
+
+	buyer = _buyer(customer, buyer_name, mobile)
+	out = {"customer": buyer, "quotation": None, "reservation": None, "hold_until": None}
+	until = add_days(nowdate(), hold or 14)
+	if quote:
+		out["quotation"] = frappe.get_doc({
+			"doctype": "Property Quotation", "customer": buyer, "property_unit": unit.name,
+			"company": unit.company, "quoted_price": unit.list_price, "valid_till": until, "status": "Sent",
+		}).insert().name
+	if hold:
+		out["reservation"] = frappe.get_doc({
+			"doctype": "Reservation", "customer": buyer, "property_unit": unit.name, "company": unit.company,
+			"quotation": out["quotation"], "reserved_on": nowdate(), "expiry_date": until,
+		}).insert().name
+		out["hold_until"] = until
+	return out

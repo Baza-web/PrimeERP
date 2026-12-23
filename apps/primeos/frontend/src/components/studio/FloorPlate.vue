@@ -24,6 +24,8 @@ const props = withDefaults(
     /** the home just left: the drawing starts on it and moves back to the whole level */
     from?: string | null
     around?: Around | null
+    /** the homes a buyer is looking for: the others fade */
+    matches?: Set<string> | null
   }>(),
   { columns: 1 },
 )
@@ -148,7 +150,7 @@ function keyPick(e: KeyboardEvent, name: string) {
         v-for="home in wing.homes"
         :key="home.unit.name"
         class="po-plate-unit"
-        :class="{ 'is-on': !alone && (selected === home.unit.name || hovered === home.unit.name), 'is-only': alone === home.unit.name }"
+        :class="{ 'is-on': !alone && (selected === home.unit.name || hovered === home.unit.name), 'is-only': alone === home.unit.name, 'is-unfit': !alone && matches && !matches.has(home.unit.name) }"
         role="button"
         tabindex="0"
         :aria-label="`${home.unit.unit_code}, ${home.unit.label}${home.unit.view ? ', view side: ' + home.unit.view : ''}, ${home.unit.status}`"
