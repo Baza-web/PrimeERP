@@ -207,3 +207,23 @@ filter, "where to cut cost" hints.
 - *The agent's functions run on the server only*: `echo '{"do":"list"}' | bench --site <platform> execute
   primeos.saas_platform.support.agent` (list, note, sort, reply). They are not callable from a browser. Faults come
   back as `{"error": …}` because `bench execute` runs a function a second time when it raises.
+
+## Sunlight in a home (D35, 23 December 2026)
+
+- *The direction of a view is recorded, never guessed.* Nothing in the system says which way a building stands, so the
+  tab shows nothing until whoever may edit the project sets a compass direction for each view (kept with latitude and
+  longitude in the hidden Project field `prime_sunlight`). The place is prefilled with the main city of the time zone
+  and named, so a wrong one is seen.
+- *Real sun, sample rooms.* The sun's place comes from the date, clock, latitude and longitude. The rooms are the
+  sample layout, with glass to 2.3 m, a 2.7 m ceiling and a balcony above. Clouds, neighbours and the building's own
+  other wings are not counted, and the screen says so.
+- *The Studio and the buyer's page give the same times.* Both measure one drawing whose proportions depend only on the
+  home's bedrooms and area (`homeAlone`), not on the homes beside it.
+- The 3D tower keeps its own sun over Colombo and does not turn with the recorded directions yet.
+
+## Buyer link, after review (D36, 23 December 2026)
+
+- The payment plan on a buyer's page is the one the salesperson picks. With none picked the page shows the price alone,
+  so a plan saved from one customer's deal is never shown to another by accident.
+- Numbers are cleaned in the record itself, so the Desk and the API follow the same rules as the Studio.
+- Deleting a home deletes its links; removing the sample data does too.

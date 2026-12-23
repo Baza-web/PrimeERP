@@ -182,12 +182,80 @@ class TestBuyerLink(FrappeTestCase):
 
 	def test_numbers_are_written_the_way_whatsapp_takes_them(self):
 		frappe.db.set_value("Company", self.company, "country", "Sri Lanka")
-		for given in ("077 123 4567", "771234567", "+94 77 123 4567", "0094771234567", "94771234567"):
+		for given in ("077 123 4567", "771234567", "+94 77 123 4567", "0094771234567", "94771234567", "+94 (0)77 123 4567", "+94 077 123 4567", "0094 077 123 4567"):
 			self.assertEqual(buyer_link.whatsapp_number(given, self.company), "94771234567", given)
 		self.assertEqual(buyer_link.whatsapp_number("+44 20 7946 0018", self.company), "442079460018")
 		self.assertEqual(buyer_link.whatsapp_number("", self.company), "")
 		for bad in ("123", "+1", "077"):
 			self.assertRaises(frappe.ValidationError, buyer_link.whatsapp_number, bad, self.company)
+		frappe.db.set_value("Company", self.company, "country", "India")
+		# a number that itself begins with 91
+		for given in ("9198765432", "09198765432", "+91 91987 65432", "919198765432"):
+			self.assertEqual(buyer_link.whatsapp_number(given, self.company), "919198765432", given)
+
+	def test_a_record_written_by_hand_follows_the_same_rules(self):
+		frappe.db.set_value("Company", self.company, "country", "Sri Lanka")
+		frappe.set_user(SALES_A)
+		row = {
+			"doctype": "Buyer Link", "property_unit": self.unit.name, "buyer_name": "X", "mobile": "077 123 4567",
+			"expires_on": add_days(nowdate(), 5),
+		}
+		self.assertEqual(frappe.get_doc(row).insert().mobile, "+94771234567")
+		frappe.db.set_value("Property Unit", self.unit.name, "status", "Sold")
+		self.assertRaises(frappe.ValidationError, frappe.get_doc(row).insert)
+
+	def test_only_the_chosen_payment_plan_is_shown(self):
+		def template(name, project):
+			return frappe.get_doc({
+				"doctype": "Payment Plan Template", "template_name": f"{name} {self.tag}", "project": project,
+				"installments": [{"installment_no": 1, "period_label": "All", "percent_of_price": 100}],
+			}).insert().name
+
+		elsewhere = frappe.get_doc({"doctype": "Project", "project_name": f"Test Link 2 {self.tag}", "company": self.company}).insert()
+		mine, theirs = template("Mine", self.project.name), template("Theirs", elsewhere.name)
+		_made, token = self.send(show_price=1)
+		self.assertIsNone(buyer_link.home(token)["price"]["plan"])
+		_made, token = self.send(show_price=1, payment_plan=mine)
+		self.assertEqual(buyer_link.home(token)["price"]["plan"]["rows"][0]["amount"], PRICE)
+		with self.assertRaises(frappe.ValidationError):
+			self.send(show_price=1, payment_plan=theirs)
+
+	def test_a_pin_leads_only_to_a_picture_on_the_page(self):
+		frappe.set_user("Administrator")
+		self.type.append("plan_documents", self.media("Tour", "360 Tour", "/private/files/tour.jpg"))
+		self.type.append("plan_documents", self.media("Cut", "Cutaway", "/private/files/cut.jpg"))
+		self.type.save()
+		rows = {m.title: m.name for m in self.type.plan_documents}
+		pins = [{"x": 10, "y": 10, "label": t, "target": rows[t]} for t in ("Tour", "Living A")]
+		frappe.db.set_value("Plan Document", rows["Cut"], "hotspots", json.dumps(pins))
+		_made, token = self.send()
+		cut = next(m for m in buyer_link.home(token)["home"]["media"] if m["view_type"] == "Cutaway")
+		self.assertEqual([p["label"] for p in cut["hotspots"]], ["Living A"])
+
+	def test_the_building_is_as_high_as_in_the_studio(self):
+		_made, token = self.send()
+		self.assertEqual(buyer_link.home(token)["project"]["storeys"], 3)
+		frappe.set_user("Administrator")
+		for kind in (self.type, self.other_type):
+			kind.db_set("residence_class", "Duplex")
+		self.assertEqual(buyer_link.home(token)["project"]["storeys"], 4)
+
+	def test_the_sun_needs_a_direction_for_this_homes_view(self):
+		frappe.set_user("Administrator")
+		self.unit.db_set("view", "Sea view")
+		self.project.db_set("prime_sunlight", json.dumps({"latitude": 6.9, "longitude": 79.8, "faces": {"City view": 90}}))
+		_made, token = self.send()
+		self.assertIsNone(buyer_link.home(token)["home"]["sun"])
+		self.project.db_set("prime_sunlight", json.dumps({"latitude": 6.9, "longitude": 79.8, "faces": {"City view": 90, "Sea view": 270}}))
+		sun = buyer_link.home(token)["home"]["sun"]
+		self.assertEqual(sun["faces"], 270)
+		self.assertNotIn("City view", json.dumps(sun))
+
+	def test_a_home_with_a_link_can_be_deleted(self):
+		made, _token = self.send()
+		frappe.set_user("Administrator")
+		frappe.delete_doc("Property Unit", self.unit.name)
+		self.assertFalse(frappe.db.exists("Buyer Link", made["name"]))
 
 	def test_the_chat_preview_does_not_name_the_buyer(self):
 		_made, token = self.send(show_price=1)

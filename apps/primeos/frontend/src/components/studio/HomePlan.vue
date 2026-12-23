@@ -7,7 +7,7 @@ import { computed, ref, watch } from 'vue'
 import ViewEdge from './ViewEdge.vue'
 import AroundView from './AroundView.vue'
 import type { Around } from './around'
-import { ROW_H, drawHome, frameOn, rowHomes, rowsOf, useCamera, type Frame, type PlateUnit, type Zone } from './homePlan'
+import { frameOn, homeInRow, useCamera, type Frame, type PlateUnit, type Zone } from './homePlan'
 
 const props = defineProps<{
   unit: PlateUnit
@@ -23,16 +23,7 @@ const EDGE = 34
 const WALL = 26
 const SIDE = 26
 
-const place = computed(() => {
-  const { front, back } = rowsOf(props.neighbours)
-  const inBack = back.some((u) => u.name === props.unit.name)
-  const row = inBack ? back : front
-  const at = row.findIndex((u) => u.name === props.unit.name)
-  if (at < 0) return { home: drawHome(props.unit, 0, 0, 150, ROW_H, true, false, ''), left: null, right: null, known: false }
-  const n = props.neighbours.length
-  const home = rowHomes(row, 0, 0, inBack, (i) => (inBack ? n - 1 - i : i))[at]
-  return { home, left: row[at - 1] || null, right: row[at + 1] || null, known: true }
-})
+const place = computed(() => homeInRow(props.unit, props.neighbours))
 const home = computed(() => place.value.home)
 const edgeY = computed(() => (home.value.outerUp ? home.value.y - EDGE : home.value.y + home.value.h))
 const wallY = computed(() => (home.value.outerUp ? home.value.y + home.value.h : home.value.y - WALL))

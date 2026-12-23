@@ -36,6 +36,9 @@ const name = ref(props.buyer)
 const mobile = ref('')
 const price = ref(props.showPrices && !!props.unit?.list_price)
 const days = ref(30)
+// the payment plan on the page: the salesperson's choice, never one picked for them unseen
+const plans = ref<{ name: string; title: string }[]>([])
+const plan = ref('')
 const me = ref({ name: '', phone: '' })
 const busy = ref(false)
 const error = ref('')
@@ -77,6 +80,7 @@ async function make() {
       mobile: mobile.value.trim(),
       days: days.value,
       show_price: price.value ? 1 : 0,
+      payment_plan: price.value ? plan.value : '',
       contact_name: me.value.name.trim(),
       contact_phone: me.value.phone.trim(),
     })
@@ -115,7 +119,7 @@ function keys(e: KeyboardEvent) {
     return emit('close')
   }
   if (e.key !== 'Tab' || !panel.value) return
-  const all = [...panel.value.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), a[href]')]
+  const all = [...panel.value.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select, a[href]')]
   if (!all.length) return
   if (e.shiftKey && (document.activeElement === all[0] || document.activeElement === panel.value)) {
     e.preventDefault()
@@ -129,6 +133,12 @@ onMounted(async () => {
   panel.value?.focus()
   load()
   if (!props.unit) return
+  call('primeos.property.studio.sale_terms', { property_unit: props.unit.name })
+    .then((t: { plans?: { name: string; title: string }[] }) => {
+      plans.value = t.plans || []
+      plan.value = plans.value[0]?.name || ''
+    })
+    .catch(() => undefined)
   try {
     const mine = await call('primeos.property.buyer_link.my_contact', { property_unit: props.unit.name })
     // what has been typed meanwhile stays
@@ -182,7 +192,14 @@ onBeforeUnmount(() => before?.focus?.())
           </section>
           <section>
             <h3 class="po-sell-title">What they see</h3>
-            <label v-if="unit.list_price" class="po-sell-choice"><input v-model="price" type="checkbox" /> <span><strong>The price and payment plan</strong><br /><span class="text-sm text-gray-600">Without this, the page shows no figures.</span></span></label>
+            <label v-if="unit.list_price" class="po-sell-choice"><input v-model="price" type="checkbox" /> <span><strong>The price</strong><br /><span class="text-sm text-gray-600">Without this, the page shows no figures.</span></span></label>
+            <div v-if="price && plans.length" class="mb-4 ml-8">
+              <label for="po-share-plan" class="po-label">Payment plan on the page</label>
+              <select id="po-share-plan" v-model="plan" class="po-input">
+                <option v-for="p in plans" :key="p.name" :value="p.name">{{ p.title }}</option>
+                <option value="">None, only the price</option>
+              </select>
+            </div>
             <div class="flex flex-wrap items-center gap-2" role="group" aria-label="How long the link works">
               <span class="mr-1 text-sm font-semibold text-gray-700">Works for</span>
               <button v-for="d in [7, 30, 90]" :key="d" type="button" class="po-chip min-h-11" :aria-pressed="days === d" @click="days = d">{{ d }} days</button>

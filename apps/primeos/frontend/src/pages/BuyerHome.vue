@@ -9,6 +9,9 @@ import CutawayViewer, { type RoomPin } from '../components/studio/CutawayViewer.
 import HomeJourney from '../components/studio/HomeJourney.vue'
 import { journeyOf, levelLabel, type JourneyPicture } from '../components/studio/homeJourney'
 import type { Around } from '../components/studio/around'
+import SunStage from '../components/studio/SunStage.vue'
+import SunTimes from '../components/studio/SunTimes.vue'
+import { useSunHome, type SunSite } from '../components/studio/sun'
 
 const PanoramaViewer = defineAsyncComponent(() => import('../components/studio/PanoramaViewer.vue'))
 
@@ -31,6 +34,7 @@ interface Page {
     bedrooms: number | null
     residence_class: string | null
     place: number
+    sun: null | (SunSite & { faces: number })
     homes_on_level: number
     media: (JourneyPicture & { night_url?: string })[]
   }
@@ -43,6 +47,7 @@ interface Page {
 const token = String(useRoute().params.token || '')
 const page = ref<Page | null>(null)
 const failed = ref(false)
+const refused = ref(false)
 async function load() {
   failed.value = false
   try {
@@ -52,8 +57,10 @@ async function load() {
     document.title = `${answer.home.code}, ${answer.project.name}`
     // the salesperson sees that it was opened; the page says so at its foot
     call('primeos.property.buyer_link.opened', { token }).catch(() => undefined)
-  } catch {
-    failed.value = true
+  } catch (e) {
+    // refused is for good; anything else is worth another try
+    refused.value = (e as { status?: number })?.status === 403
+    failed.value = !refused.value
   }
 }
 onMounted(load)
@@ -123,6 +130,16 @@ function openRoom(row: string | null) {
   goTo(inside.value)
 }
 
+// ---- sunlight ---------------------------------------------------------------------------------------
+const light = useSunHome(() => {
+  const h = page.value?.open ? page.value.home : null
+  if (!h?.sun || h.bedrooms == null) return null
+  const unit = { name: h.code, unit_code: h.code, status: h.status, size: h.size_sqft, label: h.type_name || '', bedrooms: h.bedrooms, view: h.view }
+  // its place in its row, so the rooms stand the way they do in the Studio; the others are only a number
+  const neighbours = h.place ? Array.from({ length: h.homes_on_level }, (_, i) => (i === h.place - 1 ? unit : { ...unit, name: `${i}`, unit_code: '' })) : []
+  return { unit, neighbours, site: h.sun, faces: h.sun.faces }
+})
+
 // ---- answering the salesperson --------------------------------------------------------------------
 const contact = computed(() => page.value!.contact)
 const first = computed(() => contact.value.name || 'us')
@@ -136,13 +153,13 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
 
 <template>
   <div class="po-buyer">
-    <div v-if="failed || !page || !page.open" class="po-buyer-note">
+    <div v-if="failed || refused || !page || !page.open" class="po-buyer-note">
       <template v-if="failed">
         <h1>This page did not load</h1>
         <p>Check your connection and try again.</p>
         <button type="button" class="po-btn-gold mt-6" @click="load">Try again</button>
       </template>
-      <p v-else-if="!page" role="status">Opening your home…</p>
+      <p v-else-if="!page && !refused" role="status">Opening your home…</p>
       <template v-else>
         <h1>This link no longer opens</h1>
         <p>Private links work for a limited time. Ask the person who sent it to you for a new one.</p>
@@ -226,6 +243,12 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
               <span>{{ r.title }}</span>
             </button>
           </div>
+        </section>
+
+        <section v-if="light.ready">
+          <h2>Sunlight in your home</h2>
+          <div class="po-stage po-stage-dark"><SunStage :light="light" /></div>
+          <SunTimes :light="light" class="mt-4" />
         </section>
 
         <section>

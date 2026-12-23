@@ -111,7 +111,11 @@ function enter(pin: RoomPin) {
   if (props.editing || zoom.value) return
   if (reduceMotion) return emit('open', pin.target)
   zoom.value = pin
-  timer = window.setTimeout(() => emit('open', pin.target), DIVE_MS)
+  timer = window.setTimeout(() => {
+    emit('open', pin.target)
+    // still here when that room has no picture: come back out
+    nextTick(() => (zoom.value = null))
+  }, DIVE_MS)
 }
 onBeforeUnmount(() => window.clearTimeout(timer))
 

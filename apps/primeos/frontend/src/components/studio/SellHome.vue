@@ -42,7 +42,9 @@ const customer = ref<string | null>(null)
 const name = ref(props.buyer)
 const mobile = ref('')
 const hold = ref(props.canHold)
-const quote = ref(props.canQuote)
+// a home with no list price cannot be quoted
+const quotable = props.canQuote && !!props.unit.list_price
+const quote = ref(quotable)
 const days = ref(7)
 const busy = ref(false)
 const error = ref('')
@@ -179,7 +181,7 @@ onBeforeUnmount(() => before?.focus?.())
           <div v-if="canHold && hold" class="mb-3 ml-8 flex flex-wrap gap-2" role="group" aria-label="Days to hold">
             <button v-for="d in [3, 7, 14, 30]" :key="d" type="button" class="po-chip min-h-11" :aria-pressed="days === d" @click="days = d">{{ d }} days</button>
           </div>
-          <label v-if="canQuote" class="po-sell-choice"><input v-model="quote" type="checkbox" /> <span><strong>Write a quotation</strong><br /><span class="text-sm text-gray-600">At the list price. A discount is asked for under Sales Pipeline.</span></span></label>
+          <label v-if="quotable" class="po-sell-choice"><input v-model="quote" type="checkbox" /> <span><strong>Write a quotation</strong><br /><span class="text-sm text-gray-600">At the list price. A discount is asked for under Sales Pipeline.</span></span></label>
         </section>
 
         <p v-if="sample" class="text-xs text-gray-500">This home is sample data. The hold and the quotation are saved as real records.</p>

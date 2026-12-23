@@ -26,6 +26,10 @@ import { journeyOf, levelLabel, type JourneyPicture } from '../components/studio
 import FindHome, { type Wish } from '../components/studio/FindHome.vue'
 import SellHome from '../components/studio/SellHome.vue'
 import ShareHome from '../components/studio/ShareHome.vue'
+import SunStage from '../components/studio/SunStage.vue'
+import SunTimes from '../components/studio/SunTimes.vue'
+import SunSetup from '../components/studio/SunSetup.vue'
+import { useSunHome, type SunSite } from '../components/studio/sun'
 import WelcomeShow from '../components/studio/WelcomeShow.vue'
 import ProjectTimeline, { type Timeline } from '../components/ProjectTimeline.vue'
 
@@ -104,6 +108,7 @@ const data = computed(() => building.data as null | {
     project_name: string
     company: string
     currency: string
+    sun?: (SunSite & { faces: Record<string, number> }) | null
     usd_rate?: { rate: number; date: string } | null
     rates?: { currency: string; rate: number | null; date: string | null }[]
   }
@@ -535,7 +540,17 @@ const journey = computed(() => {
     { photo: facadePhoto.value as JourneyPicture | null, floorCutaway: floorCutaway.value as JourneyPicture | null, storeys: storeys.value, homes: data.value.units.length },
   )
 })
-type UnitTab = 'home' | 'views' | 'film' | 'photos' | 'tour' | 'plan' | 'model'
+// Sunlight: only for a home whose view has a compass direction on record. Whoever may edit the
+// project is offered to record it; nobody else sees an empty tab.
+const viewNames = computed(() => [...new Set((data.value?.units || []).map((u) => (u.view || '').trim()).filter(Boolean))].sort())
+const sunSetup = ref(false)
+const light = useSunHome(() => {
+  const site = data.value?.project.sun
+  const faces = site?.faces[(unit.value?.view || '').trim()]
+  return plannedUnit.value && canDraw.value && site && faces !== undefined ? { unit: plannedUnit.value, neighbours: neighbours.value, site, faces } : null
+})
+const canSetSun = computed(() => !!data.value?.can_manage.project && !presenting.value && viewNames.value.length > 0)
+type UnitTab = 'home' | 'views' | 'film' | 'photos' | 'tour' | 'plan' | 'sun' | 'model'
 const unitTab = ref<UnitTab>('photos')
 const sceneRow = ref<string | null>(null)
 const photoIndex = ref(0)
@@ -553,6 +568,7 @@ const allUnitTabs = computed(
       { key: 'film', label: 'Walkthrough', icon: 'lucide-clapperboard', n: hasJourney.value ? 1 : 0 },
       { key: 'tour', label: '360° tour', icon: 'lucide-rotate-3d', n: tours.value.length },
       { key: 'plan', label: 'Floor plan', icon: 'lucide-map', n: plans.value.length || (canDraw.value ? 1 : 0) },
+      { key: 'sun', label: 'Sunlight', icon: 'lucide-sun', n: light.ready || (canDraw.value && canSetSun.value && unit.value?.view) ? 1 : 0 },
       { key: 'model', label: '3D model', icon: 'lucide-box', n: model.value ? 1 : 0 },
     ] as { key: UnitTab; label: string; icon: string; n: number }[],
 )
@@ -1028,6 +1044,15 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                         <img v-else :src="plans[0].url" :alt="plans[0].title" class="size-full bg-white object-contain" />
                       </template>
                     </template>
+                    <template v-else-if="unitTab === 'sun'">
+                      <SunStage v-if="light.ready" :light="light" />
+                      <div v-else class="po-stage-empty">
+                        <span class="lucide-sun size-10" aria-hidden="true" />
+                        <div class="mt-3 font-semibold">Which way does {{ unit.view }} look?</div>
+                        <p class="mt-1 max-w-sm text-sm opacity-80">Set the compass direction once for the whole project, and every home shows when the sun comes in.</p>
+                        <button v-if="canSetSun" type="button" class="po-btn-gold mt-4" @click="sunSetup = true">Set the directions</button>
+                      </div>
+                    </template>
                     <template v-else>
                       <ModelViewer v-if="model" :src="model.url" />
                     </template>
@@ -1038,6 +1063,9 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                 </span>
               </div>
 
+              <SunTimes v-if="unitTab === 'sun' && light.ready" :light="light" class="mt-3">
+                <button v-if="canSetSun" type="button" class="po-link min-h-11" @click="sunSetup = true">Change the directions</button>
+              </SunTimes>
               <div v-if="unitTab === 'plan' && plans[0] && canDraw" class="mt-3 flex flex-wrap gap-2">
                 <button type="button" class="po-chip" :aria-pressed="!showDrawn" @click="showDrawn = false">The plan</button>
                 <button type="button" class="po-chip" :aria-pressed="showDrawn" @click="showDrawn = true">Room by room (sample layout)</button>
@@ -1528,6 +1556,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
         @close="selling = false"
         @sold="reload"
       />
+      <SunSetup v-if="sunSetup && data" :project="data.project.name" :views="viewNames" :sun="data.project.sun || null" @close="sunSetup = false" @saved="(s) => ((data!.project.sun = s), (sunSetup = false))" />
       <ShareHome
         v-if="sharing && data"
         :unit="sharing === 'home' ? unit : null"

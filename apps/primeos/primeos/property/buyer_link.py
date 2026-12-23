@@ -53,7 +53,7 @@ def _link(token):
 		return None
 	link = frappe.db.get_value(
 		"Buyer Link", name,
-		["name", "buyer_name", "property_unit", "expires_on", "switched_off", "show_price", "contact_name", "contact_phone"],
+		["name", "buyer_name", "property_unit", "expires_on", "switched_off", "show_price", "contact_name", "contact_phone", "payment_plan"],
 		as_dict=True,
 	)
 	if not link or link.switched_off or getdate(link.expires_on) < getdate(nowdate()):
@@ -74,21 +74,34 @@ def whatsapp_number(value, company):
 	"""The number the way WhatsApp takes it: country code first, digits only. A number written the
 	local way (077 …) gets the code of the company's country."""
 	text = cstr(value).strip()
-	digits = re.sub(r"\D", "", text)
+	# "+94 (0)77 …": the 0 in brackets is only for calls inside the country
+	digits = re.sub(r"\D", "", text.replace("(0)", ""))
 	if not digits:
 		return ""
+	code = _dial_code(company)
+	# a number of ten digits can itself begin with 91 in India, or 1 in North America
+	whole = len(code) + (10 if code in ("91", "1") else 8)
 	if text.startswith("+"):
 		pass
 	elif digits.startswith("00"):
 		digits = digits[2:]
-	else:
-		code = _dial_code(company)
+	elif digits.startswith("0") or not code or not (digits.startswith(code) and len(digits) >= whole):
 		local = digits.lstrip("0")
-		if digits.startswith("0") or not code or not (digits.startswith(code) and len(digits) >= len(code) + 8):
-			digits = code + local if code and len(local) <= 10 else ""
+		digits = code + local if code and len(local) <= 10 else ""
+	# the same 0 without its brackets, "+94 077 …"; numbers in Italy keep theirs
+	if code and code != "39" and digits.startswith(f"{code}0"):
+		digits = code + digits[len(code) + 1:]
 	if not 8 <= len(digits) <= 15:
 		frappe.throw(_("{0} is not a full phone number. Write it with its country code, like +94 77 123 4567.").format(text))
 	return digits
+
+
+def plan_of(name, project):
+	"""The payment plan template by that name, if it is this project's own or everybody's."""
+	settings = studio._templates_for(project)
+	return next(iter(frappe.get_all(
+		"Payment Plan Template", filters={**settings["filters"], "name": name}, fields=settings["fields"],
+	)), None) if name and isinstance(name, str) else None
 
 
 def _row(link):
@@ -97,7 +110,7 @@ def _row(link):
 		"name": link.name, "buyer_name": link.buyer_name, "property_unit": link.property_unit,
 		"unit_code": frappe.db.get_value("Property Unit", link.property_unit, "unit_code"),
 		"expires_on": link.expires_on, "switched_off": bool(link.switched_off), "live": live,
-		"show_price": bool(link.show_price), "contact_name": link.contact_name, "mobile": link.mobile,
+		"show_price": bool(link.show_price), "contact_name": link.contact_name, "mobile": cstr(link.mobile).lstrip("+"),
 		"opens": cint(link.opens), "last_opened": link.last_opened, "creation": link.creation,
 		"path": PAGE + token_of(link.name) if live else None,
 	}
@@ -113,16 +126,15 @@ def my_contact(property_unit):
 
 
 @frappe.whitelist(methods=["POST"])
-def create(property_unit, buyer_name, mobile=None, days=DEFAULT_DAYS, show_price=0, contact_name=None, contact_phone=None):
+def create(property_unit, buyer_name, mobile=None, days=DEFAULT_DAYS, show_price=0, contact_name=None, contact_phone=None, payment_plan=None):
 	unit = studio._home_for_sale(property_unit)
-	if unit.status in GONE:
-		frappe.throw(_("{0} is sold. Choose another home.").format(unit.unit_code))
 	doc = frappe.get_doc({
 		"doctype": "Buyer Link", "property_unit": unit.name, "company": unit.company,
 		"buyer_name": cstr(buyer_name).strip()[:100],
-		"mobile": whatsapp_number(mobile, unit.company),
+		"mobile": cstr(mobile),
 		"expires_on": add_days(nowdate(), cint(days)), "show_price": 1 if cint(show_price) else 0,
-		"contact_name": cstr(contact_name).strip()[:100], "contact_phone": whatsapp_number(contact_phone, unit.company),
+		"contact_name": cstr(contact_name).strip()[:100], "contact_phone": cstr(contact_phone),
+		"payment_plan": cstr(payment_plan),
 	}).insert()
 	return _row(doc)
 
@@ -172,6 +184,11 @@ def _shown(link, unit, token):
 		if m.get("floor_areas"):
 			m["floor_areas"] = [a for a in m["floor_areas"] if covers(a)]
 	home = [m for m in home if m["view_type"] in TYPE_VIEWS]
+	rows = {m["row"] for m in home}
+	for m in home:
+		if m["view_type"] == "Cutaway":
+			# a pin leads to a picture this page has
+			m["hotspots"] = [p for p in m.get("hotspots") or [] if isinstance(p, dict) and p.get("target") in rows]
 	for m in project + home:
 		for key, night in (("url", ""), ("night_url", "&night=1")):
 			if (m.get(key) or "").startswith("/api/method/"):
@@ -191,6 +208,19 @@ def _unit(link):
 	)
 
 
+def _storeys(inventory):
+	"""How high the homes go. A level whose homes are all duplexes rises through two storeys."""
+	duplex = set(frappe.get_all(
+		"Unit Type", filters={"name": ["in", list({u.unit_type or "" for u in inventory})], "residence_class": "Duplex"}, pluck="name",
+	)) if inventory else set()
+	levels = {}
+	for u in inventory:
+		floor = studio.parse_floor(u.floor_no)
+		if floor is not None:
+			levels.setdefault(((u.tower or "").strip(), floor), []).append(u.unit_type in duplex)
+	return max([floor + (1 if all(kinds) else 0) for (_tower, floor), kinds in levels.items()] or [0])
+
+
 @frappe.whitelist(allow_guest=True)
 def home(token=None):
 	link = _link(token)
@@ -206,7 +236,7 @@ def home(token=None):
 	# where the home stands, for the way up the building in the walkthrough
 	inventory = frappe.get_all(
 		"Property Unit", filters={"project": unit.project, "company": unit.company},
-		fields=["name", "unit_code", "tower", "floor_no"], limit_page_length=0,
+		fields=["name", "unit_code", "tower", "floor_no", "unit_type"], limit_page_length=0,
 	) if unit.project else []
 	floor = studio.parse_floor(unit.floor_no)
 	tower = (unit.tower or "").strip()
@@ -217,22 +247,26 @@ def home(token=None):
 		if floor is not None and studio.parse_floor(u.floor_no) == floor and (u.tower or "").strip() == tower
 	]
 	price = flt(unit.list_price) if link.show_price and unit.status not in GONE else 0
-	templates = frappe.get_all("Payment Plan Template", **studio._templates_for(unit.project)) if price else []
-	payment = next(iter(studio.plans_at(price, templates[:1])), None) if price else None
+	template = plan_of(link.payment_plan, unit.project) if price else None
+	payment = next(iter(studio.plans_at(price, [template])), None) if template else None
+	sun = studio.read_sun(unit.project) if unit.project else None
+	view = (unit.view or "").strip() or None
 	return {
 		"open": True,
-		"business": business_name(),
+		"business": business_name() or unit.company,
 		"buyer": link.buyer_name,
 		"expires_on": link.expires_on,
-		"contact": {"name": link.contact_name or "", "phone": link.contact_phone or ""},
+		"contact": {"name": link.contact_name or "", "phone": cstr(link.contact_phone).lstrip("+")},
 		"project": {
 			"name": frappe.db.get_value("Project", unit.project, "project_name") if unit.project else "",
 			"homes": len(inventory),
-			"storeys": max([studio.parse_floor(u.floor_no) or 0 for u in inventory] or [0]),
+			"storeys": _storeys(inventory),
 			"media": project_media,
 		},
 		"home": {
-			"code": unit.unit_code, "tower": tower, "floor": floor, "view": (unit.view or "").strip() or None,
+			"code": unit.unit_code, "tower": tower, "floor": floor, "view": view,
+			"sun": {k: sun[k] for k in ("latitude", "longitude", "time_zone")} | {"faces": sun["faces"][view]}
+			if sun and view in sun["faces"] else None,
 			"status": unit.status, "sample": bool(unit.is_sample_data),
 			"size_sqft": flt(unit.size_sqft) or flt(kind.size_sqft) or None,
 			"type_name": kind.type_name, "bedrooms": cint(kind.bedrooms) or None,
@@ -286,7 +320,7 @@ def preview(path):
 	if unit:
 		project = frappe.db.get_value("Project", unit.project, "project_name") if unit.project else ""
 		out["share_title"] = f"{unit.unit_code}, {project}" if project else unit.unit_code
-		out["share_text"] = _("Walk through this home, prepared for you by {0}.").format(business_name())
+		out["share_text"] = _("Walk through this home, prepared for you by {0}.").format(business_name() or unit.company)
 		cover = next((m["url"] for m in _shown(link, unit, "")[0] if m["view_type"] == "Photo"), "")
 		if cover.startswith("/files/"):
 			out["share_image"] = frappe.utils.get_url(cover)

@@ -4162,3 +4162,117 @@ i.po-unit-sold {
   transform: translateX(-50%);
   box-shadow: 0 12px 32px rgba(7, 11, 36, 0.35);
 }
+
+/* ---- sunlight in a home ------------------------------------------------------------------------ */
+.po-sun {
+  position: relative;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  color: #ffffff;
+}
+.po-sun-svg {
+  min-height: 0;
+  width: 100%;
+  flex: 1;
+  padding: 10px clamp(92px, 14vw, 142px);
+}
+.po-sun-patch {
+  mix-blend-mode: soft-light;
+}
+.po-sun-room,
+.po-sun-side {
+  fill: #ffffff;
+  font-size: 5.4px;
+  font-weight: 700;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: rgba(12, 18, 64, 0.75);
+  stroke-width: 1.6px;
+  stroke-linejoin: round;
+}
+.po-sun-dial {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  width: clamp(76px, 12vw, 118px);
+  border-radius: 50%;
+  background: rgba(8, 11, 40, 0.55);
+}
+.po-sun-dial text {
+  fill: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+.po-sun-ring {
+  fill: rgba(255, 255, 255, 0.05);
+  stroke: rgba(255, 255, 255, 0.4);
+}
+.po-sun-path {
+  fill: none;
+  stroke: #fcd34d;
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+.po-sun-dot {
+  filter: drop-shadow(0 0 5px #fbbf24);
+}
+.po-sun-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+  background: rgba(8, 11, 40, 0.88);
+  padding: 10px 16px;
+}
+.po-sun-bar input {
+  display: block;
+  width: 100%;
+  height: 32px;
+  accent-color: #f59e0b;
+}
+.po-sun-play {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: #f59e0b;
+  color: #1c1303;
+}
+.po-sun-play:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+.po-sun-track {
+  position: relative;
+  margin-top: 4px;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(100, 116, 139, 0.25);
+}
+.po-sun-track i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f59e0b, #fcd34d, #f59e0b);
+}
+.po-sun-track b {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: currentColor;
+}
+@media (max-width: 640px) {
+  .po-sun-dial {
+    top: 8px;
+    left: 8px;
+  }
+  .po-sun-svg {
+    padding: 78px 10px 6px;
+  }
+}

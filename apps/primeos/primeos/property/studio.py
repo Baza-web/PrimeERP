@@ -310,6 +310,7 @@ def building(project):
 			"currency": currency,
 			"usd_rate": _usd_rate(currency),
 			"rates": display_rates(currency),
+			"sun": read_sun(proj.name),
 		},
 		"can_manage": {
 			"project": bool(frappe.has_permission("Project", "write", doc=proj.name)),
@@ -556,6 +557,72 @@ def save_sides(project, row, sides):
 	target.hotspots = json.dumps(clean) if clean else ""
 	doc.save()
 	return clean
+
+
+# ---- sunlight ---------------------------------------------------------------------------------
+
+def _between(value, low, high):
+	try:
+		number = float(value)
+	except (TypeError, ValueError):
+		return None
+	return number if low <= number <= high else None
+
+
+def read_sun(project):
+	"""Where the project stands and which way the homes with each view look, in degrees from north
+	through east; None until somebody has set it. Nothing here is guessed from a picture."""
+	try:
+		kept = json.loads(frappe.db.get_value("Project", project, "prime_sunlight") or "{}")
+	except ValueError:
+		return None
+	if not isinstance(kept, dict):
+		return None
+	latitude, longitude = _between(kept.get("latitude"), -66, 66), _between(kept.get("longitude"), -180, 180)
+	faces = kept.get("faces") if isinstance(kept.get("faces"), dict) else {}
+	faces = {view: at for view, at in ((v, _between(a, 0, 359.99)) for v, a in faces.items()) if at is not None}
+	if latitude is None or longitude is None or not faces:
+		return None
+	return {"latitude": latitude, "longitude": longitude, "time_zone": frappe.utils.get_system_timezone(), "faces": faces}
+
+
+@frappe.whitelist()
+def sun_place(project):
+	"""A first suggestion of where the project stands, for whoever sets it: the main city of the
+	system's time zone, by name, so it is plain when that is not the project's own city."""
+	_editable_parent("Project", project)
+	import pytz
+
+	zone = frappe.utils.get_system_timezone()
+	with pytz.open_resource("zone.tab") as f:
+		for line in f.read().decode().splitlines():
+			cells = line.split("\t")
+			if not line.startswith("#") and len(cells) > 2 and cells[2] == zone:
+				found = re.match(r"([+-])(\d{2})(\d{2})(\d{2})?([+-])(\d{3})(\d{2})(\d{2})?$", cells[1])
+				if found:
+					a, d, m, s, b, dd, mm, ss = found.groups()
+					at = lambda sign, *p: round((1 if sign == "+" else -1) * (cint(p[0]) + cint(p[1]) / 60 + cint(p[2]) / 3600), 3)  # noqa: E731
+					return {"city": zone.split("/")[-1].replace("_", " "), "latitude": at(a, d, m, s), "longitude": at(b, dd, mm, ss)}
+	return {"city": "", "latitude": None, "longitude": None}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_sun(project, latitude, longitude, faces):
+	"""Set where the project stands and, for each view its homes have, the compass direction."""
+	doc = _editable_parent("Project", project)
+	latitude, longitude = _between(latitude, -66, 66), _between(longitude, -180, 180)
+	if latitude is None or longitude is None:
+		frappe.throw(_("Give the latitude and longitude of the project, like 6.93 and 79.85."))
+	try:
+		faces = json.loads(faces) if isinstance(faces, str) else faces
+	except ValueError:
+		faces = None
+	views = {(v or "").strip() for v in frappe.get_all("Property Unit", filters={"project": doc.name}, pluck="view", distinct=True)} - {""}
+	if not isinstance(faces, dict) or not faces or not set(faces) <= views or any(_between(a, 0, 359.99) is None for a in faces.values()):
+		frappe.throw(_("Choose which way each view looks."))
+	doc.prime_sunlight = json.dumps({"latitude": latitude, "longitude": longitude, "faces": {v: float(a) for v, a in faces.items()}})
+	doc.save()
+	return read_sun(doc.name)
 
 
 MAX_FLOOR_AREAS = 12

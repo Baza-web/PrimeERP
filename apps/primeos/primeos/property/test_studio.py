@@ -638,6 +638,36 @@ class TestStudio(FrappeTestCase):
 			with self.subTest(user=user), self.assertRaises(frappe.PermissionError):
 				self.save_sides(row, [{"x": 5, "label": "A"}], user)
 
+	def save_sun(self, user=MANAGER, latitude=6.93, longitude="79.85", faces=None):
+		faces = {"Sea view": 270} if faces is None else faces
+		return self.as_user(user, studio.save_sun, self.project.name, latitude, longitude, json.dumps(faces))
+
+	def test_the_direction_of_a_view_is_set_never_guessed(self):
+		frappe.db.set_value("Property Unit", self.u_ph.name, "view", "Sea view")
+		shown = lambda: self.as_user(SALES_A, studio.building, self.project.name)["project"]["sun"]  # noqa: E731
+		self.assertIsNone(shown())
+		self.save_sun()
+		sun = shown()
+		self.assertEqual((sun["latitude"], sun["longitude"], sun["faces"]), (6.93, 79.85, {"Sea view": 270.0}))
+		self.assertEqual(sun["time_zone"], frappe.utils.get_system_timezone())
+
+	def test_directions_must_be_of_this_projects_views_and_on_the_compass(self):
+		frappe.db.set_value("Property Unit", self.u_ph.name, "view", "Sea view")
+		for wrong in (
+			{"faces": {}}, {"faces": {"Moon view": 10}}, {"faces": {"Sea view": 360}}, {"faces": {"Sea view": "nan"}},
+			{"faces": {"Sea view": -1}}, {"faces": ["Sea view"]}, {"latitude": 91}, {"latitude": ""}, {"longitude": "inf"},
+		):
+			with self.subTest(wrong=str(wrong)), self.assertRaises(frappe.ValidationError):
+				self.save_sun(**wrong)
+		for user in (SALES_A, SALES_B, NO_ROLE):
+			with self.subTest(user=user), self.assertRaises(frappe.PermissionError):
+				self.save_sun(user)
+
+	def test_the_suggested_place_is_named(self):
+		at = self.as_user(MANAGER, studio.sun_place, self.project.name)
+		if frappe.utils.get_system_timezone() == "Asia/Colombo":
+			self.assertEqual((at["city"], round(at["latitude"]), round(at["longitude"])), ("Colombo", 7, 80))
+
 	def test_project_photos_carry_their_chapter(self):
 		add = lambda title, chapter: self.as_user(  # noqa: E731
 			MANAGER, studio.add_media, "Project", self.project.name, title, "Photo",

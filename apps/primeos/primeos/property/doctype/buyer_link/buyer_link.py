@@ -7,6 +7,7 @@ from frappe.model.document import Document
 from frappe.utils import add_days, getdate, nowdate
 
 from primeos.prime_os.access import set_derived_company
+from primeos.property.buyer_link import GONE, plan_of, whatsapp_number
 
 MAX_DAYS = 90
 # written only by the buyer's page (property/buyer_link.py), never by whoever edits the record
@@ -23,6 +24,15 @@ class BuyerLink(Document):
 		if not self.buyer_name:
 			frappe.throw(_("Give the buyer's name."))
 		before = self.get_doc_before_save()
+		if not before and frappe.db.get_value("Property Unit", self.property_unit, "status") in GONE:
+			frappe.throw(_("This home is sold. Choose another home."))
+		for field in ("mobile", "contact_phone"):
+			number = whatsapp_number(self.get(field), self.company)
+			self.set(field, f"+{number}" if number else "")
+		if not self.show_price:
+			self.payment_plan = ""
+		elif self.payment_plan and not plan_of(self.payment_plan, self.project):
+			frappe.throw(_("Choose a payment plan of this project."))
 		for field in COUNTED:
 			self.set(field, before.get(field) if before else (0 if field == "opens" else None))
 		if not before or getdate(before.expires_on) != getdate(self.expires_on):

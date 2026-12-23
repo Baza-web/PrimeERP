@@ -287,6 +287,27 @@ export function rowHomes(units: PlateUnit[], x0: number, y: number, outerUp: boo
   })
 }
 
+/** One home as it stands in its row on its level, with who is on either side; on its own when it has no floor. */
+export function homeInRow(unit: PlateUnit, neighbours: PlateUnit[]) {
+  const { front, back } = rowsOf(neighbours)
+  const inBack = back.some((u) => u.name === unit.name)
+  const row = inBack ? back : front
+  const at = row.findIndex((u) => u.name === unit.name)
+  if (at < 0) return { home: drawHome(unit, 0, 0, 150, ROW_H, true, false, ''), left: null, right: null, known: false }
+  const n = neighbours.length
+  const home = rowHomes(row, 0, 0, inBack, (i) => (inBack ? n - 1 - i : i))[at]
+  return { home, left: row[at - 1] || null, right: row[at + 1] || null, known: true }
+}
+
+/** The same home drawn alone, always in the same proportions for its bedrooms, so that what is measured
+ * on it does not depend on how wide its neighbours are; the rooms stand the way they do in its row. */
+export function homeAlone(unit: PlateUnit, neighbours: PlateUnit[]): Home {
+  const { front, back } = rowsOf(neighbours)
+  const at = Math.max(front.findIndex((u) => u.name === unit.name), back.findIndex((u) => u.name === unit.name))
+  const beds = Math.max(0, Math.min(5, Math.round(unit.bedrooms || 0)))
+  return drawHome(unit, 0, 0, 84 + 33 * beds, ROW_H, back.some((u) => u.name === unit.name), at % 2 === 1, '')
+}
+
 // ---- a camera over a drawing: the part of it on show, moved slowly --------------------------
 export interface Frame {
   x: number
