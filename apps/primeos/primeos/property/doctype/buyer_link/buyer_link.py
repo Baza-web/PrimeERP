@@ -26,12 +26,18 @@ class BuyerLink(Document):
 		before = self.get_doc_before_save()
 		if not before and frappe.db.get_value("Property Unit", self.property_unit, "status") in GONE:
 			frappe.throw(_("This home is sold. Choose another home."))
+		# only what is new or changed is checked: a link must always be able to be switched off
+		def changed(*fields):
+			return not before or any((before.get(f) or "") != (self.get(f) or "") for f in fields)
+
 		for field in ("mobile", "contact_phone"):
+			if not changed(field):
+				continue
 			number = whatsapp_number(self.get(field), self.company)
 			self.set(field, f"+{number}" if number else "")
 		if not self.show_price:
 			self.payment_plan = ""
-		elif self.payment_plan and not plan_of(self.payment_plan, self.project):
+		elif self.payment_plan and changed("payment_plan", "show_price", "property_unit") and not plan_of(self.payment_plan, self.project):
 			frappe.throw(_("Choose a payment plan of this project."))
 		for field in COUNTED:
 			self.set(field, before.get(field) if before else (0 if field == "opens" else None))

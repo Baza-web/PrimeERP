@@ -12,6 +12,8 @@ const emit = defineEmits<{ close: []; saved: [sun: Sun] }>()
 const panel = ref<HTMLElement | null>(null)
 const place = reactive<{ latitude: number | string; longitude: number | string }>({ latitude: props.sun?.latitude ?? '', longitude: props.sun?.longitude ?? '' })
 const city = ref('')
+const zone = ref(props.sun?.time_zone ?? '')
+const zones: string[] = (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.('timeZone') || []
 const faces = reactive<Record<string, number | string>>(Object.fromEntries(props.views.map((v) => [v, props.sun?.faces[v] ?? ''])))
 const error = ref('')
 const busy = ref(false)
@@ -21,7 +23,7 @@ async function save() {
   busy.value = true
   error.value = ''
   try {
-    emit('saved', await call('primeos.property.studio.save_sun', { project: props.project, latitude: place.latitude, longitude: place.longitude, faces: JSON.stringify(set) }))
+    emit('saved', await call('primeos.property.studio.save_sun', { project: props.project, latitude: place.latitude, longitude: place.longitude, time_zone: zone.value.trim(), faces: JSON.stringify(set) }))
   } catch (e) {
     error.value = errorMessage(e)
   }
@@ -46,6 +48,7 @@ onMounted(async () => {
   if (props.sun) return
   try {
     const at = await call('primeos.property.studio.sun_place', { project: props.project })
+    zone.value ||= at.time_zone
     if (at.latitude === null || place.latitude !== '' || place.longitude !== '') return
     Object.assign(place, { latitude: at.latitude, longitude: at.longitude })
     city.value = at.city
@@ -83,6 +86,9 @@ onBeforeUnmount(() => before?.focus?.())
             <div><label for="po-lon" class="po-label">Longitude</label><input id="po-lon" v-model="place.longitude" type="number" step="any" min="-180" max="180" required class="po-input" /></div>
           </div>
           <p class="mt-2 text-sm text-gray-600">{{ city ? `This is ${city}. Change it if the project is somewhere else.` : 'Where the project stands.' }}</p>
+          <label for="po-zone" class="po-label mt-3">Time zone there</label>
+          <input id="po-zone" v-model="zone" list="po-zones" required class="po-input" autocomplete="off" placeholder="Asia/Colombo" />
+          <datalist id="po-zones"><option v-for="z in zones" :key="z" :value="z" /></datalist>
         </section>
         <p v-if="error" class="text-sm font-semibold text-red-700" role="alert">{{ error }}</p>
         <button type="submit" class="po-btn-gold min-h-12 w-full justify-center" :disabled="busy">{{ busy ? 'Saving…' : 'Save' }}</button>

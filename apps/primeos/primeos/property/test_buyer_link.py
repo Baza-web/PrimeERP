@@ -193,6 +193,11 @@ class TestBuyerLink(FrappeTestCase):
 		for given in ("9198765432", "09198765432", "+91 91987 65432", "919198765432"):
 			self.assertEqual(buyer_link.whatsapp_number(given, self.company), "919198765432", given)
 
+		# the first 0 belongs to the number there
+		frappe.db.set_value("Company", self.company, "country", "Italy")
+		for given in ("06 1234 5678", "+39 06 1234 5678", "0039 06 1234 5678"):
+			self.assertEqual(buyer_link.whatsapp_number(given, self.company), "390612345678", given)
+
 	def test_a_record_written_by_hand_follows_the_same_rules(self):
 		frappe.db.set_value("Company", self.company, "country", "Sri Lanka")
 		frappe.set_user(SALES_A)
@@ -219,6 +224,32 @@ class TestBuyerLink(FrappeTestCase):
 		self.assertEqual(buyer_link.home(token)["price"]["plan"]["rows"][0]["amount"], PRICE)
 		with self.assertRaises(frappe.ValidationError):
 			self.send(show_price=1, payment_plan=theirs)
+
+	def test_a_link_can_always_be_switched_off(self):
+		plan = frappe.get_doc({
+			"doctype": "Payment Plan Template", "template_name": f"Easy {self.tag}", "project": self.project.name,
+			"installments": [{"installment_no": 1, "period_label": "All", "percent_of_price": 100}],
+		}).insert()
+		made, token = self.send(show_price=1, payment_plan=plan.name)
+		frappe.set_user("Administrator")
+		plan.delete()
+		self.assertIsNone(buyer_link.home(token)["price"]["plan"])
+		# a number kept from before the rules
+		frappe.db.set_value("Buyer Link", made["name"], "mobile", "12")
+		frappe.set_user(SALES_A)
+		self.assertTrue(buyer_link.switch_off(made["name"])["switched_off"])
+		frappe.set_user("Guest")
+		self.assertEqual(buyer_link.home(token), {"open": False})
+
+	def test_a_renamed_plan_stays_on_the_page(self):
+		plan = frappe.get_doc({
+			"doctype": "Payment Plan Template", "template_name": f"Old {self.tag}", "project": self.project.name,
+			"installments": [{"installment_no": 1, "period_label": "All", "percent_of_price": 100}],
+		}).insert()
+		_made, token = self.send(show_price=1, payment_plan=plan.name)
+		frappe.set_user("Administrator")
+		frappe.rename_doc("Payment Plan Template", plan.name, f"New {self.tag}", force=True, show_alert=False)
+		self.assertEqual(len(buyer_link.home(token)["price"]["plan"]["rows"]), 1)
 
 	def test_a_pin_leads_only_to_a_picture_on_the_page(self):
 		frappe.set_user("Administrator")
@@ -265,6 +296,23 @@ class TestBuyerLink(FrappeTestCase):
 		self.assertEqual(shown["share_image"], "")  # the building's picture is a private file here
 		self.assertEqual(buyer_link.preview(buyer_link.PAGE + "x-y")["share_title"], "A home for you")
 		self.assertEqual(buyer_link.preview("/prime-os/studio")["share_title"], "PRIME OS")
+
+	def test_the_brochures_code_opens_only_a_live_link(self):
+		made, token = self.send()
+		drawn = buyer_link.code(token)
+		self.assertTrue(drawn["open"])
+		self.assertTrue(drawn["svg"].startswith("<svg"))
+		self.assertNotIn("<script", drawn["svg"])
+		self.assertEqual(buyer_link.code(made["name"]), {"open": False})
+		self.assertEqual(buyer_link.code(None), {"open": False})
+		frappe.db.set_value("Buyer Link", made["name"], "switched_off", 1)
+		self.assertEqual(buyer_link.code(token), {"open": False})
+
+	def test_the_brochure_has_the_same_preview_as_the_page(self):
+		_made, token = self.send()
+		page = buyer_link.preview(buyer_link.PAGE + token)
+		self.assertIn(self.unit.unit_code, page["share_title"])
+		self.assertEqual(buyer_link.preview(f"{buyer_link.PAGE}{token}/brochure"), page)
 
 	def test_a_plan_without_the_studio_closes_it(self):
 		_made, token = self.send()

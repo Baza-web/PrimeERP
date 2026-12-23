@@ -33,7 +33,7 @@ function best(values: (number | null)[], pick: (...v: number[]) => number) {
 }
 const sun = computed(() =>
   props.homes.map((h) => {
-    if (!props.site || h.faces === null || h.unit.bedrooms == null) return ''
+    if (!props.site || h.faces === null || h.unit.bedrooms == null || !h.unit.size) return ''
     const times = homeSun(h.unit, h.neighbours, props.site, h.faces)
     return times.length ? times.map(([a, b]) => `${clock(a)} to ${clock(b)}`).join(', ') : 'No direct sun'
   }),
@@ -112,7 +112,7 @@ onBeforeUnmount(() => before?.focus?.())
       </tfoot>
     </table>
     <p class="po-compare-note">
-      <template v-if="homes.some((h) => h.picture?.ai)">Pictures show the apartment type, not this very home. </template>
+      <template v-if="homes.some((h) => h.picture)">Pictures show the apartment type, not this very home. </template>
       <template v-if="sun.some(Boolean)">Sun times are worked out for a sample layout; clouds, nearby buildings and the other wings are not counted.</template>
     </p>
   </div>

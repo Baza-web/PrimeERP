@@ -233,3 +233,12 @@ filter, "where to cut cost" hints.
 - Up to three homes of one project, chosen from "Find my home" or on a home itself. The choice lives on the screen only:
   nothing is saved about a buyer.
 - It marks the lowest price and the largest size as facts and recommends nothing. With prices hidden, no figure shows.
+
+## The buyer's brochure, and what the review changed (D38, 23 December 2026)
+
+- The brochure is printed by the browser from the private link itself (`/prime-os/home/<token>/brochure`), so it can never
+  say more than the link: no price unless it was chosen, one home, one name. No PDF is kept on the server.
+- A buyer link can always be switched off: its number and payment plan are checked only when they change, and a payment
+  plan may be renamed or deleted after a link has shown it.
+- A project keeps its own time zone for sunlight. A place that cannot keep that clock is refused.
+- `npm test` in the frontend checks the sun's times against known sunrises and sunsets.

@@ -4,7 +4,7 @@
 """A private page of one home for one buyer, sent on WhatsApp and opened without signing in.
 
 `create`, `links` and `switch_off` are the salesperson's, under the ordinary permissions of the
-Buyer Link record. `home`, `opened` and `picture` are the buyer's: the only calls here that take a
+Buyer Link record. `home`, `opened`, `picture` and `code` are the buyer's: the only calls here that take a
 guest, and each starts from the link's token. The token is the record's name with a signature made
 from the site's own secret key, so it cannot be guessed or made from the record, and it is not
 stored. It opens that one home and nothing else: no other home, no other buyer, no customer
@@ -17,6 +17,7 @@ page itself makes, which a preview does not."""
 import hashlib
 import hmac
 import re
+from io import BytesIO
 
 import frappe
 from frappe import _
@@ -31,6 +32,8 @@ DEFAULT_DAYS = 30
 # coming back within this time is the same visit
 SAME_VISIT_MINUTES = 30
 GONE = ("Sold", "Handed Over")
+# numbers there keep their first 0 after the country code: Italy, San Marino, Ivory Coast, Congo
+KEEPS_ZERO = ("39", "378", "225", "242")
 TYPE_VIEWS = ("Photo", "Panorama", "Video", "Cutaway", "Fly-in", "Plan")
 
 
@@ -86,10 +89,10 @@ def whatsapp_number(value, company):
 	elif digits.startswith("00"):
 		digits = digits[2:]
 	elif digits.startswith("0") or not code or not (digits.startswith(code) and len(digits) >= whole):
-		local = digits.lstrip("0")
+		local = digits if code in KEEPS_ZERO else digits.lstrip("0")
 		digits = code + local if code and len(local) <= 10 else ""
-	# the same 0 without its brackets, "+94 077 …"; numbers in Italy keep theirs
-	if code and code != "39" and digits.startswith(f"{code}0"):
+	# the same 0 without its brackets, "+94 077 …"
+	if code and code not in KEEPS_ZERO and digits.startswith(f"{code}0"):
 		digits = code + digits[len(code) + 1:]
 	if not 8 <= len(digits) <= 15:
 		frappe.throw(_("{0} is not a full phone number. Write it with its country code, like +94 77 123 4567.").format(text))
@@ -155,6 +158,8 @@ def switch_off(name):
 	doc = frappe.get_doc("Buyer Link", name)
 	doc.check_permission("write")
 	doc.switched_off = 1
+	# the payment plan it showed may have been deleted since
+	doc.flags.ignore_links = True
 	doc.save()
 	return _row(doc)
 
@@ -309,13 +314,26 @@ def picture(token=None, row=None, night=None):
 	frappe.throw(_("This file is not available."), frappe.PermissionError)
 
 
+@frappe.whitelist(allow_guest=True)
+def code(token=None):
+	"""The square code on the printed brochure: a phone's camera opens the same private page."""
+	link = _link(token)
+	if not link:
+		return {"open": False}
+	import pyqrcode
+
+	out = BytesIO()
+	pyqrcode.create(frappe.utils.get_url(PAGE + token_of(link.name))).svg(out, scale=4, quiet_zone=2, xmldecl=False)
+	return {"open": True, "svg": out.getvalue().decode()}
+
+
 def preview(path):
 	"""What WhatsApp shows of the link: the project and its picture. Never the buyer's name."""
 	out = {"share_title": "PRIME OS", "share_text": "", "share_image": ""}
 	if not path.startswith(PAGE):
 		return out
 	out["share_title"] = "A home for you"
-	link = _link(path[len(PAGE):].strip("/")) if plans.has("studio") else None
+	link = _link(path[len(PAGE):].strip("/").removesuffix("/brochure")) if plans.has("studio") else None
 	unit = _unit(link) if link else None
 	if unit:
 		project = frappe.db.get_value("Project", unit.project, "project_name") if unit.project else ""

@@ -144,8 +144,15 @@ function openProject(name: string) {
   building.reset()
   building.submit({ project: name })
 }
+/** The keyboard goes on from the bar when what it was on has gone. */
+const toBar = () =>
+  nextTick(() => (root.value?.querySelector<HTMLElement>('.po-compare-bar .po-btn-gold') || root.value?.querySelector<HTMLElement>('.po-compare-bar button'))?.focus())
 function back(to: 'projects' | 'building' | 'floor') {
-  if (to === 'projects') stage.value = 'projects'
+  if (to === 'projects') {
+    stage.value = 'projects'
+    picked.value = []
+    comparing.value = false
+  }
   if (to === 'building' && !unitName.value) closeLevel()
   else if (to !== 'floor') floorKey.value = null
   unitName.value = null
@@ -629,6 +636,7 @@ const onStage = computed<Media | null>(() => {
   if (unitTab.value === 'film') return films.value[0] || null
   if (unitTab.value === 'tour') return scene.value
   if (unitTab.value === 'plan') return plans.value[0] || null
+  if (unitTab.value === 'sun') return null
   return model.value
 })
 function openUnit(u: Unit) {
@@ -1001,7 +1009,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
               </div>
 
               <div class="po-stage po-stage-dark">
-                <button v-if="fromHome && unitTab !== 'home' && cutaway" type="button" class="po-stage-back" @click="backToHome">
+                <button v-if="fromHome && unitTab !== 'home' && unitTab !== 'sun' && cutaway" type="button" class="po-stage-back" @click="backToHome">
                   <span class="lucide-arrow-left size-4" aria-hidden="true" /> The whole home
                 </button>
                 <Transition name="po-fade" mode="out-in" type="transition">
@@ -1608,18 +1616,18 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
         @close="selling = false"
         @sold="reload"
       />
-      <div v-if="pickedUnits.length && !comparing && data" class="po-compare-bar" role="region" aria-label="Homes to compare">
-        <button v-for="u in pickedUnits" :key="u.name" type="button" class="po-compare-chip" :aria-label="`Take ${u.unit_code} out`" @click="pick(u)">{{ u.unit_code }} <span class="lucide-x size-3.5" aria-hidden="true" /></button>
+      <div v-if="stage === 'building' && pickedUnits.length && !comparing && data" class="po-compare-bar" role="region" aria-label="Homes to compare">
+        <button v-for="u in pickedUnits" :key="u.name" type="button" class="po-compare-chip" :aria-label="`Take ${u.unit_code} out`" @click="pick(u); toBar()">{{ u.unit_code }} <span class="lucide-x size-3.5" aria-hidden="true" /></button>
         <button v-if="pickedUnits.length > 1" type="button" class="po-btn-gold min-h-11" @click="comparing = true">Compare {{ pickedUnits.length }} homes</button>
         <span v-else class="px-2 text-sm">Add one more home</span>
       </div>
       <CompareHomes
-        v-if="comparing && data"
+        v-if="stage === 'building' && comparing && data"
         :homes="compared"
         :project="data.project.project_name"
         :show-prices="showPrices"
         :site="data.project.sun || null"
-        @close="comparing = false"
+        @close="comparing = false; toBar()"
         @open="openCompared"
         @remove="(n) => pick(pickedUnits.find((u) => u.name === n)!)"
       />

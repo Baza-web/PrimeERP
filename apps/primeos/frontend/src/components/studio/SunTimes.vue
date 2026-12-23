@@ -37,7 +37,7 @@ const line = computed(() =>
       </li>
     </ul>
     <p class="mt-3 text-xs opacity-80">
-      <template v-if="day.rise !== null && day.set !== null">Sunrise {{ clock(day.rise) }}, sunset {{ clock(day.set) }}. </template>{{ day.unit.view }} looks {{ windOf(day.faces) }}. Worked out from the sun's path for a sample layout with glass to 2.3 m and a balcony above. Clouds, nearby buildings and the other wings are not counted.
+      <template v-if="day.rise !== null && day.set !== null">Sunrise {{ clock(day.rise) }}, sunset {{ clock(day.set) }}. </template>{{ day.unit.view }} looks {{ windOf(day.faces) }}. Worked out from the sun's path for a sample layout with glass to 2.3 m and a balcony above{{ day.unit.size ? '' : ', taken as 1,000 ft² because its size is not recorded' }}. Clouds, nearby buildings and the other wings are not counted.
     </p>
     <slot />
   </div>

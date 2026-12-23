@@ -284,7 +284,8 @@ scheduler_events = {
 # Ignore links to specified DocTypes when deleting documents
 # -----------------------------------------------------------
 
-# ignore_links_on_delete = ["Communication", "ToDo"]
+# a payment plan may be deleted though a private link once showed it; the page then shows the price alone
+ignore_links_on_delete = ["Buyer Link"]
 
 # Request Events
 # ----------------

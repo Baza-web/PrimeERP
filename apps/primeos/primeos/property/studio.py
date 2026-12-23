@@ -569,6 +569,23 @@ def _between(value, low, high):
 	return number if low <= number <= high else None
 
 
+def _zone(name):
+	import pytz
+
+	return name if isinstance(name, str) and name in pytz.all_timezones_set else None
+
+
+def _fits(zone, longitude):
+	"""Whether a place can keep that clock. The sun moves 15 degrees an hour; even the widest zones
+	lie within some 50 degrees of their own hour."""
+	from datetime import datetime
+
+	import pytz
+
+	hours = pytz.timezone(zone).utcoffset(datetime(2026, 1, 1)).total_seconds() / 3600
+	return abs((longitude - hours * 15 + 180) % 360 - 180) <= 52
+
+
 def read_sun(project):
 	"""Where the project stands and which way the homes with each view look, in degrees from north
 	through east; None until somebody has set it. Nothing here is guessed from a picture."""
@@ -583,7 +600,7 @@ def read_sun(project):
 	faces = {view: at for view, at in ((v, _between(a, 0, 359.99)) for v, a in faces.items()) if at is not None}
 	if latitude is None or longitude is None or not faces:
 		return None
-	return {"latitude": latitude, "longitude": longitude, "time_zone": frappe.utils.get_system_timezone(), "faces": faces}
+	return {"latitude": latitude, "longitude": longitude, "time_zone": _zone(kept.get("time_zone")) or frappe.utils.get_system_timezone(), "faces": faces}
 
 
 @frappe.whitelist()
@@ -602,17 +619,22 @@ def sun_place(project):
 				if found:
 					a, d, m, s, b, dd, mm, ss = found.groups()
 					at = lambda sign, *p: round((1 if sign == "+" else -1) * (cint(p[0]) + cint(p[1]) / 60 + cint(p[2]) / 3600), 3)  # noqa: E731
-					return {"city": zone.split("/")[-1].replace("_", " "), "latitude": at(a, d, m, s), "longitude": at(b, dd, mm, ss)}
-	return {"city": "", "latitude": None, "longitude": None}
+					return {"city": zone.split("/")[-1].replace("_", " "), "latitude": at(a, d, m, s), "longitude": at(b, dd, mm, ss), "time_zone": zone}
+	return {"city": "", "latitude": None, "longitude": None, "time_zone": zone}
 
 
 @frappe.whitelist(methods=["POST"])
-def save_sun(project, latitude, longitude, faces):
-	"""Set where the project stands and, for each view its homes have, the compass direction."""
+def save_sun(project, latitude, longitude, faces, time_zone=None):
+	"""Set where the project stands, whose clock it keeps and, for each view its homes have, the compass direction."""
 	doc = _editable_parent("Project", project)
 	latitude, longitude = _between(latitude, -66, 66), _between(longitude, -180, 180)
 	if latitude is None or longitude is None:
 		frappe.throw(_("Give the latitude and longitude of the project, like 6.93 and 79.85."))
+	zone = _zone(time_zone or frappe.utils.get_system_timezone())
+	if not zone:
+		frappe.throw(_("Choose the time zone of the project, like Asia/Colombo."))
+	if not _fits(zone, longitude):
+		frappe.throw(_("That place does not keep the time of {0}. Check the longitude and the time zone.").format(zone))
 	try:
 		faces = json.loads(faces) if isinstance(faces, str) else faces
 	except ValueError:
@@ -620,7 +642,7 @@ def save_sun(project, latitude, longitude, faces):
 	views = {(v or "").strip() for v in frappe.get_all("Property Unit", filters={"project": doc.name}, pluck="view", distinct=True)} - {""}
 	if not isinstance(faces, dict) or not faces or not set(faces) <= views or any(_between(a, 0, 359.99) is None for a in faces.values()):
 		frappe.throw(_("Choose which way each view looks."))
-	doc.prime_sunlight = json.dumps({"latitude": latitude, "longitude": longitude, "faces": {v: float(a) for v, a in faces.items()}})
+	doc.prime_sunlight = json.dumps({"latitude": latitude, "longitude": longitude, "time_zone": zone, "faces": {v: float(a) for v, a in faces.items()}})
 	doc.save()
 	return read_sun(doc.name)
 

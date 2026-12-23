@@ -638,9 +638,9 @@ class TestStudio(FrappeTestCase):
 			with self.subTest(user=user), self.assertRaises(frappe.PermissionError):
 				self.save_sides(row, [{"x": 5, "label": "A"}], user)
 
-	def save_sun(self, user=MANAGER, latitude=6.93, longitude="79.85", faces=None):
+	def save_sun(self, user=MANAGER, latitude=6.93, longitude="79.85", faces=None, time_zone="Asia/Colombo"):
 		faces = {"Sea view": 270} if faces is None else faces
-		return self.as_user(user, studio.save_sun, self.project.name, latitude, longitude, json.dumps(faces))
+		return self.as_user(user, studio.save_sun, self.project.name, latitude, longitude, json.dumps(faces), time_zone)
 
 	def test_the_direction_of_a_view_is_set_never_guessed(self):
 		frappe.db.set_value("Property Unit", self.u_ph.name, "view", "Sea view")
@@ -649,13 +649,17 @@ class TestStudio(FrappeTestCase):
 		self.save_sun()
 		sun = shown()
 		self.assertEqual((sun["latitude"], sun["longitude"], sun["faces"]), (6.93, 79.85, {"Sea view": 270.0}))
-		self.assertEqual(sun["time_zone"], frappe.utils.get_system_timezone())
+		self.assertEqual(sun["time_zone"], "Asia/Colombo")
+		# a project in another country keeps its own clock
+		self.save_sun(latitude=25.2, longitude=55.3, time_zone="Asia/Dubai")
+		self.assertEqual(shown()["time_zone"], "Asia/Dubai")
 
 	def test_directions_must_be_of_this_projects_views_and_on_the_compass(self):
 		frappe.db.set_value("Property Unit", self.u_ph.name, "view", "Sea view")
 		for wrong in (
 			{"faces": {}}, {"faces": {"Moon view": 10}}, {"faces": {"Sea view": 360}}, {"faces": {"Sea view": "nan"}},
 			{"faces": {"Sea view": -1}}, {"faces": ["Sea view"]}, {"latitude": 91}, {"latitude": ""}, {"longitude": "inf"},
+			{"time_zone": "Mars/Base"}, {"longitude": -157.8}, {"time_zone": "America/New_York"},
 		):
 			with self.subTest(wrong=str(wrong)), self.assertRaises(frappe.ValidationError):
 				self.save_sun(**wrong)

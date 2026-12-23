@@ -86,10 +86,11 @@
   },
   {
    "fieldname": "payment_plan",
-   "fieldtype": "Data",
+   "fieldtype": "Link",
+   "options": "Payment Plan Template",
    "label": "Payment Plan Shown",
    "depends_on": "show_price",
-   "description": "The name of a Payment Plan Template of this project, or of the group. Empty shows the price alone."
+   "description": "A template of this project, or of the group. Empty shows the price alone."
   },
   {
    "fieldname": "contact_name",
@@ -132,7 +133,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 12:00:00.000000",
+ "modified": "2026-12-23 13:40:00.000000",
  "modified_by": "Administrator",
  "module": "Property",
  "name": "Buyer Link",

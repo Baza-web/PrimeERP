@@ -149,15 +149,22 @@ export const homeSun = (unit: PlateUnit, neighbours: PlateUnit[], site: SunSite,
 /** One home's sunlight for a screen: the day and hour on show, the light then, and the times of the day. */
 export function useSunHome(from: () => { unit: PlateUnit; neighbours: PlateUnit[]; site: SunSite; faces: number } | null) {
   const zone = () => from()?.site.time_zone || 'UTC'
-  const now = today(zone())
-  const year = now.slice(0, 4)
-  const days = [
-    { key: now, label: 'Today' },
-    { key: `${year}-03-20`, label: '20 March' },
-    { key: `${year}-06-21`, label: '21 June' },
-    { key: `${year}-12-21`, label: '21 December' },
-  ].filter((d, i, all) => all.findIndex((x) => x.key === d.key) === i)
-  const day = ref(now)
+  const now = ref(today(zone()))
+  const days = computed(() => {
+    const year = now.value.slice(0, 4)
+    return [
+      { key: now.value, label: 'Today' },
+      { key: `${year}-03-20`, label: '20 March' },
+      { key: `${year}-06-21`, label: '21 June' },
+      { key: `${year}-12-21`, label: '21 December' },
+    ].filter((d, i, all) => all.findIndex((x) => x.key === d.key) === i)
+  })
+  const day = ref(now.value)
+  // today where the project stands, looked at again each time a home is opened
+  watch(
+    () => `${from()?.unit.name} ${zone()}`,
+    () => (day.value = now.value = today(zone())),
+  )
   const hour = ref(12)
   const ready = computed(() => {
     const f = from()

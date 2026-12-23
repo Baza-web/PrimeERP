@@ -172,6 +172,7 @@ onBeforeUnmount(() => before?.focus?.())
           <div class="mt-2 grid w-full grid-cols-2 gap-2">
             <button type="button" class="po-btn min-h-11 justify-center" @click="copy(made)">{{ copied === made.name ? 'Copied' : 'Copy the link' }}</button>
             <a :href="address(made)" target="_blank" rel="noopener" class="po-btn min-h-11 justify-center">See their page</a>
+            <a :href="`${address(made)}/brochure`" target="_blank" rel="noopener" class="po-btn col-span-2 min-h-11 justify-center"><span class="lucide-book-open size-4" aria-hidden="true" /> Their brochure, to print or keep</a>
           </div>
           <button type="button" class="po-link mt-3 min-h-11" @click="made = null; name = ''; mobile = ''">Send to someone else</button>
         </section>
@@ -245,6 +246,7 @@ onBeforeUnmount(() => before?.focus?.())
               <div v-if="l.live" class="mt-2 flex flex-wrap gap-2">
                 <a :href="whatsapp(l)" target="_blank" rel="noopener" class="po-btn min-h-11">WhatsApp</a>
                 <button type="button" class="po-btn min-h-11" @click="copy(l)">{{ copied === l.name ? 'Copied' : 'Copy link' }}</button>
+                <a :href="`${address(l)}/brochure`" target="_blank" rel="noopener" class="po-btn min-h-11">Brochure</a>
                 <button type="button" class="po-btn min-h-11 !text-red-700" @click="switchOff(l)">{{ asking === l.name ? 'Yes, switch it off' : 'Switch off' }}</button>
               </div>
             </li>

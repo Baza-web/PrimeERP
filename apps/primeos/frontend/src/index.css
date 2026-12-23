@@ -4515,3 +4515,269 @@ i.po-unit-sold {
 .po-studio:has(> .po-compare-bar) .po-fit-pick {
   scroll-margin-bottom: 230px;
 }
+
+/* the buyer's brochure: A4 sheets, the same on the screen and on paper */
+.po-bro {
+  min-height: 100vh;
+  background: #1b2050;
+}
+.po-bro-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+  background: #0f1440;
+  color: #fff;
+}
+.po-bro-sheets {
+  display: grid;
+  justify-content: center;
+  gap: 24px;
+  padding: 24px 0 48px;
+}
+.po-bro-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 210mm;
+  height: 297mm;
+  overflow: hidden;
+  background: #fff;
+  color: #10163f;
+  font-size: 11pt;
+  line-height: 1.45;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.po-bro-page > footer {
+  display: flex;
+  justify-content: space-between;
+  margin-top: auto;
+  padding: 0 16mm 10mm;
+  font-size: 9pt;
+  color: #4b5475;
+}
+.po-bro-page h2 {
+  font-size: 24pt;
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+.po-bro-cover {
+  background: #0f1440;
+  color: #fff;
+}
+.po-bro-fill {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.po-bro-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 13, 45, 0.6) 0%, rgba(10, 13, 45, 0) 24%, rgba(10, 13, 45, 0) 42%, rgba(10, 13, 45, 0.92) 82%);
+}
+.po-bro-back .po-bro-shade {
+  background: linear-gradient(180deg, rgba(10, 13, 45, 0.6) 0%, rgba(10, 13, 45, 0.2) 22%, rgba(10, 13, 45, 0.94) 58%);
+}
+.po-bro-cover > header {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  padding: 14mm 16mm;
+}
+.po-bro-cover > header strong {
+  font-size: 13pt;
+}
+.po-bro-title {
+  position: relative;
+  margin-top: auto;
+  padding: 0 16mm 18mm;
+}
+.po-bro-title h1 {
+  font-size: 40pt;
+  font-weight: 800;
+  line-height: 1.06;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.po-bro-title hr {
+  width: 24mm;
+  margin: 8mm 0;
+  border: 0;
+  border-top: 1mm solid #fbbf24;
+}
+.po-bro-title > p {
+  font-size: 13pt;
+}
+.po-bro-main,
+.po-bro-inside {
+  position: relative;
+}
+.po-bro-main img {
+  width: 100%;
+  height: 128mm;
+  object-fit: cover;
+}
+.po-bro-page figcaption {
+  margin-top: 1.5mm;
+  font-size: 8.5pt;
+  color: #4b5475;
+}
+.po-bro-main figcaption {
+  padding: 0 16mm;
+}
+.po-bro-text {
+  padding: 12mm 16mm 0;
+}
+.po-bro-main + .po-bro-text {
+  padding-top: 7mm;
+}
+.po-bro-eye {
+  margin-bottom: 1.5mm;
+  font-weight: 700;
+  color: #4f46e5;
+}
+.po-bro-lead {
+  margin-top: 2mm;
+  color: #3a4266;
+}
+.po-bro-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4mm 8mm;
+  margin: 7mm 0;
+}
+.po-bro-three {
+  grid-template-columns: repeat(3, 1fr);
+  margin: 3mm 0;
+}
+.po-bro-facts > div {
+  border-top: 0.3mm solid #cdd2ea;
+  padding-top: 2mm;
+}
+.po-bro-facts dt {
+  font-size: 9pt;
+  color: #4b5475;
+}
+.po-bro-facts dd {
+  font-weight: 700;
+}
+.po-bro-small {
+  font-size: 8.5pt !important;
+  color: #4b5475;
+}
+.po-bro-cover .po-bro-small {
+  margin-top: 8mm;
+  color: #cdd4ff;
+}
+.po-bro-inside,
+.po-bro-plan,
+.po-bro-rooms {
+  margin: 6mm 16mm 0;
+}
+.po-bro-inside img {
+  width: 100%;
+  height: 100mm;
+  border-radius: 4mm;
+  object-fit: cover;
+}
+.po-bro-rooms {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5mm;
+}
+.po-bro-rooms img {
+  width: 100%;
+  height: 46mm;
+  border-radius: 3mm;
+  object-fit: cover;
+}
+.po-bro-tall img {
+  height: 92mm;
+}
+.po-bro-plan img {
+  width: 100%;
+  max-height: 210mm;
+  object-fit: contain;
+}
+.po-bro-price {
+  font-size: 32pt !important;
+  font-variant-numeric: tabular-nums;
+}
+.po-bro-pay {
+  width: 100%;
+  margin: 8mm 0 5mm;
+  border-collapse: collapse;
+  font-size: 10pt;
+}
+.po-bro-pay th,
+.po-bro-pay td {
+  border-bottom: 0.3mm solid #dfe3f3;
+  padding: 2.4mm 2mm 2.4mm 0;
+  text-align: left;
+}
+.po-bro-pay th {
+  font-size: 9pt;
+  font-weight: 600;
+  color: #4b5475;
+}
+.po-bro-pay :is(th, td):nth-child(n + 3) {
+  padding-right: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.po-bro-pay td:last-child {
+  font-weight: 700;
+}
+.po-bro-code {
+  display: flex;
+  align-items: center;
+  gap: 6mm;
+  margin-top: 9mm;
+}
+.po-bro-code img {
+  width: 34mm;
+  height: 34mm;
+  flex: none;
+  border-radius: 3mm;
+  background: #fff;
+}
+/* on a phone the sheet is made smaller, whole, the way it will print */
+@media screen and (max-width: 840px) {
+  .po-bro-sheets {
+    zoom: var(--po-bro-zoom, 0.45);
+  }
+}
+@media print {
+  .po-bro,
+  .po-bro-sheets {
+    display: block;
+    padding: 0;
+    background: none;
+    zoom: 1;
+  }
+  .po-bro-bar {
+    display: none;
+  }
+  .po-bro-page {
+    break-after: page;
+    break-inside: avoid;
+  }
+  .po-bro-page:last-child {
+    break-after: auto;
+  }
+}
+/* the drawing is small on a phone: its room names are drawn larger to be readable */
+@media (max-width: 640px) {
+  .po-sun-room,
+  .po-sun-side {
+    font-size: 7px;
+  }
+}

@@ -7,51 +7,22 @@ import { useRoute } from 'vue-router'
 import { call } from 'frappe-ui'
 import CutawayViewer, { type RoomPin } from '../components/studio/CutawayViewer.vue'
 import HomeJourney from '../components/studio/HomeJourney.vue'
-import { journeyOf, levelLabel, type JourneyPicture } from '../components/studio/homeJourney'
+import { journeyOf } from '../components/studio/homeJourney'
 import type { Around } from '../components/studio/around'
 import SunStage from '../components/studio/SunStage.vue'
 import SunTimes from '../components/studio/SunTimes.vue'
-import { useSunHome, type SunSite } from '../components/studio/sun'
+import { day, useBuyerPage, type BuyerPage } from '../components/studio/buyerPage'
 
 const PanoramaViewer = defineAsyncComponent(() => import('../components/studio/PanoramaViewer.vue'))
 
-interface Page {
-  open: boolean
-  business: string
-  buyer: string
-  expires_on: string
-  contact: { name: string; phone: string }
-  project: { name: string; homes: number; storeys: number; media: JourneyPicture[] }
-  home: {
-    code: string
-    tower: string
-    floor: number | null
-    view: string | null
-    status: string
-    sample: boolean
-    size_sqft: number | null
-    type_name: string | null
-    bedrooms: number | null
-    residence_class: string | null
-    place: number
-    sun: null | (SunSite & { faces: number })
-    homes_on_level: number
-    media: (JourneyPicture & { night_url?: string })[]
-  }
-  price: null | {
-    currency: string
-    amount: number
-    plan: null | { rows: { label: string; percent: number; amount: number; due: string | null; on_stage: boolean }[] }
-  }
-}
 const token = String(useRoute().params.token || '')
-const page = ref<Page | null>(null)
+const page = ref<BuyerPage | null>(null)
 const failed = ref(false)
 const refused = ref(false)
 async function load() {
   failed.value = false
   try {
-    const answer: Page = await call('primeos.property.buyer_link.home', { token })
+    const answer: BuyerPage = await call('primeos.property.buyer_link.home', { token })
     page.value = answer
     if (!answer.open) return
     document.title = `${answer.home.code}, ${answer.project.name}`
@@ -65,11 +36,7 @@ async function load() {
 }
 onMounted(load)
 
-const home = computed(() => page.value!.home)
-const project = computed(() => page.value!.project)
-const span = computed(() => (home.value.residence_class === 'Duplex' ? 2 : 1))
-const inProject = (kind: string) => project.value.media.find((m) => m.view_type === kind) || null
-const ofHome = (kind: string) => home.value.media.filter((m) => m.view_type === kind)
+const { home, project, contact, span, inProject, ofHome, money, size, bedrooms, where, status, facts, light } = useBuyerPage(page)
 const cover = computed(() => inProject('Photo'))
 const photos = computed(() => ofHome('Photo'))
 const views = computed(() => ofHome('Panorama'))
@@ -94,22 +61,6 @@ const journey = computed(() =>
 )
 const canWalk = computed(() => !!(cutaway.value || photos.value.length || views.value.length || ofHome('Video').length))
 
-const number = (v: number) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(v)
-const money = (v: number) => `${page.value!.price?.currency || ''} ${number(v)}`.trim()
-const day = (v: string | null) => (v ? new Date(`${v}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '')
-const size = computed(() => (home.value.size_sqft ? `${number(home.value.size_sqft)} ft² (${number(home.value.size_sqft * 0.09290304)} m²)` : null))
-const bedrooms = computed(() => (home.value.bedrooms ? `${home.value.bedrooms} bedroom${home.value.bedrooms > 1 ? 's' : ''}` : ''))
-const where = computed(() => [home.value.tower, home.value.floor != null ? levelLabel(home.value.floor, span.value) : ''].filter(Boolean).join(', '))
-const status = computed(() => ({ Available: 'Available', Reserved: 'Reserved' })[home.value.status] || 'No longer available')
-const facts = computed(() =>
-  [
-    { label: 'Size', value: size.value },
-    { label: 'Bedrooms', value: home.value.bedrooms },
-    { label: 'Where', value: where.value },
-    { label: 'Looks out on', value: home.value.view },
-  ].filter((f) => f.value),
-)
-
 // ---- the walkthrough, only fetched when they ask for it: the films are large on a phone ---------
 const watching = ref(false)
 const walk = ref<HTMLElement | null>(null)
@@ -130,18 +81,7 @@ function openRoom(row: string | null) {
   goTo(inside.value)
 }
 
-// ---- sunlight ---------------------------------------------------------------------------------------
-const light = useSunHome(() => {
-  const h = page.value?.open ? page.value.home : null
-  if (!h?.sun || h.bedrooms == null) return null
-  const unit = { name: h.code, unit_code: h.code, status: h.status, size: h.size_sqft, label: h.type_name || '', bedrooms: h.bedrooms, view: h.view }
-  // its place in its row, so the rooms stand the way they do in the Studio; the others are only a number
-  const neighbours = h.place ? Array.from({ length: h.homes_on_level }, (_, i) => (i === h.place - 1 ? unit : { ...unit, name: `${i}`, unit_code: '' })) : []
-  return { unit, neighbours, site: h.sun, faces: h.sun.faces }
-})
-
 // ---- answering the salesperson --------------------------------------------------------------------
-const contact = computed(() => page.value!.contact)
 const first = computed(() => contact.value.name || 'us')
 const write = (text: string) => `https://wa.me/${contact.value.phone}?text=${encodeURIComponent(text)}`
 const ask = computed(() => write(`Hello${contact.value.name ? ` ${contact.value.name}` : ''}, I have been looking at ${home.value.code} at ${project.value.name}.`))
@@ -257,6 +197,7 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
           <dl class="po-buyer-facts">
             <div v-for="f in facts" :key="f.label"><dt>{{ f.label }}</dt><dd>{{ f.value }}</dd></div>
           </dl>
+          <router-link :to="`/prime-os/home/${token}/brochure`" class="po-btn mt-4 min-h-11"><span class="lucide-book-open size-4" aria-hidden="true" /> Your brochure, to print or keep</router-link>
           <div v-for="d in drawings" :key="d.row" class="mt-4">
             <a v-if="/\.pdf($|\?)/i.test(d.url)" :href="d.url" target="_blank" rel="noopener" class="po-btn min-h-11">Open {{ d.title }}</a>
             <img v-else :src="d.url" :alt="d.title" class="w-full rounded-2xl bg-white" loading="lazy" />

@@ -13,11 +13,17 @@ const routes = [
     name: 'Login',
     component: () => import('../pages/Login.vue'),
   },
-  // one home for one buyer, from a link sent on WhatsApp: the only screen that needs no sign-in
+  // one home for one buyer, from a link sent on WhatsApp: one of the two screens that need no sign-in
   {
     path: '/prime-os/home/:token',
     name: 'BuyerHome',
     component: () => import('../pages/BuyerHome.vue'),
+  },
+  // the same home as a booklet to print or keep, from the same link
+  {
+    path: '/prime-os/home/:token/brochure',
+    name: 'BuyerBrochure',
+    component: () => import('../pages/BuyerBrochure.vue'),
   },
   {
     path: '/prime-os',
@@ -192,7 +198,7 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to) => {
-  if (to.name === 'BuyerHome') return true
+  if (to.name === 'BuyerHome' || to.name === 'BuyerBrochure') return true
   if (!session.checked) {
     await fetchSession()
   }
