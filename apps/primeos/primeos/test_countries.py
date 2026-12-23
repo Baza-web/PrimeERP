@@ -36,7 +36,8 @@ class TestCountries(FrappeTestCase):
 				self.assertEqual(countries.check(row["country"])["currency"], row["currency"])
 
 	def test_the_financial_year_is_the_one_today_is_in(self):
-		self.assertEqual(countries.year_around("Sri Lanka", "2026-12-22"), ("2026-01-01", "2026-12-31"))
+		self.assertEqual(countries.year_around("Sri Lanka", "2026-12-22"), ("2026-04-01", "2027-03-31"))
+		self.assertEqual(countries.year_around("United States", "2026-12-22"), ("2026-01-01", "2026-12-31"))
 		self.assertEqual(countries.year_around("India", "2027-02-01"), ("2026-04-01", "2027-03-31"))
 		self.assertEqual(countries.year_around("India", "2026-04-01"), ("2026-04-01", "2027-03-31"))
 		self.assertEqual(countries.year_around("Australia", "2026-06-30"), ("2025-07-01", "2026-06-30"))
