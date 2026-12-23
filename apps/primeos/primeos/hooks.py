@@ -57,7 +57,10 @@ app_license = "mit"
 # ----------
 
 # application home page (will override Website Settings)
-# home_page = "login"
+# The bare address opens PRIME OS. Without this, Frappe shows its own sign-in page to a guest and its
+# own account page to somebody signed in. Not a permanent redirect: browsers would keep that for good.
+home_page = "prime-os"
+website_redirects = [{"source": "/", "target": "/prime-os", "redirect_http_status": 302}]
 
 # website user home page (by Role)
 # role_home_page = {
