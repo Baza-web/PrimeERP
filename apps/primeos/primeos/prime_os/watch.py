@@ -27,10 +27,12 @@ before (primeos/automation.py); the panel shows them and leaves the telling ther
 A person sees on the panel only what they may read anyway: each check goes through the doctype's own
 permissions and the person's companies."""
 
+from urllib.parse import urlencode
+
 import frappe
 from frappe import _
 from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
-from frappe.utils import add_days, cint, cstr, date_diff, flt, get_datetime, getdate, now_datetime, nowdate
+from frappe.utils import add_days, cint, cstr, date_diff, flt, fmt_money, get_datetime, getdate, now_datetime, nowdate
 from frappe.utils.user import get_users_with_role
 
 from primeos import plans
@@ -70,6 +72,7 @@ CUSTOMER = ("Customer", "customer_name")
 PROJECT = ("Project", "project_name")
 SALES = ["Sales Manager"]
 FINANCE = ["Finance Officer", "Finance Manager", "Accounts Manager"]
+BOOKS = [*FINANCE, "Accounts User"]
 
 
 def _day(value):
@@ -78,6 +81,16 @@ def _day(value):
 
 def _time(value):
 	return frappe.utils.format_datetime(value, "d MMM yyyy, HH:mm") if value else ""
+
+
+def _left_as_draft(key, doctype, section, title, what, missed, name, amount):
+	"""A document of the books somebody began and nobody posted: the ledger does not have it."""
+	return {
+		"key": key, "dept": "accounts", "route": f"accounts/{section}", "doctype": doctype, "title": title, "what": what, "missed": missed,
+		"filters": {"docstatus": 0}, "fields": [name, amount, "posting_date"], "links": {}, "date": "creation", "kind": "since", "days": 3,
+		"label": lambda r: (r.get(name) or r.name, _("{0}, {1}").format(r.name, money(r.get(amount), r.company))),
+		"who": [("owner", None)], "roles": BOOKS, "managers": FINANCE,
+	}
 
 
 # kind "since": it waits from its date, and is missed after `days`.
@@ -184,8 +197,48 @@ RULES = [
 		"filters": {"docstatus": 1, "outstanding_amount": [">", 0], "due_date": ["is", "set"]},
 		"fields": ["supplier_name", "due_date", "outstanding_amount"], "links": {}, "date": "due_date", "kind": "due", "ahead": 7, "days": 0,
 		"label": lambda r: (r.supplier_name, _("{0} to pay").format(money(r.outstanding_amount, r.company))),
-		"who": [], "roles": [*FINANCE, "Accounts User"], "managers": TOP,
+		"who": [], "roles": BOOKS, "managers": TOP,
 	},
+	{
+		"key": "invoices", "dept": "accounts", "route": "accounts/customer-ageing", "doctype": "Sales Invoice",
+		"title": "Invoices customers have not paid",
+		"what": "Invoices due in the next week, and invoices past their due date with money still owed.",
+		"missed": "A customer's invoice is past its due date",
+		"filters": {"docstatus": 1, "outstanding_amount": [">", 0], "due_date": ["is", "set"]},
+		"fields": ["customer_name", "due_date", "outstanding_amount"], "links": {}, "date": "due_date", "kind": "due", "ahead": 7, "days": 0,
+		"label": lambda r: (r.customer_name, _("{0}, {1} owed").format(r.name, money(r.outstanding_amount, r.company))),
+		"who": [], "roles": BOOKS, "managers": TOP,
+	},
+	{
+		"key": "bank_lines", "dept": "accounts", "route": "accounts/bank-reconciliation", "doctype": "Bank Transaction",
+		"title": "Bank lines not matched",
+		"what": "Lines of a bank statement that no payment or entry in the books explains yet.",
+		"missed": "A bank line is still not matched",
+		"filters": {"docstatus": 1, "unallocated_amount": [">", 0]},
+		"fields": ["bank_account", "description", "unallocated_amount", "currency"], "links": {}, "date": "date", "kind": "since", "days": 7,
+		"label": lambda r: (
+			cstr(r.description)[:80] or r.bank_account, _("{0}, {1} to match").format(r.bank_account, fmt_money(flt(r.unallocated_amount), currency=r.currency))
+		),
+		"who": [], "roles": BOOKS, "managers": FINANCE,
+	},
+	_left_as_draft(
+		"draft_payments", "Payment Entry", "payments?status=Draft", "Payments not posted",
+		"Payments begun and left as drafts. The ledger does not have them.", "A payment is still not posted", "party_name", "base_paid_amount",
+	),
+	_left_as_draft(
+		"draft_entries", "Journal Entry", "journal-entries?status=Draft", "Journal entries not posted",
+		"Journal entries begun and left as drafts. The ledger does not have them.", "A journal entry is still not posted", "title", "total_debit",
+	),
+	_left_as_draft(
+		"draft_bills", "Purchase Invoice", "health-check", "Supplier bills not posted",
+		"Bills written down and left as drafts. What is owed to suppliers is understated until they are posted.",
+		"A supplier bill is still not posted", "supplier_name", "base_grand_total",
+	),
+	_left_as_draft(
+		"draft_invoices", "Sales Invoice", "health-check", "Customer invoices not posted",
+		"Invoices begun and left as drafts. The customer owes nothing in the books until they are posted.",
+		"A customer's invoice is still not posted", "customer_name", "base_grand_total",
+	),
 	{
 		"key": "contracts", "dept": "legal", "route": "legal", "doctype": "Contract",
 		"title": "Contracts coming to an end",
@@ -229,7 +282,8 @@ RULES = [
 BY_KEY = {rule["key"]: rule for rule in RULES}
 # where the bell takes a person for a record of each kind
 ROUTES = {
-	**{rule["doctype"]: rule["route"] for rule in RULES},
+	# several checks may read one kind of record: the first one names its screen
+	**{rule["doctype"]: rule["route"] for rule in reversed(RULES)},
 	"Payment Plan Installment Row": "collections", "Sale Payment Plan": "collections",
 }
 
@@ -266,7 +320,7 @@ def _off(rule, settings):
 def _there(rule):
 	"""The business has this kind of record at all: its plan includes it and its app is installed."""
 	return (
-		plans.open_doctype(rule["doctype"]) and rule["route"] not in plans.closed()["routes"]
+		plans.open_doctype(rule["doctype"]) and rule["route"].split("/")[0] not in plans.closed()["routes"]
 		and frappe.db.table_exists(rule["doctype"])
 	)
 
@@ -274,9 +328,18 @@ def _there(rule):
 def _route(route):
 	"""The screen a person deals with it on. The Accounts department is not open to everybody who may
 	read a bill; Finance is."""
-	if route == "accounts" and not (accounts_access.is_on() and accounts_access.has_access()):
+	if (route or "").split("/")[0] == "accounts" and not (accounts_access.is_on() and accounts_access.has_access()):
 		return "finance"
 	return route
+
+
+def _to(route, company, day):
+	"""The screen, opened where the record is. A screen of the Accounts department shows one company and
+	some days: without them, last month's draft of another company would not be in sight."""
+	if not route.startswith("accounts/"):
+		return route
+	more = {"company": company, **({"from": cstr(getdate(day).replace(day=1))} if day else {})}
+	return route + ("&" if "?" in route else "?") + urlencode({k: v for k, v in more.items() if v})
 
 
 # ---- reading one check ---------------------------------------------------------------------------
@@ -406,7 +469,7 @@ def _item(rule, row, mine):
 	title, detail = rule["label"](row)
 	return {
 		"name": row.name, "title": cstr(title) or row.name, "detail": cstr(detail), "when": cstr(getdate(row.get(rule["date"]))),
-		"late": row.late, "state": row.state, "kind": rule["kind"], "mine": mine, "sample": bool(row.sample), "route": _route(rule["route"]), "rule": rule["key"],
+		"late": row.late, "state": row.state, "kind": rule["kind"], "mine": mine, "sample": bool(row.sample), "route": _to(_route(rule["route"]), row.company, row.get("posting_date") or row.get(rule["date"])), "rule": rule["key"],
 		"check": rule["title"],
 	}
 
@@ -630,12 +693,16 @@ def bell():
 	"""What the person has been told lately, newest first."""
 	user = frappe.session.user
 	rows = frappe.get_all(
-		"Notification Log", filters={"for_user": user}, fields=["name", "subject", "creation", "read", "document_type"],
+		"Notification Log", filters={"for_user": user}, fields=["name", "subject", "creation", "read", "document_type", "document_name"],
 		order_by="creation desc", limit_page_length=20,
 	)
 	for row in rows:
 		row.subject = frappe.utils.strip_html(cstr(row.subject))
-		row.route = _route(ROUTES.get(row.pop("document_type")))
+		doctype, name = row.pop("document_type"), row.pop("document_name")
+		row.route = _route(ROUTES.get(doctype))
+		if name and (row.route or "").startswith("accounts/"):
+			at = frappe.db.get_value(doctype, name, ["company", "date" if doctype == "Bank Transaction" else "posting_date"])
+			row.route = _to(row.route, *at) if at else row.route
 		row.read = bool(row.read)
 	return {"unread": frappe.db.count("Notification Log", {"for_user": user, "read": 0}), "rows": rows}
 

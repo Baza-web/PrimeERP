@@ -289,6 +289,9 @@ notice to the person responsible when something is.
   written to the error log and the others go on. A visit moved to another day waits from the day it was moved, a quotation
   that led to a reservation counts as answered, and a contract that has ended stays on the panel for 30 days (ERPNext marks
   it Inactive the same night). A check that is switched off is listed on the panel, to be switched on again.
+- Accounts has seven checks: supplier bills to pay, customers' invoices not paid, bank statement lines nothing in the books
+  explains (missed after 7 days), and payments, journal entries, supplier bills and customer invoices left as drafts (missed
+  after 3 days). Buyers' instalments stay with Collections, so a sum is never asked for twice.
 - Notices go to the bell inside PRIME OS only. Sending them by WhatsApp or email, or an AI-written morning summary,
   would cost money and has not been built; it waits for the owner's approval.
 

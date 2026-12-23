@@ -286,6 +286,50 @@ class TestWatch(FrappeTestCase):
 
 	# ---- setting it
 
+	def test_accounts_hears_of_drafts_bank_lines_and_unpaid_invoices(self):
+		accountant = _user("test_watch_accounts@primelands.test", ["Accounts Manager"], self.company) or "test_watch_accounts@primelands.test"
+		for doctype in ("Journal Entry", "Bank Transaction", "Sales Invoice"):
+			frappe.db.delete(doctype)
+		cash, other = frappe.get_all("Account", filters={"company": self.company, "is_group": 0, "root_type": "Expense", "account_type": ["not in", ["Stock Adjustment", "Depreciation"]]}, limit=2, pluck="name")
+		centre = frappe.get_cached_value("Company", self.company, "cost_center")
+		entry = frappe.get_doc({
+			"doctype": "Journal Entry", "company": self.company, "posting_date": nowdate(), "accounts": [
+				{"account": cash, "debit_in_account_currency": 500, "cost_center": centre},
+				{"account": other, "credit_in_account_currency": 500, "cost_center": centre},
+			],
+		}).insert()
+		rule, data = self.rule("draft_entries", accountant)
+		self.assertEqual((rule["waiting"], rule["missed"]), (1, 0))
+		self.assertIn("accounts", [d["key"] for d in data["departments"]])
+		frappe.db.set_value("Journal Entry", entry.name, "creation", add_to_date(now_datetime(), days=-4), update_modified=False)
+		frappe.db.set_value("Journal Entry", entry.name, "posting_date", "2026-02-14", update_modified=False)
+		rule, data = self.rule("draft_entries", accountant)
+		self.assertEqual(rule["missed"], 1)
+		# it opens on the company and the month the record is of
+		self.assertEqual(rule["items"][0]["route"].split("?")[0], "accounts/journal-entries")
+		self.assertIn("from=2026-02-01", rule["items"][0]["route"])
+		self.assertIsNone(self.rule("draft_entries")[0])
+		watch.notify()
+		self.assertTrue(any(entry.name in t for t in self.told(accountant)), self.told(accountant))
+		self.assertEqual(self.told(SALES_A), [])
+
+		line = {"company": self.company, "docstatus": 1, "date": add_days(nowdate(), -8), "description": "Cheque 001", "unallocated_amount": 250, "currency": "LKR"}
+		frappe.get_doc({"doctype": "Bank Transaction", "name": f"TW-BANK-{self.tag}", **line}).db_insert()
+		frappe.get_doc({"doctype": "Bank Transaction", "name": f"TW-DONE-{self.tag}", **line, "unallocated_amount": 0}).db_insert()
+		self.assertEqual(self.rule("bank_lines", accountant)[0]["missed"], 1)
+
+		bill = {"company": self.company, "docstatus": 1, "customer_name": "Test Buyer", "due_date": add_days(nowdate(), -1), "outstanding_amount": 90}
+		frappe.get_doc({"doctype": "Sales Invoice", "name": f"TW-INV-{self.tag}", **bill}).db_insert()
+		frappe.get_doc({"doctype": "Sales Invoice", "name": f"TW-PAID-{self.tag}", **bill, "outstanding_amount": 0}).db_insert()
+		self.assertEqual(self.rule("invoices", accountant)[0]["missed"], 1)
+
+	def test_every_check_leads_to_a_screen(self):
+		for rule in watch.RULES:
+			self.assertTrue(frappe.get_meta(rule["doctype"]).has_field(rule["date"]) or rule["date"] in ("creation", "modified") or rule.get("rows"), rule["key"])
+			for field in () if rule.get("rows") else rule["fields"]:
+				self.assertTrue(field == "modified" or frappe.get_meta(rule["doctype"]).has_field(field), (rule["key"], field))
+		self.assertEqual(len(watch.BY_KEY), len(watch.RULES))
+
 	def test_only_a_system_manager_sets_the_checks(self):
 		self.visit(asked_days_ago=3)
 		for user in (SALES_A, MANAGER, NO_ROLE):

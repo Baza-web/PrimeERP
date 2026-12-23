@@ -342,7 +342,7 @@ async function saveTelling() {
         <div class="po-sell-body">
           <section>
             <p class="text-sm text-gray-600">{{ opened.told }}</p>
-            <router-link :to="`/prime-os/${opened.route}`" class="po-btn mt-3 min-h-11 justify-center">Open {{ SCREEN[opened.route] || 'the screen' }} to deal with them</router-link>
+            <router-link :to="`/prime-os/${opened.items[0]?.route || opened.route}`" class="po-btn mt-3 min-h-11 justify-center">Open {{ SCREEN[opened.route.split('/')[0]] || 'the screen' }} to deal with them</router-link>
           </section>
           <section>
             <h3 class="po-label">{{ opened.off ? 'Switched off' : opened.total ? `${plural(opened.total, 'record')}${opened.more ? ' or more' : ''}` : 'Nothing here' }}</h3>
@@ -351,7 +351,7 @@ async function saveTelling() {
               <li v-for="i in opened.items" :key="i.name">
                 <span class="po-pill" :class="i.state === 'missed' ? 'bg-red-100 text-red-800' : i.state === 'waiting' ? 'bg-amber-100 text-amber-900' : 'bg-sky-100 text-sky-900'">{{ STATE[i.state].label }}</span>
                 <div class="min-w-0 flex-1">
-                  <div class="font-semibold text-gray-900">{{ i.title }}</div>
+                  <router-link :to="`/prime-os/${i.route}`" class="font-semibold text-gray-900 underline-offset-2 hover:underline">{{ i.title }}</router-link>
                   <div class="text-sm text-gray-600">{{ i.detail }}</div>
                   <div class="text-xs text-gray-600">{{ lateness(i) }}<template v-if="i.mine"> · Yours</template><template v-if="i.sample"> · Sample data</template></div>
                 </div>

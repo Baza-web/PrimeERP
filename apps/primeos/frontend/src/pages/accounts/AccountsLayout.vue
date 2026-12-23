@@ -7,13 +7,23 @@ import ExpenseForm from '../../components/accounts/ExpenseForm.vue'
 import JournalForm from '../../components/accounts/JournalForm.vue'
 import PaymentForm from '../../components/accounts/PaymentForm.vue'
 import '../../components/accounts/accounts.css'
-import { SECTIONS, accounts, ask, loadAccounts, sectionPath, years } from '../../accounts'
+import { SECTIONS, accounts, ask, company, loadAccounts, range, sectionPath, today, years } from '../../accounts'
 
 // The Accounts department's frame: its own menu, the section in view, and the forms every section
 // opens. Someone without access who comes by a link is told so; the server refuses them anyway.
 const route = useRoute()
 const slug = computed(() => route.path.replace(/\/+$/, '').split('/prime-os/accounts')[1]?.replace(/^\//, '') || '')
 const group = computed(() => SECTIONS.find((g) => g.items.some((s) => s.slug === slug.value)) || SECTIONS[0])
+
+// A link from the Management Panel or the bell names the company and the month its record is of.
+watch(
+  () => route.query,
+  (q) => {
+    if (q.company) company.value = String(q.company)
+    if (q.from && !q.to && String(q.from) < range.from) Object.assign(range, { preset: 'custom', from: String(q.from), to: today() })
+  },
+  { immediate: true },
+)
 
 const tabs = ref<HTMLElement | null>(null)
 const chips = ref<HTMLElement | null>(null)
