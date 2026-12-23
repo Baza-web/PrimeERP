@@ -29,7 +29,7 @@ KEY = "primeos_plan"
 
 # the calls behind each feature's screens, as the beginning of their names
 METHODS = {
-	"studio": ["primeos.property.studio."],
+	"studio": ["primeos.property.studio.", "primeos.property.buyer_link."],
 	"agents": ["primeos.sales_pipeline.sales_agent_report."],
 	"sales": ["primeos.sales_pipeline.discount_approval.", "primeos.sales_pipeline.pipeline.agreement_defaults"],
 	"collections": [

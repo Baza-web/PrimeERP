@@ -3932,3 +3932,233 @@ i.po-unit-sold {
     animation: none;
   }
 }
+
+/* ---- a home sent to a buyer: the salesperson's panel, and the buyer's own page ---- */
+.po-btn-whatsapp {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 12px;
+  background: #0b7a43;
+  padding: 10px 20px;
+  font-weight: 700;
+  color: #ffffff;
+  transition: background 0.2s ease;
+}
+.po-btn-whatsapp:hover {
+  background: #086236;
+}
+.po-btn-whatsapp:focus-visible {
+  outline: 3px solid #fbbf24;
+  outline-offset: 2px;
+}
+.po-share-made {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.po-share-list li {
+  border-top: 1px solid var(--po-line);
+  padding: 14px 0;
+}
+.po-buyer {
+  min-height: 100dvh;
+  background: #f6f5fb;
+  color: var(--po-ink);
+}
+.po-buyer-note {
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(160deg, #0b1030, #312e81);
+  padding: 32px 24px;
+  text-align: center;
+  color: #e0e7ff;
+}
+.po-buyer-note h1 {
+  margin-bottom: 8px;
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+.po-buyer-hero {
+  position: relative;
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  background: linear-gradient(160deg, #0b1030, #312e81);
+  color: #ffffff;
+}
+.po-buyer-hero > img {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+}
+.po-buyer-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(7, 11, 36, 0.55) 0%, rgba(7, 11, 36, 0.1) 28%, rgba(7, 11, 36, 0.72) 52%, rgba(7, 11, 36, 0.92) 80%);
+}
+.po-buyer-top,
+.po-buyer-words {
+  position: relative;
+  margin: 0 auto;
+  width: min(1080px, 100%);
+}
+.po-buyer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: calc(18px + env(safe-area-inset-top)) 20px 0;
+}
+.po-buyer-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  background: rgba(7, 11, 36, 0.7);
+  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.po-buyer-words {
+  padding: 0 20px calc(110px + env(safe-area-inset-bottom));
+}
+.po-buyer-for {
+  font-weight: 600;
+  color: #fcd34d;
+}
+.po-buyer-words h1 {
+  font-size: clamp(2.3rem, 8vw, 4.6rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.po-buyer-line {
+  margin-top: 14px;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+.po-buyer-sub {
+  margin-top: 2px;
+  color: #dbe1ff;
+}
+.po-buyer-main {
+  display: flex;
+  margin: 0 auto;
+  width: min(1080px, 100%);
+  flex-direction: column;
+  gap: 48px;
+  padding: 44px 20px calc(110px + env(safe-area-inset-bottom));
+}
+.po-buyer-main h2 {
+  font-size: 1.65rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.po-buyer-hint {
+  margin: 2px 0 14px;
+  color: var(--po-ink-2);
+}
+.po-buyer-rooms {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+  overflow-x: auto;
+  padding: 4px 4px 8px;
+}
+.po-buyer-rooms button {
+  width: 132px;
+  flex: none;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+}
+.po-buyer-rooms img,
+.po-buyer-film {
+  display: grid;
+  height: 84px;
+  width: 100%;
+  place-items: center;
+  margin-bottom: 6px;
+  border-radius: 12px;
+  background: #1e1b4b;
+  object-fit: cover;
+  color: #ffffff;
+}
+.po-buyer-rooms button[aria-pressed='true'] img,
+.po-buyer-rooms button[aria-pressed='true'] .po-buyer-film {
+  box-shadow: 0 0 0 3px #f59e0b;
+}
+.po-buyer-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+.po-buyer-facts > div {
+  border: 1px solid var(--po-line);
+  border-radius: 14px;
+  background: #ffffff;
+  padding: 14px 16px;
+}
+.po-buyer-facts dt {
+  font-size: 13px;
+  color: var(--po-ink-2);
+}
+.po-buyer-facts dd {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.po-buyer-price {
+  margin: 4px 0 12px;
+  font-size: clamp(1.8rem, 6vw, 2.6rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.po-buyer-plan li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  border-bottom: 1px solid var(--po-line);
+  padding: 11px 0;
+}
+.po-buyer-contact {
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #1e1b4b 0%, #4338ca 100%);
+  padding: 30px 24px;
+  color: #ffffff;
+}
+@media (min-width: 640px) {
+  .po-buyer-contact > a {
+    align-self: flex-start;
+  }
+}
+.po-buyer-main footer {
+  font-size: 13px;
+  color: var(--po-ink-2);
+}
+.po-buyer-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 40;
+  width: min(420px, calc(100% - 32px));
+  transform: translateX(-50%);
+  box-shadow: 0 12px 32px rgba(7, 11, 36, 0.35);
+}

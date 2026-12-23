@@ -1,0 +1,209 @@
+# Copyright (c) 2026, Prime Lands PLC and Contributors
+# See license.txt
+
+"""The private page sent to a buyer (property/buyer_link.py): what a stranger with a link may see,
+and that a link opens one home, for as long as it was meant to."""
+
+import json
+
+import frappe
+from frappe.tests.utils import FrappeTestCase
+from frappe.utils import add_days, add_to_date, now_datetime, nowdate
+
+from primeos import plans
+from primeos.property import buyer_link
+from primeos.property.test_studio import NO_ROLE, SALES_A, SALES_B, _user
+
+PRICE = 98_765_432
+
+
+class TestBuyerLink(FrappeTestCase):
+	def setUp(self):
+		frappe.set_user("Administrator")
+		companies = frappe.get_all("Company", filters={"name": ["not like", "_Test%"]}, pluck="name")
+		self.company = companies[0]
+		_user(SALES_A, ["Sales Executive"], companies[0])
+		_user(SALES_B, ["Sales Executive"], companies[1])
+		_user(NO_ROLE, [])
+		tag = self.tag = frappe.generate_hash(length=6)
+		self.project = frappe.get_doc({
+			"doctype": "Project", "project_name": f"Test Link {tag}", "company": self.company,
+			"plan_documents": [
+				self.media("Building", "Photo", "/private/files/building.jpg"),
+				self.media("Not for clients", "Photo", "/private/files/secret.jpg", client=0),
+			],
+		}).insert()
+		self.type = self.unit_type("A")
+		self.other_type = self.unit_type("B")
+		self.unit = self.home("1", self.type)
+		self.other = self.home("2", self.other_type)
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback()
+
+	def media(self, title, kind, url, client=1):
+		return {"title": title, "view_type": kind, "attachment": url, "include_in_client_view": client}
+
+	def unit_type(self, letter):
+		return frappe.get_doc({
+			"doctype": "Unit Type", "type_name": f"Test Link {letter} {self.tag}", "project": self.project.name,
+			"kind": "Apartment", "size_sqft": 900, "bedrooms": 2, "unit_count": 1,
+			"plan_documents": [self.media(f"Living {letter}", "Photo", f"/private/files/living-{letter}.jpg")],
+		}).insert()
+
+	def home(self, code, kind):
+		return frappe.get_doc({
+			"doctype": "Property Unit", "unit_code": f"TL{code}-{self.tag}", "project": self.project.name,
+			"company": self.company, "floor_no": "3", "unit_type": kind.name, "list_price": PRICE,
+		}).insert()
+
+	def send(self, user=SALES_A, **more):
+		frappe.set_user(user)
+		made = buyer_link.create(self.unit.name, "Mr Perera", **more)
+		frappe.set_user("Guest")
+		return made, made["path"].rsplit("/", 1)[-1]
+
+	def opens(self, name):
+		return frappe.db.get_value("Buyer Link", name, "opens")
+
+	def test_a_guest_sees_the_home_and_no_price_unless_it_was_chosen(self):
+		_made, token = self.send()
+		page = buyer_link.home(token)
+		self.assertTrue(page["open"])
+		self.assertEqual((page["buyer"], page["home"]["code"]), ("Mr Perera", self.unit.unit_code))
+		self.assertIsNone(page["price"])
+		self.assertNotIn(str(PRICE), json.dumps(page, default=str))
+		_made, token = self.send(show_price=1)
+		self.assertEqual(buyer_link.home(token)["price"]["amount"], PRICE)
+
+	def test_nothing_of_another_home_is_on_the_page(self):
+		_made, token = self.send(show_price=1)
+		text = json.dumps(buyer_link.home(token), default=str)
+		for other in (self.other.name, self.other.unit_code, self.other_type.type_name, "Living B", "Not for clients", "secret.jpg"):
+			self.assertNotIn(other, text)
+
+	def test_a_sold_home_no_longer_shows_its_price(self):
+		_made, token = self.send(show_price=1)
+		frappe.db.set_value("Property Unit", self.unit.name, "status", "Sold")
+		self.assertIsNone(buyer_link.home(token)["price"])
+
+	def test_a_wrong_token_opens_nothing(self):
+		made, token = self.send()
+		name, signature = token.split("-")
+		wrong = [None, "", "-", name, f"{name}-", f"{name}-{'0' * 32}", f"{name[:-1]}x-{signature}", token[:-1], token + "0", "é-é", ["x"], {"a": 1}]
+		for bad in wrong:
+			self.assertEqual(buyer_link.home(bad), {"open": False}, bad)
+			buyer_link.opened(bad)
+			self.assertRaises(frappe.PermissionError, buyer_link.picture, bad, "x")
+		self.assertEqual(self.opens(made["name"]), 0)
+
+	def test_the_record_alone_does_not_give_the_link(self):
+		made, token = self.send()
+		stored = json.dumps(frappe.get_doc("Buyer Link", made["name"]).as_dict(), default=str)
+		self.assertNotIn(token.split("-")[1], stored)
+
+	def test_an_ended_or_switched_off_link_opens_nothing(self):
+		made, token = self.send()
+		frappe.db.set_value("Buyer Link", made["name"], "expires_on", nowdate())
+		self.assertTrue(buyer_link.home(token)["open"])  # through its last day
+		frappe.db.set_value("Buyer Link", made["name"], "expires_on", add_days(nowdate(), -1))
+		self.assertEqual(buyer_link.home(token), {"open": False})
+		made, token = self.send()
+		frappe.set_user(SALES_A)
+		self.assertIsNone(buyer_link.switch_off(made["name"])["path"])
+		frappe.set_user("Guest")
+		self.assertEqual(buyer_link.home(token), {"open": False})
+
+	def test_only_the_pictures_of_the_page_are_served(self):
+		_made, token = self.send()
+		served = []
+		real, buyer_link.studio.send_media = buyer_link.studio.send_media, lambda *a: served.append(a[:3])
+		self.addCleanup(setattr, buyer_link.studio, "send_media", real)
+		page = buyer_link.home(token)
+		shown = page["project"]["media"] + page["home"]["media"]
+		self.assertEqual([m["title"] for m in shown], ["Building", "Living A"])
+		for m in shown:
+			self.assertIn("primeos.property.buyer_link.picture?token=", m["url"])
+			buyer_link.picture(token, m["row"])
+		self.assertEqual(len(served), 2)
+		hidden = next(r.name for r in self.project.plan_documents if r.title == "Not for clients")
+		for row in (hidden, self.other_type.plan_documents[0].name, None, ""):
+			self.assertRaises(frappe.PermissionError, buyer_link.picture, token, row)
+		self.assertEqual(len(served), 2)
+
+	def test_opens_are_counted_once_a_visit_and_not_for_colleagues(self):
+		made, token = self.send()
+		buyer_link.opened(token)
+		buyer_link.opened(token)
+		self.assertEqual(self.opens(made["name"]), 1)
+		frappe.db.set_value("Buyer Link", made["name"], "last_opened", add_to_date(now_datetime(), hours=-2))
+		frappe.set_user(SALES_A)
+		buyer_link.opened(token)
+		self.assertEqual(self.opens(made["name"]), 1)
+		frappe.set_user("Guest")
+		buyer_link.opened(token)
+		self.assertEqual(self.opens(made["name"]), 2)
+		frappe.set_user(SALES_A)
+		self.assertEqual(buyer_link.links(property_unit=self.unit.name)[0]["opens"], 2)
+
+	def test_the_count_cannot_be_written_by_hand(self):
+		made, token = self.send()
+		buyer_link.opened(token)
+		frappe.set_user(SALES_A)
+		doc = frappe.get_doc("Buyer Link", made["name"])
+		doc.opens = 99
+		doc.save()
+		self.assertEqual(self.opens(made["name"]), 1)
+
+	def test_who_may_send_and_see_links(self):
+		made, _token = self.send()
+		for user in (SALES_B, NO_ROLE, "Guest"):
+			frappe.set_user(user)
+			self.assertRaises(frappe.PermissionError, buyer_link.create, self.unit.name, "X")
+			self.assertRaises(frappe.PermissionError, buyer_link.switch_off, made["name"])
+			if user == SALES_B:
+				self.assertEqual(buyer_link.links(project=self.project.name), [])
+			else:
+				self.assertRaises(frappe.PermissionError, buyer_link.links, project=self.project.name)
+
+	def test_a_guest_cannot_call_the_salespersons_side(self):
+		for method in (buyer_link.create, buyer_link.links, buyer_link.switch_off, buyer_link.my_contact):
+			self.assertNotIn(method, frappe.guest_methods)
+		for method in (buyer_link.home, buyer_link.opened, buyer_link.picture):
+			self.assertIn(method, frappe.guest_methods)
+
+	def test_a_sold_home_and_an_endless_link_are_refused(self):
+		frappe.set_user(SALES_A)
+		self.assertRaises(frappe.ValidationError, buyer_link.create, self.unit.name, "X", days=400)
+		self.assertRaises(frappe.ValidationError, buyer_link.create, self.unit.name, "  ")
+		frappe.db.set_value("Property Unit", self.unit.name, "status", "Sold")
+		self.assertRaises(frappe.ValidationError, buyer_link.create, self.unit.name, "X")
+
+	def test_numbers_are_written_the_way_whatsapp_takes_them(self):
+		frappe.db.set_value("Company", self.company, "country", "Sri Lanka")
+		for given in ("077 123 4567", "771234567", "+94 77 123 4567", "0094771234567", "94771234567"):
+			self.assertEqual(buyer_link.whatsapp_number(given, self.company), "94771234567", given)
+		self.assertEqual(buyer_link.whatsapp_number("+44 20 7946 0018", self.company), "442079460018")
+		self.assertEqual(buyer_link.whatsapp_number("", self.company), "")
+		for bad in ("123", "+1", "077"):
+			self.assertRaises(frappe.ValidationError, buyer_link.whatsapp_number, bad, self.company)
+
+	def test_the_chat_preview_does_not_name_the_buyer(self):
+		_made, token = self.send(show_price=1)
+		shown = buyer_link.preview(buyer_link.PAGE + token)
+		self.assertIn(self.unit.unit_code, shown["share_title"])
+		self.assertNotIn("Perera", json.dumps(shown))
+		self.assertEqual(shown["share_image"], "")  # the building's picture is a private file here
+		self.assertEqual(buyer_link.preview(buyer_link.PAGE + "x-y")["share_title"], "A home for you")
+		self.assertEqual(buyer_link.preview("/prime-os/studio")["share_title"], "PRIME OS")
+
+	def test_a_plan_without_the_studio_closes_it(self):
+		_made, token = self.send()
+		before = frappe.local.conf.get(plans.KEY)
+		self.addCleanup(lambda: frappe.local.conf.update({plans.KEY: before}))
+		frappe.local.conf[plans.KEY] = "Tower"
+		self.assertFalse(plans.has("studio"))
+		self.assertFalse(plans.open_doctype("Buyer Link"))
+		self.assertTrue(any("primeos.property.buyer_link.home".startswith(m) for m in plans._closed()["methods"]))
+		self.assertNotIn(self.unit.unit_code, buyer_link.preview(buyer_link.PAGE + token)["share_title"])

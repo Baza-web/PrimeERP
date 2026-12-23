@@ -13,6 +13,12 @@ const routes = [
     name: 'Login',
     component: () => import('../pages/Login.vue'),
   },
+  // one home for one buyer, from a link sent on WhatsApp: the only screen that needs no sign-in
+  {
+    path: '/prime-os/home/:token',
+    name: 'BuyerHome',
+    component: () => import('../pages/BuyerHome.vue'),
+  },
   {
     path: '/prime-os',
     name: 'Dashboard',
@@ -186,6 +192,7 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to) => {
+  if (to.name === 'BuyerHome') return true
   if (!session.checked) {
     await fetchSession()
   }

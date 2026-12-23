@@ -1,0 +1,239 @@
+<script setup lang="ts">
+// Sending a home to a buyer: a private page they open on their own phone, without signing in. It is
+// made here, sent from the salesperson's own WhatsApp, and the list says who has opened theirs.
+// With no home given it is the list for the whole project. The list names other buyers, so it is
+// never shown while presenting.
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { call } from 'frappe-ui'
+import { errorMessage } from '../../docActions'
+
+interface Sent {
+  name: string
+  buyer_name: string
+  unit_code: string
+  expires_on: string
+  switched_off: boolean
+  live: boolean
+  show_price: boolean
+  contact_name: string | null
+  mobile: string | null
+  opens: number
+  last_opened: string | null
+  path: string | null
+}
+const props = defineProps<{
+  unit: { name: string; unit_code: string; list_price: number | null; status: string } | null
+  project: { name: string; project_name: string }
+  line: string
+  buyer: string
+  showPrices: boolean
+  presenting: boolean
+}>()
+const emit = defineEmits<{ close: [] }>()
+
+const panel = ref<HTMLElement | null>(null)
+const name = ref(props.buyer)
+const mobile = ref('')
+const price = ref(props.showPrices && !!props.unit?.list_price)
+const days = ref(30)
+const me = ref({ name: '', phone: '' })
+const busy = ref(false)
+const error = ref('')
+const made = ref<Sent | null>(null)
+const sent = ref<Sent[]>([])
+const loading = ref(true)
+const listError = ref('')
+const copied = ref('')
+const asking = ref('')
+
+const listed = computed(() => !props.presenting)
+const address = (l: Sent) => window.location.origin + l.path
+const words = (l: Sent) =>
+  [`Hello ${l.buyer_name},`, `Here is ${l.unit_code} at ${props.project.project_name}, to walk through whenever you like:`, address(l), l.contact_name || ''].filter(Boolean).join('\n')
+// with no number WhatsApp asks which chat to send it to
+const whatsapp = (l: Sent) => `https://wa.me/${l.mobile || ''}?text=${encodeURIComponent(words(l))}`
+const day = (v: string) => new Date(`${v.slice(0, 10)}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+const when = (v: string) => new Date(v.replace(' ', 'T').slice(0, 19)).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+const times = (n: number) => (n === 1 ? 'Opened once' : n === 2 ? 'Opened twice' : `Opened ${n} times`)
+
+async function load() {
+  if (!listed.value) return (loading.value = false)
+  try {
+    sent.value = await call('primeos.property.buyer_link.links', props.unit ? { property_unit: props.unit.name } : { project: props.project.name })
+    listError.value = ''
+  } catch (e) {
+    listError.value = errorMessage(e)
+  }
+  loading.value = false
+}
+async function make() {
+  if (!props.unit || !name.value.trim() || busy.value) return
+  busy.value = true
+  error.value = ''
+  try {
+    made.value = await call('primeos.property.buyer_link.create', {
+      property_unit: props.unit.name,
+      buyer_name: name.value.trim(),
+      mobile: mobile.value.trim(),
+      days: days.value,
+      show_price: price.value ? 1 : 0,
+      contact_name: me.value.name.trim(),
+      contact_phone: me.value.phone.trim(),
+    })
+    load()
+    nextTick(() => panel.value?.focus())
+  } catch (e) {
+    error.value = errorMessage(e)
+  }
+  busy.value = false
+}
+async function copy(l: Sent) {
+  try {
+    await navigator.clipboard.writeText(address(l))
+    copied.value = l.name
+    window.setTimeout(() => (copied.value = ''), 2500)
+  } catch {
+    window.prompt('Copy this link', address(l))
+  }
+}
+async function switchOff(l: Sent) {
+  if (asking.value !== l.name) return (asking.value = l.name)
+  try {
+    await call('primeos.property.buyer_link.switch_off', { name: l.name })
+    if (made.value?.name === l.name) made.value = null
+    await load()
+  } catch (e) {
+    listError.value = errorMessage(e)
+  }
+  asking.value = ''
+}
+
+const before = document.activeElement as HTMLElement | null
+function keys(e: KeyboardEvent) {
+  if (e.key === 'Escape') {
+    e.stopPropagation()
+    return emit('close')
+  }
+  if (e.key !== 'Tab' || !panel.value) return
+  const all = [...panel.value.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), a[href]')]
+  if (!all.length) return
+  if (e.shiftKey && (document.activeElement === all[0] || document.activeElement === panel.value)) {
+    e.preventDefault()
+    all[all.length - 1].focus()
+  } else if (!e.shiftKey && document.activeElement === all[all.length - 1]) {
+    e.preventDefault()
+    all[0].focus()
+  }
+}
+onMounted(async () => {
+  panel.value?.focus()
+  load()
+  if (!props.unit) return
+  try {
+    const mine = await call('primeos.property.buyer_link.my_contact', { property_unit: props.unit.name })
+    // what has been typed meanwhile stays
+    me.value = { name: me.value.name || mine.name || '', phone: me.value.phone || mine.phone || '' }
+  } catch {
+    // it can be typed
+  }
+})
+onBeforeUnmount(() => before?.focus?.())
+</script>
+
+<template>
+  <div class="po-sell" @click.self="emit('close')">
+    <div ref="panel" class="po-sell-panel" role="dialog" aria-modal="true" :aria-label="unit ? `Send ${unit.unit_code} to a buyer` : 'Links sent to buyers'" tabindex="-1" @keydown="keys">
+      <header class="po-sell-head">
+        <div class="min-w-0">
+          <div class="text-2xl font-extrabold tracking-tight">{{ unit ? `Send ${unit.unit_code}` : 'Links sent to buyers' }}</div>
+          <div class="text-sm opacity-85">{{ unit ? line : project.project_name }}</div>
+        </div>
+        <button type="button" class="po-btn-glass !px-3" aria-label="Close" @click="emit('close')"><span class="lucide-x size-5" aria-hidden="true" /></button>
+      </header>
+
+      <div class="po-sell-body">
+        <section v-if="made" class="po-share-made" role="status">
+          <span class="po-sell-tick !size-14"><span class="lucide-check size-7" aria-hidden="true" /></span>
+          <div class="mt-3 text-xl font-extrabold text-gray-900">Ready for {{ made.buyer_name }}</div>
+          <p class="mt-1 text-sm text-gray-600">A private page of {{ made.unit_code }} only. It works until {{ day(made.expires_on) }}.</p>
+          <a :href="whatsapp(made)" target="_blank" rel="noopener" class="po-btn-whatsapp mt-5 w-full">
+            <span class="lucide-send size-4" aria-hidden="true" /> {{ made.mobile ? `Send to +${made.mobile} on WhatsApp` : 'Send on WhatsApp' }}
+          </a>
+          <div class="mt-2 grid w-full grid-cols-2 gap-2">
+            <button type="button" class="po-btn min-h-11 justify-center" @click="copy(made)">{{ copied === made.name ? 'Copied' : 'Copy the link' }}</button>
+            <a :href="address(made)" target="_blank" rel="noopener" class="po-btn min-h-11 justify-center">See their page</a>
+          </div>
+          <button type="button" class="po-link mt-3 min-h-11" @click="made = null; name = ''; mobile = ''">Send to someone else</button>
+        </section>
+
+        <form v-else-if="unit" class="contents" @submit.prevent="make">
+          <section>
+            <p class="mb-4 text-sm text-gray-600">They open it on their own phone, with nothing to install and no sign-in. You will see here when they do.</p>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label for="po-share-name" class="po-label">Buyer's name</label>
+                <input id="po-share-name" v-model="name" class="po-input" autocomplete="off" maxlength="100" placeholder="Mr and Mrs …" />
+              </div>
+              <div>
+                <label for="po-share-mobile" class="po-label">Their WhatsApp (optional)</label>
+                <input id="po-share-mobile" v-model="mobile" class="po-input" type="tel" autocomplete="off" maxlength="30" placeholder="077 123 4567" />
+              </div>
+            </div>
+          </section>
+          <section>
+            <h3 class="po-sell-title">What they see</h3>
+            <label v-if="unit.list_price" class="po-sell-choice"><input v-model="price" type="checkbox" /> <span><strong>The price and payment plan</strong><br /><span class="text-sm text-gray-600">Without this, the page shows no figures.</span></span></label>
+            <div class="flex flex-wrap items-center gap-2" role="group" aria-label="How long the link works">
+              <span class="mr-1 text-sm font-semibold text-gray-700">Works for</span>
+              <button v-for="d in [7, 30, 90]" :key="d" type="button" class="po-chip min-h-11" :aria-pressed="days === d" @click="days = d">{{ d }} days</button>
+            </div>
+          </section>
+          <section>
+            <h3 class="po-sell-title">Who they answer to</h3>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label for="po-share-me" class="po-label">Your name</label>
+                <input id="po-share-me" v-model="me.name" class="po-input" autocomplete="off" maxlength="100" />
+              </div>
+              <div>
+                <label for="po-share-phone" class="po-label">Your WhatsApp</label>
+                <input id="po-share-phone" v-model="me.phone" class="po-input" type="tel" autocomplete="off" maxlength="30" placeholder="077 123 4567" />
+              </div>
+            </div>
+            <p v-if="!me.phone.trim()" class="mt-2 text-xs text-gray-600">Without your number the page has no button to answer you.</p>
+          </section>
+          <div v-if="error" class="po-alert" role="alert">{{ error }}</div>
+          <button type="submit" class="po-btn-gold w-full justify-center" :disabled="!name.trim() || busy">
+            <span class="lucide-link size-4" aria-hidden="true" /> {{ busy ? 'Making the link…' : 'Make the private link' }}
+          </button>
+        </form>
+
+        <section v-if="listed && (!unit || sent.length || listError)">
+          <h3 v-if="unit" class="po-sell-title">Sent for this home</h3>
+          <div v-if="loading" class="text-sm text-gray-500">Loading…</div>
+          <div v-if="listError" class="po-alert mb-3" role="alert">{{ listError }}</div>
+          <p v-if="!loading && !sent.length && !listError" class="text-sm text-gray-600">None yet. Open a home and choose “Send this home to a buyer”.</p>
+          <ul class="po-share-list">
+            <li v-for="l in sent" :key="l.name">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="font-bold text-gray-900">{{ l.buyer_name }}</div>
+                  <div class="text-xs text-gray-600">
+                    <template v-if="!unit">{{ l.unit_code }} · </template>{{ l.live ? `works until ${day(l.expires_on)}` : l.switched_off ? 'switched off' : `ended ${day(l.expires_on)}` }}<template v-if="l.show_price"> · with price</template>
+                  </div>
+                </div>
+                <span class="po-pill flex-none" :class="l.opens ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'">{{ l.opens ? times(l.opens) : 'Not opened yet' }}</span>
+              </div>
+              <div v-if="l.last_opened" class="mt-1 text-xs text-gray-600">Last opened {{ when(l.last_opened) }}</div>
+              <div v-if="l.live" class="mt-2 flex flex-wrap gap-2">
+                <a :href="whatsapp(l)" target="_blank" rel="noopener" class="po-btn min-h-11">WhatsApp</a>
+                <button type="button" class="po-btn min-h-11" @click="copy(l)">{{ copied === l.name ? 'Copied' : 'Copy link' }}</button>
+                <button type="button" class="po-btn min-h-11 !text-red-700" @click="switchOff(l)">{{ asking === l.name ? 'Yes, switch it off' : 'Switch off' }}</button>
+              </div>
+            </li>
+          </ul>
+        </section>
+      </div>
+    </div>
+  </div>
+</template>

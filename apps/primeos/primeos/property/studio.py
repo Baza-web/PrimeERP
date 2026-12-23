@@ -376,6 +376,11 @@ def media_file(parent_doctype, parent, row, night=None):
 	Only a client-view row of that record, and only a file that is attached to that same record:
 	a row pointed at some other private file serves nothing."""
 	_studio_project(_parent_project(parent_doctype, parent))
+	return send_media(parent_doctype, parent, row, night)
+
+
+def send_media(parent_doctype, parent, row, night=None):
+	"""The file itself. Whoever calls this has already settled that it may be seen."""
 	attachment = frappe.db.get_value(
 		"Plan Document",
 		{"name": row, "parenttype": parent_doctype, "parent": parent, "include_in_client_view": 1},
@@ -703,11 +708,20 @@ def sale_terms(property_unit):
 	price = flt(unit.list_price)
 	if price <= 0 or not frappe.has_permission("Payment Plan Template", "read"):
 		return {"price": price or None, "plans": []}
-	templates = frappe.get_list(
-		"Payment Plan Template", filters={"project": ["in", ["", unit.project]]},
-		fields=["name", "template_name", "is_default", "project"], order_by="is_default desc, template_name asc",
-		limit_page_length=20,
-	)
+	templates = frappe.get_list("Payment Plan Template", **_templates_for(unit.project))
+	return {"price": price, "plans": plans_at(price, templates)}
+
+
+def _templates_for(project):
+	return {
+		"filters": {"project": ["in", ["", project]]},
+		"fields": ["name", "template_name", "is_default", "project"],
+		"order_by": "is_default desc, template_name asc", "limit_page_length": 20,
+	}
+
+
+def plans_at(price, templates):
+	"""The instalments each of these templates makes of a price, as if signed today."""
 	plans = []
 	for template in templates:
 		installments = frappe.get_all(
@@ -733,7 +747,7 @@ def sale_terms(property_unit):
 				for row, amount in zip(installments, amounts, strict=True)
 			],
 		})
-	return {"price": price, "plans": plans}
+	return plans
 
 
 def _buyer(customer, buyer_name, mobile):

@@ -1,0 +1,30 @@
+# Copyright (c) 2026, Prime Lands PLC and contributors
+# For license information, please see license.txt
+
+import frappe
+from frappe import _
+from frappe.model.document import Document
+from frappe.utils import add_days, getdate, nowdate
+
+from primeos.prime_os.access import set_derived_company
+
+MAX_DAYS = 90
+# written only by the buyer's page (property/buyer_link.py), never by whoever edits the record
+COUNTED = ("opens", "first_opened", "last_opened")
+
+
+class BuyerLink(Document):
+	"""One home, shown to one buyer on a private page (property/buyer_link.py)."""
+
+	def validate(self):
+		set_derived_company(self, "property_unit", "Property Unit")
+		self.project = frappe.db.get_value("Property Unit", self.property_unit, "project")
+		self.buyer_name = (self.buyer_name or "").strip()
+		if not self.buyer_name:
+			frappe.throw(_("Give the buyer's name."))
+		before = self.get_doc_before_save()
+		for field in COUNTED:
+			self.set(field, before.get(field) if before else (0 if field == "opens" else None))
+		if not before or getdate(before.expires_on) != getdate(self.expires_on):
+			if not getdate(nowdate()) <= getdate(self.expires_on) <= getdate(add_days(nowdate(), MAX_DAYS)):
+				frappe.throw(_("A link works for up to {0} days.").format(MAX_DAYS))

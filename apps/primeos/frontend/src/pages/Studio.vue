@@ -22,8 +22,10 @@ import AroundView from '../components/studio/AroundView.vue'
 import type { Around } from '../components/studio/around'
 import type { PlateUnit } from '../components/studio/homePlan'
 import HomeJourney from '../components/studio/HomeJourney.vue'
+import { journeyOf, levelLabel, type JourneyPicture } from '../components/studio/homeJourney'
 import FindHome, { type Wish } from '../components/studio/FindHome.vue'
 import SellHome from '../components/studio/SellHome.vue'
+import ShareHome from '../components/studio/ShareHome.vue'
 import WelcomeShow from '../components/studio/WelcomeShow.vue'
 import ProjectTimeline, { type Timeline } from '../components/ProjectTimeline.vue'
 
@@ -77,7 +79,7 @@ interface Unit {
 }
 
 const router = useRouter()
-loadPermissions(['Property Quotation', 'Reservation', 'Customer'])
+loadPermissions(['Property Quotation', 'Reservation', 'Customer', 'Buyer Link'])
 const projects = createResource({
   url: 'primeos.property.studio.projects',
   makeParams: () => ({ company: activeCompany.value || undefined }),
@@ -198,7 +200,6 @@ const hasRoofDeck = computed(() =>
   (data.value?.media || []).some((m) => m.view_type === 'Photo' && /roof|sky deck|pool/i.test(`${m.chapter || ''} ${m.title || ''}`)),
 )
 const classOf = (u: Unit) => (u.unit_type && data.value?.unit_types[u.unit_type]?.residence_class) || ''
-const levelLabel = (floor: number, span = 1) => (span > 1 ? `Levels ${floor}–${floor + span - 1}` : `Level ${floor}`)
 
 // Bands of floors by the kind of home on them (residences, sky residences, duplexes,
 // penthouses), read from the unit types: a quick way to jump to the part of the tower that matters.
@@ -478,11 +479,16 @@ function endWelcome() {
   explore()
 }
 const selling = ref(false)
+// a private page of this home for one buyer, or the list of those sent for the project
+const sharing = ref<'' | 'home' | 'project'>('')
 const canSell = computed(() => can('Reservation') || can('Property Quotation'))
 const priceNote = computed(() =>
   shownRate.value ? `Shown in ${shownRate.value.currency} at the recorded rate of ${shownRate.value.date}; the sale is in ${baseCurrency.value}.` : null,
 )
-watch(unitName, () => (selling.value = false))
+watch(unitName, () => {
+  selling.value = false
+  sharing.value = ''
+})
 
 // ---- one apartment --------------------------------------------------------------------
 const unit = computed(() => (data.value?.units || []).find((u) => u.name === unitName.value) || null)
@@ -516,45 +522,18 @@ const arrival = computed(() => {
 const journey = computed(() => {
   const u = unit.value
   if (!u || !data.value) return null
-  const media = (unitType.value?.media || []).filter((m) => ['Photo', 'Panorama', 'Video'].includes(m.view_type))
-  const home = cutaway.value
-    ? { src: cutaway.value.url, ai: !!cutaway.value.ai_generated, pins: (cutaway.value.hotspots || []).filter((p) => p.target).map((p) => ({ x: p.x, y: p.y, label: p.label || '', target: p.target! })) }
-    : null
-  // A home with no floor on record (a house, a plot) has no way up the building to show: its
-  // walkthrough is the home itself.
-  if (u.floor_no == null) return { where: u.tower || '', building: null, floor: null, cutaway: home, media }
-  const tower = u.tower || ''
-  const photo = facadePhoto.value
-  const area = photo?.floor_areas?.find((a) => a.tower === tower && u.floor_no! >= a.floor_from && u.floor_no! <= a.floor_to)
-  let band: [number, number][] | null = null
-  if (area && area.points?.length === 4 && area.points.every((p) => Array.isArray(p) && p.length === 2)) {
-    // the level's strip of the face, as the picture of the building marks its floors
-    const [bl, br, tr, tl] = area.points
-    const count = area.floor_to - area.floor_from + 1
-    const at = (a: [number, number], b: [number, number], t: number): [number, number] => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
-    const t0 = (u.floor_no - area.floor_from) / count
-    const t1 = Math.min(1, (u.floor_no - area.floor_from + unitSpan.value) / count)
-    band = [at(bl, tl, t0), at(br, tr, t0), at(br, tr, t1), at(bl, tl, t1)]
-  }
   const level = currentFloor.value
-  const place = level ? level.units.findIndex((x) => x.name === u.name) + 1 : 0
-  const cut = floorCutaway.value
-  // A floor picture that shows its homes in one row cannot say where a home is on a floor that
-  // has homes on both sides of the corridor: it is shown as the level, without pointing at a home.
-  const spots = (cut?.hotspots || []).filter((p) => p.position)
-  const oneRow = spots.length > 1 && Math.max(...spots.map((p) => p.y)) - Math.min(...spots.map((p) => p.y)) < 8
-  const bothSides = !!tower && (level?.units.length || 0) > 1
-  const pin = oneRow && bothSides ? null : cut?.hotspots?.find((p) => p.position === place)
-  return {
-    where: [tower, levelLabel(u.floor_no, unitSpan.value)].filter(Boolean).join(' · '),
-    building: photo ? { src: photo.url, ai: !!photo.ai_generated, band, storeys: storeys.value, homes: data.value.units.length } : null,
-    floor:
-      cut && level
-        ? { src: cut.url, ai: !!cut.ai_generated, pin: pin ? { x: pin.x, y: pin.y } : null, homes: level.units.length, place, level: levelLabel(u.floor_no, unitSpan.value), wing: tower }
-        : null,
-    cutaway: home,
-    media,
-  }
+  return journeyOf(
+    {
+      tower: u.tower || '',
+      floor: u.floor_no ?? null,
+      span: unitSpan.value,
+      place: level ? level.units.findIndex((x) => x.name === u.name) + 1 : 0,
+      homesOnLevel: level?.units.length || 0,
+      media: (unitType.value?.media || []) as JourneyPicture[],
+    },
+    { photo: facadePhoto.value as JourneyPicture | null, floorCutaway: floorCutaway.value as JourneyPicture | null, storeys: storeys.value, homes: data.value.units.length },
+  )
 })
 type UnitTab = 'home' | 'views' | 'film' | 'photos' | 'tour' | 'plan' | 'model'
 const unitTab = ref<UnitTab>('photos')
@@ -1146,6 +1125,9 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                 <button v-if="canSell" type="button" class="po-btn-gold justify-center !rounded-[10px]" :disabled="unit.status !== 'Available'" @click="selling = true">
                   <span class="lucide-lock size-4" aria-hidden="true" /> {{ unit.status === 'Available' ? 'Hold or quote this home' : `This home is ${statusLabel(unit.status).toLowerCase()}` }}
                 </button>
+                <button v-if="can('Buyer Link') && !['Sold', 'Handed Over'].includes(unit.status)" type="button" class="po-btn min-h-11 justify-center" @click="sharing = 'home'">
+                  <span class="lucide-send size-4" aria-hidden="true" /> Send this home to a buyer
+                </button>
                 <button type="button" :class="canSell ? 'po-btn min-h-11' : 'po-btn-gold !rounded-[10px]'" class="justify-center" :disabled="unit.status !== 'Available'" @click="bookViewing">
                   <span class="lucide-calendar-check size-4" aria-hidden="true" /> Book a viewing
                 </button>
@@ -1218,6 +1200,9 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                   </button>
                   <button v-if="welcomePictures.length" type="button" class="po-btn-glass" @click="askName">
                     <span class="lucide-sparkles size-4" aria-hidden="true" /> Welcome a buyer
+                  </button>
+                  <button v-if="!presenting && can('Buyer Link', 'read')" type="button" class="po-btn-glass" @click="sharing = 'project'">
+                    <span class="lucide-send size-4" aria-hidden="true" /> Links sent to buyers
                   </button>
                   <button v-if="built !== null" type="button" class="po-btn-glass" @click="buildingView = 'progress'; explore()">
                     <span class="lucide-milestone size-4" aria-hidden="true" /> Construction progress
@@ -1542,6 +1527,16 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
         :note="priceNote"
         @close="selling = false"
         @sold="reload"
+      />
+      <ShareHome
+        v-if="sharing && data"
+        :unit="sharing === 'home' ? unit : null"
+        :project="data.project"
+        :line="typeLine(unitType)"
+        :buyer="buyer"
+        :show-prices="showPrices"
+        :presenting="presenting"
+        @close="sharing = ''"
       />
 
       <!-- media manager -->
