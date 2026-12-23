@@ -4507,3 +4507,11 @@ i.po-unit-sold {
     font-size: 13px;
   }
 }
+/* the bar never lies over the last home of a list: the page can be scrolled past it */
+.po-studio:has(> .po-compare-bar) {
+  padding-bottom: 150px;
+  scroll-padding-bottom: 150px;
+}
+.po-studio:has(> .po-compare-bar) .po-fit-pick {
+  scroll-margin-bottom: 230px;
+}
