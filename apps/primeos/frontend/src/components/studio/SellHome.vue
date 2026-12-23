@@ -14,7 +14,7 @@ interface Row {
   on_stage: boolean
 }
 const props = defineProps<{
-  unit: { name: string; unit_code: string; list_price: number | null }
+  unit: { name: string; unit_code: string; list_price: number | null; price_is_demo?: boolean }
   line: string
   buyer: string
   canHold: boolean
@@ -117,7 +117,7 @@ onBeforeUnmount(() => before?.focus?.())
         <div class="min-w-0">
           <div class="text-2xl font-extrabold tracking-tight">{{ unit.unit_code }}</div>
           <div class="text-sm opacity-85">{{ line }}</div>
-          <div v-if="showPrices && unit.list_price" class="mt-1 text-lg font-bold tabular-nums">{{ money(unit.list_price) }}</div>
+          <div v-if="showPrices && unit.list_price" class="mt-1 text-lg font-bold tabular-nums">{{ money(unit.list_price) }} <span v-if="unit.price_is_demo" class="po-demo">Demo price</span></div>
         </div>
         <button type="button" class="po-btn-glass !px-3" aria-label="Close" @click="emit('close')"><span class="lucide-x size-5" aria-hidden="true" /></button>
       </header>
@@ -181,7 +181,7 @@ onBeforeUnmount(() => before?.focus?.())
           <div v-if="canHold && hold" class="mb-3 ml-8 flex flex-wrap gap-2" role="group" aria-label="Days to hold">
             <button v-for="d in [3, 7, 14, 30]" :key="d" type="button" class="po-chip min-h-11" :aria-pressed="days === d" @click="days = d">{{ d }} days</button>
           </div>
-          <label v-if="quotable" class="po-sell-choice"><input v-model="quote" type="checkbox" /> <span><strong>Write a quotation</strong><br /><span class="text-sm text-gray-600">At the list price. A discount is asked for under Sales Pipeline.</span></span></label>
+          <label v-if="quotable" class="po-sell-choice"><input v-model="quote" type="checkbox" /> <span><strong>Write a quotation</strong><br /><span class="text-sm text-gray-600">At the list price. A discount is asked for under Sales Pipeline.<template v-if="unit.price_is_demo"> This is a demo price: set the real one before the agreement.</template></span></span></label>
         </section>
 
         <p v-if="sample" class="text-xs text-gray-500">This home is sample data. The hold and the quotation are saved as real records.</p>

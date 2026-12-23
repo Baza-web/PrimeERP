@@ -4,17 +4,21 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import flt
+from frappe.utils import cint, flt
 
 from primeos.prime_os.access import stored
 from primeos.sales_pipeline.discount_approval import check_discount_authority
 
-# What an approval was given for. A change to any of these voids it.
-APPROVED_FOR = ["customer", "property_unit", "quoted_price", "discount_amount"]
+# What an approval was given for. A change to any of these voids it: also a demo price that turned out to
+# be the real one, for the approval was given on a figure nobody meant.
+APPROVED_FOR = ["customer", "property_unit", "quoted_price", "discount_amount", "price_is_demo"]
 
 
 class PropertyQuotation(Document):
 	def validate(self):
+		# every save takes the home's price of the day (quoted_price is fetched from it), and with it
+		# whether that price is a demo
+		self.price_is_demo = cint(frappe.db.get_value("Property Unit", self.property_unit, "price_is_demo")) if self.property_unit else 0
 		if flt(self.discount_amount) < 0:
 			frappe.throw(_("Discount Amount cannot be negative."))
 		self.final_price = flt(self.quoted_price) - flt(self.discount_amount)
@@ -35,7 +39,7 @@ class PropertyQuotation(Document):
 			"Property Quotation", self.name, APPROVED_FOR + ["discount_status", "discount_approved_by"], as_dict=True,
 		)
 		if previous and previous.discount_status in ("Approved", "Rejected") and all(
-			(flt(previous[f]) == flt(self.get(f))) if f in ("quoted_price", "discount_amount") else (previous[f] == self.get(f))
+			(flt(previous[f]) == flt(self.get(f))) if f in ("quoted_price", "discount_amount", "price_is_demo") else (previous[f] == self.get(f))
 			for f in APPROVED_FOR
 		):
 			# a decision stands, either way, until the deal it was made on changes

@@ -46,9 +46,11 @@ class PropertyUnit(Document):
 	def validate_status_is_not_reversed(self):
 		if self.is_new():
 			self.peak_list_price = flt(self.list_price)
+			self.price_is_demo = 1 if self.flags.demo_price and self.peak_list_price else 0
 			return
 		old = frappe.db.get_value(
-			"Property Unit", self.name, ["status", "active_reservation", "list_price", "peak_list_price"], as_dict=True
+			"Property Unit", self.name, ["status", "active_reservation", "list_price", "peak_list_price", "price_is_demo"],
+			as_dict=True,
 		)
 		if old.status in TERMINAL_STATUSES and self.status != old.status:
 			frappe.throw(_(
@@ -65,9 +67,26 @@ class PropertyUnit(Document):
 			))
 		if (self.active_reservation or None) != (old.active_reservation or None):
 			frappe.throw(_("Active Reservation is set by the reservation itself and cannot be edited."))
+		# A demo price was never the developer's. The first real figure replaces it whatever it is,
+		# with no discount to approve, also while the home is only held: no agreement can be drawn up
+		# on a demo price, so nothing rests on it yet. Whether a price is a demo is never taken from
+		# the save itself, or anybody could call a real price a demo and cut it unseen.
+		repriced = flt(self.list_price) != flt(old.list_price)
+		if old.price_is_demo and old.status in ("Available", "Reserved"):
+			demo = self.flags.demo_price or not (repriced or self.flags.real_price)
+			self.price_is_demo = 1 if demo and flt(self.list_price) else 0
+			self.peak_list_price = flt(self.list_price)
+			return
+		self.price_is_demo = old.price_is_demo
+		if self.flags.demo_price and repriced:
+			if flt(old.list_price) or flt(old.peak_list_price) or old.status in TERMINAL_STATUSES:
+				frappe.throw(_("{0} has a real price, which a demo price does not replace.").format(self.name))
+			self.price_is_demo = 1
 		# The list price is the floor a sale is checked against and the base its discount approval
-		# was given on, so it is fixed from the moment the unit is reserved.
-		if old.status != "Available" and flt(self.list_price) != flt(old.list_price):
+		# was given on, so it is fixed from the moment the unit is reserved. A home that never had a
+		# price may get its first one while it is held: no agreement can be drawn up without one.
+		first = old.status == "Reserved" and not flt(old.list_price) and not flt(old.peak_list_price)
+		if old.status != "Available" and not first and flt(self.list_price) != flt(old.list_price):
 			frappe.throw(_(
 				"The list price cannot be changed while the unit is {0}. Enter a reduction as a "
 				"discount on the quotation or agreement instead."

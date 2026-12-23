@@ -110,7 +110,7 @@ const payments = computed(() => {
           <p class="po-bro-eye">{{ n ? `How ${home.code} could be paid, continued` : `Price of ${home.code}` }}</p>
           <template v-if="!n">
             <h2 class="po-bro-price">{{ money(page.price.amount) }}</h2>
-            <p class="po-bro-lead">The list price on {{ today }}.</p>
+            <p class="po-bro-lead">{{ page.price.demo ? `A demo price on ${today}, not the price of this home.` : `The list price on ${today}.` }}</p>
           </template>
           <table v-if="rows.length" class="po-keep-table po-bro-pay">
             <thead><tr><th scope="col">Payment</th><th scope="col">When</th><th scope="col">Share</th><th scope="col">Amount</th></tr></thead>

@@ -14,6 +14,7 @@ export interface Compared {
   /** as they are written elsewhere in the Studio */
   status: string
   price: number | null
+  demoPrice?: boolean
   priceText: string
   perArea: string
   sizeText: string
@@ -46,7 +47,7 @@ const rows = computed(() => {
   const plain = (label: string, values: string[]) => ({ label, values, marks: values.map(() => '') })
   const marked = (label: string, values: string[], tops: boolean[], word: string) => ({ label, values, marks: tops.map((t) => (t ? word : '')) })
   return [
-    ...(props.showPrices ? [marked('List price', h.map((x) => x.priceText), best(h.map((x) => x.price), Math.min), 'Lowest'), plain('Price per area', h.map((x) => x.perArea))] : []),
+    ...(props.showPrices ? [marked(h.some((x) => x.demoPrice && x.price) ? 'List price (demo prices)' : 'List price', h.map((x) => x.priceText), best(h.map((x) => x.price), Math.min), 'Lowest'), plain('Price per area', h.map((x) => x.perArea))] : []),
     marked('Size', h.map((x) => x.sizeText), best(h.map((x) => x.unit.size), Math.max), 'Largest'),
     plain('Bedrooms', h.map((x) => `${x.unit.bedrooms ?? '—'}`)),
     plain('Level', h.map((x) => x.level)),

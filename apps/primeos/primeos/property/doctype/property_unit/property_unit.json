@@ -22,6 +22,7 @@
   "qr_key",
   "section_break_1",
   "list_price",
+  "price_is_demo",
   "peak_list_price",
   "active_reservation",
   "is_sample_data"
@@ -130,6 +131,15 @@
    "label": "List Price"
   },
   {
+   "default": "0",
+   "description": "A figure for showing the system, not the developer's price. It goes when somebody enters the real price.",
+   "fieldname": "price_is_demo",
+   "fieldtype": "Check",
+   "label": "Demo Price",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
    "fieldname": "peak_list_price",
    "fieldtype": "Currency",
    "label": "Highest List Price",
@@ -157,7 +167,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-23 16:00:00.000000",
+ "modified": "2026-12-24 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Property",
  "name": "Property Unit",

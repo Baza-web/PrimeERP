@@ -13,6 +13,35 @@ export function cutout(src: string): Promise<string> {
   return job
 }
 
+const sheets = new Map<string, Promise<string | null>>()
+
+/** The colour of a picture's plain dark sheet, so that what is round the picture can be the same colour
+ * and the home stands on one unbroken ground. Null when its edges are part of the scene. */
+export function sheetOf(src: string): Promise<string | null> {
+  let job = sheets.get(src)
+  if (!job) {
+    job = (async () => {
+      const img = new Image()
+      img.src = src
+      await img.decode()
+      const canvas = document.createElement('canvas')
+      const w = (canvas.width = 96)
+      const h = (canvas.height = 54)
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+      ctx.drawImage(img, 0, 0, w, h)
+      const px = ctx.getImageData(0, 0, w, h).data
+      const edge: number[] = []
+      for (let x = 0; x < w; x++) edge.push(x, (h - 1) * w + x)
+      for (let y = 0; y < h; y++) edge.push(y * w, y * w + w - 1)
+      const [r, g, b] = [0, 1, 2].map((c) => edge.map((i) => px[i * 4 + c]).sort((a, z) => a - z)[edge.length >> 1])
+      const same = edge.filter((i) => Math.max(Math.abs(px[i * 4] - r), Math.abs(px[i * 4 + 1] - g), Math.abs(px[i * 4 + 2] - b)) < 10)
+      return r + g + b < 200 && same.length > edge.length * 0.95 ? `rgb(${r}, ${g}, ${b})` : null
+    })().catch(() => null)
+    sheets.set(src, job)
+  }
+  return job
+}
+
 const WIDE = 2048
 const SHEET = 30 // how far from the sheet's colour still counts as the sheet
 

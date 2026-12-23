@@ -7,7 +7,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { call } from 'frappe-ui'
 import CutawayViewer, { type RoomPin } from '../components/studio/CutawayViewer.vue'
 import HomeJourney from '../components/studio/HomeJourney.vue'
-import { journeyOf } from '../components/studio/homeJourney'
+import { journeyOf, levelLabel } from '../components/studio/homeJourney'
 import type { Around } from '../components/studio/around'
 import LevelPlan from '../components/studio/LevelPlan.vue'
 import ProjectAbout from '../components/studio/ProjectAbout.vue'
@@ -17,6 +17,7 @@ import SunTimes from '../components/studio/SunTimes.vue'
 import AskVisit from '../components/studio/AskVisit.vue'
 import { areaText, day, useBuyerPage, type BuyerPage } from '../components/studio/buyerPage'
 
+const OutlookViewer = defineAsyncComponent(() => import('../components/studio/OutlookViewer.vue'))
 const PanoramaViewer = defineAsyncComponent(() => import('../components/studio/PanoramaViewer.vue'))
 
 const route = useRoute()
@@ -40,6 +41,7 @@ async function load() {
     watching.value = false
     shown.value = null
     allRows.value = false
+    cutawayPick.value = 0
     page.value = answer
     if (!answer.open) return
     document.title = `${answer.home.code}, ${answer.project.name}`
@@ -76,7 +78,12 @@ const cover = computed(() => inProject('Photo'))
 const photos = computed(() => ofHome('Photo'))
 const views = computed(() => ofHome('Panorama'))
 const drawings = computed(() => ofHome('Plan'))
-const cutaway = computed(() => ofHome('Cutaway')[0] || null)
+const cutaways = computed(() => ofHome('Cutaway'))
+const cutawayPick = ref(0)
+const cutaway = computed(() => cutaways.value[cutawayPick.value] || cutaways.value[0] || null)
+const outlook = computed(() => home.value.outlook || null)
+const roomPins = computed(() => ((cutaway.value?.hotspots || []) as RoomPin[]).filter((p) => p.target !== 'outlook' || outlook.value))
+const sees = ref<HTMLElement | null>(null)
 const flyIn = computed(() => ofHome('Fly-in')[0] || null)
 const around = computed<Around | null>(() => {
   const m = inProject('Panorama')
@@ -113,6 +120,7 @@ const rooms = computed(() => [...photos.value, ...views.value, ...ofHome('Video'
 const shown = ref<string | null>(null)
 const room = computed(() => rooms.value.find((r) => r.row === shown.value) || (cutaway.value ? null : rooms.value[0]) || null)
 function openRoom(row: string | null) {
+  if (row === 'outlook') return goTo(sees.value)
   shown.value = row
   goTo(inside.value)
 }
@@ -186,7 +194,7 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
                 <strong>{{ h.code }}</strong>
                 <span>{{ [h.bedrooms ? `${h.bedrooms} bedroom${h.bedrooms > 1 ? 's' : ''}` : h.type_name, h.floor != null ? `Level ${h.floor}` : '', h.view].filter(Boolean).join(' · ') }}</span>
                 <span>{{ areaText(h.size_sqft) }}</span>
-                <b v-if="h.price">{{ money(h.price) }}</b>
+                <b v-if="h.price">{{ money(h.price) }} <span v-if="h.price_is_demo" class="po-demo">Demo price</span></b>
                 <b v-if="!['Available', 'Reserved'].includes(h.status)">No longer available</b>
               </span>
             </button>
@@ -203,6 +211,7 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
               :view="home.view"
               :status="status"
               :price="page.price ? money(page.price.amount) : null"
+              :demo-price="!!page.price?.demo"
               :can-book="false"
               :building="journey.building"
               :floor="journey.floor"
@@ -211,6 +220,7 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
               :media="journey.media"
               :arrival="arrival"
               :around="around"
+              :outlook="outlook ? { day: outlook.day, night: outlook.night, note: 'From its own side, near its floor · illustration' } : null"
               :sample="home.sample"
               @explore="goTo(inside)"
             />
@@ -226,10 +236,10 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
               v-if="cutaway && !room"
               :src="cutaway.url"
               :title="cutaway.title"
-              :pins="(cutaway.hotspots || []) as RoomPin[]"
+              :pins="roomPins"
               :night-src="cutaway.night_url || null"
               :targets="rooms"
-              :around="around"
+              own-sheet
               :view="home.view"
               compact
               @open="openRoom"
@@ -242,6 +252,10 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
             </template>
             <span v-if="(room || cutaway)?.ai_generated" class="po-ai-tag"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> AI concept visual</span>
           </div>
+          <div v-if="cutaways.length > 1 && !room" class="mt-3 flex flex-wrap gap-2" role="group" aria-label="Levels">
+            <button v-for="(c, i) in cutaways" :key="c.row" type="button" class="po-chip" :aria-pressed="cutawayPick === i" @click="cutawayPick = i">{{ c.title }}</button>
+          </div>
+          <p v-if="cutaway && !room && outlook?.note" class="po-buyer-hint mt-3">{{ outlook.note }}</p>
           <div class="po-buyer-rooms" role="group" aria-label="Rooms">
             <button v-for="r in rooms" :key="r.row" type="button" :aria-pressed="room?.row === r.row" @click="openRoom(r.row)">
               <img v-if="r.view_type !== 'Video'" :src="r.url" alt="" loading="lazy" />
@@ -249,6 +263,13 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
               <span>{{ r.title }}</span>
             </button>
           </div>
+        </section>
+
+        <section v-if="outlook" ref="sees" class="scroll-mt-4">
+          <h2>{{ page.qr ? 'The view from this home' : several ? `The view from ${home.code}` : 'The view from your home' }}</h2>
+          <p class="po-buyer-hint">Drag to look round. Slide to see the evening.</p>
+          <div class="po-stage po-stage-dark"><OutlookViewer :view="outlook" :label="home.view" /></div>
+          <p class="po-buyer-hint mt-3">What this side of the building sees from about {{ levelLabel(outlook.floor).toLowerCase() }}. {{ outlook.note }}</p>
         </section>
 
         <section v-if="building.length || inProject('Panorama')">
@@ -298,7 +319,7 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
 
         <section v-if="page.price">
           <h2>{{ several ? `Price of ${home.code}` : 'Price' }}</h2>
-          <p class="po-buyer-price">{{ money(page.price.amount) }}</p>
+          <p class="po-buyer-price">{{ money(page.price.amount) }} <span v-if="page.price.demo" class="po-demo align-middle">Demo price</span></p>
           <template v-if="page.price.plan">
             <p class="po-buyer-hint">How it could be paid</p>
             <ol class="po-buyer-plan">
@@ -309,7 +330,8 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
             </ol>
             <button v-if="page.price.plan.rows.length > FEW" type="button" class="po-link mt-2 min-h-11" @click="allRows = !allRows">{{ allRows ? 'Show fewer' : `Show all ${page.price.plan.rows.length} payments` }}</button>
           </template>
-          <p class="mt-2 text-xs text-gray-600">The list price today, with dates as if signed today. It is not an offer; your written quotation is.</p>
+          <p v-if="page.price.demo" class="mt-2 text-xs text-gray-600">This is a demo price, not the price of the home. Ask us for the real one.</p>
+          <p v-else class="mt-2 text-xs text-gray-600">The list price today, with dates as if signed today. It is not an offer; your written quotation is.</p>
         </section>
 
         <section ref="visits" class="po-buyer-contact scroll-mt-4">

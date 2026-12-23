@@ -5,6 +5,8 @@ export interface Side {
   label: string
   /** the view of the homes on this side, as the inventory writes it */
   view?: string
+  /** and more of them, where homes on several sides look this way */
+  views?: string[]
 }
 export interface Around {
   src: string
@@ -12,4 +14,4 @@ export interface Around {
   sides: Side[]
   ai?: boolean
 }
-export const sideFor = (around?: Around | null, view?: string | null) => (view && around?.sides.find((s) => s.view === view)) || null
+export const sideFor = (around?: Around | null, view?: string | null) => (view && around?.sides.find((s) => s.view === view || s.views?.includes(view))) || null

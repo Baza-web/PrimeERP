@@ -24,7 +24,30 @@ export interface PlateThing {
   height?: number
   at: Point[]
 }
+/** What a home sees: a computer picture taken from its side of the building, near its own floor. */
+export interface Outlook {
+  day: string
+  night: string
+  /** the compass direction in the middle, and how far round the picture goes, in degrees */
+  faces: number
+  span: number
+  /** the floor it was taken on */
+  floor: number
+  note?: string
+}
+/** The computer pictures made from the outline and the floor plans (property/project_look.py). */
+export interface Look {
+  note: string
+  /** the ground, water and town round the building, to stand it in */
+  setting: string | null
+  /** the sky over it, all the way round, with the front of the building in its middle */
+  sky: string | null
+  /** by type of home: the furnished home from straight above, in the frame of its floor plan, for each storey */
+  above: Record<string, string[]>
+  views: Outlook[]
+}
 export interface Plate {
+  look?: Look
   up: number
   homes: Record<string, PlateHome>
   structure: PlatePart[]

@@ -240,7 +240,9 @@ def _load(folder, book, project):
 		if row.view_type == "Panorama" and book.get("sides") and not any(s.get("view") in views for s in studio._read_hotspots(row.hotspots)):
 			row.hotspots = json.dumps(book["sides"])
 	if book.get("plate"):
-		doc.prime_plate = json.dumps(book["plate"], separators=(",", ":"))
+		# the computer pictures of the project (project_look.py) are kept beside the outline
+		look = (studio.read_plate(project) or {}).get("look")
+		doc.prime_plate = json.dumps(book["plate"] | ({"look": look} if look else {}), separators=(",", ":"))
 	sun = studio.read_sun(project)
 	if book.get("sun") and not (sun and set(sun["faces"]) & views):
 		doc.prime_sunlight = json.dumps(book["sun"])

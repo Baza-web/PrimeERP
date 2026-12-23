@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { createListResource, createResource } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
 import DocForm, { type FieldDef } from '../components/DocForm.vue'
+import PriceList from '../components/PriceList.vue'
 import { can, loadPermissions } from '../permissions'
 import { planHas } from '../platform'
 import { activeCompany } from '../companyStore'
@@ -19,7 +20,7 @@ function listFilters() {
 
 const units = createListResource({
   doctype: 'Property Unit',
-  fields: ['name', 'unit_code', 'project', 'project.project_name as project_name', 'company', 'unit_type', 'unit_type.type_name as type_name', 'tower', 'floor_no', 'size_sqft', 'status', 'list_price'],
+  fields: ['name', 'unit_code', 'project', 'project.project_name as project_name', 'company', 'unit_type', 'unit_type.type_name as type_name', 'tower', 'floor_no', 'size_sqft', 'status', 'list_price', 'price_is_demo'],
   filters: listFilters(),
   orderBy: 'unit_code asc',
   pageLength: 50,
@@ -116,6 +117,7 @@ const placeFields: FieldDef[] = [
 const placeForm = ref(false)
 const unitForm = ref<{ open: boolean; name: string | null }>({ open: false, name: null })
 const typeForm = ref(false)
+const priceList = ref(false)
 const unitDefaults = computed(() => ({ company: activeCompany.value || '' }))
 function saved() {
   reload()
@@ -144,6 +146,9 @@ const shown = (n: number | null) => (n === null ? '—' : n.toLocaleString())
         </button>
         <button v-if="can('Unit Type', 'create')" class="po-btn" @click="typeForm = true">
           <span class="lucide-layout-grid" aria-hidden="true" />New home type
+        </button>
+        <button v-if="can('Property Unit', 'write') && totals.total" class="po-btn" @click="priceList = true">
+          <span class="lucide-table-2" aria-hidden="true" />Price list
         </button>
         <button v-if="can('Property Unit', 'create')" class="po-btn-primary" @click="unitForm = { open: true, name: null }">
           <span class="lucide-plus" aria-hidden="true" />New home
@@ -219,7 +224,7 @@ const shown = (n: number | null) => (n === null ? '—' : n.toLocaleString())
           <td class="px-4 py-3 text-gray-600">{{ row.project_name || row.project }}</td>
           <td class="px-4 py-3 text-gray-600">{{ row.type_name || row.unit_type || '—' }}</td>
           <td class="px-4 py-3 text-gray-600">{{ row.size_sqft != null ? Number(row.size_sqft).toLocaleString() : '—' }}</td>
-          <td class="px-4 py-3 text-gray-600">{{ row.list_price != null ? Number(row.list_price).toLocaleString(undefined, { maximumFractionDigits: 0 }) : '—' }}</td>
+          <td class="px-4 py-3 text-gray-600">{{ row.list_price != null ? Number(row.list_price).toLocaleString(undefined, { maximumFractionDigits: 0 }) : '—' }}<div v-if="row.price_is_demo" class="po-demo mt-1">Demo price</div></td>
           <td class="px-4 py-3">
             <span
               class="po-pill"
@@ -257,6 +262,7 @@ const shown = (n: number | null) => (n === null ? '—' : n.toLocaleString())
       :defaults="unitDefaults"
       @saved="saved"
     />
+    <PriceList v-model="priceList" @saved="saved" />
     <DocForm v-model="placeForm" title="New building" doctype="Project" :fields="placeFields" :defaults="unitDefaults" />
     <DocForm v-model="typeForm" title="New home type" doctype="Unit Type" :fields="typeFields" />
   </AppShell>

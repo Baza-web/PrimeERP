@@ -47,7 +47,7 @@ const quotations = createListResource({
   doctype: 'Property Quotation',
   filters: companyFilter(),
   fields: [
-    'name', 'customer', 'property_unit', 'quoted_price', 'discount_amount', 'final_price',
+    'name', 'customer', 'property_unit', 'quoted_price', 'price_is_demo', 'discount_amount', 'final_price',
     'valid_till', 'discount_status', 'discount_approved_by', 'status',
   ],
   orderBy: 'modified desc',
@@ -587,7 +587,7 @@ async function createPlan() {
             <td class="px-4 py-3 text-gray-600">{{ row.property_unit }}</td>
             <td class="px-4 py-3 text-right tabular-nums text-gray-600">{{ money(row.quoted_price) }}</td>
             <td class="px-4 py-3 text-right tabular-nums text-gray-600">{{ Number(row.discount_amount) ? money(row.discount_amount) : '—' }}</td>
-            <td class="px-4 py-3 text-right tabular-nums font-medium text-gray-900">{{ money(row.final_price) }}</td>
+            <td class="px-4 py-3 text-right tabular-nums font-medium text-gray-900">{{ money(row.final_price) }}<div v-if="row.price_is_demo" class="po-demo mt-1">Demo price</div></td>
             <td class="px-4 py-3">
               <span class="po-pill" :class="discountStatusStyles[row.discount_status] || 'bg-gray-100 text-gray-700'">{{ row.discount_status }}</span>
               <div v-if="row.discount_status === 'Approved' && row.discount_approved_by" class="mt-0.5 text-xs text-gray-400">by {{ row.discount_approved_by }}</div>

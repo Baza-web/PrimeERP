@@ -433,3 +433,8 @@ Each feature is built as a complete vertical slice: database → backend service
 - [x] The 3D building, level plans and sunlight drawn from the real floor plans, homes over three storeys included.
 - [x] The project, its amenities and its specification in the Studio, on the buyer's page and in the brochure; edited in the Studio.
 - [ ] From the client: price list, what is sold or reserved, building and handover dates, and the readings listed in D41.
+- [x] Every plan furnished in 3D from the real drawings, by day and by night; the marina, bridge, canal and skyline round
+  the building; the view from each home near its floor, by day and in the evening (`property/project_look.py`, D42).
+- [x] The walkthrough as one film for every home: arrival, level, the way down to that home's own plan, living room to
+  balcony, the rooms, its own view (`HomeJourney.vue`).
+- [x] Demo prices, labelled everywhere, and a price list to download, fill in and upload (`property/price_list.py`).

@@ -3098,6 +3098,7 @@ i.po-unit-sold {
 
 /* ---- Studio: the walkthrough of one home, from the building to its last room ------------- */
 .po-journey {
+  container-type: inline-size;
   position: relative;
   height: 100%;
   overflow: hidden;
@@ -3377,7 +3378,7 @@ i.po-unit-sold {
 .po-journey-btn.is-gold:hover {
   background: #fbbf24;
 }
-@media (min-width: 768px) {
+@container (min-width: 760px) {
   .po-journey-caption {
     bottom: 24px;
     left: 24px;
@@ -5983,3 +5984,94 @@ button.po-buyer-bar {
     text-align: center;
   }
 }
+
+/* a price that stands in for the real one until it is set */
+.po-demo {
+  display: inline-block;
+  border: 1px solid #f59e0b;
+  border-radius: 999px;
+  background: #fffbeb;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  color: #92400e;
+}
+/* what a home sees: the balcony, and looking round from it */
+.po-outlook {
+  position: absolute;
+  inset: 0;
+  background: #1b2436;
+}
+.po-outlook-stage {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: pan-y;
+}
+.po-outlook-stage:active { cursor: grabbing; }
+.po-outlook-stage:focus-visible {
+  outline: 3px solid #fbbf24;
+  outline-offset: -3px;
+}
+.po-outlook-note {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  pointer-events: none;
+}
+.po-outlook-where {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 8px;
+  border-radius: 999px;
+  background: rgba(11, 16, 48, 0.66);
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  pointer-events: none;
+}
+.po-outlook-day {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+}
+@media (max-width: 640px) {
+  .po-outlook-day input { width: 92px; }
+  .po-outlook-where { bottom: 64px; }
+}
+/* a pin whose name goes on its left, or waits until it is pointed at */
+.po-pin .po-pin-label { flex: none; }
+.po-pin.is-left .po-pin-label { position: absolute; right: calc(100% + 6px); }
+.po-pin.is-quiet .po-pin-label { position: absolute; left: 24px; opacity: 0; pointer-events: none; }
+.po-pin.is-quiet { width: 44px; }
+.po-pin.is-quiet:hover { z-index: 3; }
+.po-pin.is-quiet:hover .po-pin-label,
+.po-pin.is-quiet:focus-visible .po-pin-label { opacity: 1; }
+/* a home on its own dark sheet: the stage has the sheet's colour, and the picture's edges melt into it */
+.po-cutaway.is-sheet .po-cutaway-film { background: transparent; display: flex; align-items: center; justify-content: center; }
+.po-cutaway.is-sheet .po-cutaway-picture:not(.po-cutaway-placing),
+.po-journey-layer .is-sheet {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent), linear-gradient(transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent), linear-gradient(transparent, #000 6%, #000 94%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+.po-cutaway:not(.is-sheet) .po-cutaway-film .po-cutaway-frame { width: 100%; height: 100%; max-height: none; margin: 0; }
+.po-cutaway:not(.is-sheet) .po-cutaway-film .po-cutaway-picture { -webkit-mask-image: none; mask-image: none; }
+.po-journey-film video { width: 100%; height: 100%; object-fit: cover; }

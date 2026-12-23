@@ -18,10 +18,11 @@ def agreement_defaults(reservation):
 	if doc.quotation:
 		quote = frappe.db.get_value(
 			"Property Quotation", doc.quotation,
-			["property_unit", "customer", "discount_amount", "discount_status", "status"], as_dict=True,
+			["property_unit", "customer", "discount_amount", "discount_status", "status", "price_is_demo"], as_dict=True,
 		)
+		# a discount agreed on a demo price says nothing about the real one
 		if (
-			quote and quote.discount_status == "Approved" and quote.status not in ("Rejected", "Expired")
+			quote and not quote.price_is_demo and quote.discount_status == "Approved" and quote.status not in ("Rejected", "Expired")
 			and quote.property_unit == doc.property_unit and quote.customer == doc.customer
 		):
 			discount = flt(quote.discount_amount)

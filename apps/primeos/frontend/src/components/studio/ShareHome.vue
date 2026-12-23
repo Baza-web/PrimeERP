@@ -26,7 +26,7 @@ interface Sent {
 }
 const props = defineProps<{
   /** the homes the buyer likes; none is the list of every link of the project */
-  units: { name: string; unit_code: string; list_price: number | null; status: string }[]
+  units: { name: string; unit_code: string; list_price: number | null; price_is_demo?: boolean; status: string }[]
   project: { name: string; project_name: string }
   line: string
   buyer: string
@@ -210,7 +210,7 @@ onBeforeUnmount(() => before?.focus?.())
           </section>
           <section>
             <h3 class="po-sell-title">What they see</h3>
-            <label v-if="unit.list_price" class="po-sell-choice"><input v-model="price" type="checkbox" /> <span><strong>The price</strong><br /><span class="text-sm text-gray-600">Without this, the page shows no figures.</span></span></label>
+            <label v-if="unit.list_price" class="po-sell-choice"><input v-model="price" type="checkbox" /> <span><strong>The price</strong><br /><span class="text-sm text-gray-600">Without this, the page shows no figures.<template v-if="units.some((u) => u.price_is_demo)"> It is a demo price, and the page says so.</template></span></span></label>
             <div v-if="price && plans.length" class="mb-4 ml-8">
               <label for="po-share-plan" class="po-label">Payment plan on the page</label>
               <select id="po-share-plan" v-model="plan" class="po-input">

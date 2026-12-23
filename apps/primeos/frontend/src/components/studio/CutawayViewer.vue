@@ -11,7 +11,7 @@ const flown = new Set<string>()
 // The same viewer shows a whole floor from above, with a pin on each home coloured by its status.
 // When the picture also comes at night, a slider fades from day to night.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { cutout } from './cutout'
+import { cutout, sheetOf } from './cutout'
 import AroundView from './AroundView.vue'
 import type { Around } from './around'
 
@@ -43,6 +43,8 @@ const props = defineProps<{
   compact?: boolean
   // what is around the building: the picture stands in it instead of on a dark sheet
   around?: Around | null
+  // a home, on its own dark sheet, which is carried on to the edges of the stage
+  ownSheet?: boolean
   // the view of the home shown (or of each home, by pin target), to turn the surroundings to
   view?: string | null
   views?: Record<string, string | null>
@@ -55,8 +57,11 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
 const firstTime = (url?: string | null) => !!url && !reduceMotion && !flown.has(url)
 const phase = ref<'film' | 'picture'>(firstTime(props.flyIn) ? 'film' : 'picture')
 if (phase.value === 'film') flown.add(props.flyIn!)
+// the film ends on the picture itself, so the picture is simply there
+const landed = ref(false)
 const film = ref<HTMLVideoElement | null>(null)
 function toPicture() {
+  landed.value = true
   phase.value = 'picture'
 }
 function replay() {
@@ -74,15 +79,23 @@ watch(
     phase.value = firstTime(props.flyIn) ? 'film' : 'picture'
     if (phase.value === 'film') flown.add(props.flyIn!)
     zoom.value = null
+    landed.value = false
   },
 )
 
 // ---- the picture without its dark sheet, to stand in the surroundings -----------------------
+const ground = ref<string | null>(null)
 const cut = ref<{ day: string; night: string | null } | null>(null)
 watch(
   () => [props.src, props.nightSrc],
   async () => {
     cut.value = null
+    ground.value = null
+    if (props.ownSheet) {
+      ground.value = await sheetOf(props.src)
+      cut.value = { day: props.src, night: props.nightSrc || null }
+      return
+    }
     const [day, dark] = await Promise.all([cutout(props.src), props.nightSrc ? cutout(props.nightSrc) : Promise.resolve(null)])
     cut.value = { day, night: dark }
   },
@@ -141,6 +154,24 @@ watch(
   { immediate: true },
 )
 const shown = computed(() => (props.editing ? draft.value : props.pins))
+// Where the name of each pin goes, so no name lies on another pin or name: right of its pin, left of it, or
+// only when the pin is pointed at (every room is in the list under the picture as well). In percent of a
+// picture about 900 wide, which is the smallest that shows names at all.
+const nameAt = computed(() => {
+  const dots = shown.value.map((p) => ({ x0: p.x - 1.4, x1: p.x + 1.4, y0: p.y - 2.4, y1: p.y + 2.4 }))
+  const taken = [...dots]
+  return shown.value.map((p, i) => {
+    if (props.editing) return ''
+    const wide = (p.label.length * 7.4 + 26) / 9
+    for (const [side, x0] of [['', p.x + 1.7], ['is-left', p.x - 1.7 - wide]] as const) {
+      const box = { x0, x1: x0 + wide, y0: p.y - 3, y1: p.y + 3 }
+      if (taken.some((t, n) => n !== i && box.x0 < t.x1 && box.x1 > t.x0 && box.y0 < t.y1 && box.y1 > t.y0)) continue
+      taken.push(box)
+      return side
+    }
+    return 'is-quiet'
+  })
+})
 const titleOf = (row: string) => props.targets.find((t) => t.row === row)?.title || ''
 
 function place(event: MouseEvent) {
@@ -153,12 +184,12 @@ function place(event: MouseEvent) {
 </script>
 
 <template>
-  <div class="po-cutaway" :class="{ 'is-standing': stands, 'is-compact': compact }">
-    <AroundView v-if="phase === 'picture'" class="po-cutaway-around" :around="around || null" :turn="turn" :quiet="editing" :style="{ '--po-dark': night / 100 }" />
+  <div class="po-cutaway" :class="{ 'is-standing': stands, 'is-compact': compact, 'is-sheet': ground }" :style="ground ? { background: ground } : undefined">
+    <AroundView v-if="phase === 'picture' && !ownSheet" class="po-cutaway-around" :around="around || null" :turn="turn" :quiet="editing" :style="{ '--po-dark': night / 100 }" />
     <!-- the fly-in film -->
     <Transition name="po-fade">
       <div v-if="phase === 'film' && flyIn" class="po-cutaway-film">
-        <video
+        <div class="po-cutaway-frame is-ready"><div class="po-cutaway-picture"><video
           ref="film"
           :src="flyIn"
           class="size-full object-cover"
@@ -168,7 +199,7 @@ function place(event: MouseEvent) {
           :aria-label="`Flying in to ${title}`"
           @ended="toPicture"
           @error="toPicture"
-        />
+        /></div></div>
         <button type="button" class="po-cutaway-skip" @click="toPicture">
           Skip <span class="lucide-chevrons-right size-4" aria-hidden="true" />
         </button>
@@ -176,7 +207,7 @@ function place(event: MouseEvent) {
     </Transition>
 
     <!-- the picture and its pins -->
-    <div v-show="phase === 'picture'" class="po-cutaway-frame" :class="{ 'po-cutaway-rise': !reduceMotion && !editing, 'is-ready': cut }">
+    <div v-show="phase === 'picture'" class="po-cutaway-frame" :class="{ 'po-cutaway-rise': !reduceMotion && !editing && !landed, 'is-ready': cut }">
       <div
         class="po-cutaway-picture"
         :class="{ 'po-cutaway-placing': editing, 'is-diving': zoom }"
@@ -204,7 +235,7 @@ function place(event: MouseEvent) {
           <button
             type="button"
             class="po-pin"
-            :class="pin.tone ? ['po-pin-compact', `po-pin-${pin.tone.toLowerCase().replace(/\s+/g, '-')}`] : ''"
+            :class="pin.tone ? ['po-pin-compact', `po-pin-${pin.tone.toLowerCase().replace(/\s+/g, '-')}`] : nameAt[i]"
             :style="{ left: `${pin.x}%`, top: `${pin.y}%`, animationDelay: reduceMotion ? '0s' : `${0.9 + i * 0.12}s` }"
             :aria-label="editing ? `Remove the ${pin.label} pin` : pin.tone ? `${pin.label}, ${pin.tone}` : `Go into the ${pin.label}`"
             @pointerenter="point(pin)"

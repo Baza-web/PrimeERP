@@ -3,7 +3,7 @@
 import { computed, type Ref } from 'vue'
 import { levelLabel, type JourneyPicture } from './homeJourney'
 import type { LevelHome } from './LevelPlan.vue'
-import type { PlateHome, PlatePart, Point } from './plate'
+import type { Outlook, PlateHome, PlatePart, Point } from './plate'
 import type { Profile } from './profile'
 import { useSunHome, type SunSite } from './sun'
 
@@ -24,6 +24,7 @@ export interface HomeCard {
   tower: string
   view: string | null
   price: number | null
+  price_is_demo?: boolean
   picture: string | null
   ai: boolean
 }
@@ -69,8 +70,10 @@ export interface BuyerPage {
     sun: null | (SunSite & { faces: number })
     homes_on_level: number
     media: (JourneyPicture & { night_url?: string })[]
+    /** what it sees from its own side and near its own floor */
+    outlook?: Outlook | null
   }
-  price: null | { currency: string; amount: number; plan: null | { rows: Instalment[] } }
+  price: null | { currency: string; amount: number; demo?: boolean; plan: null | { rows: Instalment[] } }
 }
 
 export const number = (v: number) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(v)

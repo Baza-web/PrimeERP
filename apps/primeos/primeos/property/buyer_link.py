@@ -354,7 +354,7 @@ def _shown(link, unit, token):
 	for m in home:
 		if m["view_type"] == "Cutaway":
 			# a pin leads to a picture this page has
-			m["hotspots"] = [p for p in m.get("hotspots") or [] if isinstance(p, dict) and p.get("target") in rows]
+			m["hotspots"] = [p for p in m.get("hotspots") or [] if isinstance(p, dict) and p.get("target") in rows | {studio.OUTLOOK}]
 	for m in project + home:
 		for key, night in (("url", ""), ("night_url", "&night=1")):
 			if (m.get(key) or "").startswith("/api/method/"):
@@ -372,7 +372,7 @@ def _unit(link, n=0):
 	unit = frappe.db.get_value(
 		"Property Unit", link.homes[n if 0 <= n < len(link.homes) else 0],
 		["name", "unit_code", "project", "company", "tower", "floor_no", "unit_type", "size_sqft", "status", "list_price",
-			"view", "position", "is_sample_data"],
+			"view", "position", "is_sample_data", "price_is_demo"],
 		as_dict=True,
 	)
 	return None if unit and link.qr and unit.status in GONE else unit
@@ -424,6 +424,7 @@ def _card(link, unit, token):
 		"size_sqft": flt(unit.size_sqft) or flt(kind.size_sqft) or None, "floor": studio.parse_floor(unit.floor_no),
 		"tower": (unit.tower or "").strip(), "view": (unit.view or "").strip() or None,
 		"price": flt(unit.list_price) or None if link.show_price and unit.status not in GONE else None,
+		"price_is_demo": bool(link.show_price and unit.price_is_demo),
 		"picture": pictures[0]["url"] if pictures else None, "ai": bool(pictures and pictures[0]["ai_generated"]),
 	}
 
@@ -464,6 +465,8 @@ def home(token=None, n=0):
 		"Unit Type", filters={"project": unit.project}, fields=["name", "storeys", "residence_class"],
 	)} if plate else {}
 	level_plan = _on_plate(plate, unit, inventory, spans)
+	seen = studio.outlook_of(plate, unit.position, floor) if plate else None
+	look = plate["look"] if seen is not None else {}
 	# which way the home looks: its own outline knows, else its view does
 	faces = level_plan["home"].get("faces") if level_plan else None
 	faces = sun["faces"].get(view) if sun and faces is None else faces
@@ -498,10 +501,13 @@ def home(token=None, n=0):
 			"residence_class": kind.residence_class or None,
 			"place": level.index(unit.name) + 1 if unit.name in level else 0, "homes_on_level": len(level),
 			"media": home_media,
+			# what it sees, from its own side and near its own floor
+			"outlook": {k: look["views"][seen][k] for k in ("day", "night", "faces", "floor", "span")} | {"note": look.get("note") or ""}
+			if look else None,
 		},
 		"price": {
 			"currency": frappe.db.get_value("Company", unit.company, "default_currency"), "amount": price,
-			"plan": {"rows": payment["rows"]} if payment else None,
+			"demo": bool(unit.price_is_demo), "plan": {"rows": payment["rows"]} if payment else None,
 		} if price else None,
 	}
 

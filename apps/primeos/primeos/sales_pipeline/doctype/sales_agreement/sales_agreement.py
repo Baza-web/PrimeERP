@@ -71,11 +71,16 @@ class SalesAgreement(Document):
 		# Any reduction has to be recorded as Discount Amount so it meets the approval gate below;
 		# a Sale Price entered under the list price would be an unapproved discount by another name.
 		# The list price itself cannot be changed while the unit is reserved (see Property Unit).
-		list_price = flt(frappe.db.get_value("Property Unit", self.property_unit, "list_price"))
+		list_price, demo = frappe.db.get_value("Property Unit", self.property_unit, ["list_price", "price_is_demo"])
+		list_price = flt(list_price)
 		if list_price <= 0:
 			frappe.throw(_("Unit {0} has no list price. Set one before drawing up an agreement.").format(
 				self.property_unit
 			))
+		if demo:
+			frappe.throw(_(
+				"{0} still has a demo price. Enter its real list price before drawing up an agreement."
+			).format(self.property_unit))
 		if flt(self.sale_price) < list_price:
 			frappe.throw(_(
 				"Sale Price {0} is below the unit's list price {1}. Keep the list price and enter the "
@@ -143,10 +148,10 @@ class SalesAgreement(Document):
 			return False
 		quote = frappe.db.get_value(
 			"Property Quotation", quotation,
-			["property_unit", "customer", "discount_amount", "discount_status", "final_price", "status"],
+			["property_unit", "customer", "discount_amount", "discount_status", "final_price", "status", "price_is_demo"],
 			as_dict=True,
 		)
-		if not quote or quote.discount_status != "Approved" or quote.status in ("Rejected", "Expired"):
+		if not quote or quote.price_is_demo or quote.discount_status != "Approved" or quote.status in ("Rejected", "Expired"):
 			return False
 		if quote.property_unit != self.property_unit or quote.customer != self.customer:
 			return False

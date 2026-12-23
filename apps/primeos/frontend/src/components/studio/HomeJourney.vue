@@ -13,7 +13,7 @@ let lastMode: 'video' | 'pictures' = 'video'
 // video never stops: the camera goes on through each picture into the next, with the project's own
 // films between them, and has one line of time to move along.
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { cutout } from './cutout'
+import { cutout, sheetOf } from './cutout'
 import { sideFor, type Around } from './around'
 
 export interface JourneyMedia {
@@ -42,6 +42,7 @@ const props = defineProps<{
   view?: string | null
   status: string
   price?: string | null
+  demoPrice?: boolean
   canBook?: boolean
   building?: { src: string; ai?: boolean; band?: [number, number][] | null; storeys: number; homes: number } | null
   floor?: { src: string; ai?: boolean; pin?: { x: number; y: number } | null; homes: number; place: number; level: string; wing?: string } | null
@@ -50,7 +51,9 @@ const props = defineProps<{
   media: JourneyMedia[]
   /** the project's own film, which opens the video version */
   arrival?: { src: string; title: string; ai?: boolean } | null
-  /** what is around the building, behind the level and the home from above */
+  /** what this home sees from its own side, near its own floor, by day and in the evening */
+  outlook?: { day: string; night: string; note?: string } | null
+  /** what is around the building, behind the level seen from above */
   around?: Around | null
   /** the home, its price and its status are sample data: say so wherever they are shown */
   sample?: boolean
@@ -83,6 +86,10 @@ interface Scene {
   split?: boolean
   /** the picture stands in the surroundings, without its own dark sheet */
   stands?: boolean
+  /** the home from above, on its own dark sheet, which is carried on round the picture */
+  sheet?: boolean
+  /** a film that comes to rest on the next picture: it is shown to its end */
+  settles?: boolean
   /** from one room to the next, seen from above: how far the camera rises on the way (0 to 1) */
   rise?: number
 }
@@ -95,7 +102,7 @@ function setMode(to: 'video' | 'pictures') {
 const isVideo = computed(() => mode.value === 'video')
 const scenes = computed<Scene[]>(() => {
   const list = isVideo.value ? video.value : pictures.value
-  return list.map((s) => ({ ...s, stands: !!s.src && !!props.around && [props.floor?.src, props.cutaway?.src].includes(s.src) }))
+  return list.map((s) => ({ ...s, stands: !!s.src && !!props.around && s.src === props.floor?.src, sheet: !!s.src && (s.src === props.cutaway?.src || s.src === props.flyIn?.src) }))
 })
 const pictures = computed<Scene[]>(() => {
   const out: Scene[] = []
@@ -131,7 +138,7 @@ const pictures = computed<Scene[]>(() => {
     }
   }
   if (props.flyIn) {
-    out.push({ key: 'fly-in', kind: 'film', chapter: 'The home', title: `Arriving at ${props.code}`, sub: props.line, src: props.flyIn.src, seconds: 30, ai: props.flyIn.ai })
+    out.push({ key: 'fly-in', kind: 'film', chapter: 'The home', title: `Arriving at ${props.code}`, sub: props.line, src: props.flyIn.src, seconds: 30, ai: props.flyIn.ai, settles: true })
   }
   const c = props.cutaway
   const used = new Set<string>()
@@ -173,6 +180,7 @@ const pictures = computed<Scene[]>(() => {
   for (const m of props.media) if (m.view_type === 'Photo' && !used.has(m.row)) show(m, 'Room by room')
   for (const m of props.media) if (m.view_type === 'Panorama' && !used.has(m.row)) show(m, 'The view')
   for (const m of props.media) if (m.view_type === 'Video' && !used.has(m.row)) show(m, 'The walkthrough film')
+  out.push(...theView('p', 6))
   const last = [...out].reverse().find((s) => s.kind === 'shot')
   out.push({
     key: 'end', kind: 'end', chapter: 'The home', title: props.code, sub: props.line,
@@ -180,6 +188,19 @@ const pictures = computed<Scene[]>(() => {
   })
   return out
 })
+
+// The end of the way: what this very home looks out on, by day and then as the evening comes. The picture
+// is as wide as a look from one end of the balcony to the other.
+function theView(key: string, seconds: number): Scene[] {
+  const o = props.outlook
+  if (!o) return []
+  const turn = { key: `${key}-view`, kind: 'shot' as const, chapter: 'The view from this home', title: props.view || props.code, sub: o.note }
+  const mid: Frame = { x: 50, y: 50, zoom: 1.04 }
+  return [
+    { ...turn, src: o.day, from: { x: 30, y: 50, zoom: 1.04 }, to: mid, seconds },
+    { ...turn, key: `${key}-evening`, src: o.night, from: mid, to: { x: 66, y: 50, zoom: 1.04 }, seconds },
+  ]
+}
 
 // The same way in, as one shot: every move ends where the next one starts, or goes on through the
 // picture into the next.
@@ -190,7 +211,8 @@ const video = computed<Scene[]>(() => {
   if (b) {
     const mid: Frame = { x: 56, y: 50, zoom: 1.12 }
     const band = b.band?.length ? b.band : null
-    out.push({
+    // a film that arrives at the building has shown it: the camera goes on up to the level
+    if (!props.arrival || !band) out.push({
       key: 'v-building', kind: 'shot', chapter: 'The building', title: props.project, sub: `${b.storeys} storeys · ${b.homes} homes`,
       src: b.src, from: { x: 40, y: 52, zoom: 1 }, to: mid, seconds: 3.6, ai: b.ai,
     })
@@ -198,7 +220,7 @@ const video = computed<Scene[]>(() => {
       const mean = (i: 0 | 1) => band.reduce((a, p) => a + p[i], 0) / band.length
       out.push({
         key: 'v-level', kind: 'shot', chapter: 'The building', title: props.where,
-        src: b.src, from: mid, to: { x: mean(0), y: mean(1), zoom: 3 }, seconds: 4.2, ai: b.ai, band, split: !!(props.floor || props.cutaway),
+        src: b.src, from: props.arrival ? { x: 52, y: 52, zoom: 1.3 } : mid, to: { x: mean(0), y: mean(1), zoom: 3 }, seconds: 4.2, ai: b.ai, band, split: !!(props.floor || props.cutaway),
       })
     }
   }
@@ -213,7 +235,7 @@ const video = computed<Scene[]>(() => {
       })
     }
   }
-  if (props.flyIn) out.push({ key: 'v-fly-in', kind: 'film', chapter: 'The home', title: props.code, sub: props.line, src: props.flyIn.src, seconds: 12, ai: props.flyIn.ai })
+  if (props.flyIn) out.push({ key: 'v-fly-in', kind: 'film', chapter: 'The home', title: props.code, sub: props.line, src: props.flyIn.src, seconds: 12, ai: props.flyIn.ai, settles: true })
   const used = new Set<string>()
   const room = (m: JourneyMedia, chapter: string, title = m.title) => {
     used.add(m.row)
@@ -225,24 +247,40 @@ const video = computed<Scene[]>(() => {
       seconds: wide ? 5.5 : 3.4, ai: m.ai_generated,
     })
   }
+  const walks = props.media.filter((m) => m.view_type === 'Video')
+  const walk = () => {
+    if (!walks.length) return
+    for (const m of walks.splice(0)) out.push({ key: `v-${m.row}`, kind: 'film', chapter: 'Walking through', title: m.title, src: m.url, seconds: 60, ai: m.ai_generated })
+    for (const m of props.media) if (m.view_type === 'Photo' && /living|lounge|dining/i.test(m.title)) used.add(m.row)
+  }
   const c = props.cutaway
   if (c) {
     let at: Frame = { x: 50, y: 50, zoom: 1.12 }
     out.push({ key: 'v-home', kind: 'shot', chapter: 'The home', title: props.code, sub: props.view || undefined, src: c.src, from: WHOLE, to: at, seconds: 3, ai: c.ai })
+    // the walk through the living room comes first: the camera goes down into the living room and the film
+    // takes over. The pictures of the same room are not shown again after it.
+    if (walks.length) {
+      const living = c.pins.find((p) => /living|lounge/i.test(p.label))
+      if (living) {
+        const to: Frame = { x: living.x, y: living.y, zoom: 2.4 }
+        out.push({ key: 'v-into', kind: 'shot', chapter: 'The home', title: living.label, src: c.src, from: at, to, seconds: 2.6, ai: c.ai, pin: living })
+        at = to
+      }
+      walk()
+    }
     for (const pin of c.pins) {
       const m = props.media.find((x) => x.row === pin.target)
       if (!m || used.has(m.row) || !['Photo', 'Panorama'].includes(m.view_type)) continue
-      const to: Frame = { x: pin.x, y: pin.y, zoom: 3 }
+      const to: Frame = { x: pin.x, y: pin.y, zoom: 2.6 }
       out.push({ key: `v-pin-${pin.target}`, kind: 'shot', chapter: 'Room by room', title: pin.label, src: c.src, from: at, to, seconds: at.zoom > 2 ? 2.8 : 2.2, rise: at.zoom > 2 ? 0.6 : 0, ai: c.ai, pin })
       room(m, 'Room by room', pin.label)
       at = to
     }
   }
+  walk()
   for (const m of props.media) if (m.view_type === 'Photo' && !used.has(m.row)) room(m, 'Room by room')
   for (const m of props.media) if (m.view_type === 'Panorama' && !used.has(m.row)) room(m, 'The view')
-  for (const m of props.media) {
-    if (m.view_type === 'Video') out.push({ key: `v-${m.row}`, kind: 'film', chapter: 'Walking through', title: m.title, src: m.url, seconds: 60, ai: m.ai_generated })
-  }
+  out.push(...theView('v', 4.6))
   const last = pictures.value[pictures.value.length - 1]
   return [...out, { ...last, key: 'v-end' }]
 })
@@ -253,20 +291,36 @@ const stage = ref({ w: 0, h: 0 })
 const sizes = reactive(new Map<string, number>()) // picture → its width over its height
 const failed = reactive(new Set<string>())
 const cuts = reactive(new Map<string, string>()) // picture → the same without its dark sheet
+const grounds = reactive(new Map<string, string | null>()) // picture of the home → the colour of its sheet
 const lengths = reactive(new Map<string, number>()) // film → how long it is
 const early = new Map<string, HTMLVideoElement>() // films fetched before their turn
-function learn(s?: Scene) {
-  if (s?.kind === 'film' && s.src && !early.has(s.src)) {
-    const v = document.createElement('video')
-    const at = s.src
+// One player for each film, fetched before its turn and then put on the stage itself: a second one would
+// wait until the first had fetched the whole film.
+function filmOf(src: string) {
+  let v = early.get(src)
+  if (!v) {
+    v = document.createElement('video')
+    const made = v
     v.preload = 'auto'
-    v.muted = true
-    v.onloadedmetadata = () => isFinite(v.duration) && lengths.set(at, v.duration)
-    v.src = at
-    early.set(at, v)
+    v.defaultMuted = v.muted = true
+    v.playsInline = true
+    v.setAttribute('playsinline', '')
+    v.onloadedmetadata = () => isFinite(made.duration) && lengths.set(src, made.duration)
+    // one that failed is not kept: a later turn asks for it afresh
+    v.onerror = () => {
+      early.delete(src)
+      if (scene.value?.src === src) filmFailed()
+    }
+    v.src = src
+    early.set(src, v)
   }
+  return v
+}
+function learn(s?: Scene) {
+  if (s?.kind === 'film' && s.src) filmOf(s.src)
   const src = s?.kind === 'film' ? undefined : s?.src
   if (s?.stands && src && !cuts.has(src)) cutout(src).then((url) => cuts.set(src, url))
+  if (s?.sheet && src && !grounds.has(src)) sheetOf(src).then((colour) => grounds.set(src, colour))
   if (!src || sizes.has(src) || failed.has(src)) return
   const img = new Image()
   img.onload = () => sizes.set(src, (img.naturalWidth || 16) / (img.naturalHeight || 9))
@@ -277,12 +331,24 @@ let observer: ResizeObserver | null = null
 
 // Where the picture sits for a frame: it always covers the stage, and the frame's point is held
 // in the middle as far as the picture's edges allow.
+// A home on its own dark sheet has no edges to keep to: on a narrow screen it is drawn smaller, so the
+// whole home is seen, and the sheet goes on round it.
+const ground = computed(() => (props.cutaway && grounds.get(props.cutaway.src)) || null)
+function sheetWidth() {
+  const { w, h } = stage.value
+  return Math.max(w, Math.min((h * 16) / 9, w * 1.5))
+}
 function place(src: string, frame: Frame) {
   const aspect = sizes.get(src) || 16 / 9
   const { w, h } = stage.value
   const W = w / h > aspect ? w : h * aspect
   const H = w / h > aspect ? w / aspect : h
   const s = frame.zoom
+  if (src === props.cutaway?.src && ground.value) {
+    const W = sheetWidth()
+    const H = W / aspect
+    return { W, H, s, tx: w / 2 - (s * W * frame.x) / 100, ty: h / 2 - (s * H * frame.y) / 100 }
+  }
   const tx = Math.min(0, Math.max(w - s * W, w / 2 - (s * W * frame.x) / 100))
   const ty = Math.min(0, Math.max(h - s * H, h / 2 - (s * H * frame.y) / 100))
   return { W, H, s, tx, ty }
@@ -316,16 +382,20 @@ const theFilm = () => films.get(layers.value[0]?.id ?? -1) || null
 // start it (autoplay blocked, low power mode) leaves the walkthrough paused, so Play starts it.
 function startFilm(v: HTMLVideoElement | null) {
   if (!v || !playing.value) return
-  v.play().catch(() => {
-    if (v === theFilm()) playing.value = false
+  v.play().catch((e: DOMException) => {
+    // stopped or failed for another reason: whoever stopped it, or its error, sees to the rest
+    if (e?.name === 'NotAllowedError' && v === theFilm()) playing.value = false
   })
 }
-// Called by the template each time it draws (with nothing first, then with the film again), so
-// it only acts on a film it has not seen; a layer's film is forgotten when the layer goes.
-function setFilm(id: number, el: unknown) {
-  const v = el as HTMLVideoElement | null
-  if (!v || films.get(id) === v) return
+// Called by the template each time it draws (with nothing first, then with the film's place again), so
+// it only acts on a layer it has not seen; a layer's film is forgotten when the layer goes.
+function setFilm(id: number, el: unknown, s?: Scene) {
+  if (!el || !s?.src || films.has(id)) return
+  const v = filmOf(s.src)
   films.set(id, v)
+  v.setAttribute('aria-label', s.title)
+  ;(el as HTMLElement).append(v)
+  if (v.currentTime) v.currentTime = 0
   if (startAt) v.currentTime = startAt
   startAt = 0
   if (layers.value[0]?.id === id) startFilm(v)
@@ -358,7 +428,7 @@ function frameOf(s: Scene, t: number): Frame {
 const ready = computed(() => {
   const s = scene.value
   if (!s || s.kind === 'film' || !s.src) return true
-  return (sizes.has(s.src) && (!s.stands || cuts.has(s.src))) || failed.has(s.src)
+  return (sizes.has(s.src) && (!s.stands || cuts.has(s.src)) && (!s.sheet || grounds.has(s.src))) || failed.has(s.src)
 })
 
 function go(to: number, forward = true) {
@@ -432,12 +502,16 @@ function tick(now: number) {
       movedAt = now
     }
     // the video leaves a film while it still moves, so the two run into each other
-    const until = isVideo.value && filmLength.value > 3 ? filmLength.value - 1 : s.seconds
+    const until = s.settles ? (filmLength.value ? filmLength.value - 0.06 : s.seconds) : isVideo.value && filmLength.value > 3 ? filmLength.value - 1 : s.seconds
     if (elapsed.value >= until || (v && v.ended) || now - movedAt > 6000) go(index.value + 1)
     return
   }
   elapsed.value += dt
-  if (elapsed.value >= s.seconds) go(index.value + 1)
+  if (elapsed.value < s.seconds) return
+  // the picture stays a little longer while the film after it is still coming
+  const next = scenes.value[index.value + 1]
+  if (next?.kind === 'film' && next.src && elapsed.value < s.seconds + 2.5 && filmOf(next.src).readyState < 3) return
+  go(index.value + 1)
 }
 const progress = (i: number) => {
   if (i < index.value) return 1
@@ -449,7 +523,7 @@ const progress = (i: number) => {
 }
 
 // ---- the video's one line of time ------------------------------------------------------------
-const long = (s: Scene) => (s.kind === 'end' ? 0 : s.kind === 'film' ? Math.min(s.seconds, Math.max(1, (lengths.get(s.src!) || 11) - 1)) : s.seconds)
+const long = (s: Scene) => (s.kind === 'end' ? 0 : s.kind === 'film' ? Math.min(s.seconds, Math.max(1, (lengths.get(s.src!) || 11) - (s.settles ? 0 : 1))) : s.seconds)
 const starts = computed(() => {
   let at = 0
   return scenes.value.map((s) => {
@@ -495,7 +569,8 @@ function tap(e: MouseEvent) {
 
 function pause() {
   playing.value = false
-  theFilm()?.pause()
+  // one that is still leaving, too
+  for (const v of films.values()) v.pause()
 }
 function toggle() {
   if (scene.value?.kind === 'end') return replay()
@@ -508,6 +583,7 @@ function replay() {
   for (const t of timers) clearTimeout(t)
   timers.clear()
   layers.value = []
+  for (const v of films.values()) v.pause()
   films.clear()
   playing.value = true
   go(0)
@@ -522,11 +598,17 @@ function key(e: KeyboardEvent) {
   } else if (e.key === 'ArrowRight') step(1)
   else if (e.key === 'ArrowLeft') step(-1)
 }
-// until a film has its first frame, the picture shown before it stays up
-const stillFor = (i: number) => scenes.value.slice(0, i).reverse().find((s) => s.kind === 'shot' && s.src && !s.stands)?.src
 // a film that cannot play is passed over
 const filmFailed = () => scene.value?.kind === 'film' && go(index.value + 1)
 
+// the film that comes down to the home is drawn as large as the picture it hands over to
+function filmStyle(layer: Layer) {
+  if (!scenes.value[layer.scene]?.sheet || !ground.value) return undefined
+  const W = sheetWidth()
+  const H = (W * 9) / 16
+  const { w, h } = stage.value
+  return { position: 'absolute' as const, width: `${W}px`, height: `${H}px`, maxWidth: 'none', left: `${(w - W) / 2}px`, top: `${(h - H) / 2}px` }
+}
 function layerStyle(layer: Layer) {
   const s = scenes.value[layer.scene]
   if (!s?.src || s.kind === 'film') return {}
@@ -583,12 +665,20 @@ onMounted(() => {
     observer.observe(host.value)
     stage.value = { w: host.value.clientWidth, h: host.value.clientHeight }
   }
+  if (props.cutaway) learn({ key: '', kind: 'shot', chapter: '', title: '', seconds: 0, src: props.cutaway.src, sheet: true })
   go(0)
   lastTick = performance.now()
   frame = requestAnimationFrame(tick)
 })
 onBeforeUnmount(() => {
   cancelAnimationFrame(frame)
+  // stop fetching what will not be seen
+  for (const v of early.values()) {
+    v.pause()
+    v.onerror = null
+    v.removeAttribute('src')
+    v.load()
+  }
   observer?.disconnect()
   for (const t of timers) clearTimeout(t)
 })
@@ -618,24 +708,20 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', hidden))
       :key="layer.id"
       class="po-journey-layer"
       :class="{ 'is-leaving': layer.leaving, 'is-opening': layer.cut !== null }"
+      :style="scenes[layer.scene]?.sheet && ground ? { background: ground } : undefined"
     >
       <template v-if="scenes[layer.scene]?.kind === 'film'">
-        <video
-          :ref="(el) => setFilm(layer.id, el)"
-          :src="scenes[layer.scene].src"
-          :poster="stillFor(layer.scene)"
-          class="size-full object-cover"
-          playsinline
-          muted
-          preload="auto"
-          :aria-label="scenes[layer.scene].title"
-          @error="filmFailed"
+        <div
+          :ref="(el) => setFilm(layer.id, el, scenes[layer.scene])"
+          class="po-journey-film size-full"
+          :class="{ 'is-sheet': scenes[layer.scene].sheet && ground }"
+          :style="filmStyle(layer)"
         />
       </template>
       <template v-else-if="scenes[layer.scene]?.src">
         <div v-if="scenes[layer.scene].stands" class="po-journey-around" :style="aroundStyle(layer)" aria-hidden="true" />
         <div v-for="part in parts(layer)" :key="part === 'bottom' ? 'b' : 'a'" class="po-journey-part" :style="partStyle(layer, part)">
-          <div class="po-journey-pic" :class="{ 'is-ready': sizes.has(scenes[layer.scene].src!) && (!scenes[layer.scene].stands || cuts.has(scenes[layer.scene].src!)) }" :style="layerStyle(layer)">
+          <div class="po-journey-pic" :class="{ 'is-sheet': scenes[layer.scene].sheet && ground, 'is-ready': sizes.has(scenes[layer.scene].src!) && (!scenes[layer.scene].stands || cuts.has(scenes[layer.scene].src!)) }" :style="layerStyle(layer)">
             <img :src="(scenes[layer.scene].stands && cuts.get(scenes[layer.scene].src!)) || scenes[layer.scene].src" alt="" draggable="false" />
             <svg v-if="scenes[layer.scene].band" viewBox="0 0 100 100" preserveAspectRatio="none" class="po-journey-band" aria-hidden="true">
               <polygon :points="scenes[layer.scene].band!.map((p) => p.join(',')).join(' ')" />
@@ -678,7 +764,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', hidden))
     </div>
     <span v-if="scene?.ai" class="po-ai-tag po-journey-ai"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> AI concept visual</span>
 
-    <div class="po-journey-modes" role="group" aria-label="Version of the walkthrough">
+    <div v-show="scene?.kind !== 'end'" class="po-journey-modes" role="group" aria-label="Version of the walkthrough">
       <button type="button" :aria-pressed="isVideo" @click="setMode('video')"><span class="lucide-clapperboard size-4" aria-hidden="true" /> Video</button>
       <button type="button" :aria-pressed="!isVideo" @click="setMode('pictures')"><span class="lucide-images size-4" aria-hidden="true" /> Pictures</button>
     </div>
@@ -700,7 +786,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', hidden))
         <div class="po-journey-chapter">{{ where }}</div>
         <div class="po-journey-endcode">{{ code }}</div>
         <div class="po-journey-sub">{{ [line, view].filter(Boolean).join(' · ') }}</div>
-        <div v-if="price" class="po-journey-price">{{ price }}</div>
+        <div v-if="price" class="po-journey-price">{{ price }}<span v-if="demoPrice" class="po-demo ml-2 align-middle">Demo price</span></div>
         <div class="po-journey-status">{{ status }}</div>
         <span v-if="sample" class="po-sample-tag mt-2">Sample data</span>
         <div class="mt-4 flex flex-wrap justify-center gap-2">

@@ -39,6 +39,9 @@ def executive_summary(company=None):
 		)[0][0]
 	)
 
+	# demo prices are counted with the rest, and the screen says so
+	demo_prices = bool(frappe.db.exists("Property Unit", {**filters, "price_is_demo": 1, "status": ["in", ["Available", "Reserved"]]}))
+
 	sales_pipeline_value = flt(
 		frappe.db.sql(
 			"""
@@ -67,6 +70,7 @@ def executive_summary(company=None):
 		"units_reserved": unit_counts["Reserved"],
 		"units_sold": unit_counts["Sold"] + unit_counts["Handed Over"],  # sold, and since handed over
 		"unsold_inventory_value": unsold_inventory_value,
+		"demo_prices": demo_prices,
 		"sales_pipeline_value": sales_pipeline_value,
 		"signed_sales_value": signed_sales_value,
 	}

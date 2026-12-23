@@ -45,6 +45,7 @@ import ProjectTimeline, { type Timeline } from '../components/ProjectTimeline.vu
 const Building3D = defineAsyncComponent(() => import('../components/studio/Building3D.vue'))
 const PanoViewer = defineAsyncComponent(() => import('../components/studio/PanoViewer.vue'))
 const ModelViewer = defineAsyncComponent(() => import('../components/studio/ModelViewer.vue'))
+const OutlookViewer = defineAsyncComponent(() => import('../components/studio/OutlookViewer.vue'))
 const PanoramaViewer = defineAsyncComponent(() => import('../components/studio/PanoramaViewer.vue'))
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -90,7 +91,11 @@ interface Unit {
   size_sqft: number | null
   status: string
   list_price: number | null
+  /** a price for showing the software, until the real one is set */
+  price_is_demo?: boolean
   view?: string | null
+  /** which of the outline's pictures shows what it sees */
+  outlook?: number | null
   /** its place on the building's outline */
   position?: string | null
   is_sample_data?: boolean
@@ -447,13 +452,17 @@ const plate = computed(() => {
   const p = data.value?.project.plate
   return p && data.value!.units.some((u) => u.position && p.homes[u.position]) ? p : null
 })
+// a building in its real place is first seen in full afternoon light, with the sea lit up
+watch(() => plate.value?.look?.setting, (src) => src && hour.value === 17.5 && (hour.value = 16.25), { immediate: true })
 const planOf = (u: Unit, storey = 0) => {
   const list = (typeOf(u)?.media || []).filter((m) => m.view_type === 'Plan' && !/\.pdf$/i.test(m.url))
   return (list[storey] || (storey ? null : list[0]))?.url || null
 }
+/** The home from straight above, furnished, where the project has it; its drawing where it has not. */
+const abovePicture = (u: Unit, storey: number) => (u.unit_type && plate.value?.look?.above[u.unit_type]?.[storey]) || planOf(u, storey)
 const planPicture = (u: { name: string }, storey: number) => {
   const own = (data.value?.units || []).find((x) => x.name === u.name)
-  return own ? planOf(own, storey) : null
+  return own ? abovePicture(own, storey) : null
 }
 const levelHomes = computed<LevelHome[]>(() => {
   const f = floorKey.value
@@ -462,7 +471,7 @@ const levelHomes = computed<LevelHome[]>(() => {
     const storey = u.floor_no == null ? -1 : f.floor - u.floor_no
     if ((u.tower || '') !== f.tower || !u.position || storey < 0 || storey >= spanOf(u)) return []
     const shape = homeOn(plate.value!, u.position, f.floor)
-    return shape ? [{ key: u.position, shape, name: u.name, code: u.unit_code, label: typeLine(typeOf(u)), status: u.status, view: u.view, picture: planOf(u, storey) }] : []
+    return shape ? [{ key: u.position, shape, name: u.name, code: u.unit_code, label: typeLine(typeOf(u)), status: u.status, view: u.view, picture: abovePicture(u, storey) }] : []
   })
 })
 /** The level's real plan, when every home on it has its place there; if not, all are drawn as boxes. */
@@ -540,7 +549,7 @@ const compared = computed<Compared[]>(() =>
         const plate = plateUnit(u)
         const sqft = plate.size
         const level = floors.value.find((f) => f.floor === u.floor_no && f.tower === (u.tower || ''))
-        const pic = t?.media.find((m) => m.view_type === 'Photo') || t?.media.find((m) => m.view_type === 'Cutaway') || null
+        const pic = t?.media.find((m) => m.view_type === 'Cutaway') || t?.media.find((m) => m.view_type === 'Photo') || null
         const each = u.list_price && sqft ? u.list_price / (areaUnit.value === 'ft' ? sqft : sqft * SQM_PER_SQFT) : null
         return {
           unit: plate,
@@ -548,6 +557,7 @@ const compared = computed<Compared[]>(() =>
           picture: pic ? { url: pic.url, ai: !!pic.ai_generated } : null,
           status: statusLabel(u.status),
           price: u.list_price,
+          demoPrice: !!u.price_is_demo,
           priceText: money(u.list_price),
           perArea: each ? `${money(Math.round(each))} / ${areaUnit.value === 'ft' ? 'ft²' : 'm²'}` : '—',
           sizeText: area(sqft),
@@ -613,11 +623,20 @@ const views = computed(() => of('Panorama'))
 const films = computed(() => of('Video'))
 const plans = computed(() => of('Plan'))
 const model = computed(() => of('3D Model')[0] || null)
-const cutaway = computed(() => of('Cutaway')[0] || null)
+const cutaways = computed(() => of('Cutaway'))
+const cutawayPick = ref(0)
+const cutaway = computed(() => cutaways.value[cutawayPick.value] || cutaways.value[0] || null)
+// What this home sees, from its own side of the building and near its own floor.
+const outlook = computed(() => (unit.value?.outlook != null && plate.value?.look?.views[unit.value.outlook]) || null)
+/** the marks on the picture of the home; the one for the view only where there is a view */
+const roomPins = computed(() => (cutaway.value?.hotspots || []).filter((p) => p.target !== OUTLOOK || outlook.value))
 const flyIn = computed(() => of('Fly-in')[0] || null)
 // What a room pin may open: a room photo, a view, a 360° view or a film of the same type.
 const pinTargets = computed(() =>
-  (unitType.value?.media || []).filter((m) => ['Photo', 'Panorama', '360 Tour', 'Video'].includes(m.view_type)),
+  [
+    ...(unitType.value?.media || []).filter((m) => ['Photo', 'Panorama', '360 Tour', 'Video'].includes(m.view_type)),
+    ...(plate.value?.look?.views.length ? [{ row: OUTLOOK, title: 'The view from the home', view_type: 'Panorama' as const }] : []),
+  ],
 )
 
 // The walkthrough: one film from the building to the home's last room, made of the pictures the
@@ -658,7 +677,8 @@ const light = useSunHome(() => {
   return plannedUnit.value && (canDraw.value || realShape.value) && site && faces !== null ? { unit: plannedUnit.value, neighbours: neighbours.value, site, faces, real: !!realShape.value } : null
 })
 const canSetSun = computed(() => !realShape.value && !!data.value?.can_manage.project && !presenting.value && viewNames.value.length > 0)
-type UnitTab = 'home' | 'views' | 'film' | 'photos' | 'tour' | 'plan' | 'sun' | 'model'
+const OUTLOOK = 'outlook'
+type UnitTab = 'home' | 'outlook' | 'views' | 'film' | 'photos' | 'tour' | 'plan' | 'sun' | 'model'
 const unitTab = ref<UnitTab>('photos')
 const sceneRow = ref<string | null>(null)
 const photoIndex = ref(0)
@@ -675,7 +695,8 @@ const allUnitTabs = computed(
     [
       { key: 'home', label: 'The home', icon: 'lucide-house', n: cutaway.value ? 1 : 0 },
       { key: 'photos', label: 'Rooms', icon: 'lucide-images', n: photos.value.length },
-      { key: 'views', label: 'The view', icon: 'lucide-sunset', n: views.value.length },
+      { key: 'outlook', label: 'The view', icon: 'lucide-sunset', n: outlook.value ? 1 : 0 },
+      { key: 'views', label: outlook.value ? 'Room views' : 'The view', icon: 'lucide-sunset', n: views.value.length },
       { key: 'film', label: 'Walkthrough', icon: 'lucide-clapperboard', n: hasJourney.value ? 1 : 0 },
       { key: 'tour', label: '360° tour', icon: 'lucide-rotate-3d', n: tours.value.length },
       { key: 'plan', label: 'Floor plan', icon: 'lucide-map', n: plans.value.length || (canDraw.value ? 1 : 0) },
@@ -696,9 +717,19 @@ const onStage = computed<Media | null>(() => {
   if (unitTab.value === 'film') return films.value[0] || null
   if (unitTab.value === 'tour') return scene.value
   if (unitTab.value === 'plan') return plan.value
-  if (unitTab.value === 'sun') return null
+  if (unitTab.value === 'sun' || unitTab.value === 'outlook') return null
   return model.value
 })
+// A home chosen from a list further down the page: its picture comes into view, with the tabs over it.
+function showStage() {
+  const page = homeStage.value?.closest('main')
+  if (!page || presenting.value) return
+  const top = homeStage.value!.getBoundingClientRect().top - page.getBoundingClientRect().top
+  if (top < 0 || top > page.clientHeight * 0.6) page.scrollTo({ top: page.scrollTop + top - 130, behavior: reduceMotion ? 'auto' : 'smooth' })
+}
+// The stage is drawn once the page before it has faded out.
+const homeStage = ref<HTMLElement | null>(null)
+watch([homeStage, unitName], () => homeStage.value && unitName.value && nextTick(showStage), { flush: 'post' })
 function openUnit(u: Unit) {
   unitName.value = u.name
   lastUnit.value = u.name
@@ -709,6 +740,7 @@ function openUnit(u: Unit) {
   sceneRow.value = null
   photoIndex.value = 0
   planPick.value = 0
+  cutawayPick.value = 0
   viewIndex.value = 0
   editing.value = false
   pinning.value = false
@@ -718,6 +750,11 @@ function openUnit(u: Unit) {
 // A room pin on the cutaway opens that room where it lives (a photo, a view, a 360° view, the film).
 const fromHome = ref(false)
 function openFromPin(target: string) {
+  if (target === OUTLOOK) {
+    fromHome.value = true
+    unitTab.value = 'outlook'
+    return
+  }
   const m = (unitType.value?.media || []).find((x) => x.row === target)
   if (!m) return
   fromHome.value = true
@@ -754,10 +791,11 @@ const openUnitByName = (name: string) => {
   const u = (data.value?.units || []).find((x) => x.name === name)
   if (u) openUnit(u)
 }
-// From the plan of a level the home opens on its own plan, so the drawing carries on.
+// From the plan of a level the home opens on its own plan, so the drawing carries on; where the level
+// shows the homes furnished, on the furnished home.
 function openOnPlan(name: string) {
   openUnitByName(name)
-  if (unitTabs.value.some((t) => t.key === 'plan')) unitTab.value = 'plan'
+  if (!cutaway.value && unitTabs.value.some((t) => t.key === 'plan')) unitTab.value = 'plan'
 }
 // "Walk inside": the room views first, then a 360° tour, then the walkthrough film.
 const walkTarget = computed<UnitTab | null>(() => (hasJourney.value ? 'film' : views.value.length ? 'views' : tours.value.length ? 'tour' : null))
@@ -1071,7 +1109,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                 </div>
               </div>
 
-              <div class="po-stage po-stage-dark">
+              <div ref="homeStage" class="po-stage po-stage-dark">
                 <button v-if="fromHome && unitTab !== 'home' && unitTab !== 'sun' && cutaway" type="button" class="po-stage-back" @click="backToHome">
                   <span class="lucide-arrow-left size-4" aria-hidden="true" /> The whole home
                 </button>
@@ -1082,12 +1120,12 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                         v-if="cutaway"
                         :src="cutaway.url"
                         :title="cutaway.title"
-                        :pins="cutaway.hotspots || []"
-                        :fly-in="flyIn?.url || null"
+                        :pins="pinning ? cutaway.hotspots || [] : roomPins"
+                        :fly-in="cutaway === cutaways[0] ? flyIn?.url || null : null"
                         :night-src="cutaway.night_url || null"
                         :targets="pinTargets"
                         :editing="pinning"
-                        :around="around"
+                        own-sheet
                         :view="unit.view"
                         @open="openFromPin"
                         @save="savePins"
@@ -1105,6 +1143,9 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                         <p class="mt-1 max-w-sm text-sm opacity-80">Upload a 360° image of each room (living room, bedroom, balcony) under Manage media and link them with hotspots.</p>
                       </div>
                     </template>
+                    <template v-else-if="unitTab === 'outlook'">
+                      <OutlookViewer v-if="outlook" :view="outlook" :label="unit.view" />
+                    </template>
                     <template v-else-if="unitTab === 'views'">
                       <PanoramaViewer v-if="views[viewIndex]" :src="views[viewIndex].url" :title="views[viewIndex].title" />
                       <div v-if="views[viewIndex]" class="po-stage-caption">{{ views[viewIndex].title }} · a view from this type of home</div>
@@ -1119,6 +1160,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                         :view="unit.view"
                         :status="statusLabel(unit.status)"
                         :price="showPrices && unit.list_price ? money(unit.list_price) : null"
+                        :demo-price="!!unit.price_is_demo"
                         :can-book="unit.status === 'Available'"
                         :building="journey.building"
                         :floor="journey.floor"
@@ -1127,6 +1169,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                         :media="journey.media"
                         :arrival="arrival"
                         :around="around"
+                        :outlook="outlook ? { day: outlook.day, night: outlook.night, note: 'From its own side, near its floor · illustration' } : null"
                         :sample="!!unit.is_sample_data"
                         @explore="unitTab = cutaway ? 'home' : 'photos'"
                         @book="bookViewing"
@@ -1182,6 +1225,11 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
               <SunTimes v-if="unitTab === 'sun' && light.ready" :light="light" class="mt-3">
                 <button v-if="canSetSun" type="button" class="po-link min-h-11" @click="sunSetup = true">Change the directions</button>
               </SunTimes>
+              <div v-if="unitTab === 'home' && cutaways.length > 1" class="mt-3 flex flex-wrap gap-2">
+                <button v-for="(c, i) in cutaways" :key="c.row" type="button" class="po-chip" :aria-pressed="cutawayPick === i" @click="cutawayPick = i">{{ c.title }}</button>
+              </div>
+              <p v-if="unitTab === 'outlook' && outlook" class="mt-3 text-sm text-gray-600">What this side of the building sees from about {{ levelLabel(outlook.floor).toLowerCase() }}. {{ plate?.look?.note }}</p>
+              <p v-else-if="unitTab === 'home' && cutaway && plate?.look?.note && !cutaway.ai_generated" class="mt-3 text-sm text-gray-600">{{ plate.look.note }}</p>
               <div v-if="unitTab === 'plan' && plans.length > 1" class="mt-3 flex flex-wrap gap-2">
                 <button v-for="(p, i) in plans" :key="p.row" type="button" class="po-chip" :aria-pressed="planPick === i && !(canDraw && showDrawn)" @click="planPick = i; showDrawn = false">{{ p.title }}</button>
               </div>
@@ -1240,7 +1288,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
 
               <div v-if="showPrices" class="po-price mt-5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                  <div class="text-xs font-semibold uppercase tracking-wider text-indigo-700">List price</div>
+                  <div class="text-xs font-semibold uppercase tracking-wider text-indigo-700">List price <span v-if="unit.price_is_demo" class="po-demo">Demo price</span></div>
                   <div class="po-seg po-seg-sm" role="group" aria-label="Show prices in">
                     <button
                       v-for="c in currencyChoices"
@@ -1259,6 +1307,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                 <div v-if="unit.list_price" class="mt-1 text-sm text-gray-600">
                   {{ perArea ? `${money(Math.round(perArea))} per ${areaUnit === 'ft' ? 'ft²' : 'm²'}` : 'Price per area needs a price and a size' }}
                 </div>
+                <p v-if="unit.price_is_demo" class="mt-2 text-xs text-gray-600">For showing the software, until the real price is set. A sale cannot be signed on it.</p>
                 <div v-if="shownRate" class="mt-2 text-[11px] text-gray-500">
                   Shown in {{ shownRate.currency }} at the recorded rate of 1 {{ shownRate.currency }} = {{ baseCurrency }} {{ number(shownRate.rate, 2) }} on {{ shownRate.date }}. The price is set in {{ baseCurrency }}.
                 </div>
@@ -1599,7 +1648,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                         <div class="text-sm text-gray-600">
                           {{ typeLine(data.unit_types[hovered.unit_type || '']) }} · {{ area(hovered.size_sqft || data.unit_types[hovered.unit_type || '']?.size_sqft) }}
                         </div>
-                        <div v-if="showPrices && hovered.list_price" class="text-sm font-semibold tabular-nums">{{ money(hovered.list_price) }}</div>
+                        <div v-if="showPrices && hovered.list_price" class="text-sm font-semibold tabular-nums">{{ money(hovered.list_price) }} <span v-if="hovered.price_is_demo" class="po-demo">Demo price</span></div>
                       </template>
                       <span v-else class="text-sm text-gray-500">{{ plate ? 'Choose a home to go inside. Drawn from the floor plans of the project.' : 'Choose a home to go inside. Sample floor plan, drawn from the home types and sizes, not to scale. The architect’s plan takes its place once it is uploaded.' }}</span>
                     </div>
@@ -1625,7 +1674,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                           <span class="block text-sm text-gray-600">{{ typeLine(typeOf(u)) }}</span>
                           <span class="block text-xs text-gray-500">{{ [u.floor_no == null ? '' : levelLabel(u.floor_no, spanOf(u)), u.view, area(u.size_sqft || typeOf(u)?.size_sqft)].filter(Boolean).join(' · ') }}</span>
                         </span>
-                        <span v-if="showPrices" class="flex-none text-sm font-bold tabular-nums text-gray-900">{{ money(u.list_price) }}</span>
+                        <span v-if="showPrices" class="flex-none text-sm font-bold tabular-nums text-gray-900">{{ money(u.list_price) }}<span v-if="u.price_is_demo" class="po-demo mt-1 !block text-center">Demo price</span></span>
                       </button>
                       <button type="button" class="po-fit-pick" :aria-pressed="picked.includes(u.name)" :disabled="!picked.includes(u.name) && picked.length >= MOST" :aria-label="picked.includes(u.name) ? `Take ${u.unit_code} off the buyer’s list` : `The buyer likes ${u.unit_code}`" @click="pick(u)">
                         <span :class="picked.includes(u.name) ? 'lucide-check' : 'lucide-plus'" class="size-4" aria-hidden="true" />

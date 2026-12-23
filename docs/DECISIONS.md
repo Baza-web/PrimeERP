@@ -336,3 +336,41 @@ team; the figures of Port City Colombo; its pictures (and a short silent film we
 - The 360° surroundings stay, labelled "AI concept visual", until there are drone photographs.
 - The brochure names the developer "Prime Melwa Portcity (Pvt) Ltd"; the company in the books is "Prime Melwa (Pvt) Ltd".
   The first is shown to buyers, the second keeps the accounts.
+
+## D42 — Prime Marina: furnished homes, views, films and demo prices
+
+Asked for: demo prices until the real list comes, the marina and skyline as each home sees them, and the look and
+smoothness of the earlier sample for every home and its walkthrough.
+
+**Demo prices:**
+- Worked out from public asking prices for the project and for Port City (`projects/prime-marina/project.json`,
+  `demo_prices`, which names its sources). They are indicative; no price list of the developer was seen.
+- Every place that shows one says "Demo price". A quotation and a hold may be made on one, for practice. A sale
+  agreement may not: it asks for the real price first.
+- Setting a real price takes the mark away and needs no discount approval, also while a home is held. A discount on a
+  demo quotation is not carried to the real price.
+- Properties has a price list to download, fill in and upload. One bad line and nothing is changed.
+- The price list does not guess: a price in another currency, or with a comma that does not part thousands ("59,5"), is a
+  bad line.
+- A home that never had a price can get its first one while it is held, since no agreement can be drawn up without one.
+
+**Pictures of the homes, and what is round them:**
+- Each of the 34 plans (three storeys for penthouses 3 and 9) was built in 3D on our own computers from the brochure's
+  floor plan and furnished in the manner of its pictures, by day and by night. No AI and no credits. The screens say that
+  the furniture is a suggestion.
+- The marina, bridge, canal, towers and coast were drawn from the brochure's aerial pictures. They are an illustration,
+  not a survey, and are called that.
+- A home shows the nearest of 59 viewpoints on its own side of the building, near its own floor.
+- A home stands on its own dark blue ground, as in the earlier version. It was tried in front of the sea and sky and
+  looked cut out. The surroundings are kept for the building, the opened floor and the view.
+
+**The walkthrough:**
+- Order: arriving, up to the level, down to the home, through the living room to the balcony, the other rooms, and last
+  the view this very home has, by day and as evening comes.
+- The way down to each home is a film of its own plan, made on our own computers.
+- Six films were made with Higgsfield from the brochure's pictures: the arrival and one for each interior style (1, 2, 3
+  and 4 bedrooms, penthouse). 96 credits, approved beforehand, none made twice. They are labelled "AI concept visual".
+  The sea they end on is not the view of a particular home; the view that follows is.
+- One player for each film, fetched before its turn. Two players of one film make the second wait for the first.
+- The pictures and films are not in git. They travel as a folder and are loaded with `project_look.load`. A picture, film
+  or room mark somebody put there themselves is left alone.

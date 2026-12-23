@@ -11,6 +11,7 @@
 // the floor plan). Behind it all is the project's own picture of its surroundings, all the way round.
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { levelLabel } from './homeJourney'
 import { ROW_H, drawHome, easeInOut, pinOf, type PlateUnit } from './homePlan'
@@ -119,6 +120,9 @@ let facade: { day: THREE.CanvasTexture; lit: THREE.CanvasTexture } | null = null
 let backdrop: THREE.CanvasTexture | null = null
 // the building's glass, before a home's status tints it
 const GLASS = new THREE.Color(0xc4d8f2)
+// deeper, as the brochure shows it between its white balconies
+const SEA_GLASS = new THREE.Color(0x86b4e6)
+const WHITE = new THREE.Color(0xf6f4ef)
 
 // One window bay, repeated along every home: glass between dark mullions over a white floor
 // edge. `lit` is the same bay after dark, the room behind it lit.
@@ -421,6 +425,7 @@ function build() {
   }
   structure = new THREE.Group()
   scene.add(structure)
+  plantings = []
   facade ||= bayTextures()
 
   if (props.plate) return buildOnPlate(props.plate)
@@ -676,6 +681,13 @@ function waterfront(box: Ground, out: number) {
   // With a picture of the surroundings the building stands on its own quay with water all round, as
   // far as the town in the picture; without one, on paving with the water in front.
   const island = !!props.around
+  if (setting()) {
+    // the ground and the quays come with the place itself; the sea lies 2.6 m under the promenade
+    water?.position.set(0, -2.6 * METRE, 0)
+    if (groundMesh) groundMesh.visible = false
+    standIn()
+    return
+  }
   if (water) water.position.set(centre, island ? -0.12 : -0.045, island ? 0 : quay + 300)
   if (groundMesh) {
     const wide = Math.max(box.x1 - box.x0, box.z1 - box.z0) * 0.5 + 9
@@ -706,7 +718,10 @@ function trees(spots: THREE.Vector3[], size: number) {
       mesh.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y + up * k, p.z), new THREE.Quaternion(), new THREE.Vector3(k, k, k)))
     })
     add(mesh)
+    mesh.userData.y = spots[0].y
+    plantings.push(mesh)
   }
+  treeSpots.push(...spots.map((p) => ({ p, k: size * 1.25 })))
 }
 // The building is up: look at all of it, and open the floor that was chosen.
 function settleIn(box: Ground, top: number, extra: number, margin: number) {
@@ -907,7 +922,12 @@ function buildOnPlate(plate: Plate) {
   const of = (...kinds: string[]) => things.filter((t) => kinds.includes(t.kind))
   const draw = (list: Prism[], material: THREE.Material, kind: 'glass' | 'lit' | 'solid' = 'solid') => {
     if (!list.length) return material.dispose()
-    add(new THREE.Mesh(prisms(list), material), kind)
+    // one drawing for each height it stands at, so what is above an open floor can go without the rest
+    const heights = setting() ? [...new Set(list.map((p) => Math.round(p.y * 100)))] : [0]
+    heights.forEach((y, n) => {
+      const mesh = add(new THREE.Mesh(prisms(setting() ? list.filter((p) => Math.round(p.y * 100) === y) : list), n ? material.clone() : material), kind)
+      mesh.userData.y = y / 100
+    })
   }
   draw(caps, concrete())
   draw(lifts, glass(), 'glass')
@@ -924,7 +944,8 @@ function buildOnPlate(plate: Plate) {
   draw(of('pavilion').map((t) => ({ at: t.at, y: t.y + t.h - 0.08, h: 0.08 })), solid(0xffffff, 0.6))
   draw(of('pool').map((t) => ({ at: inset(t.at, -0.5), y: t.y, h: 0.045 })), solid(0xf4f1e8))
   draw(of('pool').map((t) => ({ at: t.at, y: t.y, h: 0.06 })), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.45, roughness: 0.12 }), 'lit')
-  trees(of('trees').flatMap((t) => t.at.map(flat).map(([x, z]) => new THREE.Vector3(x, t.y, z))), 0.5)
+  treeSpots = []
+  for (const y of new Set(of('trees').map((t) => t.y))) trees(of('trees').filter((t) => t.y === y).flatMap((t) => t.at.map(flat).map(([x, z]) => new THREE.Vector3(x, y, z))), 0.5)
   of('deck').forEach((t) => cover(box, t.at))
 
   waterfront(box, 2.4)
@@ -935,6 +956,156 @@ function plateSpot(unit: StackUnit, shape: PlateHome, storey: number, floor: Sta
   return { unit, x, z, long: 1, deep: 1, alongX: true, out: 1, at: 0, place: floor.units.indexOf(unit), shape, storey }
 }
 // The floor plan of each home of an open level, lying where the home is, its walls standing up round it.
+// ---- the real place round the building ------------------------------------------------------------
+// Its ground, water, marina, bridges and town, drawn to the same plan (property/project_look.py).
+// Everything that stands there many times over (palms, boats' parts) is one drawing each.
+const setting = () => props.plate?.look?.setting || null
+let district: THREE.Group | null = null
+let town: THREE.Material[] = []
+let treeSpots: { p: THREE.Vector3; k: number }[] = []
+let plantings: THREE.InstancedMesh[] = []
+// windows of the town, by day and with some lit after dark
+let panes: { day: THREE.CanvasTexture; lit: THREE.CanvasTexture } | null = null
+function townWindows() {
+  const n = 8
+  const draw = (lit: boolean) => {
+    const c = document.createElement('canvas')
+    c.width = c.height = 256
+    const g = c.getContext('2d')!
+    g.fillStyle = lit ? '#000' : '#fff'
+    g.fillRect(0, 0, 256, 256)
+    for (let x = 0; x < n; x++)
+      for (let y = 0; y < n; y++) {
+        const on = (x * 7 + y * 13 + ((x * y) % 5) * 3) % 11 < 3
+        if (lit && !on) continue
+        g.fillStyle = lit ? '#ffb45e' : ['#8498ab', '#7b90a5', '#91a3b3'][(x * 5 + y * 3) % 3]
+        g.fillRect(x * 32 + 2, y * 32 + 6, 28, 21)
+      }
+    const t = new THREE.CanvasTexture(c)
+    t.colorSpace = THREE.SRGBColorSpace
+    t.wrapS = t.wrapT = THREE.RepeatWrapping
+    // the drawing is in metres: a window every 3.4 m
+    t.repeat.setScalar(1 / (3.4 * n))
+    t.anisotropy = 4
+    return t
+  }
+  return { day: draw(false), lit: draw(true) }
+}
+let coming: string | null = null // the drawing asked for and not here yet
+function standIn() {
+  const src = setting()
+  if (district && district.userData.src === src) return plant()
+  if (src && coming === src) return
+  coming = src
+  if (district) {
+    dispose(district)
+    scene.remove(district)
+    district = null
+    town = []
+  }
+  if (!src) return
+  new GLTFLoader().load(src, (got) => {
+    if (coming === src) coming = null
+    if (!renderer || setting() !== src) return
+    got.scene.updateMatrixWorld(true)
+    const many = new Map<string, { mesh: THREE.Mesh; at: THREE.Matrix4[] }>()
+    got.scene.traverse((o) => {
+      const mesh = o as THREE.Mesh
+      if (!mesh.isMesh) return
+      const key = `${mesh.geometry.uuid}|${(mesh.material as THREE.Material).uuid}`
+      if (!many.has(key)) many.set(key, { mesh, at: [] })
+      many.get(key)!.at.push(mesh.matrixWorld.clone())
+    })
+    const place = new THREE.Group()
+    place.userData.src = src
+    panes ||= townWindows()
+    for (const { mesh, at } of many.values()) {
+      const material = mesh.material as THREE.MeshStandardMaterial
+      if (!mesh.geometry.attributes.normal) mesh.geometry.computeVertexNormals()
+      if (/^(tw_|low)/.test(material.name) && !material.map) {
+        material.map = panes.day
+        material.emissive = new THREE.Color(0xffffff)
+        material.emissiveMap = panes.lit
+        town.push(material)
+      }
+      const copy = at.length > 1 ? new THREE.InstancedMesh(mesh.geometry, material, at.length) : new THREE.Mesh(mesh.geometry, material)
+      if (at.length > 1) at.forEach((m, i) => (copy as THREE.InstancedMesh).setMatrixAt(i, m))
+      else copy.applyMatrix4(at[0])
+      copy.receiveShadow = true
+      copy.name = mesh.name
+      place.add(copy)
+    }
+    // the country behind the town, as far as the haze
+    const land = got.scene.getObjectByName('land') as THREE.Mesh | undefined
+    if (land) {
+      const far = new THREE.Mesh(new THREE.PlaneGeometry(8500, 5200).rotateX(-Math.PI / 2), land.material)
+      far.position.set(1400 - 4250, -0.3, 1990 + 2600)
+      place.add(far)
+    }
+    place.scale.setScalar(METRE)
+    place.rotation.y = Math.PI
+    district = place
+    scene.add(place)
+    plant()
+    light()
+  }, undefined, () => {
+    if (coming === src) coming = null
+  })
+}
+// The trees of the gardens and roofs become the ones that stand in the streets.
+function plant() {
+  if (!district || !structure || !treeSpots.length) return
+  const kinds = ['palm', 'broad'].map((name) => (district!.children as THREE.Mesh[]).filter((m) => m.name.startsWith(name)))
+  if (!kinds[0].length) return
+  const [palms, broad] = [treeSpots.filter((_, i) => i % 5 < 3), treeSpots.filter((_, i) => i % 5 >= 3)]
+  for (const [parts, all] of [[kinds[0], palms], [kinds[1].length ? kinds[1] : kinds[0], broad]] as const) {
+    for (const [part, y] of parts.flatMap((m) => [...new Set(all.map((s) => s.p.y))].map((h) => [m, h] as const))) {
+      const spots = all.filter((s) => s.p.y === y)
+      const mesh = new THREE.InstancedMesh(part.geometry, (part.material as THREE.Material).clone(), spots.length)
+      spots.forEach(({ p, k }, i) =>
+        mesh.setMatrixAt(i, new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 2.4), new THREE.Vector3(1, 1, 1).multiplyScalar(METRE * k * (0.85 + ((i * 7) % 5) * 0.08)))),
+      )
+      mesh.castShadow = true
+      Object.assign(mesh.userData, { kind: 'solid', y })
+      structure!.add(mesh)
+    }
+  }
+  plantings.forEach((m) => {
+    structure!.remove(m)
+    m.geometry.dispose()
+    ;(m.material as THREE.Material).dispose()
+  })
+  plantings = []
+}
+
+// small waves, for the sun to catch
+function waves() {
+  const n = 128
+  const c = document.createElement('canvas')
+  c.width = c.height = n
+  const g = c.getContext('2d')!
+  const pic = g.createImageData(n, n)
+  const T = (2 * Math.PI) / n
+  // each runs a whole number of times across the tile, so it repeats without a seam
+  const list = [[3, 1, 1], [-2, 5, 0.7], [7, -3, 0.45], [5, 9, 0.3], [-11, 6, 0.2]]
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      let [dx, dy] = [0, 0]
+      list.forEach(([a, b, h], i) => {
+        const slope = Math.cos((a * x + b * y) * T + i * 1.7) * h * 0.32
+        dx += (slope * a) / Math.hypot(a, b)
+        dy += (slope * b) / Math.hypot(a, b)
+      })
+      pic.data.set([128 - dx * 90, 128 - dy * 90, 235, 255], (y * n + x) * 4)
+    }
+  g.putImageData(pic, 0, 0)
+  const t = new THREE.CanvasTexture(c)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.repeat.setScalar(220)
+  t.anisotropy = 8
+  return t
+}
+
 const planMaps = new Map<string, THREE.Texture>()
 function layPlans(f: (typeof floorGroups)[number], plate: Plate) {
   const walls: THREE.Matrix4[] = []
@@ -1009,7 +1180,7 @@ let fadedAt = -1
 let skyLight = 1.2
 let flight: { target: [THREE.Vector3, THREE.Vector3]; at: [THREE.Spherical, THREE.Spherical]; t0: number; ms: number; done?: () => void } | null = null
 let home: { target: THREE.Vector3; at: THREE.Vector3 } | null = null // where the camera was before
-const LOOK_DOWN = THREE.MathUtils.degToRad(40)
+const lookDown = () => THREE.MathUtils.degToRad(setting() ? 33 : 40)
 
 // The camera goes to look at a point from a distance, turning the shorter way.
 function flyTo(target: THREE.Vector3, at: THREE.Spherical, ms: number, done?: () => void) {
@@ -1025,7 +1196,7 @@ function levelView(f: (typeof floorGroups)[number]) {
   const target = new THREE.Vector3(f.pivot.x, f.baseY + 0.2, f.pivot.z)
   const now = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target))
   const distance = (f.reach * 0.98) / Math.tan(half * Math.min(1, Math.max(0.45, camera.aspect * 0.8)))
-  return { target, at: new THREE.Spherical(distance, Math.PI / 2 - LOOK_DOWN, now.theta) }
+  return { target, at: new THREE.Spherical(distance, Math.PI / 2 - lookDown(), now.theta) }
 }
 // Open at the selected floor, or bring the building back together. `at once` when this screen
 // starts on a floor that is already open.
@@ -1156,6 +1327,8 @@ function see(o: THREE.Object3D, opacity: number) {
   m.opacity = opacity
   m.depthWrite = !clear && !(o as THREE.Sprite).isSprite
 }
+/** what is no higher than the open floor, where the building stands in its real place */
+const stays = (y: number) => !!setting() && !!shown && y <= shown.baseY + 0.01
 function fade() {
   const v = openness
   if (v === fadedAt) return
@@ -1169,7 +1342,8 @@ function fade() {
         o.visible = own && v > 0.6
         continue
       }
-      if (!own) see(o, others)
+      // In its real place the building stays standing under the floor that opens
+      if (!own) see(o, stays(f.baseY) ? 1 : others)
       // what a home has above this level would hide its rooms
       else if (o.userData.upper) see(o, 1 - part(v, 0.2, 0.6))
       else if (o.userData.band) {
@@ -1198,9 +1372,10 @@ function fade() {
     m.opacity = k * ((o.userData.most as number) || 1)
     o.visible = k > 0.01
   })
-  structure?.traverse((o) => o.userData.kind && see(o, others))
+  structure?.traverse((o) => o.userData.kind && see(o, stays(o.userData.y ?? 0) ? 1 : others))
   labels.forEach((l) => see(l, 1 - part(v, 0, 0.35)))
-  for (const o of [groundMesh, water]) if (o && panorama) see(o, 1 - part(v, 0.15, 0.85))
+  // an open floor hangs over the real place; with only a picture of it, the ground goes with the building
+  for (const o of [groundMesh, water]) if (o && panorama && !setting()) see(o, 1 - part(v, 0.15, 0.85))
 }
 // One step of the opening, the camera's move and the surroundings.
 function advance(now: number) {
@@ -1237,7 +1412,7 @@ function advance(now: number) {
     // Its horizon is level with the eye. Over an open floor the eye looks down, where there would
     // only be ground, so the surroundings come down with it and stay behind the floor.
     const down = Math.asin(Math.min(1, Math.max(-1, (camera.position.y - controls.target.y) / camera.position.distanceTo(controls.target))))
-    const k = easeInOut(part(openness, 0.1, 1))
+    const k = setting() ? 0 : easeInOut(part(openness, 0.1, 1))
     const horizon = -Math.tan(Math.min(1.2, down + 0.16)) * AROUND_R * k
     // taller as the eye looks down on it, or it would look squat and end above the edge of the screen
     panorama.scale.y = 1 + k
@@ -1248,6 +1423,9 @@ function advance(now: number) {
 // ---- the surroundings ------------------------------------------------------------------------
 const AROUND_R = 420
 const AROUND_H = ((2 * Math.PI * AROUND_R) / 6) * 1.12
+const skySrc = () => (setting() && props.plate?.look?.sky) || props.around?.src || null
+// the colour of the sky picture where it meets the land
+const haze = new THREE.Color(0xb9bfc6)
 let panorama: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshBasicMaterial> | null = null
 function surround() {
   if (panorama) {
@@ -1257,15 +1435,24 @@ function surround() {
     scene.remove(panorama)
     panorama = null
   }
-  const src = props.around?.src
+  const src = skySrc()
   if (!src) return
   new THREE.TextureLoader().load(src, (map) => {
-    if (!renderer || props.around?.src !== src) return map.dispose()
+    if (!renderer || skySrc() !== src) return map.dispose()
     map.colorSpace = THREE.SRGBColorSpace
+    if (setting()) {
+      const c = document.createElement('canvas')
+      c.width = c.height = 1
+      const g = c.getContext('2d', { willReadFrequently: true })!
+      const pic = map.image as HTMLImageElement
+      g.drawImage(pic, 0, pic.height * 0.67, pic.width, pic.height * 0.03, 0, 0, 1, 1)
+      const [red, green, blue] = g.getImageData(0, 0, 1, 1).data
+      haze.setRGB(red / 255, green / 255, blue / 255, THREE.SRGBColorSpace)
+    }
     map.wrapS = THREE.RepeatWrapping
     // seen from inside, and turned so the marina is in front of the building and the town behind it
     map.repeat.x = -1
-    map.offset.x = 0.55
+    map.offset.x = setting() ? 0.5 : 0.55
     map.anisotropy = 8
     panorama = new THREE.Mesh(
       new THREE.CylinderGeometry(AROUND_R, AROUND_R, AROUND_H, 96, 1, true),
@@ -1352,8 +1539,11 @@ function paint() {
       }
       if (unit && o.userData.band) {
         const own = STATUS_COLOR[unit.status] ?? 0x94a3b8
-        m.color.set(own)
-        m.emissive.set(own)
+        // In its real place the building keeps its own white balconies: a home that is taken stands out,
+        // one that is free is only touched with green until it is pointed at.
+        const pale = !setting() || pointed || isSelected ? 0 : unit.status === 'Available' ? 0.8 : 0.3
+        m.color.set(own).lerp(WHITE, pale)
+        m.emissive.set(own).multiplyScalar(1 - pale)
       }
       if (o.userData.band) {
         // the balcony front glows a little, more on the floor or home in hand
@@ -1361,7 +1551,7 @@ function paint() {
       } else if (unit) {
         // after dark the rooms are lit, some more than others
         m.emissiveIntensity = night * (o.userData.lit || 0.6) * 0.9
-        m.color.copy(GLASS).lerp(new THREE.Color(STATUS_COLOR[unit.status] ?? 0x94a3b8), pointed ? 0.55 : isSelected ? 0.3 : 0.14)
+        m.color.copy(setting() ? SEA_GLASS : GLASS).lerp(new THREE.Color(STATUS_COLOR[unit.status] ?? 0x94a3b8), pointed ? 0.55 : isSelected ? 0.3 : setting() ? 0.04 : 0.14)
       }
       // and the corridor lights are on
       if (o.userData.corridor) m.emissiveIntensity = 0.05 + night * 0.4
@@ -1374,6 +1564,8 @@ function paint() {
     const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial
     if (kind === 'lit') m.emissiveIntensity = (o.userData.day || 0) + night * 0.9
   })
+  // the town's windows light up one after another
+  town.forEach((m) => ((m as THREE.MeshStandardMaterial).emissiveIntensity = part(night, 0.3, 1) * 0.8))
 }
 const same = (floor: StackFloor) => !!props.selected && props.selected.tower === floor.tower && props.selected.floor === floor.floor
 
@@ -1386,7 +1578,7 @@ function settle(now: number) {
     const ease = 1 - Math.pow(1 - t, 3)
     f.group.visible = t > 0
     // open: what is above rises off the floor, what is below sinks from it
-    const parted = !shown || f === shown ? 0 : f.baseY > shown.baseY ? 5.5 : f.baseY < shown.baseY ? -2.5 : 0
+    const parted = !shown || f === shown ? 0 : f.baseY > shown.baseY ? 5.5 : f.baseY < shown.baseY && !setting() ? -2.5 : 0
     f.group.position.y = f.baseY + (f.group.userData.lift || 0) - (1 - ease) * 1.4 + parted * openness
     const scale = (f.group.userData.grow || 1) * (0.6 + 0.4 * ease)
     f.group.scale.setScalar(scale)
@@ -1485,10 +1677,10 @@ onMounted(() => {
   scene.add(ground)
   groundMesh = ground
   water = new THREE.Mesh(
-    props.around ? new THREE.CircleGeometry(170, 64) : new THREE.PlaneGeometry(1200, 600),
+    setting() ? new THREE.CircleGeometry(1400, 64) : props.around ? new THREE.CircleGeometry(170, 64) : new THREE.PlaneGeometry(1200, 600),
     new THREE.MeshPhysicalMaterial({ color: 0x2f7fb5, roughness: 0.12, metalness: 0.2, clearcoat: 1, emissive: 0x0b3a63, emissiveIntensity: 0.25 }),
   )
-  if (props.around) {
+  if (props.around && !setting()) {
     // it fades out into the water and the shore of the picture
     const m = water.material as THREE.MeshPhysicalMaterial
     const c = document.createElement('canvas')
@@ -1506,6 +1698,13 @@ onMounted(() => {
     m.roughness = 0.45
     m.clearcoat = 0.25
     water.userData.clear = true
+  }
+  if (setting()) {
+    const m = water.material as THREE.MeshPhysicalMaterial
+    m.normalMap = waves()
+    m.normalScale.set(0.5, 0.5)
+    m.roughness = 0.32
+    m.clearcoat = 0
   }
   water.rotation.x = -Math.PI / 2
   water.receiveShadow = true
@@ -1567,7 +1766,7 @@ watch(
     openAt()
   },
 )
-watch(() => props.around?.src, surround)
+watch(skySrc, surround)
 watch(() => props.hour, light)
 watch(() => props.matches, paint)
 
@@ -1605,9 +1804,18 @@ function backdropFor(low: number) {
   }
   backdrop.needsUpdate = true
   scene.background = backdrop
-  ;(scene.fog as THREE.Fog).color.copy(horizon)
+  const fog = scene.fog as THREE.Fog
+  fog.color.copy(horizon)
+  if (setting()) {
+    // the haze of the sky picture, so the far town and the sea run into it
+    fog.near = 260
+    fog.far = 1250
+  }
   // the picture was taken by day: evening warms and darkens it
-  panorama?.material.color.copy(mix(0xffffff, 0x1b2148, night)).lerp(new THREE.Color(0xf0a878), low * (1 - night) * 0.24)
+  const tint = mix(0xffffff, 0x1b2148, night).lerp(new THREE.Color(0xf0a878), low * (1 - night) * 0.24)
+  panorama?.material.color.copy(tint)
+  // the tone curve brightens what it is given, and the picture does not pass through it
+  if (setting()) fog.color.copy(haze).multiply(tint).multiplyScalar(0.62)
   ;(groundMesh!.material as THREE.MeshStandardMaterial).color.copy(mix(0x8f9bb0, 0x1c2244, night))
   const sea = water!.material as THREE.MeshPhysicalMaterial
   sea.color.copy(mix(props.around ? 0x5d9dbd : 0x2f7fb5, 0x0a1c3a, night))
@@ -1636,9 +1844,9 @@ function light() {
   )
   const low = 1 - Math.min(1, up * 2.2)
   sun.color.setRGB(1, 1 - low * 0.35, 1 - low * 0.6)
-  sun.intensity = 0.15 + 2.2 * Math.min(1, up * 1.6)
+  sun.intensity = setting() ? 0.12 + 2.9 * Math.min(1, up * 3.2) : 0.15 + 2.2 * Math.min(1, up * 1.6)
   night = Math.min(1, Math.max(0, (0.12 - Math.sin(elevation)) / 0.24))
-  skyLight = 0.35 + 0.85 * (1 - night)
+  skyLight = (setting() ? 0.62 : 0.35) + (setting() ? 0.58 : 0.85) * (1 - night)
   sky.intensity = skyLight
   fadedAt = -1
   sky.color.setRGB(0.86 - night * 0.45, 0.89 - night * 0.4, 1)
@@ -1653,10 +1861,14 @@ onBeforeUnmount(() => {
   for (const l of labels) l.material.map?.dispose()
   panorama?.material.map?.dispose()
   if (water) (water.material as THREE.MeshPhysicalMaterial).alphaMap?.dispose()
+  if (water) (water.material as THREE.MeshPhysicalMaterial).normalMap?.dispose()
   if (scene) dispose(scene)
   planMaps.forEach((m) => m.dispose())
   facade?.day.dispose()
   facade?.lit.dispose()
+  panes?.day.dispose()
+  panes?.lit.dispose()
+  panes = null
   backdrop?.dispose()
   facade = null
   backdrop = null

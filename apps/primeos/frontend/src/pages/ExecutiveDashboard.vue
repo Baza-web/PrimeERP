@@ -108,6 +108,7 @@ if (!planHas('sales')) shortcuts[1].text = 'Viewings: dates, homes, people'
           <span class="po-kpi-icon"><span class="lucide-building-2" aria-hidden="true" /></span>
           <div class="po-kpi-label">Unsold Inventory Value</div>
           <div class="po-kpi-value po-kpi-money">{{ money(summary.data.unsold_inventory_value) }}</div>
+          <div v-if="summary.data.demo_prices" class="po-kpi-hint">Includes demo prices</div>
         </div>
       </div>
 

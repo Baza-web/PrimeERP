@@ -17,6 +17,7 @@ Who may change it: whoever may edit the Project (project-level media) or the Uni
 """
 
 import json
+import math
 import re
 
 import frappe
@@ -268,11 +269,12 @@ def building(project):
 		filters={"project": proj.name, "company": proj.company},
 		fields=[
 			"name", "unit_code", "tower", "floor_no", "unit_type", "size_sqft", "status", "list_price",
-			"view", "position", "is_sample_data",
+			"view", "position", "is_sample_data", "price_is_demo",
 		],
 		order_by="unit_code asc",
 		limit_page_length=0,
 	)
+	plate = read_plate(proj.name)
 	for unit in units:
 		unit.floor_no = parse_floor(unit.floor_no)
 		unit.tower = (unit.tower or "").strip()
@@ -281,6 +283,8 @@ def building(project):
 		unit.size_sqft = flt(unit.size_sqft) or None
 		unit.list_price = flt(unit.list_price) or None
 		unit.is_sample_data = bool(unit.is_sample_data)
+		unit.price_is_demo = bool(unit.price_is_demo)
+		unit.outlook = outlook_of(plate, unit.position, unit.floor_no)
 
 	types = frappe.get_all(
 		"Unit Type", filters={"project": proj.name},
@@ -315,7 +319,7 @@ def building(project):
 			"usd_rate": _usd_rate(currency),
 			"rates": display_rates(currency),
 			"sun": read_sun(proj.name),
-			"plate": read_plate(proj.name),
+			"plate": plate,
 			"profile": read_profile(proj.name),
 		},
 		"can_manage": {
@@ -351,6 +355,27 @@ def read_plate(project):
 	except ValueError:
 		return None
 	return plate if isinstance(plate, dict) and isinstance(plate.get("homes"), dict) and plate["homes"] else None
+
+
+# where a mark on a picture of a home leads when it is not another picture: the view from this home
+OUTLOOK = "outlook"
+OUTLOOK_PIN = frappe._dict(name=OUTLOOK, title="The view", view_type="Panorama")
+
+
+def outlook_of(plate, position, floor):
+	"""Which picture shows what this home sees: of the ones taken on its side of the building, the nearest
+	to it. Its number in the plate's list, or None. A floor counts for more than its height: what is seen
+	changes more by going up than by going along."""
+	views = ((plate or {}).get("look") or {}).get("views") or []
+	home = plate["homes"].get(position or "") if views else None
+	if not home or floor is None:
+		return None
+	x, y = (sum(p[i] for p in home["at"]) / len(home["at"]) for i in (0, 1))
+	near = [
+		(math.hypot(v["at"][0] - x, v["at"][1] - y) + abs(v["floor"] - floor) * 6, n)
+		for n, v in enumerate(views) if v["faces"] == home.get("faces")
+	]
+	return min(near)[1] if near else None
 
 
 def plate_levels(position, floor, storeys):
@@ -838,11 +863,12 @@ def save_room_pins(unit_type, row, pins):
 	pins = _pin_list(pins)
 	if not isinstance(pins, list) or len(pins) > MAX_HOTSPOTS:
 		frappe.throw(_("A cutaway can hold up to {0} room pins.").format(MAX_HOTSPOTS))
+	outlook = ((read_plate(doc.project) or {}).get("look") or {}).get("views")
 	clean = []
 	for pin in pins:
 		if not isinstance(pin, dict):
 			frappe.throw(_("That room pin could not be read."))
-		target = rows.get(pin.get("target"))
+		target = OUTLOOK_PIN if pin.get("target") == OUTLOOK and outlook else rows.get(pin.get("target"))
 		if target is None or target.get("view_type") not in PIN_TARGET_TYPES:
 			frappe.throw(_("A room pin must open a photo, view, 360° view or film of this apartment type."))
 		try:
