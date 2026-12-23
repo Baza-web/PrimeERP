@@ -213,7 +213,7 @@ function reload() {
                 </span>
               </td>
               <td class="py-2 text-gray-600">{{ row.designation || '—' }}</td>
-              <td class="py-2 text-gray-600">{{ row.department || '—' }}</td>
+              <td class="py-2 text-gray-600">{{ row.department_name || row.department || '—' }}</td>
               <td class="py-2 text-gray-600">{{ row.company }}</td>
               <td class="py-2 text-gray-600">{{ row.date_of_joining }}</td>
               <td v-if="can('Employee', 'write')" class="py-2 text-right">

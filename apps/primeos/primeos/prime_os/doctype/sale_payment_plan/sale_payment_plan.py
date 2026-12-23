@@ -7,7 +7,9 @@ from frappe.model.document import Document
 from frappe.utils import flt
 
 from primeos.prime_os.access import stored
-from primeos.prime_os.payment_plan_utils import resolve_installment_due_date, validate_installments_sum_to_100
+from primeos.prime_os.payment_plan_utils import (
+	money, resolve_installment_due_date, split_total, validate_installments_sum_to_100,
+)
 
 
 # A row with money recorded against it is a financial record: these fields decide how much was due
@@ -31,9 +33,11 @@ class SalePaymentPlan(Document):
 
 	def set_installment_amounts(self):
 		"""Each installment is its percentage of the plan's total. The amount is read-only in the
-		form, but the API takes any value, and it is what Collections adds up."""
-		for row in self.installments:
-			row.amount = flt(row.percent_of_price) / 100 * flt(self.total_price)
+		form, but the API takes any value, and it is what Collections adds up. Together they are
+		the whole price, to the cent."""
+		amounts = split_total(self.total_price, [row.percent_of_price for row in self.installments])
+		for row, amount in zip(self.installments, amounts, strict=True):
+			row.amount = amount
 
 	def protect_recorded_payments(self):
 		"""What has been paid changes only through record_payment, from a submitted Payment Entry."""
@@ -104,8 +108,8 @@ class SalePaymentPlan(Document):
 		if not self.anchor_date:
 			frappe.throw(_("Set Anchor Date before resolving due dates."))
 
+		self.set_installment_amounts()
 		for row in self.installments:
-			row.amount = flt(row.percent_of_price) / 100 * flt(self.total_price)
 			if row.due_date_basis == "Construction Milestone" and not row.milestone:
 				frappe.throw(
 					_("Row {0}: set Construction Milestone before resolving due dates.").format(row.idx)
@@ -175,7 +179,7 @@ class SalePaymentPlan(Document):
 		if cap and flt(row.paid_amount) > flt(row.amount) + 0.005:
 			frappe.throw(_(
 				"That is more than this instalment is for ({0}). Record the rest against the next instalment."
-			).format(frappe.format_value(flt(row.amount), {"fieldtype": "Currency"})))
+			).format(money(row.amount, self.company)))
 		self.flags.recording_payment = True
 		self.flags.ignore_permissions = True
 		self.save()
@@ -224,6 +228,7 @@ class SalePaymentPlan(Document):
 					"period_label": row.period_label,
 					"percent_of_price": row.percent_of_price,
 					"due_date_basis": row.due_date_basis,
+					"milestone": row.milestone,
 				},
 			)
 		return self.installments

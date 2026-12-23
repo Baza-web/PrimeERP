@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { createListResource } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
+import FilesDialog from '../components/FilesDialog.vue'
 import DocForm, { type FieldDef } from '../components/DocForm.vue'
 import { can, loadPermissions } from '../permissions'
 
@@ -74,6 +75,7 @@ const editFields: FieldDef[] = [
   { fieldname: 'handover_certificate_number', label: 'Handover certificate number', type: 'text' },
   newFields[2],
 ]
+const files = ref({ open: false, name: '' })
 const handoverForm = ref<{ open: boolean; name: string | null }>({ open: false, name: null })
 
 const statusStyles: Record<string, string> = {
@@ -185,7 +187,8 @@ const counts = computed(() => {
             >
           </td>
           <td class="px-4 py-3">
-            <div class="flex justify-end">
+            <div class="flex justify-end gap-2">
+              <button class="po-btn" :aria-label="`Files of handover ${row.name}`" @click="files = { open: true, name: row.name }">Files</button>
               <button
                 v-if="can('Property Handover', 'write')"
                 class="po-btn"
@@ -200,6 +203,7 @@ const counts = computed(() => {
       </tbody>
     </table>
 
+    <FilesDialog v-model="files.open" doctype="Property Handover" :name="files.name" :may-add="can('Property Handover', 'write')" />
     <DocForm
       v-model="handoverForm.open"
       :title="handoverForm.name ? `Update handover ${handoverForm.name}` : 'New handover'"

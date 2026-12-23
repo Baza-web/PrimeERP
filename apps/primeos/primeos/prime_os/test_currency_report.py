@@ -7,7 +7,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import nowdate
 
-from primeos.currency_sync import DEFAULT_BASE_CURRENCY, sync_exchange_rates, sync_exchange_rates_now
+from primeos.currency_sync import base_currency, sync_exchange_rates, sync_exchange_rates_now
 from primeos.prime_os.currency_report import rates_overview
 
 # ISO 4217 reserves XTS for testing; XTT/XTU are unassigned, so none can clash with real data.
@@ -32,12 +32,12 @@ class TestCurrencyReport(FrappeTestCase):
 			else:
 				frappe.db.set_value("Currency", code, "enabled", 1)
 
-		_store(DEFAULT_BASE_CURRENCY, TWO_DATES, 0.01, "2099-01-01")
-		_store(TWO_DATES, DEFAULT_BASE_CURRENCY, 100, "2099-01-01")
-		_store(DEFAULT_BASE_CURRENCY, TWO_DATES, 0.0090909, "2099-01-02")
-		_store(TWO_DATES, DEFAULT_BASE_CURRENCY, 110, "2099-01-02")
-		_store(DEFAULT_BASE_CURRENCY, ONE_DATE, 0.5, "2099-01-01")
-		_store(ONE_DATE, DEFAULT_BASE_CURRENCY, 2, "2099-01-01")
+		_store(base_currency(), TWO_DATES, 0.01, "2099-01-01")
+		_store(TWO_DATES, base_currency(), 100, "2099-01-01")
+		_store(base_currency(), TWO_DATES, 0.0090909, "2099-01-02")
+		_store(TWO_DATES, base_currency(), 110, "2099-01-02")
+		_store(base_currency(), ONE_DATE, 0.5, "2099-01-01")
+		_store(ONE_DATE, base_currency(), 2, "2099-01-01")
 
 		self.noise_user = "test_currency_noise@primelands.lk"
 		if not frappe.db.exists("User", self.noise_user):
@@ -81,7 +81,7 @@ class TestCurrencyReport(FrappeTestCase):
 
 	def test_base_currency_is_not_listed_against_itself(self):
 		currencies = [row["currency"] for row in rates_overview()["rates"]]
-		self.assertNotIn(DEFAULT_BASE_CURRENCY, currencies)
+		self.assertNotIn(base_currency(), currencies)
 
 	def test_sync_is_idempotent_per_day(self):
 		def fake_response(rate):
@@ -98,12 +98,12 @@ class TestCurrencyReport(FrappeTestCase):
 		today = {"date": nowdate()}
 		outward = frappe.get_all(
 			"Currency Exchange",
-			filters={**today, "from_currency": DEFAULT_BASE_CURRENCY, "to_currency": TWO_DATES},
+			filters={**today, "from_currency": base_currency(), "to_currency": TWO_DATES},
 			pluck="exchange_rate",
 		)
 		inward = frappe.get_all(
 			"Currency Exchange",
-			filters={**today, "from_currency": TWO_DATES, "to_currency": DEFAULT_BASE_CURRENCY},
+			filters={**today, "from_currency": TWO_DATES, "to_currency": base_currency()},
 			pluck="exchange_rate",
 		)
 		self.assertEqual(outward, [0.025])

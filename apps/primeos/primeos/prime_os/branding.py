@@ -8,8 +8,8 @@ name is kept on the site (a site-wide default), set when the site is set up for 
 A site with no name kept and exactly one company shows that company's name; otherwise none.
 
 The sign-in page is shown to people who are not signed in, so `get` answers anyone. It says the
-business name and, only where the site has chosen to list them, the names of its companies:
-nothing else, and not whether this is the platform's own site (which shows no name at all)."""
+business name, whether sample data is loaded (the app marks itself while it is) and, only where
+the site has chosen to list them, the names of its companies: nothing else, and not whether this is the platform's own site (which shows no name at all)."""
 
 import json
 
@@ -17,6 +17,8 @@ import frappe
 
 NAME_KEY = "primeos_business_name"
 COMPANIES_KEY = "primeos_login_companies"
+# set by primeos.demo while its sample records are on the site
+SAMPLE_KEY = "primeos_sample_data"
 # what the product calls itself here. The first site is Prime's own system, PRIME OS; a business
 # that takes the product from the platform gets it under the name it is sold by.
 PRODUCT_KEY = "primeos_product_name"
@@ -65,5 +67,8 @@ def get():
 	from primeos.tenant_setup import is_platform_site
 
 	if is_platform_site():
-		return {"business_name": "", "companies": [], "product": product_name()}
-	return {"business_name": business_name(), "companies": login_companies_listed(), "product": product_name()}
+		return {"business_name": "", "companies": [], "product": product_name(), "sample_data": False}
+	return {
+		"business_name": business_name(), "companies": login_companies_listed(), "product": product_name(),
+		"sample_data": bool(frappe.db.get_global(SAMPLE_KEY)),
+	}

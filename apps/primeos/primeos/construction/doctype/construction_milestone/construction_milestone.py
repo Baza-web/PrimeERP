@@ -6,6 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 
 from primeos.prime_os.access import set_derived_company
+from primeos.prime_os.payment_plan_utils import move_milestone_due_dates
 
 TERMINAL_STATUSES = {"Completed"}
 
@@ -19,6 +20,11 @@ class ConstructionMilestone(Document):
 		self.clear_sample_flag_once_edited()
 		self.validate_completion_fields()
 		self.validate_status_is_not_reversed()
+
+	def on_update(self):
+		# instalments that fall due with this stage follow its date
+		if self.has_value_changed("target_date") or self.has_value_changed("actual_completion_date"):
+			move_milestone_due_dates(self.name)
 
 	def validate_weight(self):
 		if self.weight and not 0 < self.weight <= 100:

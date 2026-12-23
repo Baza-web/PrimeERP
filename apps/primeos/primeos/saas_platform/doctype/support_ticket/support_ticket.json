@@ -1,0 +1,119 @@
+{
+ "actions": [],
+ "creation": "2026-12-22 22:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "subject",
+  "status",
+  "category",
+  "person",
+  "email",
+  "tenant",
+  "business_name",
+  "by_hand",
+  "acknowledged",
+  "last_client_on",
+  "draft",
+  "draft_by",
+  "draft_on",
+  "messages"
+ ],
+ "fields": [
+  {
+   "fieldname": "subject",
+   "fieldtype": "Data",
+   "label": "Subject",
+   "reqd": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "New\nWorking on it\nWaiting for the client\nSolved",
+   "default": "New",
+   "search_index": 1
+  },
+  {
+   "fieldname": "category",
+   "fieldtype": "Select",
+   "label": "About",
+   "options": "Not sorted\nHow-to\nSomething is broken\nMoney\nPrices\nAccess and passwords\nChanging or deleting data\nOther",
+   "default": "Not sorted"
+  },
+  {
+   "fieldname": "person",
+   "fieldtype": "Data",
+   "label": "Name given"
+  },
+  {
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "label": "Email",
+   "search_index": 1
+  },
+  {
+   "fieldname": "tenant",
+   "fieldtype": "Data",
+   "label": "Business's site"
+  },
+  {
+   "fieldname": "business_name",
+   "fieldtype": "Data",
+   "label": "Business"
+  },
+  {
+   "fieldname": "by_hand",
+   "fieldtype": "Check",
+   "label": "Written down by hand",
+   "default": "0"
+  },
+  {
+   "fieldname": "acknowledged",
+   "fieldtype": "Select",
+   "label": "Acknowledgement",
+   "options": "\nSending\nSent\nFailed\nNot sent"
+  },
+  {
+   "fieldname": "last_client_on",
+   "fieldtype": "Datetime",
+   "label": "Client last wrote"
+  },
+  {
+   "fieldname": "draft",
+   "fieldtype": "Code",
+   "label": "Reply waiting to be sent"
+  },
+  {
+   "fieldname": "draft_by",
+   "fieldtype": "Data",
+   "label": "Written by"
+  },
+  {
+   "fieldname": "draft_on",
+   "fieldtype": "Datetime",
+   "label": "Written on"
+  },
+  {
+   "fieldname": "messages",
+   "fieldtype": "Table",
+   "label": "Conversation",
+   "options": "Support Message"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 22:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SaaS Platform",
+ "name": "Support Ticket",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0,
+ "naming_rule": "Expression (old style)",
+ "autoname": "SUP-.#####",
+ "in_create": 1
+}

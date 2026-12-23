@@ -16,9 +16,11 @@ Editing a sale plan never touches the template it was copied from (DATABASE_ARCH
 
 import json
 
+from math import floor
+
 import frappe
 from frappe import _
-from frappe.utils import flt
+from frappe.utils import cint, flt
 
 EDITABLE_DOCTYPES = ("Payment Plan Template", "Sale Payment Plan")
 EDITABLE_ROW_FIELDS = ("period_label", "percent_of_price", "due_date_basis", "milestone")
@@ -88,6 +90,47 @@ def save_rows(doctype, name, rows):
 	return doc.as_dict()
 
 
+MAX_MONTHS = 360
+
+
+@frappe.whitelist(methods=["POST"])
+def new_template(template_name, first_percent=20, months=12, project=None):
+	"""A template from two numbers: what is paid when the sale is signed, and over how many months
+	the rest is spread evenly. A new business has no sale to copy a template from, and a sale's
+	plan cannot be made without one. Every row can be changed afterwards."""
+	template_name = (template_name or "").strip()
+	if not template_name:
+		frappe.throw(_("Give the new template a name."))
+	first, months = flt(first_percent, 2), cint(months)
+	if not 0 <= first <= 100:
+		frappe.throw(_("The first payment is a share of the price, from 0 to 100%."))
+	if first == 100:
+		months = 0
+	elif not 1 <= months <= MAX_MONTHS:
+		frappe.throw(_("The rest can be spread over 1 to {0} months.").format(MAX_MONTHS))
+
+	shares = [("On signing", first)] if first else []
+	if months:
+		each = floor(flt((100 - first) / months * 100, 6)) / 100  # down, so that the last month is never below zero
+		# the last month takes what rounding leaves, so the rows come to exactly 100
+		shares += [(f"Month {m}", each) for m in range(1, months)]
+		shares.append(("Final balance" if months > 1 else "Month 1", flt(100 - sum(s for _label, s in shares), 2)))
+	template = frappe.get_doc({
+		"doctype": "Payment Plan Template", "template_name": template_name, "project": project or None,
+		"is_default": 0 if frappe.db.count("Payment Plan Template") else 1,
+		"installments": [
+			{
+				"installment_no": number, "period_label": label, "percent_of_price": share,
+				"due_date_basis": "Calendar Month from Agreement Date",
+			}
+			# number 1 falls due on the day of signing, 2 a month later
+			for number, (label, share) in enumerate(shares, start=1 if first else 2)
+		],
+	})
+	template.insert()
+	return template.name
+
+
 @frappe.whitelist()
 def save_as_template(plan, template_name):
 	template_name = (template_name or "").strip()
@@ -108,6 +151,7 @@ def save_as_template(plan, template_name):
 				"period_label": row.period_label,
 				"percent_of_price": row.percent_of_price,
 				"due_date_basis": row.due_date_basis,
+				"milestone": row.milestone,
 			}
 			for row in source.installments
 		],

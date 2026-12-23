@@ -12,6 +12,10 @@ password: that is the reason this is separate.
     suspend   the site answers "under maintenance"; nothing is deleted
     resume    the reverse
 
+Beside those, once an hour it asks each running business how many people it has (stats), and
+once a night, or when the console's "Check now" is pressed, it has the business's records and
+flows checked (checks). What that finds goes to the platform's site only.
+
 By hand, to make one empty site (what tenant_new.sh runs):
     tenant_provision.py new-site <site>
 
@@ -55,7 +59,9 @@ MARK = "PRIMEOS_JOB "
 TOOL = 'cd sites && exec ../env/bin/python -m primeos.saas_platform.run_job "$@"'
 # what the console must still want for a suspend or a resume to go ahead
 WANTED = {"suspend": "Suspended", "resume": "Live"}
-KINDS = {"create": "set it up", "address": "set its address up", "owners": "add the owners", "suspend": "suspend it", "resume": "bring it back"}
+# how long a check of one business may take
+CHECK_SECONDS = 300
+KINDS = {"create": "set it up", "address": "set its address up", "owners": "add the owners", "plan": "set its plan", "suspend": "suspend it", "resume": "bring it back"}
 
 
 class NotNow(Exception):
@@ -331,7 +337,8 @@ class Provisioner:
 			return
 		self.make_site(site, job.get("request_id") or "")
 		self.report(site, site_made=True, note="The site is made. Setting up the company and its owners.")
-		out = tool("setup", site, {"company": job["company"], "abbr": job["abbr"], "owners": job["owners"]})
+		out = tool("setup", site, {"company": job["company"], "abbr": job["abbr"], "owners": job["owners"],
+			"country": job.get("country"), "currency": job.get("currency")})
 		self.report(
 			site, status="Waiting for address",
 			note=f"The site is made. Waiting for {site} to point to this server." + not_added(out["owners"]),
@@ -420,6 +427,12 @@ class Provisioner:
 		if kw:
 			self.report(job["site"], **kw)
 
+	def plan(self, job):
+		"""The plan chosen in the console, written in the business's own settings file."""
+		tool("set_plan", job["site"], {"plan": job.get("plan") or ""})
+		said = {"note": ""} if (job.get("note") or "").startswith("Could not set its plan") else {}
+		self.report(job["site"], plan_on_site=job.get("plan") or "", **said)
+
 	def maintenance(self, site, word):
 		done = run(dc() + ["bench", "--site", site, "set-maintenance-mode", word], what="Changing the site's maintenance mode")
 		if done.returncode:
@@ -467,6 +480,28 @@ class Provisioner:
 				log("stats failed for", site, e)
 		open(stamp, "w").close()
 
+	def checks(self):
+		"""Check one business, where the platform says one is due: at most one a run, so nothing
+		else waits long behind it. It is done on the business's own site, which keeps nothing of
+		it (primeos/system_check rolls everything back), and what it found is handed to the
+		platform's site. It keeps to CHECK_SECONDS by itself in there: stopping it only out here
+		would leave it going on inside."""
+		due = tool("next_check", self.platform, timeout=120)
+		if not due:
+			return
+		site = due.get("site") or ""
+		if not SITE.fullmatch(site) or site == self.platform:
+			log("refused: check", site)
+			return
+		told = {"site": site, "request_id": due.get("request_id") or "", "by_hand": due.get("by_hand") or 0}
+		try:
+			told["result"] = tool("system_check", site, {"time_limit": CHECK_SECONDS}, timeout=CHECK_SECONDS + 300)
+			log("checked", site)
+		except Exception as e:
+			log("check failed:", site, e)
+			told["problem"] = str(e)[:500]
+		tool("report_checks", self.platform, told, timeout=120)
+
 	def work(self):
 		making = False
 		for job in tool("pending", self.platform) or []:
@@ -505,6 +540,11 @@ class Provisioner:
 				else:
 					self.tell(site, note=f"Could not {KINDS[kind]}: {str(e)[:800]}")
 		self.stats()
+		try:
+			self.checks()
+		except Exception as e:
+			# the businesses' own work above is done; a check is tried again another night
+			log("not checked:", e)
 
 
 def settings():

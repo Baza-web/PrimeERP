@@ -1,0 +1,95 @@
+{
+ "actions": [],
+ "creation": "2026-12-22 21:30:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "tenant",
+  "business_name",
+  "passed",
+  "failed",
+  "seconds",
+  "by_hand",
+  "sample_data",
+  "problem",
+  "checks"
+ ],
+ "fields": [
+  {
+   "fieldname": "tenant",
+   "fieldtype": "Data",
+   "label": "Site",
+   "read_only": 1,
+   "in_list_view": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "business_name",
+   "fieldtype": "Data",
+   "label": "Business",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "passed",
+   "fieldtype": "Int",
+   "label": "Passed",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "failed",
+   "fieldtype": "Int",
+   "label": "Failed",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "seconds",
+   "fieldtype": "Float",
+   "label": "Seconds taken",
+   "read_only": 1
+  },
+  {
+   "fieldname": "by_hand",
+   "fieldtype": "Check",
+   "label": "Asked for in the console",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sample_data",
+   "fieldtype": "Check",
+   "label": "Sample data was loaded",
+   "read_only": 1
+  },
+  {
+   "fieldname": "problem",
+   "fieldtype": "Small Text",
+   "label": "Why it could not be run",
+   "read_only": 1
+  },
+  {
+   "fieldname": "checks",
+   "fieldtype": "Long Text",
+   "label": "Checks",
+   "read_only": 1,
+   "description": "A list of {area, check, ok, detail, seconds}."
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 21:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "SaaS Platform",
+ "name": "Tenant Check Run",
+ "naming_rule": "Random",
+ "autoname": "hash",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

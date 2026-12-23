@@ -29,6 +29,7 @@ import re
 import frappe
 from frappe.utils import add_days, cint, date_diff, formatdate, get_datetime, getdate, now_datetime, today
 
+from primeos import countries, plans
 from primeos.tenant_setup import LINK_DAYS, PLATFORM_ROLE, is_platform_site  # noqa: F401
 
 ADMIN_ROLE = PLATFORM_ROLE
@@ -78,7 +79,8 @@ def context():
 	"""What the app needs to know to draw its menu: is this the platform's site, and may this
 	person run it. Says nothing else, so it is safe for any signed-in person to ask."""
 	platform = is_platform_site()
-	return {"platform": platform, "admin": platform and _is_admin(), "domain": domain() if platform else ""}
+	return {"platform": platform, "admin": platform and _is_admin(), "domain": domain() if platform else "",
+		"plan": plans.closed()}
 
 
 def _has_password(o):
@@ -143,7 +145,7 @@ def _row(doc):
 	return {
 		"subscription": _subscription(doc), "subscription_stamp": _stamp(doc), "suspended_by_end": bool(doc.sub_ended),
 		"name": doc.name, "business_name": doc.business_name, "site": doc.site,
-		"company_name": doc.company_name, "abbr": doc.abbr, "status": doc.status, "wanted": doc.wanted,
+		"company_name": doc.company_name, "abbr": doc.abbr, "country": doc.country, "currency": doc.currency, "status": doc.status, "wanted": doc.wanted,
 		"note": doc.note, "users": doc.users, "last_seen": doc.last_seen, "set_up_on": doc.set_up_on,
 		"site_made": bool(doc.site_made), "creation": doc.creation,
 		"owners": [_owner_row(o) for o in doc.owners],
@@ -159,6 +161,7 @@ def tenants():
 		"domain": domain(),
 		"server_ip": frappe.conf.get("primeos_server_ip") or "",
 		"this_site": this_site(),
+		"plans": plans.offered(),
 		"today": today(),  # the day the subscriptions are counted by
 		"tenants": rows,
 		"summary": {
@@ -194,7 +197,7 @@ def suggest_abbr(business_name):
 
 
 @frappe.whitelist(methods=["POST"])
-def request_tenant(business_name, address, company_name=None, abbr=None, owners=None):
+def request_tenant(business_name, address, company_name=None, abbr=None, owners=None, country=None, currency=None, plan=None):
 	"""Ask for a new business. `address` is the first part of its address (acme for
 	acme.<domain>). The server sets the site up within a few minutes; see `tenants` for how far
 	it has got."""
@@ -219,16 +222,28 @@ def request_tenant(business_name, address, company_name=None, abbr=None, owners=
 	business_name = (business_name or "").strip()
 	if not business_name:
 		frappe.throw("Give the business's name.")
+	plan = (plan or "").strip()
+	if plan and plan not in plans.names():
+		frappe.throw(f"Choose one of the plans: {', '.join(plans.names())}.")
+	where = countries.check(country, currency)
 	doc = frappe.get_doc({
 		"doctype": "Tenant", "business_name": business_name, "site": site,
 		"company_name": (company_name or business_name).strip(),
 		"abbr": (abbr or suggest_abbr(company_name or business_name)).strip().upper(),
+		"country": where["country"], "currency": where["currency"], "plan": plan,
 		"status": "Requested", "wanted": "Live", "note": "Waiting for the server to pick it up.",
 		"owners": [{**o, "state": "Waiting"} for o in owners],
 	})
 	doc.insert(ignore_permissions=True)
 	_note(doc, "Asked for this business", ", ".join(o["email"] for o in owners))
 	return _row(doc)
+
+
+@frappe.whitelist()
+def places():
+	"""The countries a business can be set up in, each with its currency."""
+	_require_admin()
+	return countries.places()
 
 
 @frappe.whitelist()
@@ -343,8 +358,9 @@ def set_subscription(tenant, plan=None, starts=None, until=None, auto_suspend=0,
 		until = getdate(until) if until else None
 	except Exception:
 		frappe.throw("Give the dates as year-month-day.")
-	if len(plan) > 80:
-		frappe.throw("The plan's name can be 80 letters at most.")
+	# a name written down before plans opened and closed things may stay as it is
+	if plan and plan not in plans.names() and plan != (doc.plan or ""):
+		frappe.throw(f"Choose one of the plans: {', '.join(plans.names())}.")
 	if len(note) > 500:
 		frappe.throw("The note can be 500 letters at most.")
 	if starts and until and until < starts:

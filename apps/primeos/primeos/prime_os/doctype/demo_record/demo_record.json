@@ -1,0 +1,29 @@
+{
+ "actions": [],
+ "creation": "2026-12-22 23:30:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": ["reference_doctype", "reference_name", "sequence", "record_modified", "record_created"],
+ "fields": [
+  {"fieldname": "reference_doctype", "fieldtype": "Data", "in_list_view": 1, "label": "Kind of record", "read_only": 1, "reqd": 1},
+  {"fieldname": "reference_name", "fieldtype": "Data", "in_list_view": 1, "label": "Record", "read_only": 1, "reqd": 1, "search_index": 1},
+  {"fieldname": "sequence", "fieldtype": "Int", "in_list_view": 1, "label": "Order made", "read_only": 1},
+  {"fieldname": "record_modified", "fieldtype": "Data", "label": "Last changed when the sample was loaded", "read_only": 1},
+  {"fieldname": "record_created", "fieldtype": "Data", "label": "Made at", "read_only": 1}
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 23:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "Prime OS",
+ "name": "Demo Record",
+ "naming_rule": "Random",
+ "autoname": "hash",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "sequence",
+ "sort_order": "ASC",
+ "states": [],
+ "track_changes": 0
+}

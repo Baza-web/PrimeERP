@@ -1,0 +1,32 @@
+[Unit]
+Description=RealtyOS website: bring the country data up to date
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -B /opt/primeos/place/update.py /var/lib/realtyos-place
+# only after a good update; the page shows USD for the second this takes
+ExecStartPost=+/usr/bin/systemctl try-restart realtyos-place.service
+SyslogIdentifier=realtyos-place
+TimeoutStartSec=300
+
+DynamicUser=yes
+User=realtyos-place
+StateDirectory=realtyos-place
+MemoryMax=250M
+Nice=10
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+UMask=0077

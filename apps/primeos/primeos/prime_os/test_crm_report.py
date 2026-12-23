@@ -84,6 +84,27 @@ class TestCrmReport(FrappeTestCase):
 		row = next(r for r in list_customers() if r.name == self.customer.name)
 		self.assertIn(self.unit.name, row.linked_units)
 
+	def test_someone_kept_to_one_company_sees_its_customers_and_not_anothers(self):
+		from unittest.mock import patch
+
+		untouched = frappe.get_doc({
+			"doctype": "Customer", "customer_name": "Test CRM Untouched", "customer_type": "Individual",
+			"customer_group": "Individual" if frappe.db.exists("Customer Group", "Individual") else None,
+		}).insert()
+		self.addCleanup(frappe.delete_doc, "Customer", untouched.name, force=True, ignore_permissions=True)
+		# entered by somebody else: one's own entries always show
+		frappe.db.set_value("Customer", {"name": ["in", [self.customer.name, untouched.name]]}, "owner", "Guest")
+		company = frappe.db.get_value("Property Unit", self.unit.name, "company")
+
+		def seen(scope):
+			with patch("primeos.prime_os.crm_report.company_scope", return_value=scope):
+				return {r.name for r in list_customers()}
+
+		self.assertLessEqual({self.customer.name, untouched.name}, seen([company]))
+		elsewhere = seen(["Some Other Company"])
+		self.assertNotIn(self.customer.name, elsewhere)
+		self.assertIn(untouched.name, elsewhere)
+
 	def test_summary_counts_are_consistent(self):
 		result = summary()
 		leads = list_leads()

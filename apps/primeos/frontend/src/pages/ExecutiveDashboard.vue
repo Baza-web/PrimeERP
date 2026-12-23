@@ -3,6 +3,7 @@ import { computed, watch } from 'vue'
 import { createResource } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
 import { activeCompany, allCompaniesSubtitle } from '../companyStore'
+import { planHas, planOpens } from '../platform'
 import { session } from '../session'
 
 const summary = createResource({
@@ -54,7 +55,8 @@ const shortcuts = [
   { label: 'Collections', text: 'Installments due and overdue', to: '/prime-os/collections', icon: 'lucide-wallet', tone: 'po-tone-amber' },
   { label: 'Construction', text: 'Milestones and site progress', to: '/prime-os/construction', icon: 'lucide-hammer', tone: 'po-tone-rose' },
   { label: 'Reports', text: 'Group performance', to: '/prime-os/reports', icon: 'lucide-chart-column', tone: 'po-tone-violet' },
-]
+].filter((s) => planOpens(s.to))
+if (!planHas('sales')) shortcuts[1].text = 'Viewings: dates, homes, people'
 </script>
 
 <template>
@@ -105,7 +107,7 @@ const shortcuts = [
         <div class="po-kpi po-tone-sky col-span-2 md:col-span-1">
           <span class="po-kpi-icon"><span class="lucide-building-2" aria-hidden="true" /></span>
           <div class="po-kpi-label">Unsold Inventory Value</div>
-          <div class="po-kpi-value">{{ money(summary.data.unsold_inventory_value) }}</div>
+          <div class="po-kpi-value po-kpi-money">{{ money(summary.data.unsold_inventory_value) }}</div>
         </div>
       </div>
 
@@ -133,6 +135,7 @@ const shortcuts = [
         </div>
 
         <div
+          v-if="planHas('sales')"
           class="relative overflow-hidden rounded-[14px] p-5 text-white"
           style="background: linear-gradient(135deg, #3730a3, #4338ca 55%, #4f46e5); box-shadow: 0 18px 36px -20px rgba(79, 70, 229, 0.8)"
         >
@@ -147,6 +150,7 @@ const shortcuts = [
         </div>
 
         <div
+          v-if="planHas('sales')"
           class="relative overflow-hidden rounded-[14px] p-5 text-white"
           style="background: linear-gradient(135deg, #065f46, #047857 55%, #05805e); box-shadow: 0 18px 36px -20px rgba(5, 150, 105, 0.8)"
         >

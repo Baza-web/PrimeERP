@@ -45,6 +45,7 @@ def after_install():
 	raise_project_attachment_limit()
 	grant_erpnext_access()
 	ensure_payment_modes()
+	fill_company_accounts()
 
 
 def after_migrate():
@@ -52,6 +53,7 @@ def after_migrate():
 	raise_project_attachment_limit()
 	grant_erpnext_access()
 	ensure_payment_modes()
+	fill_company_accounts()
 
 
 # What PRIME OS's own roles may do on ERPNext's records. ERPNext gives these doctypes to its own
@@ -154,6 +156,35 @@ def ensure_payment_modes():
 		frappe.get_doc({"doctype": "Mode of Payment", "mode_of_payment": name, "type": kind, "enabled": 1}).insert(
 			ignore_permissions=True
 		)
+
+
+# Company setting -> the kind of account it names. ERPNext fills these in when it makes a company
+# through its own wizard; companies made by script were left without some of them.
+COMPANY_ACCOUNTS = (
+	("default_cash_account", "Cash"),
+	("default_bank_account", "Bank"),
+	("default_inventory_account", "Stock"),
+	("stock_received_but_not_billed", "Stock Received But Not Billed"),
+	("stock_adjustment_account", "Stock Adjustment"),
+)
+
+
+def fill_company_accounts():
+	"""A company with no default cash account cannot take a customer's payment, and one with no
+	stock accounts cannot receive goods. Where a company has exactly one account of the kind, there
+	is nothing to choose, so it is set; an existing choice, or a choice between two, is left to the
+	accounts team."""
+	for company in frappe.get_all("Company", fields=["name", *(field for field, _kind in COMPANY_ACCOUNTS)]):
+		for field, kind in COMPANY_ACCOUNTS:
+			if company.get(field):
+				continue
+			accounts = frappe.get_all(
+				"Account",
+				filters={"company": company.name, "account_type": kind, "is_group": 0, "disabled": 0},
+				pluck="name", limit=2,
+			)
+			if len(accounts) == 1:
+				frappe.db.set_value("Company", company.name, field, accounts[0])
 
 
 def ensure_roles():

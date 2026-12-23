@@ -1,0 +1,99 @@
+{
+ "actions": [],
+ "creation": "2026-12-22 22:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "kind",
+  "by",
+  "at",
+  "text",
+  "files",
+  "automatic",
+  "doubtful",
+  "shortened",
+  "state",
+  "message_id",
+  "mail_key"
+ ],
+ "fields": [
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "label": "Kind",
+   "options": "Client\nUs\nNote",
+   "reqd": 1
+  },
+  {
+   "fieldname": "by",
+   "fieldtype": "Data",
+   "label": "By"
+  },
+  {
+   "fieldname": "at",
+   "fieldtype": "Datetime",
+   "label": "At"
+  },
+  {
+   "fieldname": "text",
+   "fieldtype": "Code",
+   "label": "Text"
+  },
+  {
+   "fieldname": "files",
+   "fieldtype": "Code",
+   "label": "Attachments (names and sizes only)"
+  },
+  {
+   "fieldname": "automatic",
+   "fieldtype": "Check",
+   "label": "Sent without a person",
+   "default": "0"
+  },
+  {
+   "fieldname": "doubtful",
+   "fieldtype": "Check",
+   "label": "May not be from this address",
+   "default": "0"
+  },
+  {
+   "fieldname": "shortened",
+   "fieldtype": "Check",
+   "label": "Shortened",
+   "default": "0"
+  },
+  {
+   "fieldname": "state",
+   "fieldtype": "Select",
+   "label": "Sending",
+   "options": "\nSending\nSent\nFailed"
+  },
+  {
+   "fieldname": "message_id",
+   "fieldtype": "Data",
+   "label": "Message-ID",
+   "length": 255,
+   "search_index": 1
+  },
+  {
+   "fieldname": "mail_key",
+   "fieldtype": "Data",
+   "label": "Mail key",
+   "length": 64,
+   "search_index": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 22:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SaaS Platform",
+ "name": "Support Message",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0,
+ "istable": 1
+}

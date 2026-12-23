@@ -120,6 +120,17 @@ class TestSalesAgreement(FrappeTestCase):
 		finally:
 			frappe.delete_doc("Discount Approval Threshold", "System Manager", force=True, ignore_permissions=True)
 
+	def test_a_sale_whose_commission_was_paid_is_settled_before_it_is_cancelled(self):
+		agreement = self.make_agreement()
+		agreement.submit()
+		commission = frappe.get_doc("Commission Entry", {"sales_agreement": agreement.name})
+		commission.mark_paid()
+		with self.assertRaisesRegex(frappe.ValidationError, "has been paid"):
+			frappe.get_doc("Sales Agreement", agreement.name).cancel()
+		commission.reload().mark_unpaid()
+		frappe.get_doc("Sales Agreement", agreement.name).cancel()
+		self.assertEqual(frappe.db.get_value("Commission Entry", commission.name, "docstatus"), 2)
+
 	def test_cancel_reverses_unit_reservation_and_commission(self):
 		agreement = self.make_agreement()
 		agreement.submit()

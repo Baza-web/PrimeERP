@@ -40,6 +40,15 @@ export function resetCompanyContext() {
   loadedFor = null
 }
 
+// What a company keeps its books in; with no company named, the one currency they all share, or
+// nothing where they differ (an amount is then shown bare rather than under the wrong name).
+export function currencyOf(company?: string | null): string {
+  const rows = (companies.data || []) as { name: string; default_currency: string }[]
+  if (company) return rows.find((c) => c.name === company)?.default_currency || ''
+  const used = new Set(rows.map((c) => c.default_currency))
+  return used.size === 1 ? rows[0].default_currency : ''
+}
+
 export const isRestricted = computed(() => Array.isArray(companyScope.data))
 
 export const allCompaniesLabel = computed(() =>

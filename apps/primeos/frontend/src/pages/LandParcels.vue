@@ -2,6 +2,8 @@
 import { computed, ref, watch } from 'vue'
 import { createListResource } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
+import { projectName } from '../projectNames'
+import FilesDialog from '../components/FilesDialog.vue'
 import DocForm, { type FieldDef } from '../components/DocForm.vue'
 import { runDocMethod } from '../docActions'
 import { confirmAct } from '../confirm'
@@ -83,6 +85,27 @@ const parcelFields: FieldDef[] = [
   { fieldname: 'remarks', label: 'Remarks', type: 'textarea' },
 ]
 
+// The checks made before land is bought: title, survey, zoning. Asked for once the parcel exists.
+const checkFields: FieldDef[] = [
+  {
+    fieldname: 'due_diligence',
+    label: 'Checks before buying',
+    type: 'table',
+    addLabel: 'Add a check',
+    help: 'Title search, survey plan, zoning, access road: whatever has to be cleared first.',
+    summary: (rows) => {
+      const issues = rows.filter((r) => r.status === 'Issue Found').length
+      return `${rows.filter((r) => r.status === 'Cleared').length} of ${rows.length} cleared${issues ? ` · ${issues} with an issue` : ''}`
+    },
+    columns: [
+      { fieldname: 'item', label: 'Check', type: 'text', reqd: true },
+      { fieldname: 'status', label: 'Status', type: 'select', reqd: true, options: ['Pending', 'In Progress', 'Cleared', 'Issue Found'] },
+      { fieldname: 'target_date', label: 'Due by', type: 'date' },
+      { fieldname: 'remarks', label: 'Notes', type: 'text' },
+    ],
+  },
+]
+
 // Needed only once the land is bought, so they are asked for when a parcel is edited.
 const acquisitionFields: FieldDef[] = [
   { fieldname: 'acquisition_price', label: 'Acquisition price', type: 'number', help: 'Required when the status is Acquired.' },
@@ -100,10 +123,11 @@ const ownerFields: FieldDef[] = [
   { fieldname: 'address', label: 'Address', type: 'textarea' },
 ]
 
+const files = ref({ open: false, name: '', title: '' })
 const parcelForm = ref<{ open: boolean; name: string | null }>({ open: false, name: null })
 const ownerForm = ref(false)
 const fieldsForParcel = computed(() =>
-  parcelForm.value.name ? [...parcelFields.slice(0, 6), ...acquisitionFields, ...parcelFields.slice(6)] : parcelFields,
+  parcelForm.value.name ? [...parcelFields.slice(0, 6), ...checkFields, ...acquisitionFields, ...parcelFields.slice(6)] : parcelFields,
 )
 const parcelDefaults = computed(() => ({ company: activeCompany.value || '', status: 'Prospecting' }))
 const ownerDefaults = computed(() => ({ company: activeCompany.value || '', owner_type: 'Individual' }))
@@ -172,7 +196,7 @@ function registerProject(row: { name: string; parcel_name: string }) {
           </td>
           <td class="px-4 py-3">
             <div class="flex justify-end gap-2">
-              <span v-if="row.linked_project" class="self-center text-xs text-gray-500">Project: {{ row.linked_project }}</span>
+              <span v-if="row.linked_project" class="self-center text-xs text-gray-500">Project: {{ projectName(row.linked_project) }}</span>
               <button
                 v-else-if="row.status === 'Acquired' && can('Project', 'create')"
                 class="po-btn"
@@ -180,6 +204,7 @@ function registerProject(row: { name: string; parcel_name: string }) {
               >
                 Register as project
               </button>
+              <button class="po-btn" :aria-label="`Files of ${row.parcel_name}`" @click="files = { open: true, name: row.name, title: `Files of ${row.parcel_name}` }">Files</button>
               <button
                 v-if="can('Land Parcel', 'write')"
                 class="po-btn"
@@ -194,6 +219,7 @@ function registerProject(row: { name: string; parcel_name: string }) {
       </tbody>
     </table>
 
+    <FilesDialog v-model="files.open" doctype="Land Parcel" :name="files.name" :title="files.title" :may-add="can('Land Parcel', 'write')" />
     <DocForm
       v-model="parcelForm.open"
       :title="parcelForm.name ? 'Edit parcel' : 'New land parcel'"

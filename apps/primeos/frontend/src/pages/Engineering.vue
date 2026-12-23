@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { createListResource, createResource } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
+import { projectName } from '../projectNames'
 import DocForm, { type FieldDef } from '../components/DocForm.vue'
 import { runDocMethod } from '../docActions'
 import { confirmAct } from '../confirm'
@@ -98,7 +99,7 @@ function approve() {
   if (!doc) return
   confirmAct({
     title: 'Approve this bill of quantities',
-    message: `Approve ${money(doc.total_amount)} for ${doc.project}? Its items are then locked.`,
+    message: `Approve ${money(doc.total_amount)} for ${projectName(doc.project)}? Its items are then locked.`,
     confirmLabel: 'Approve',
     done: 'Bill of quantities approved',
     action: () => runDocMethod('BOQ', doc.name, 'approve', { expected_total: doc.total_amount }),
@@ -191,7 +192,7 @@ const statusColor: Record<string, string> = {
               :class="{ 'po-row-selected': selected === row.name }"
               @click="selected = row.name"
             >
-              <td class="px-4 py-2 text-gray-900">{{ row.project }}</td>
+              <td class="px-4 py-2 text-gray-900">{{ projectName(row.project) }}</td>
               <td class="px-4 py-2 text-gray-500">{{ row.company }}</td>
               <td class="px-4 py-2">
                 <span
@@ -211,7 +212,7 @@ const statusColor: Record<string, string> = {
         <div v-if="!selected" class="text-sm text-gray-500">Select a BOQ to see its items.</div>
         <div v-else-if="detail.loading" class="text-sm text-gray-500">Loading…</div>
         <template v-else-if="detail.data">
-          <div class="mb-1 text-sm font-medium text-gray-900">{{ detail.data.project }}</div>
+          <div class="mb-1 text-sm font-medium text-gray-900">{{ projectName(detail.data.project) }}</div>
           <div class="text-xs text-gray-500">
             {{ detail.data.approved_by ? `Approved by ${detail.data.approved_by}` : 'Not yet approved' }}
           </div>

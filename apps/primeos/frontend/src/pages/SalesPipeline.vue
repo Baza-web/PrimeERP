@@ -4,23 +4,29 @@ import { useRoute, useRouter } from 'vue-router'
 import { call, createListResource, createResource, Dialog } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
 import DialogActions from '../components/DialogActions.vue'
+import DiscountLimits from '../components/DiscountLimits.vue'
+import FilesDialog from '../components/FilesDialog.vue'
 import DocForm, { type FieldDef } from '../components/DocForm.vue'
 import LinkField from '../components/LinkField.vue'
 import { activeCompany } from '../companyStore'
 import { act, runDocMethod, submitDoc } from '../docActions'
 import { confirmAct } from '../confirm'
 import { can, loadPermissions } from '../permissions'
+import { planHas } from '../platform'
 
-loadPermissions(['Site Visit', 'Property Quotation', 'Reservation', 'Sales Agreement', 'Sale Payment Plan'])
+loadPermissions(['Discount Approval Threshold', 'Site Visit', 'Property Quotation', 'Reservation', 'Sales Agreement', 'Sale Payment Plan'])
 
 type Tab = 'visits' | 'quotations' | 'reservations' | 'agreements'
-const tab = ref<Tab>('reservations')
-const tabs: { key: Tab; label: string }[] = [
+// a plan without quotations and reservations has the visits alone
+const selling = planHas('sales')
+const tab = ref<Tab>(selling ? 'reservations' : 'visits')
+const allTabs: { key: Tab; label: string }[] = [
   { key: 'visits', label: 'Site Visits' },
   { key: 'quotations', label: 'Quotations' },
   { key: 'reservations', label: 'Reservations' },
   { key: 'agreements', label: 'Agreements' },
 ]
+const tabs = selling ? allTabs : allTabs.slice(0, 1)
 
 // Every list follows the company switcher in the top bar.
 const companyFilter = () => (activeCompany.value ? { company: activeCompany.value } : {})
@@ -52,8 +58,11 @@ const quotations = createListResource({
 const reservations = createListResource({
   doctype: 'Reservation',
   filters: companyFilter(),
-  fields: ['name', 'property_unit', 'customer', 'quotation', 'sales_agent', 'reserved_on', 'expiry_date', 'status'],
-  orderBy: 'modified desc',
+  fields: [
+    'name', 'property_unit', 'customer', 'quotation', 'sales_agent', 'sales_agent.agent_name as agent_name',
+    'reserved_on', 'expiry_date', 'status',
+  ],
+  orderBy: '`tabReservation`.modified desc',
   pageLength: 50,
   auto: true,
 })
@@ -247,7 +256,13 @@ const agreementFields: FieldDef[] = [
   { fieldname: 'agreement_date', label: 'Agreement Date', type: 'date', reqd: true },
 ]
 
+// A hold is kept longer (or let go sooner) by moving the day it runs out.
+const holdFields: FieldDef[] = [
+  { fieldname: 'expiry_date', label: 'Hold until', type: 'date', reqd: true, help: 'The home goes back on sale by itself the day after.' },
+]
+
 const formConfig = {
+  hold: { doctype: 'Reservation', label: 'Hold', fields: holdFields },
   visit: { doctype: 'Site Visit', label: 'Site Visit', fields: visitFields },
   quotation: { doctype: 'Property Quotation', label: 'Quotation', fields: quotationFields },
   reservation: { doctype: 'Reservation', label: 'Reservation', fields: reservationFields },
@@ -364,6 +379,26 @@ function cancelReservation(row: any) {
   })
 }
 
+function cancelAgreement(row: any) {
+  confirmAct({
+    title: 'Cancel signed agreement',
+    message:
+      `${row.name} with ${row.customer} is cancelled for good. Unit ${row.property_unit} goes back to Reserved, ` +
+      `its reservation is open again and the agent's commission is withdrawn.\n\nWhat the buyer has already paid stays in the accounts until it is refunded there.`,
+    confirmLabel: 'Cancel agreement',
+    danger: true,
+    done: 'Agreement cancelled',
+    action: () => call('frappe.client.cancel', { doctype: 'Sales Agreement', name: row.name }),
+    then: reloadAll,
+  })
+}
+
+const files = reactive({ open: false, name: '' })
+function openFiles(row: any) {
+  Object.assign(files, { open: true, name: row.name })
+}
+const limitsOpen = ref(false)
+
 function signAgreement(row: any) {
   confirmAct({
     title: 'Sign agreement',
@@ -414,10 +449,10 @@ async function createPlan() {
   <AppShell>
     <h2 class="po-page-title">Sales Pipeline</h2>
     <p class="po-page-sub">
-      From site visit to signed agreement. The unit's availability moves with each step.
+      {{ selling ? "From site visit to signed agreement. The unit's availability moves with each step." : 'Every viewing: the date, the home and the person who came.' }}
     </p>
 
-    <div class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div v-if="selling" class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
       <div class="po-kpi po-tone-amber">
         <span class="po-kpi-icon"><span class="lucide-bookmark-check" aria-hidden="true" /></span>
         <div class="po-kpi-label">Active Reservations</div>
@@ -436,7 +471,7 @@ async function createPlan() {
       <div class="po-kpi po-tone-indigo">
         <span class="po-kpi-icon"><span class="lucide-banknote" aria-hidden="true" /></span>
         <div class="po-kpi-label">Signed Value (Net)</div>
-        <div class="po-kpi-value">{{ summary.data ? money(summary.data.signed_value) : '—' }}</div>
+        <div class="po-kpi-value po-kpi-money">{{ summary.data ? money(summary.data.signed_value) : '—' }}</div>
       </div>
     </div>
 
@@ -455,6 +490,7 @@ async function createPlan() {
           {{ t.label }}
         </button>
       </div>
+      <button v-if="tab === 'quotations' && can('Discount Approval Threshold', 'write')" class="po-btn ml-auto" @click="limitsOpen = true">Discount limits</button>
       <button
         v-if="can(formConfig[newActions[tab].kind].doctype, 'create')"
         class="po-btn-primary"
@@ -591,12 +627,12 @@ async function createPlan() {
         </thead>
         <tbody class="divide-y divide-gray-200">
           <tr v-for="row in reservations.data" :key="row.name">
-            <td class="px-4 py-3 font-medium text-gray-900">{{ row.name }}</td>
-            <td class="px-4 py-3 text-gray-600">{{ row.property_unit }}</td>
+            <td class="whitespace-nowrap px-4 py-3 font-medium text-gray-900">{{ row.name }}</td>
+            <td class="whitespace-nowrap px-4 py-3 text-gray-600">{{ row.property_unit }}</td>
             <td class="px-4 py-3 text-gray-600">{{ row.customer }}</td>
-            <td class="px-4 py-3 text-gray-600">{{ row.sales_agent || '—' }}</td>
-            <td class="px-4 py-3 text-gray-600">{{ row.reserved_on }}</td>
-            <td class="px-4 py-3 text-gray-600">{{ row.expiry_date }}</td>
+            <td class="px-4 py-3 text-gray-600">{{ row.agent_name || row.sales_agent || '—' }}</td>
+            <td class="whitespace-nowrap px-4 py-3 text-gray-600">{{ row.reserved_on }}</td>
+            <td class="whitespace-nowrap px-4 py-3 text-gray-600">{{ row.expiry_date }}</td>
             <td class="px-4 py-3">
               <span class="po-pill" :class="reservationStatusStyles[row.status] || 'bg-gray-100 text-gray-700'">{{ row.status }}</span>
             </td>
@@ -609,12 +645,13 @@ async function createPlan() {
                 >
                   Draw up agreement
                 </button>
-                <span v-if="reservationsWithAgreement.has(row.name)" class="text-xs text-gray-500">
+                <span v-if="reservationsWithAgreement.has(row.name)" class="inline-block max-w-[180px] whitespace-normal text-xs text-gray-500">
                   Agreement drafted — sign or discard it under Agreements
                 </span>
-                <button v-else-if="can('Reservation', 'write')" class="po-link-danger" @click="cancelReservation(row)">
-                  Cancel
-                </button>
+                <template v-else-if="can('Reservation', 'write')">
+                  <button class="mr-3 po-link" @click="openForm('hold', row.name)">Extend</button>
+                  <button class="po-link-danger" @click="cancelReservation(row)">Cancel</button>
+                </template>
               </template>
             </td>
           </tr>
@@ -674,6 +711,8 @@ async function createPlan() {
               >
                 Create payment plan
               </button>
+              <button class="ml-3 po-link" @click="openFiles(row)">Files</button>
+              <button v-if="row.docstatus === 1 && can('Sales Agreement', 'cancel')" class="ml-3 po-link-danger" @click="cancelAgreement(row)">Cancel</button>
             </td>
           </tr>
         </tbody>
@@ -695,6 +734,9 @@ async function createPlan() {
       :on-change="onReservationPicked"
       @saved="onSaved"
     />
+
+    <FilesDialog v-model="files.open" doctype="Sales Agreement" :name="files.name" :may-add="can('Sales Agreement', 'write')" />
+    <DiscountLimits v-model="limitsOpen" @saved="summary.reload()" />
 
     <Dialog v-model="plan.open" title="Create payment plan">
       <template #actions>

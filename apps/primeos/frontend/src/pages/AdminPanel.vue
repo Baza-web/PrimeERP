@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { createResource, Dialog, Switch } from 'frappe-ui'
+import { createResource, Dialog, Switch, toast } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
+import { loadAccounts } from '../accounts'
+import { errorMessage } from '../docActions'
 
 const users = createResource({
   url: 'primeos.prime_os.admin_panel.list_users',
@@ -10,6 +12,17 @@ const users = createResource({
 
 const setAccess = createResource({ url: 'primeos.prime_os.admin_panel.set_company_access' })
 const toggleEnabled = createResource({ url: 'primeos.prime_os.admin_panel.toggle_user_enabled' })
+
+// The Accounts department, where the business has it: nobody sees it until they are given access here.
+const accountsAccess = createResource({ url: 'primeos.accounts_desk.people.access_list', auto: true })
+const setAccounts = createResource({ url: 'primeos.accounts_desk.people.set_access' })
+const ACCOUNTS_LEVELS: Record<string, string> = {
+  none: 'No access',
+  user: 'Works on accounts',
+  manager: 'Runs accounts',
+}
+const accountsLevel = (user: string) => accountsAccess.data?.levels?.[user] || 'none'
+const editAccounts = ref('none')
 
 const statusStyles: Record<string, string> = {
   Active: 'bg-green-100 text-green-700',
@@ -25,6 +38,7 @@ function openEdit(row: any) {
   editing.value = row
   editSuperAdmin.value = row.is_super_admin
   editCompanies.value = [...row.access.companies]
+  editAccounts.value = accountsLevel(row.name)
 }
 
 function closeEdit() {
@@ -40,12 +54,22 @@ function toggleCompany(company: string) {
 }
 
 async function saveAccess() {
-  await setAccess.submit({
-    user: editing.value.name,
-    is_super_admin: editSuperAdmin.value ? 1 : 0,
-    companies: editCompanies.value,
-  })
-  closeEdit()
+  const user = editing.value.name
+  try {
+    await setAccess.submit({
+      user,
+      is_super_admin: editSuperAdmin.value ? 1 : 0,
+      companies: editCompanies.value,
+    })
+    if (accountsAccess.data?.on && editAccounts.value !== accountsLevel(user)) {
+      await setAccounts.submit({ user, level: editAccounts.value })
+      accountsAccess.reload()
+      loadAccounts(true) // it may be their own
+    }
+    closeEdit()
+  } catch (e) {
+    toast.error(errorMessage(e))
+  }
   users.reload()
 }
 
@@ -125,6 +149,7 @@ const summary = computed(() => users.data?.summary)
           <th class="px-4 py-2 font-medium">User</th>
           <th class="px-4 py-2 font-medium">Department</th>
           <th class="px-4 py-2 font-medium">Company Access</th>
+          <th v-if="accountsAccess.data?.on" class="px-4 py-2 font-medium">Accounts</th>
           <th class="px-4 py-2 font-medium">Status</th>
           <th class="px-4 py-2 font-medium">Last Login</th>
           <th class="px-4 py-2 font-medium"></th>
@@ -165,6 +190,7 @@ const summary = computed(() => users.data?.summary)
               Not yet restricted
             </span>
           </td>
+          <td v-if="accountsAccess.data?.on" class="px-4 py-3 text-gray-700">{{ ACCOUNTS_LEVELS[accountsLevel(row.name)] }}</td>
           <td class="px-4 py-3">
             <span class="po-pill" :class="statusStyles[row.status]">
               {{ row.status }}
@@ -198,7 +224,7 @@ const summary = computed(() => users.data?.summary)
       title="Company Access"
       :actions="[
         { label: 'Cancel', onClick: () => closeEdit() },
-        { label: 'Save', variant: 'solid', loading: setAccess.loading, onClick: saveAccess },
+        { label: 'Save', variant: 'solid', loading: setAccess.loading || setAccounts.loading, onClick: saveAccess },
       ]"
     >
       <template #default v-if="editing">
@@ -227,6 +253,22 @@ const summary = computed(() => users.data?.summary)
             />
             {{ company }}
           </label>
+        </div>
+
+        <div v-if="accountsAccess.data?.on" class="mt-4 border-t border-gray-200 pt-4">
+          <label class="po-label" for="po-accounts-level">Accounts department</label>
+          <select id="po-accounts-level" v-model="editAccounts" class="po-input">
+            <option v-for="(label, level) in ACCOUNTS_LEVELS" :key="level" :value="level">{{ label }}</option>
+          </select>
+          <p class="po-help">
+            {{
+              editAccounts === 'manager'
+                ? 'Everything in Accounts, with tax rates and the asset register.'
+                : editAccounts === 'user'
+                  ? 'Payments, entries, bank and every report, for the companies above.'
+                  : 'They do not see the Accounts department.'
+            }}
+          </p>
         </div>
       </template>
     </Dialog>

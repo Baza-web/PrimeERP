@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { createResource, createListResource } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
+import { projectName } from '../projectNames'
 
 interface RateRow {
   currency: string
@@ -177,7 +178,7 @@ function changeClass(row: RateRow) {
           <template v-else>
             <select v-model="selectedUnit" class="po-input mb-3">
               <option v-for="row in units.data" :key="row.name" :value="row.name">
-                {{ row.name }}{{ row.project ? ` · ${row.project}` : '' }}
+                {{ row.name }}{{ row.project ? ` · ${projectName(row.project)}` : '' }}
               </option>
             </select>
             <div v-if="unit" class="space-y-1.5 text-sm">

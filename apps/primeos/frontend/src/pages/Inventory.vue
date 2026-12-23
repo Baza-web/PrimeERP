@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { createListResource } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
+import { projectName } from '../projectNames'
 import DocForm, { type FieldDef } from '../components/DocForm.vue'
 import { can, loadPermissions } from '../permissions'
 import { activeCompany } from '../companyStore'
@@ -154,7 +155,7 @@ function money(value: number | string | undefined) {
                 v-if="row.project"
                 class="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-700"
               >
-                {{ row.project }}
+                {{ projectName(row.project) }}
               </span>
               <span v-else>—</span>
             </td>
@@ -229,7 +230,7 @@ function money(value: number | string | undefined) {
             <td class="px-4 py-2 text-gray-500">{{ row.posting_date }}</td>
             <td class="px-4 py-2 text-gray-500">{{ row.from_warehouse || '—' }}</td>
             <td class="px-4 py-2 text-gray-500">{{ row.to_warehouse || '—' }}</td>
-            <td class="px-4 py-2 text-gray-500">{{ row.project || '—' }}</td>
+            <td class="px-4 py-2 text-gray-500">{{ projectName(row.project) || '—' }}</td>
             <td class="px-4 py-2 text-gray-900">{{ money(row.total_outgoing_value) }}</td>
           </tr>
         </tbody>

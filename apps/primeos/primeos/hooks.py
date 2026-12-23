@@ -145,10 +145,21 @@ after_install = "primeos.install.after_install"
 # The platform's list of businesses: out of reach on a business's own site whatever roles a
 # person holds there, and on the platform's site for anyone but a platform admin.
 permission_query_conditions = {
+	# what the business's subscription does not include (plans.py)
+	"*": "primeos.plans.query_conditions",
 	"Tenant": "primeos.saas_platform.api.tenant_query_conditions",
+	"Platform Enquiry": "primeos.saas_platform.api.tenant_query_conditions",
+	"Tenant Check Run": "primeos.saas_platform.api.tenant_query_conditions",
+	"Support Ticket": "primeos.saas_platform.api.tenant_query_conditions",
+	"Support Mailbox": "primeos.saas_platform.api.tenant_query_conditions",
 }
 has_permission = {
+	"*": "primeos.plans.has_permission",
 	"Tenant": "primeos.saas_platform.api.tenant_has_permission",
+	"Platform Enquiry": "primeos.saas_platform.api.tenant_has_permission",
+	"Tenant Check Run": "primeos.saas_platform.api.tenant_has_permission",
+	"Support Ticket": "primeos.saas_platform.api.tenant_has_permission",
+	"Support Mailbox": "primeos.saas_platform.api.tenant_has_permission",
 }
 
 # DocType Class
@@ -209,6 +220,9 @@ doc_events = {
 	"*": {
 		"before_validate": "primeos.prime_os.access.guard_company_scope",
 	},
+	"Company": {
+		"before_insert": "primeos.plans.one_company",
+	},
 	"Contract": {
 		"validate": "primeos.prime_os.legal.check_signature",
 		"before_update_after_submit": "primeos.prime_os.legal.check_signature",
@@ -234,8 +248,11 @@ doc_events = {
 # ---------------
 
 scheduler_events = {
+	# the support mailbox: does nothing on a business's own site, nor before one is set up
+	"cron": {"*/5 * * * *": ["primeos.saas_platform.support_mail.run"]},
 	"daily": [
 		"primeos.currency_sync.sync_exchange_rates",
+		"primeos.sales_pipeline.doctype.reservation.reservation.expire_lapsed",
 		"primeos.automation.run_daily_alerts",
 	],
 }
@@ -270,7 +287,7 @@ scheduler_events = {
 
 # Request Events
 # ----------------
-# before_request = ["primeos.utils.before_request"]
+before_request = ["primeos.plans.check_request"]
 # after_request = ["primeos.utils.after_request"]
 
 # Job Events

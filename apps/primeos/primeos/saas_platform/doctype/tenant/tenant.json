@@ -9,6 +9,8 @@
   "site",
   "company_name",
   "abbr",
+  "country",
+  "currency",
   "column_break_1",
   "status",
   "wanted",
@@ -17,6 +19,7 @@
   "owners",
   "section_break_sub",
   "plan",
+  "plan_on_site",
   "sub_from",
   "sub_until",
   "column_break_sub",
@@ -27,6 +30,8 @@
   "users",
   "last_seen",
   "set_up_on",
+  "check_wanted",
+  "checked_on",
   "site_made",
   "request_id"
  ],
@@ -59,6 +64,18 @@
    "fieldtype": "Data",
    "label": "Company abbreviation",
    "reqd": 1
+  },
+  {
+   "fieldname": "country",
+   "fieldtype": "Data",
+   "label": "Country",
+   "length": 80
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Data",
+   "label": "Currency of its books",
+   "length": 3
   },
   {
    "fieldname": "column_break_1",
@@ -107,6 +124,14 @@
    "fieldtype": "Data",
    "label": "Plan",
    "length": 80
+  },
+  {
+   "description": "The plan the business's own site was last told. The server brings it in step with Plan.",
+   "fieldname": "plan_on_site",
+   "fieldtype": "Data",
+   "label": "Plan on its site",
+   "length": 80,
+   "read_only": 1
   },
   {
    "fieldname": "sub_from",
@@ -164,6 +189,22 @@
    "read_only": 1
   },
   {
+   "fieldname": "check_wanted",
+   "fieldtype": "Check",
+   "label": "A check has been asked for",
+   "read_only": 1,
+   "default": "0",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "checked_on",
+   "fieldtype": "Datetime",
+   "label": "Last checked",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "When the server last tried to check it, whether or not it could."
+  },
+  {
    "fieldname": "site_made",
    "fieldtype": "Check",
    "label": "A site has been made for it",
@@ -182,7 +223,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-22 14:00:00.000000",
+ "modified": "2026-12-22 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "SaaS Platform",
  "name": "Tenant",

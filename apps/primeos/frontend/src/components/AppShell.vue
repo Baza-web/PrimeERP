@@ -4,7 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { Dropdown } from 'frappe-ui'
 import { session, logout } from '../session'
 import { activeCompany, allCompaniesLabel, companies, loadCompanyContext } from '../companyStore'
-import { platform } from '../platform'
+import { platform, planOpens } from '../platform'
+import { accounts, loadAccounts } from '../accounts'
 import { branding, loadBranding } from '../branding'
 
 loadBranding()
@@ -98,7 +99,20 @@ const businessGroups: { title: string; items: NavItem[] }[] = [
   },
 ]
 
-const navGroups = computed(() => (onPlatform.value ? [] : businessGroups))
+// Accounts is a department of its own, in the menu only where it is switched on for the business and
+// the person was given access (accounts_desk/access.py decides).
+const accountsGroup = { title: 'Accounts', items: [{ label: 'Accounts', to: '/prime-os/accounts', icon: 'lucide-calculator' }] }
+if (!onPlatform.value) loadAccounts()
+const navGroups = computed(() => {
+  if (onPlatform.value) return []
+  // only what the subscription opens; a group with nothing left in it goes too
+  const open = businessGroups
+    .map((g) => ({ ...g, items: g.items.filter((i) => planOpens(i.to)) }))
+    .filter((g) => g.items.length)
+  if (!accounts.on) return open
+  const at = open.findIndex((g) => g.title === 'Group Operations')
+  return [...open.slice(0, at), accountsGroup, ...open.slice(at)]
+})
 
 const initials = computed(() => {
   const name = session.fullName || session.user || ''
@@ -136,7 +150,8 @@ const path = computed(() => route.path.replace(/(.)\/+$/, '$1'))
 const currentNav = computed(() => {
   for (const item of navTop.value) if (item.to === path.value) return { group: onPlatform.value ? 'Platform' : 'Home', label: item.label }
   for (const group of navGroups.value) {
-    for (const item of group.items) if (item.to === path.value) return { group: group.title, label: item.label }
+    for (const item of group.items)
+      if (item.to === path.value || path.value.startsWith(item.to + '/')) return { group: group.title, label: item.label }
   }
   return { group: branding.product, label: '' }
 })
@@ -146,13 +161,16 @@ const displayName = computed(() => session.fullName || session.user || '')
 // Phones and tablets: the four places people go most sit in a tab bar under the thumb; the
 // rest of the menu opens from "Menu". The bar is a second way in, not a second menu: every
 // destination is still in the drawer.
-const tabBar: NavItem[] = [
+// Where the subscription has no Studio, the homes take its place.
+const homes: NavItem = { label: 'Homes', to: '/prime-os/properties', icon: 'lucide-house' }
+const tabs: NavItem[] = [
   { label: 'Home', to: '/prime-os', icon: 'lucide-layout-dashboard' },
   { label: 'Studio', to: '/prime-os/studio', icon: 'lucide-sparkles' },
   { label: 'CRM', to: '/prime-os/crm', icon: 'lucide-users' },
   { label: 'Sales', to: '/prime-os/sales-pipeline', icon: 'lucide-square-kanban' },
 ]
-const onTabBar = computed(() => tabBar.some((t) => t.to === path.value))
+const tabBar = computed(() => (planOpens('/prime-os/studio') ? tabs : [tabs[0], homes, ...tabs.slice(2)]))
+const onTabBar = computed(() => tabBar.value.some((t) => t.to === path.value))
 
 // A new page starts closed, and Escape closes the menu.
 watch(
@@ -290,6 +308,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
               <span class="po-topbar-title truncate font-semibold" style="color: var(--po-ink)">{{
                 currentNav.label
               }}</span>
+              <span
+                v-if="branding.sampleData"
+                class="po-pill shrink-0 bg-amber-100 text-amber-900"
+                title="Made-up records are loaded on this site so every screen has something to show. They can be taken away again."
+                >Sample data</span
+              >
             </nav>
             <!-- On a phone the company in view sits under the page title, where there is room for its name. -->
             <div v-if="!onPlatform" class="sm:hidden">

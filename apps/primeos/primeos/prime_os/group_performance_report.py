@@ -22,9 +22,10 @@ to the companies they are assigned (DATABASE_ARCHITECTURE.md §7).
 import frappe
 from frappe.utils import flt, getdate, nowdate
 
+from primeos.demo import names as demo_names
 from primeos.prime_os.access import company_filters, company_scope
 from primeos.prime_os.collections_report import _all_installment_rows
-from primeos.prime_os.payment_plan_utils import installment_status
+from primeos.prime_os.payment_plan_utils import is_overdue
 
 
 def _require_read_permission():
@@ -77,17 +78,21 @@ def summary(company=None):
 	# Reuses collections_report's own row-fetch and status logic directly (not its whitelisted
 	# pending() wrapper, which carries its own Sale Payment Plan permission gate) so this report
 	# stays behind the single top-level gate above, same reasoning as the module docstring.
-	overdue_rows = [r for r in _all_installment_rows(scope) if installment_status(r) == "Overdue"]
+	overdue_rows = [r for r in _all_installment_rows(scope) if is_overdue(r)]
 	collections = {
 		"overdue_count": len(overdue_rows),
 		"overdue_amount": sum(flt(r.amount) - flt(r.paid_amount) for r in overdue_rows),
 	}
 
 	milestone_filters = {"project": ["in", project_names]} if project_names is not None else {}
-	milestone_filters["is_sample_data"] = 0  # placeholder stages are not real progress
-	milestones = frappe.get_all(
-		"Construction Milestone", filters=milestone_filters, fields=["status", "target_date"]
-	)
+	sample = demo_names("Construction Milestone")
+	milestones = [
+		m for m in frappe.get_all(
+			"Construction Milestone", filters=milestone_filters, fields=["name", "status", "target_date", "is_sample_data"]
+		)
+		# placeholder stages are not progress; those of loaded sample data are part of its picture
+		if not m.is_sample_data or m.name in sample
+	]
 	today = getdate(nowdate())
 	completed = [m for m in milestones if m.status == "Completed"]
 	overdue_milestones = [

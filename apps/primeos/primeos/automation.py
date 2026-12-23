@@ -9,9 +9,8 @@ rules engine or escalation policy nobody has asked for).
 Two real alerts, each reusing logic that already exists and is already tested elsewhere in this
 app — never a fabricated SLA or a made-up threshold:
 
-- Overdue Collections: an installment is "Overdue" by the exact same definition
-  `collections_report.py`/`payment_plan_utils.installment_status()` already use (unpaid, due_date
-  in the past) — nothing new is decided here about what counts as overdue.
+- Overdue Collections: `payment_plan_utils.is_overdue()`, the definition the reports count by too:
+  money still owed on an instalment whose due date has passed, part paid or not.
 - Overdue Construction Milestone: a milestone whose `target_date` has passed and whose `status`
   is not yet "Completed" — the same fields the Construction screen and Group Performance Report
   already read.
@@ -34,8 +33,9 @@ from frappe.desk.doctype.notification_log.notification_log import enqueue_create
 from frappe.utils import flt, getdate, nowdate
 from frappe.utils.user import get_users_with_role
 
+from primeos.demo import names as demo_names
 from primeos.prime_os.collections_report import _all_installment_rows
-from primeos.prime_os.payment_plan_utils import installment_status
+from primeos.prime_os.payment_plan_utils import is_overdue, money
 
 
 def run_daily_alerts():
@@ -44,7 +44,8 @@ def run_daily_alerts():
 
 
 def _alert_overdue_collections():
-	overdue = [r for r in _all_installment_rows() if installment_status(r) == "Overdue"]
+	sample = demo_names("Sale Payment Plan")  # nobody is chased for a made-up payment
+	overdue = [r for r in _all_installment_rows() if r.plan not in sample and is_overdue(r)]
 	if not overdue:
 		return
 	users = list(set(get_users_with_role("Finance Officer")) | set(get_users_with_role("Finance Manager")))
@@ -60,10 +61,10 @@ def _alert_overdue_collections():
 				"document_type": "Payment Plan Installment Row",
 				"document_name": row.row_name,
 				"subject": frappe._(
-					"Overdue: installment #{0} for {1} ({2}) — LKR {3} outstanding"
-				).format(row.installment_no, row.customer, row.property_unit, f"{outstanding:,.0f}"),
+					"Overdue: installment #{0} for {1} ({2}): {3} outstanding"
+				).format(row.installment_no, row.customer, row.property_unit, money(outstanding, row.company)),
 				"email_content": frappe._(
-					"Installment #{0} ({1}) on Sale Payment Plan {2} for {3} was due {4} and is still unpaid."
+					"Installment #{0} ({1}) on Sale Payment Plan {2} for {3} was due {4} and is not yet paid in full."
 				).format(row.installment_no, row.period_label, row.plan, row.customer, row.due_date),
 			},
 			dedupe_on=["document_type", "document_name"],
@@ -78,7 +79,8 @@ def _alert_overdue_milestones():
 		filters={"status": ["!=", "Completed"], "is_sample_data": 0},
 		fields=["name", "project", "milestone_name", "target_date", "status"],
 	)
-	overdue = [m for m in milestones if m.target_date and getdate(m.target_date) < today]
+	sample = demo_names("Construction Milestone")
+	overdue = [m for m in milestones if m.name not in sample and m.target_date and getdate(m.target_date) < today]
 	if not overdue:
 		return
 	users = get_users_with_role("Project Manager")

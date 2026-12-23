@@ -39,8 +39,12 @@ SITE_JOBS = {
 	"adopt": "primeos.saas_platform.jobs.adopt",
 	"add_platform_admin": "primeos.saas_platform.jobs.add_platform_admin",
 	"site_stats": "primeos.saas_platform.jobs.site_stats",
+	"next_check": "primeos.saas_platform.jobs.next_check",
+	"report_checks": "primeos.saas_platform.jobs.report_checks",
+	"system_check": "primeos.system_check.run",
 	"setup": "primeos.tenant_setup.setup",
 	"owner_links": "primeos.tenant_setup.owner_links",
+	"set_plan": "primeos.plans.set_plan",
 }
 
 

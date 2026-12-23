@@ -1,0 +1,348 @@
+/* The Accounts department. Only what the shared po-* classes do not have. */
+.acc-nav {
+  margin-bottom: 10px;
+}
+.acc-subnav {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.acc-subnav::-webkit-scrollbar {
+  display: none;
+}
+.acc-chip {
+  display: inline-flex;
+  flex: none;
+  min-height: 36px;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--po-line);
+  border-radius: 999px;
+  padding: 6px 14px;
+  background: #fff;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--po-ink-2);
+  cursor: pointer;
+}
+.acc-chip:hover {
+  border-color: #c3c8da;
+}
+.acc-chip > span {
+  width: 15px;
+  height: 15px;
+}
+.acc-chip-on,
+.acc-chip-on:hover {
+  border-color: var(--po-brand);
+  background: var(--po-brand-soft);
+  color: var(--po-brand-strong);
+}
+.acc-chip:focus-visible,
+.acc-open:focus-visible,
+.acc-door:focus-visible,
+.acc-line:focus-visible,
+.acc-bars button:focus-visible {
+  outline: 2px solid var(--po-brand);
+  outline-offset: 2px;
+}
+
+/* What was chosen, above a report: one row on a desk, two columns on a phone. */
+.acc-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 14px 16px;
+}
+.acc-filters > div {
+  min-width: 150px;
+}
+
+/* A statement: accounts down the side, figures on the right. Stays a table on a phone. */
+.acc-sheet {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  color: var(--po-ink-2);
+}
+.acc-sheet th {
+  border-bottom: 1px solid var(--po-line);
+  padding: 10px 14px;
+  text-align: right;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #5b6478;
+}
+.acc-sheet th:first-child,
+.acc-sheet td:first-child {
+  text-align: left;
+}
+.acc-sheet td {
+  border-bottom: 1px solid #f0f1f8;
+  padding: 0 14px;
+  height: 40px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.acc-sheet td:first-child {
+  white-space: normal;
+}
+.acc-sheet tbody tr:last-child td {
+  border-bottom: 0;
+}
+.acc-sheet tr.acc-group td {
+  font-weight: 650;
+  color: var(--po-ink);
+}
+.acc-sheet tbody tr.acc-total td {
+  background: #f7f7fd;
+  font-weight: 700;
+  color: var(--po-ink);
+}
+.acc-open {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  border-radius: 6px;
+  text-align: left;
+  font-weight: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.acc-open:hover {
+  color: var(--po-brand-strong);
+  text-decoration: underline;
+}
+.acc-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.acc-neg {
+  color: #be123c;
+}
+
+/* The doors on the front page. */
+.acc-door {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  transition: box-shadow 0.15s ease;
+}
+.acc-door:hover {
+  box-shadow: var(--po-shadow-lift);
+}
+.acc-door-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--tone-soft);
+  color: var(--tone-ink);
+}
+.acc-door-icon > span {
+  width: 20px;
+  height: 20px;
+}
+
+/* A line that opens something: attention, checks, recent entries, lists in dialogs. */
+.acc-line {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  gap: 12px;
+  border-radius: 10px;
+  padding: 8px 10px;
+  text-align: left;
+  font-size: 14px;
+  color: var(--po-ink-2);
+}
+a.acc-line:hover,
+button.acc-line:hover {
+  background: #f6f7fc;
+}
+.acc-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+/* Ranked bars. */
+.acc-bars button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  border-radius: 8px;
+  padding: 5px 6px;
+  text-align: left;
+  cursor: pointer;
+}
+.acc-bars button:hover {
+  background: #f6f7fc;
+}
+
+.acc-alloc {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 130px;
+  gap: 10px;
+  align-items: center;
+  border-top: 1px solid var(--po-line);
+  padding: 8px 0;
+}
+
+/* The lines of a journal entry being written. */
+.acc-jline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 130px 130px 40px;
+  gap: 8px;
+  align-items: start;
+  margin-bottom: 10px;
+}
+.acc-x {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  color: var(--po-muted);
+  cursor: pointer;
+}
+.acc-x:hover {
+  background: #fff1f2;
+  color: #be123c;
+}
+.acc-x:focus-visible {
+  outline: 2px solid var(--po-brand);
+}
+.acc-error {
+  border: 1px solid #fecdd3;
+  border-radius: 10px;
+  padding: 9px 12px;
+  background: #fff1f2;
+  font-size: 13.5px;
+  color: #be123c;
+}
+.acc-note {
+  border: 1px solid #fde68a;
+  border-radius: 10px;
+  padding: 9px 12px;
+  background: #fffbeb;
+  font-size: 13.5px;
+  color: #7c3a06;
+}
+.acc-print-only {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .acc-chip,
+  .acc-open {
+    min-height: 44px;
+  }
+  .acc-x {
+    width: 44px;
+    height: 44px;
+  }
+}
+@media (max-width: 639px) {
+  .acc-filters {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .acc-filters > div {
+    min-width: 0;
+  }
+  .acc-filters > .acc-wide {
+    grid-column: 1 / -1;
+  }
+  .acc-sheet {
+    font-size: 13px;
+  }
+  .acc-sheet th,
+  .acc-sheet td {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .acc-jline {
+    grid-template-columns: 1fr 1fr 44px;
+    border-bottom: 1px solid var(--po-line);
+    padding-bottom: 12px;
+  }
+  .acc-jline > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* On paper: the report and nothing else. */
+@media print {
+  body:has(.acc-page) .po-sidebar,
+  body:has(.acc-page) .po-topbar,
+  body:has(.acc-page) .po-tabbar,
+  .acc-page .acc-screen {
+    display: none !important;
+  }
+  body:has(.acc-page),
+  body:has(.acc-page) .po-shell,
+  body:has(.acc-page) .po-shell > div,
+  body:has(.acc-page) .po-main {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+  .acc-print-only {
+    display: block;
+  }
+  .acc-page .po-card,
+  .acc-page .po-table,
+  .acc-page .po-kpi {
+    box-shadow: none;
+  }
+}
+
+/* A sheet keeps its own white ground on a phone, where a card around a table gives up its. */
+.acc-sheet td,
+.acc-sheet th {
+  background: #fff;
+}
+.acc-sheet .acc-x {
+  color: var(--po-muted);
+}
+.acc-leaf {
+  padding-left: 36px;
+}
+@media (max-width: 639px) {
+  .acc-jhead {
+    display: none;
+  }
+  .acc-pair .po-kpi-icon {
+    display: none;
+  }
+  .acc-pair .po-kpi-label {
+    padding-right: 0;
+  }
+  .acc-pair .po-kpi-value {
+    font-size: 19px;
+  }
+  .acc-sheet .acc-x {
+    width: 44px;
+    height: 44px;
+  }
+  .acc-leaf {
+    padding-left: 48px;
+  }
+}

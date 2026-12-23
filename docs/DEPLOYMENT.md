@@ -81,6 +81,14 @@ Installing it, as root: `mkdir -p /opt/primeos/tenants && chmod 700 /opt/primeos
 
 The platform's own site is `platform.baza-boutique.com` (made 2026-12-22, see Platform console). Tenants today: `primeos.baza-boutique.com` (Prime, the first tenant: the system as built, with its data and Prime's five owners; DECISIONS D6a), `bazarealty.baza-boutique.com` (Baza Realty Group, the second tenant, made 2026-12-22, empty; D6b) and `primeholdings.baza-boutique.com` (an empty site made 2026-12-22, no longer needed, kept until the owner says to remove it). After a release `after_build.sh` (in `infra/server/`) restarts the containers under the provisioner's lock and runs `migrate_all.sh` for every site, the platform's included; `full_release.sh` runs the build and then it, and the release is done when `after_build.log` ends `AFTER_EXIT=0`.
 
+### Sample data and system checks
+
+- Sample data for a business's site (DECISIONS D19), from `/opt/primeos`. Take a backup first; the site must have been migrated. Loading takes under a minute.
+  `docker compose -f docker-compose.yml exec backend bench --site <site> execute primeos.demo.load --kwargs "{'confirm': '<site>'}"`
+  Take it away again with `primeos.demo.remove` and the same `--kwargs`; see what is there with `primeos.demo.status`. If a person has changed a sample record, `remove` stops and names it: add `'discard_edits': 1` to drop those too.
+- System checks (DECISIONS D20) are run by `tenant_provision.py`: copy the new one to `/opt/primeos/` with a release that has them. By hand, printing the result and keeping nothing:
+  `echo '{}' | docker compose -f docker-compose.yml exec -T backend bash -c 'cd sites && ../env/bin/python -m primeos.saas_platform.run_job system_check <site>'`
+
 ## Backups and restore
 
 - To take a backup: `docker compose -f docker-compose.yml exec backend bench --site primeos.baza-boutique.com backup --with-files`. The files are written to `sites/primeos.baza-boutique.com/private/backups/` inside the `primeos_sites` volume.
@@ -97,3 +105,9 @@ The site was restored from a copy of the development site so the screens match. 
 - the site was migrated on the server.
 
 See `DECISIONS.md` D1–D4.
+
+## Accounts department
+
+Switch it on for one site: `bench --site <site> set-config primeos_accounts 1`, then `bench --site <site>
+clear-cache`. Off again: set it to 0. Then the owner gives people access in Admin Panel > Access > Accounts
+department.

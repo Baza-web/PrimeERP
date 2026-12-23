@@ -18,6 +18,8 @@ import frappe
 from frappe import _
 from frappe.core.doctype.user_permission.user_permission import get_user_permissions
 
+from primeos import plans
+
 
 def allowed_companies(user=None):
 	"""The companies `user` may see, or None when unrestricted (no Company User Permission rows,
@@ -200,5 +202,7 @@ def my_permissions(doctypes):
 	for doctype in list(dict.fromkeys(doctypes))[:60]:
 		if not isinstance(doctype, str) or not frappe.db.exists("DocType", doctype):
 			continue
-		out[doctype] = {ptype: bool(frappe.has_permission(doctype, ptype)) for ptype in PERMISSION_TYPES}
+		# what the subscription does not include is offered to nobody
+		off = not plans.open_doctype(doctype)
+		out[doctype] = {ptype: not off and bool(frappe.has_permission(doctype, ptype)) for ptype in PERMISSION_TYPES}
 	return out

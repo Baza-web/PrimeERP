@@ -19,6 +19,8 @@ import frappe
 from frappe import _
 from frappe.utils import flt, getdate, nowdate
 
+from primeos.prime_os.payment_plan_utils import money
+
 RECEIVER_ROLES = frozenset({
 	"Finance Officer", "Finance Manager", "Group Chief Financial Officer", "Accounts User", "Accounts Manager",
 })
@@ -78,13 +80,15 @@ def receive_payment(
 	# locked, so two receipts for one instalment are taken one after the other
 	doc = frappe.get_doc("Sale Payment Plan", plan, for_update=True)
 	doc.check_permission("read")
+	if frappe.db.exists("Sales Agreement", {"sale_payment_plan": doc.name, "docstatus": 2}):
+		frappe.throw(_("The sale this plan belongs to was cancelled, so nothing more is due on it."))
 	row = doc.installment(installment_row)
 	doc.refresh_paid(row)
 	left = flt(row.amount) - flt(row.paid_amount)
 	if amount > left + 0.005:
 		frappe.throw(_(
 			"That is more than this instalment has left to pay ({0}). Record the rest against the next instalment."
-		).format(frappe.format_value(left, {"fieldtype": "Currency"})))
+		).format(money(left, doc.company)))
 
 	from erpnext.accounts.party import get_party_account
 

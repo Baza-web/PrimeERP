@@ -9,14 +9,16 @@ import frappe
 from frappe.utils import flt, get_first_day, get_last_day, getdate, nowdate
 
 from primeos.prime_os.access import company_scope, company_sql
-from primeos.prime_os.payment_plan_utils import installment_status
+from primeos.prime_os.payment_plan_utils import installment_status, is_overdue
 
 
 def _all_installment_rows(scope=None):
 	"""Each row joined with its parent plan's customer/property_unit/company, since those live
 	on Sale Payment Plan, not on the child row itself. `scope` is a company list from
 	access.company_scope(); None means every company (only for system jobs and unrestricted
-	users -- a whitelisted caller must always pass the session user's scope)."""
+	users -- a whitelisted caller must always pass the session user's scope).
+
+	The plan of a cancelled sale is left out: nothing more is due on it."""
 	scope_clause, scope_params = company_sql(scope, "plan.company")
 	return frappe.db.sql(
 		"""
@@ -27,7 +29,11 @@ def _all_installment_rows(scope=None):
 			plan.customer, plan.property_unit, plan.company
 		from `tabPayment Plan Installment Row` row
 		inner join `tabSale Payment Plan` plan on plan.name = row.parent
-		where row.parenttype = 'Sale Payment Plan' %s
+		where row.parenttype = 'Sale Payment Plan'
+			and plan.name not in (
+				select sale_payment_plan from `tabSales Agreement`
+				where docstatus = 2 and sale_payment_plan is not null
+			) %s
 		""" % scope_clause,
 		scope_params,
 		as_dict=True,
@@ -82,6 +88,7 @@ def pending(customer=None):
 		status = installment_status(r)
 		if status in ("Pending", "Overdue", "Partially Paid"):
 			r["status"] = status
+			r["late"] = is_overdue(r)
 			r["outstanding"] = flt(r.amount) - flt(r.paid_amount)
 			out.append(r)
 

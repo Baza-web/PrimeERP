@@ -18,20 +18,20 @@ from urllib.parse import urlparse
 import frappe
 from frappe.utils.scheduler import is_scheduler_disabled
 
-from primeos.currency_sync import DEFAULT_BASE_CURRENCY, EXCHANGE_RATE_SOURCE_URL
+from primeos.currency_sync import EXCHANGE_RATE_SOURCE_URL, base_currency
 
 
-def _history(currencies, from_base):
+def _history(currencies, base, from_base):
 	"""Map each tracked currency to its stored records against the base currency, newest date
 	first: base -> currency when `from_base`, else currency -> base."""
 	if not currencies:
 		return {}
 	if from_base:
 		other_side = "to_currency"
-		filters = {"from_currency": DEFAULT_BASE_CURRENCY, "to_currency": ["in", currencies]}
+		filters = {"from_currency": base, "to_currency": ["in", currencies]}
 	else:
 		other_side = "from_currency"
-		filters = {"from_currency": ["in", currencies], "to_currency": DEFAULT_BASE_CURRENCY}
+		filters = {"from_currency": ["in", currencies], "to_currency": base}
 	records = frappe.get_all(
 		"Currency Exchange",
 		filters=filters,
@@ -48,12 +48,12 @@ def _history(currencies, from_base):
 def rates_overview():
 	frappe.has_permission("Currency Exchange", "read", throw=True)
 
-	base = DEFAULT_BASE_CURRENCY
+	base = base_currency()
 	tracked = sorted(
 		name for name in frappe.get_all("Currency", filters={"enabled": 1}, pluck="name") if name != base
 	)
-	outward = _history(tracked, from_base=True)
-	inward = _history(tracked, from_base=False)
+	outward = _history(tracked, base, from_base=True)
+	inward = _history(tracked, base, from_base=False)
 
 	rows = []
 	for currency in tracked:

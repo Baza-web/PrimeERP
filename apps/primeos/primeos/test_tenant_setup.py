@@ -35,6 +35,28 @@ class TestTenantSetup(FrappeTestCase):
 		# the password asked for works even though the site's strength rule would refuse it
 		self.assertEqual(check_password(OWNER, "Owner123"), OWNER)
 
+	def test_a_company_with_one_cash_account_is_told_to_use_it(self):
+		from primeos.install import fill_company_accounts
+
+		company = next(
+			(c for c in frappe.get_all("Company", filters={"name": ["not like", "_Test%"]}, pluck="name")
+			if frappe.db.count("Account", {"company": c, "account_type": "Cash", "is_group": 0, "disabled": 0}) == 1), None,
+		)
+		if not company:
+			self.skipTest("no company here with one cash account")
+		kept = frappe.db.get_value("Company", company, "default_cash_account")
+		self.addCleanup(frappe.db.set_value, "Company", company, "default_cash_account", kept)
+		frappe.db.set_value("Company", company, "default_cash_account", None)
+		fill_company_accounts()
+		self.assertEqual(
+			frappe.db.get_value("Company", company, "default_cash_account"),
+			frappe.db.get_value("Account", {"company": company, "account_type": "Cash", "is_group": 0, "disabled": 0}),
+		)
+		# a choice already made is left as it is
+		frappe.db.set_value("Company", company, "default_cash_account", "Chosen by hand")
+		fill_company_accounts()
+		self.assertEqual(frappe.db.get_value("Company", company, "default_cash_account"), "Chosen by hand")
+
 	def test_running_it_again_changes_nothing_and_keeps_the_password(self):
 		tenant_setup.add_owner(OWNER, "Owner", "Owner123")
 		# setting the tenant up again, same file, after the owner changed their password

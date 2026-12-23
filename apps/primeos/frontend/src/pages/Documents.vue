@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { createResource } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
+import { projectName } from '../projectNames'
 
 const documents = createResource({
   url: 'primeos.prime_os.documents_report.list_documents',
@@ -49,10 +50,10 @@ function fileSize(bytes: number | string | undefined) {
               {{ row.file_name }}
             </a>
           </td>
-          <td class="px-4 py-3 text-gray-700">{{ row.attached_to_doctype }}: {{ row.attached_to_name }}</td>
+          <td class="px-4 py-3 text-gray-700">{{ row.attached_to_doctype }}: {{ row.attached_to_doctype === 'Project' ? projectName(row.attached_to_name) : row.attached_to_name }}</td>
           <td class="px-4 py-3 text-gray-500">{{ fileSize(row.file_size) }}</td>
           <td class="px-4 py-3 text-gray-700">{{ row.owner }}</td>
-          <td class="px-4 py-3 text-gray-500">{{ row.creation }}</td>
+          <td class="px-4 py-3 text-gray-500">{{ row.creation.slice(0, 16) }}</td>
         </tr>
       </tbody>
     </table>

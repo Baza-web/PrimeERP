@@ -29,18 +29,18 @@ def _company_filters(scope, extra=None):
 def headcount(company=None):
     _require_read_permission()
     scope = company_scope(company)
-    scope_clause, scope_params = company_sql(scope)
+    scope_clause, scope_params = company_sql(scope, "e.company")
 
     active_filters = _company_filters(scope, {"status": "Active"})
     total_filters = _company_filters(scope)
 
     by_department = frappe.db.sql(
         """
-        select coalesce(department, 'Unassigned') as department, count(*) as headcount
-        from `tabEmployee`
-        where status = 'Active' {company_clause}
-        group by coalesce(department, 'Unassigned')
-        order by headcount desc
+        select coalesce(d.department_name, e.department, 'Unassigned') as department, count(*) as headcount
+        from `tabEmployee` e left join `tabDepartment` d on d.name = e.department
+        where e.status = 'Active' {company_clause}
+        group by coalesce(d.department_name, e.department, 'Unassigned')
+        order by headcount desc, department
         """.format(company_clause=scope_clause),
         scope_params,
         as_dict=True,
@@ -80,7 +80,7 @@ def employee_directory(company=None):
     return frappe.get_all(
         "Employee",
         filters=filters,
-        fields=["name", "employee_name", "department", "designation", "company", "date_of_joining", "status"],
+        fields=["name", "employee_name", "department", "department.department_name as department_name", "designation", "company", "date_of_joining", "status"],
         order_by="employee_name asc",
         limit_page_length=0,
     )

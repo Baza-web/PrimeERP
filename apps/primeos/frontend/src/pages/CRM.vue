@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { call, createResource, Dialog } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
 import DialogActions from '../components/DialogActions.vue'
+import FilesDialog from '../components/FilesDialog.vue'
 import DocForm, { type FieldDef } from '../components/DocForm.vue'
 import LinkField from '../components/LinkField.vue'
 import { act } from '../docActions'
@@ -51,6 +52,14 @@ const leadFields: FieldDef[] = [
   },
   { fieldname: 'mobile_no', label: 'Mobile', type: 'text' },
   { fieldname: 'email_id', label: 'Email', type: 'text' },
+  {
+    fieldname: 'lead_owner',
+    label: 'Looked after by',
+    type: 'link',
+    doctype: 'User',
+    filters: { enabled: 1, user_type: 'System User' },
+    help: 'The person who follows this lead up. It is you unless you choose someone else.',
+  },
   { fieldname: 'source', label: 'Source', type: 'link', doctype: 'Lead Source' },
   { fieldname: 'company', label: 'Company', type: 'link', doctype: 'Company', reqd: true },
   {
@@ -77,6 +86,7 @@ const customerFields: FieldDef[] = [
   { fieldname: 'territory', label: 'Territory', type: 'link', doctype: 'Territory' },
 ]
 
+const filesOpen = ref(false)
 const leadForm = ref<{ open: boolean; name: string | null }>({ open: false, name: null })
 const customerForm = ref<{ open: boolean; name: string | null }>({ open: false, name: null })
 
@@ -351,13 +361,10 @@ const stageColor: Record<string, string> = {
                 <ul v-else class="space-y-1 text-sm text-gray-900">
                   <li v-for="unit in row.linked_units" :key="unit">{{ unit }}</li>
                 </ul>
-                <button
-                  v-if="can('Customer', 'write')"
-                  class="mt-4 rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
-                  @click="customerForm = { open: true, name: row.name }"
-                >
-                  Edit
-                </button>
+                <div class="mt-4 flex gap-2">
+                  <button v-if="can('Customer', 'write')" class="po-btn" @click="customerForm = { open: true, name: row.name }">Edit</button>
+                  <button class="po-btn" @click="filesOpen = true"><span class="lucide-paperclip" aria-hidden="true" />Files</button>
+                </div>
               </div>
             </template>
           </template>
@@ -365,6 +372,7 @@ const stageColor: Record<string, string> = {
       </div>
     </template>
 
+    <FilesDialog v-if="selectedCustomer" v-model="filesOpen" doctype="Customer" :name="selectedCustomer" :may-add="can('Customer', 'write')" />
     <DocForm
       v-model="leadForm.open"
       :title="leadForm.name ? 'Edit Lead' : 'New Lead'"

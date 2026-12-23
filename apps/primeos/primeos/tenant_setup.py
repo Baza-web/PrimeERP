@@ -10,7 +10,7 @@ Run inside the bench, once the site exists:
 or, with the owners (their passwords come on standard input, never on the command line or in a file
 kept in the repository):
 	cd sites && ../env/bin/python ../apps/primeos/primeos/tenant_setup.py <site> < tenant.json
-where tenant.json is {"company": "...", "abbr": "...", "owners": [{"email": "...", "first_name": "...", "password": "..."}]}.
+where tenant.json is {"company": "...", "abbr": "...", "country": "...", "owners": [{"email": "...", "first_name": "...", "password": "..."}]}.
 Both are safe to run again: a company or an owner already there is left as it is, and so is
 that owner's password (give "reset_password": true for an owner to set it again).
 """
@@ -19,7 +19,9 @@ import json
 import sys
 
 import frappe
-from frappe.utils import cint, getdate, nowdate
+from frappe.utils import cint
+
+from primeos import countries
 
 # roles every signed-in user has anyway, or that stand for the system itself
 AUTOMATIC_ROLES = ("Administrator", "Guest", "All", "Desk User")
@@ -33,8 +35,12 @@ def is_platform_site():
 	return cint(frappe.conf.get("primeos_platform")) == 1
 
 
-def complete_setup(company, abbr, country="Sri Lanka", currency="LKR", timezone="Asia/Colombo", language="en"):
-	"""Finish the site's first-run setup with this company. Does nothing once the site is set up."""
+def complete_setup(company, abbr, country=None, currency=None, language="en"):
+	"""Finish the site's first-run setup with this company. Does nothing once the site is set up.
+
+	Its books are kept in the currency of its country (Sri Lanka unless another is given), or in
+	`currency` when the business asked for another. ERPNext does not let that change once anything
+	has been posted."""
 	company, abbr = (company or "").strip(), (abbr or "").strip().upper()
 	if not company or not abbr:
 		frappe.throw("Give the company's name and its short code.")
@@ -51,12 +57,12 @@ def complete_setup(company, abbr, country="Sri Lanka", currency="LKR", timezone=
 
 	from frappe.desk.page.setup_wizard.setup_wizard import setup_complete
 
-	year = getdate(nowdate()).year
+	where = countries.check(country, currency)
+	year_start, year_end = countries.year_around(where["country"])
 	result = setup_complete({
-		"language": language, "country": country, "timezone": timezone, "currency": currency,
+		"language": language, "country": where["country"], "timezone": where["timezone"], "currency": where["currency"],
 		"company_name": company, "company_abbr": abbr, "chart_of_accounts": "Standard",
-		# the calendar year, as the group's first site uses
-		"fy_start_date": f"{year}-01-01", "fy_end_date": f"{year}-12-31",
+		"fy_start_date": year_start, "fy_end_date": year_end,
 		"full_name": "Administrator", "setup_demo": 0,
 	})
 	if isinstance(result, dict) and result.get("status") == "fail":
@@ -66,8 +72,14 @@ def complete_setup(company, abbr, country="Sri Lanka", currency="LKR", timezone=
 	# what the sign-in page and the menu call this site
 	set_business_name(company)
 	frappe.db.set_global(PRODUCT_KEY, PRODUCT_SOLD)
+	# the currencies its prices can be shown in; the daily sync records their rates
+	from primeos.property.studio import DISPLAY_CURRENCIES
+
+	for shown in DISPLAY_CURRENCIES:
+		if frappe.db.exists("Currency", shown):
+			frappe.db.set_value("Currency", shown, "enabled", 1)
 	frappe.db.commit()
-	return {"company": company, "created": True}
+	return {"company": company, "created": True, "currency": where["currency"]}
 
 
 def owner_roles():
@@ -149,11 +161,11 @@ def _week_long_links():
 		frappe.db.set_single_value("System Settings", "reset_password_link_expiry_duration", LINK_DAYS * 86400)
 
 
-def setup(company, abbr, owners=None):
+def setup(company, abbr, owners=None, country=None, currency=None):
 	"""Set this site up for a business and hand back a set-password link for each owner. Used by
 	the Platform console's provisioner (saas_platform/run_job.py); no password passes through it.
 	The caller commits."""
-	out = {"setup": complete_setup(company, abbr)}
+	out = {"setup": complete_setup(company, abbr, country, currency)}
 	out["owners"] = owner_links(owners)
 	return out
 
@@ -186,7 +198,7 @@ def run(site):
 	frappe.connect()
 	try:
 		frappe.set_user("Administrator")
-		out = {"setup": complete_setup(spec["company"], spec["abbr"])}
+		out = {"setup": complete_setup(spec["company"], spec["abbr"], spec.get("country"), spec.get("currency"))}
 		out["owners"] = [
 			add_owner(o["email"], o.get("first_name"), o.get("password"), bool(o.get("reset_password")))
 			for o in spec.get("owners") or []

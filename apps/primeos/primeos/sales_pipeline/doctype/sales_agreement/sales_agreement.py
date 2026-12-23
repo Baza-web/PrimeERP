@@ -163,6 +163,7 @@ class SalesAgreement(Document):
 		reservation.mark_converted()
 
 		self._create_commission_entry()
+		self._refresh_sales_targets()
 
 	# What on_submit and on_cancel act on. A submit or cancel posted with different values from the
 	# stored agreement is refused (see access.unchanged_since_stored).
@@ -179,6 +180,13 @@ class SalesAgreement(Document):
 			frappe.throw(_(
 				"This agreement cannot be cancelled: the unit has been handed over ({0})."
 			).format(handed_over))
+		# Money already with the agent is settled first, by a person.
+		paid = frappe.db.get_value("Commission Entry", {"sales_agreement": self.name, "docstatus": 1, "paid_status": "Paid"})
+		if paid and not frappe.flags.removing_sample_data:
+			frappe.throw(_(
+				"This agreement cannot be cancelled: its commission ({0}) has been paid. Finance marks "
+				"it as not paid first, once the money is back."
+			).format(paid))
 
 	def on_cancel(self):
 		# Never-delete/reverse: put the unit and reservation back to their pre-agreement state
@@ -198,6 +206,23 @@ class SalesAgreement(Document):
 			doc = frappe.get_doc("Commission Entry", commission)
 			if doc.docstatus == 1:
 				doc.cancel()
+		self._refresh_sales_targets()
+
+	def _refresh_sales_targets(self):
+		"""What the agent has achieved against a target is their signed agreements in its period."""
+		if not self.sales_agent:
+			return
+		for name in frappe.get_all(
+			"Sales Target",
+			filters={
+				"sales_agent": self.sales_agent,
+				"period_start": ["<=", self.agreement_date], "period_end": [">=", self.agreement_date],
+			},
+			pluck="name",
+		):
+			target = frappe.get_doc("Sales Target", name)
+			target.refresh_achieved()
+			target.db_set({"achieved_units": target.achieved_units, "achieved_value": target.achieved_value})
 
 	def _create_commission_entry(self):
 		if not self.sales_agent:

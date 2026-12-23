@@ -49,18 +49,18 @@ function maxAging(aging: Record<string, number> | undefined) {
         <div class="po-kpi po-tone-indigo">
           <span class="po-kpi-icon"><span class="lucide-banknote" aria-hidden="true" /></span>
           <div class="po-kpi-label">Revenue YTD</div>
-          <div class="po-kpi-value">{{ money(summary.data.revenue_ytd) }}</div>
+          <div class="po-kpi-value po-kpi-money">{{ money(summary.data.revenue_ytd) }}</div>
         </div>
         <div class="po-kpi po-tone-amber">
           <span class="po-kpi-icon"><span class="lucide-receipt" aria-hidden="true" /></span>
           <div class="po-kpi-label">Expenses YTD</div>
-          <div class="po-kpi-value">{{ money(summary.data.expenses_ytd) }}</div>
+          <div class="po-kpi-value po-kpi-money">{{ money(summary.data.expenses_ytd) }}</div>
         </div>
         <div class="po-kpi" :class="summary.data.net_profit_ytd >= 0 ? 'po-tone-emerald' : 'po-tone-rose'">
           <span class="po-kpi-icon"><span class="lucide-trending-up" aria-hidden="true" /></span>
           <div class="po-kpi-label">Net Profit YTD</div>
           <div
-            class="po-kpi-value"
+            class="po-kpi-value po-kpi-money"
             :style="{ color: summary.data.net_profit_ytd >= 0 ? '#047857' : '#be123c' }"
           >
             {{ money(summary.data.net_profit_ytd) }}
@@ -69,17 +69,17 @@ function maxAging(aging: Record<string, number> | undefined) {
         <div class="po-kpi po-tone-sky">
           <span class="po-kpi-icon"><span class="lucide-banknote" aria-hidden="true" /></span>
           <div class="po-kpi-label">Accounts Receivable</div>
-          <div class="po-kpi-value">{{ money(summary.data.accounts_receivable) }}</div>
+          <div class="po-kpi-value po-kpi-money">{{ money(summary.data.accounts_receivable) }}</div>
         </div>
         <div class="po-kpi po-tone-emerald">
           <span class="po-kpi-icon"><span class="lucide-landmark" aria-hidden="true" /></span>
           <div class="po-kpi-label">Cash Position</div>
-          <div class="po-kpi-value">{{ money(summary.data.cash_position) }}</div>
+          <div class="po-kpi-value po-kpi-money">{{ money(summary.data.cash_position) }}</div>
         </div>
         <div class="po-kpi po-tone-rose">
           <span class="po-kpi-icon"><span class="lucide-alarm-clock" aria-hidden="true" /></span>
           <div class="po-kpi-label">Overdue Payables</div>
-          <div class="po-kpi-value">{{ money(summary.data.overdue_payables) }}</div>
+          <div class="po-kpi-value po-kpi-money">{{ money(summary.data.overdue_payables) }}</div>
         </div>
       </div>
 

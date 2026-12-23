@@ -1,0 +1,106 @@
+{
+ "actions": [],
+ "creation": "2026-12-22 22:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "active",
+  "address",
+  "from_name",
+  "password",
+  "imap_host",
+  "imap_port",
+  "smtp_host",
+  "smtp_port",
+  "simple_answers",
+  "uid_validity",
+  "last_uid",
+  "read_on",
+  "problem"
+ ],
+ "fields": [
+  {
+   "fieldname": "active",
+   "fieldtype": "Check",
+   "label": "Read this mailbox",
+   "default": "0"
+  },
+  {
+   "fieldname": "address",
+   "fieldtype": "Data",
+   "label": "Email address"
+  },
+  {
+   "fieldname": "from_name",
+   "fieldtype": "Data",
+   "label": "Name clients see"
+  },
+  {
+   "fieldname": "password",
+   "fieldtype": "Password",
+   "label": "Password"
+  },
+  {
+   "fieldname": "imap_host",
+   "fieldtype": "Data",
+   "label": "Incoming server"
+  },
+  {
+   "fieldname": "imap_port",
+   "fieldtype": "Int",
+   "label": "Incoming port"
+  },
+  {
+   "fieldname": "smtp_host",
+   "fieldtype": "Data",
+   "label": "Outgoing server"
+  },
+  {
+   "fieldname": "smtp_port",
+   "fieldtype": "Int",
+   "label": "Outgoing port"
+  },
+  {
+   "fieldname": "simple_answers",
+   "fieldtype": "Check",
+   "label": "Send simple answers without asking me",
+   "default": "0"
+  },
+  {
+   "fieldname": "uid_validity",
+   "fieldtype": "Data",
+   "label": "Mailbox's own mark",
+   "hidden": 1
+  },
+  {
+   "fieldname": "last_uid",
+   "fieldtype": "Int",
+   "label": "Read up to",
+   "length": 20,
+   "hidden": 1
+  },
+  {
+   "fieldname": "read_on",
+   "fieldtype": "Datetime",
+   "label": "Last read"
+  },
+  {
+   "fieldname": "problem",
+   "fieldtype": "Small Text",
+   "label": "Last problem"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 22:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SaaS Platform",
+ "name": "Support Mailbox",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0,
+ "issingle": 1
+}

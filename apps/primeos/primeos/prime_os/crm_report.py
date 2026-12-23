@@ -77,6 +77,38 @@ def list_leads():
 	return leads
 
 
+# where a customer meets a company: (doctype, the field holding the customer)
+CUSTOMER_RECORDS = (
+	("Sales Agreement", "customer"), ("Sale Payment Plan", "customer"), ("Reservation", "customer"),
+	("Sales Invoice", "customer"), ("Payment Entry", "party"), ("Contract", "party_name"),
+	("Property Quotation", "customer"), ("Issue", "customer"),
+)
+
+
+def _customers_of(customers, scope, theirs):
+	"""For someone kept to some of the companies: the customers those companies deal with, and the
+	ones nobody has dealt with yet (just entered, say). A customer known only to another company is
+	left out: the list carries phone numbers and email addresses."""
+	known = set()
+	for doctype, field in CUSTOMER_RECORDS:
+		meta = frappe.get_meta(doctype)
+		if not meta.has_field("company"):
+			continue
+		only = {"party_type": "Customer"} if meta.has_field("party_type") else {}
+		for row in frappe.get_all(doctype, filters={**only, field: ["is", "set"]}, fields=[f"{field} as customer", "company"], distinct=True):
+			known.add(row.customer)
+			if row.company in scope:
+				theirs.add(row.customer)
+	# the company a customer first asked, when they were a lead
+	leads = dict(frappe.get_all("Lead", filters={"company": ["is", "set"]}, fields=["name", "company"], as_list=True))
+	for c in customers:
+		if c.lead_name in leads:
+			known.add(c.name)
+			if leads[c.lead_name] in scope:
+				theirs.add(c.name)
+	return [c for c in customers if c.name in theirs or c.name not in known or c.owner == frappe.session.user]
+
+
 @frappe.whitelist()
 def list_customers():
 	frappe.has_permission("Customer", "read", throw=True)
@@ -85,7 +117,7 @@ def list_customers():
 		"Customer",
 		fields=[
 			"name", "customer_name", "customer_group", "territory", "customer_type",
-			"mobile_no", "email_id", "lead_name", "modified",
+			"mobile_no", "email_id", "lead_name", "modified", "owner",
 		],
 		order_by="modified desc",
 		limit_page_length=0,
@@ -109,6 +141,9 @@ def list_customers():
 		filters={"customer": ["in", names], "docstatus": 1, **company_filters(scope)},
 		fields=["customer", "property_unit"],
 	)
+
+	if scope is not None:
+		customers = _customers_of(customers, scope, {row.customer for row in reservations + agreements})
 
 	units_by_customer = {}
 	for row in reservations + agreements:

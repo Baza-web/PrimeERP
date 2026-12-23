@@ -3,6 +3,7 @@ import { computed, nextTick, reactive, ref } from 'vue'
 import { call, createListResource, Dialog, toast } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
 import DialogActions from '../components/DialogActions.vue'
+import FilesDialog from '../components/FilesDialog.vue'
 import DocForm, { type FieldDef } from '../components/DocForm.vue'
 import { errorMessage } from '../docActions'
 import { can, loadPermissions } from '../permissions'
@@ -114,6 +115,7 @@ const editFields: FieldDef[] = [
   { fieldname: 'end_date', label: 'Ends on', type: 'date', help: 'Leave empty for a contract with no end date.' },
 ]
 
+const filesOpen = ref(false)
 const newForm = ref(false)
 const editForm = ref(false)
 const newDefaults = computed(() => ({ party_type: 'Customer', company: activeCompany.value || '' }))
@@ -272,7 +274,7 @@ async function saveSign() {
               >
                 {{ row.fulfilment_status || 'N/A' }}
               </td>
-              <td class="px-4 py-3 text-gray-700">{{ row.start_date || '—' }}</td>
+              <td class="whitespace-nowrap px-4 py-3 text-gray-700">{{ row.start_date || '—' }}</td>
               <td class="px-4 py-3 text-gray-700">{{ row.end_date || row.fulfilment_deadline || '—' }}</td>
             </tr>
           </tbody>
@@ -300,11 +302,11 @@ async function saveSign() {
           <div v-if="open.document_name" class="mt-1 text-xs text-gray-500">
             Linked to {{ open.document_type }}: {{ open.document_name }}
           </div>
-          <div v-if="mayRecord || mayChange" class="po-panel-actions">
+          <div class="po-panel-actions">
             <button v-if="mayRecord" class="po-btn-primary" @click="openSign">Record signature</button>
             <button v-if="mayChange" class="po-btn" @click="openEdit">Change dates</button>
+            <button class="po-btn" @click="filesOpen = true"><span class="lucide-paperclip" aria-hidden="true" />Files</button>
           </div>
-          <div v-else class="mb-3" />
           <div class="po-section-title">Terms</div>
           <p class="whitespace-pre-line break-words text-sm text-gray-700">
             {{ termsToText(open.contract_terms) || 'No terms written.' }}
@@ -313,6 +315,7 @@ async function saveSign() {
       </div>
     </div>
 
+    <FilesDialog v-if="open" v-model="filesOpen" doctype="Contract" :name="open.name" :may-add="can('Contract', 'write')" />
     <DocForm
       v-model="newForm"
       title="New contract"
@@ -351,7 +354,7 @@ async function saveSign() {
             <input id="po-sign-on" v-model="sign.signedOn" type="date" class="po-input" />
           </div>
           <p v-if="sign.error" class="po-alert" role="alert">{{ sign.error }}</p>
-          <p v-else-if="signProblem" class="text-xs font-medium text-rose-700" role="alert">{{ signProblem }}</p>
+          <p v-else-if="signProblem" class="text-xs font-medium text-red-700" role="alert">{{ signProblem }}</p>
         </div>
       </template>
       <template #actions>

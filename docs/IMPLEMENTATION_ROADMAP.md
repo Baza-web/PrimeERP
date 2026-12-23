@@ -375,6 +375,13 @@ Until this stage every PRIME OS screen was read-only: records were entered in th
 - Known limits: an owner the site keeps refusing stays "Being added" and is tried every minute, with the reason on the card, and cannot be taken off from the console; the business's owners are not told when a link is made for one of them (needs email).
 - Still to do: emailed invitations, per-business backups to off-site storage, charging for subscriptions, a warning to the business before its last day, automatic DNS (see DECISIONS D9).
 
+### Sample data and system checks — **built** (2026-12-22), not yet on the live server
+
+- **Sample data** (DECISIONS D19): `primeos.demo.load` puts 328 records on a site, spread over its companies, through the app's own flows: land, three projects with 50 homes and 13 stages, leads, visits, quotations, reservations (active, expired, cancelled), agreements, plans (paid, part paid, overdue), receipts, handovers, tickets, suppliers, orders, stock, BOQs, contracts, staff without accounts, agents and commission. Prime Marina's own sample is not touched. `primeos.demo.remove` takes exactly those away again. The top bar says "Sample data" meanwhile. Commands in `DEPLOYMENT.md`.
+- **System checks** (DECISIONS D20): 63 checks of a business's site, 40 that read its data and 23 that walk through a flow and its refusals, rolled back. Nightly, or at once with "Check now". Results only in the platform console, tab "Checks".
+- Found by them and fixed: due dates did not follow a stage that moved; instalments such as three times 33.33% fell short of the price; a plan copied from a template lost its stages; a cancelled sale's plan could still be collected; expired reservations held their homes for ever; sales targets were never counted; a new company could not take a payment or goods until its accounts were set by hand; refusals named the wrong currency; the Finance screen showed expenses as negative and so the wrong profit; the dashboard left handed-over homes out of the sold ones. Screens now show a project's, agent's and department's name in place of its code.
+- Tests: `demo/test_demo.py`, `system_check/test_system_check.py`, and additions to the platform, provisioner, collections, plan, reservation, finance and company tests.
+
 ### First deployment: primeos.baza-boutique.com — **done**
 - Runs on the group's Hostinger VPS beside the sites already there, which were left untouched: its own Docker containers (official `frappe_docker` layout with ERPNext, HR and PRIME OS in one image), listening only on the server itself, with Caddy (already the server's web front) adding HTTPS. DNS: an `A` record for `primeos` pointing at the VPS. How to release a new version and how to restore are in `DEPLOYMENT.md`.
 
@@ -405,3 +412,16 @@ Until this stage every PRIME OS screen was read-only: records were entered in th
 
 ## Working method for every phase (non-negotiable, per Section 18)
 Each feature is built as a complete vertical slice: database → backend service/API → validation → permissions → workflow → UI → notifications → audit trail → reports → automated tests, before being called done. A module is not "complete" because its screens render.
+
+## Round of 22 December 2026: accounts, plans, support, sample data
+
+- [x] Accounts department: overview, payments, petty cash, bank reconciliation, journals, ledger, chart, trial
+  balance, P&L, balance sheet, cash flow, ageing, statements, fixed assets, tax rates, health check; switched on per
+  site, access per person from the Admin Panel.
+- [ ] Accounts: budgets; receipt photos on expenses; foreign-currency payments on this screen.
+- [x] Subscriptions open and close features, on the server and in the menu (`plans.py`).
+- [x] Support desk on the console: an email becomes a ticket, an agent drafts, the owner sends. Needs a mailbox.
+- [x] Sample data for every department, removable in one step; nightly logic checks shown only to the platform owner.
+- [x] Books in any country's currency; first payment template from the screen; lead owner; files on records; commission paid; discount limits; longer holds; cancelling a signed agreement.
+- [x] Website redesigned, with prices in the visitor's currency.
+- [ ] Rentals: rent schedule, reminders, renewals, arrears (promised on the website as being built next).

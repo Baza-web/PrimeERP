@@ -6,7 +6,9 @@ import DialogActions from '../components/DialogActions.vue'
 import { act, errorMessage } from '../docActions'
 import { confirmAct } from '../confirm'
 import { platform } from '../platform'
+import PlatformChecks from '../components/PlatformChecks.vue'
 import PlatformEnquiries from '../components/PlatformEnquiries.vue'
+import PlatformSupport from '../components/PlatformSupport.vue'
 
 // The platform console: every business that runs on this installation, each on its own site with
 // its own database and sign-ins. This screen only writes down what is wanted; the server sets the
@@ -79,7 +81,7 @@ const tone: Record<string, string> = {
   'Setting up': 'bg-sky-100 text-sky-800',
   'Waiting for address': 'bg-amber-100 text-amber-800',
   Suspended: 'bg-gray-200 text-gray-700',
-  Failed: 'bg-rose-100 text-rose-800',
+  Failed: 'bg-red-100 text-red-800',
 }
 function label(t: Tenant) {
   if (t.status === 'Live' && t.wanted === 'Suspended') return 'Suspending'
@@ -147,6 +149,16 @@ async function copyLink(t: Tenant, o: Owner) {
   }
 }
 
+// ---- Plans -----------------------------------------------------------------------------
+// What each one opens is the server's list (primeos/plans.json), the website's too.
+const planNames = computed<string[]>(() => (list.data?.plans || []).map((p: { name: string }) => p.name))
+function planText(name: string) {
+  const at = planNames.value.indexOf(name)
+  if (at < 0) return 'Every screen is open. Choose a plan to open only what they pay for.'
+  const adds = list.data.plans[at].adds.join(', ')
+  return `${at ? `Everything in ${planNames.value[at - 1]}, and: ` : 'Opens: '}${adds}. Screens outside the plan close; nothing is deleted.`
+}
+
 // ---- New business ---------------------------------------------------------------------
 const fresh = () => ({
   open: false,
@@ -157,19 +169,33 @@ const fresh = () => ({
   addressTouched: false,
   abbr: '',
   abbrTouched: false,
+  country: 'Sri Lanka',
+  currency: 'LKR',
+  plan: '',
   owners: [{ email: '', first_name: '' }],
 })
 const form = reactive(fresh())
+// Where the business is decides what its books are kept in; it can ask for US dollars instead.
+const places = createResource({ url: API + 'places' })
+const homeCurrency = computed(() => places.data?.find((p: { country: string }) => p.country === form.country)?.currency || 'LKR')
+const bookCurrencies = computed(() => [...new Set([homeCurrency.value, 'USD'])])
+watch(
+  () => form.country,
+  () => (form.currency = homeCurrency.value),
+)
 function openNew(from?: { business_name?: string; email?: string; person?: string }) {
   Object.assign(form, fresh(), { open: true })
+  if (!places.data) places.fetch()
   if (!from) return
   form.business_name = from.business_name || ''
   form.owners = [{ email: from.email || '', first_name: (from.person || '').split(' ')[0] }]
 }
 
-// ---- The two lists: the businesses, and the people who asked on the website ------------
-const tab = ref<'businesses' | 'enquiries'>('businesses')
+// ---- The lists: the businesses, who asked on the website, and what the nightly checks found
+const tab = ref<'businesses' | 'enquiries' | 'support' | 'checks'>('businesses')
 const newEnquiries = ref(0)
+const failedChecks = ref(0)
+const openTickets = ref(0)
 const slug = (s: string) =>
   s
     .toLowerCase()
@@ -204,6 +230,9 @@ async function submitNew() {
       business_name: form.business_name,
       address: form.address,
       abbr: form.abbr,
+      country: form.country,
+      currency: form.currency,
+      plan: form.plan,
       owners: filledOwners.value,
     })
     form.open = false
@@ -365,7 +394,7 @@ function subLeft(s: Subscription) {
 }
 function subTone(s: Subscription) {
   if (s.days_left == null) return 'bg-gray-100 text-gray-700'
-  if (s.days_left < 0) return 'bg-rose-100 text-rose-800'
+  if (s.days_left < 0) return 'bg-red-100 text-red-800'
   return s.days_left <= 14 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
 }
 
@@ -456,11 +485,13 @@ const shown = computed(() => {
       </p>
     </div>
 
-    <div v-if="isAdmin" class="mb-5 flex gap-2" role="tablist" aria-label="Lists">
+    <div v-if="isAdmin" class="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="Lists">
       <button
         v-for="t in [
           { key: 'businesses', label: 'Businesses' },
           { key: 'enquiries', label: 'Enquiries' },
+          { key: 'support', label: 'Support' },
+          { key: 'checks', label: 'Checks' },
         ] as const"
         :key="t.key"
         type="button"
@@ -470,13 +501,21 @@ const shown = computed(() => {
         @click="tab = t.key"
       >
         {{ t.label }}
+        <span v-if="t.key === 'support' && openTickets" class="ml-2 rounded-full bg-amber-400 px-2 text-xs font-bold text-amber-950">
+          {{ openTickets }}<span class="sr-only"> waiting for us</span>
+        </span>
         <span v-if="t.key === 'enquiries' && newEnquiries" class="ml-2 rounded-full bg-amber-400 px-2 text-xs font-bold text-amber-950">
           {{ newEnquiries }}<span class="sr-only"> new</span>
+        </span>
+        <span v-if="t.key === 'checks' && failedChecks" class="ml-2 rounded-full bg-red-600 px-2 text-xs font-bold text-white">
+          {{ failedChecks }}<span class="sr-only"> businesses with a failed check</span>
         </span>
       </button>
     </div>
 
     <PlatformEnquiries v-if="isAdmin" v-show="tab === 'enquiries'" @count="newEnquiries = $event" @open-business="openNew" />
+    <PlatformSupport v-if="isAdmin" v-show="tab === 'support'" :shown="tab === 'support'" @count="openTickets = $event" />
+    <PlatformChecks v-if="isAdmin" v-show="tab === 'checks'" :shown="tab === 'checks'" @failed="failedChecks = $event" />
 
     <div v-if="summary && tab === 'businesses'" class="mb-5 grid grid-cols-2 gap-4 md:grid-cols-4">
       <div class="po-kpi po-tone-indigo">
@@ -565,7 +604,7 @@ const shown = computed(() => {
               DNS: an A record for <strong>{{ t.site }}</strong> to <strong>{{ list.data.server_ip }}</strong>.
             </p>
           </div>
-          <p v-else-if="t.status === 'Failed'" class="mx-4 mb-3 rounded-lg bg-rose-50 px-3 py-2 text-[13px] text-rose-800" role="alert">
+          <p v-else-if="t.status === 'Failed'" class="mx-4 mb-3 rounded-lg bg-red-50 px-3 py-2 text-[13px] text-red-800" role="alert">
             {{ t.note || 'The setting up failed.' }}
           </p>
           <p v-else-if="t.status === 'Suspended'" class="px-4 pb-3 text-[13px] text-gray-600">
@@ -753,7 +792,7 @@ const shown = computed(() => {
               />
               <span class="shrink-0 text-sm text-gray-500">.{{ domain }}</span>
             </div>
-            <p id="po-biz-address-help" class="po-help" :class="{ '!text-rose-700': form.address && !addressOk }">
+            <p id="po-biz-address-help" class="po-help" :class="{ '!text-red-700': form.address && !addressOk }">
               3 to 32 small letters, digits or hyphens, starting with a letter. It cannot be changed later.
             </p>
           </div>
@@ -769,9 +808,33 @@ const shown = computed(() => {
               aria-describedby="po-biz-abbr-help"
               @input="((form.abbrTouched = true), (form.abbr = form.abbr.toUpperCase()))"
             />
-            <p id="po-biz-abbr-help" class="po-help" :class="{ '!text-rose-700': form.abbr && !abbrOk }">
+            <p id="po-biz-abbr-help" class="po-help" :class="{ '!text-red-700': form.abbr && !abbrOk }">
               2 to 6 capital letters or digits. It is put after account names, e.g. “Cash - {{ form.abbr || 'AB' }}”.
             </p>
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label for="po-biz-country" class="po-label">Country</label>
+              <select id="po-biz-country" v-model="form.country" class="po-input">
+                <option v-if="!places.data">{{ form.country }}</option>
+                <option v-for="p in places.data || []" :key="p.country" :value="p.country">{{ p.country }}</option>
+              </select>
+            </div>
+            <div>
+              <label for="po-biz-currency" class="po-label">Books kept in</label>
+              <select id="po-biz-currency" v-model="form.currency" class="po-input" aria-describedby="po-biz-currency-help">
+                <option v-for="c in bookCurrencies" :key="c" :value="c">{{ c }}</option>
+              </select>
+              <p id="po-biz-currency-help" class="po-help">It cannot be changed once the accounts are in use.</p>
+            </div>
+          </div>
+          <div>
+            <label for="po-biz-plan" class="po-label">Plan</label>
+            <select id="po-biz-plan" v-model="form.plan" class="po-input" aria-describedby="po-biz-plan-help">
+              <option value="">No plan: everything is open</option>
+              <option v-for="p in planNames" :key="p" :value="p">{{ p }}</option>
+            </select>
+            <p id="po-biz-plan-help" class="po-help">{{ planText(form.plan) }}</p>
           </div>
           <fieldset>
             <legend class="po-label">Owners</legend>
@@ -879,8 +942,12 @@ const shown = computed(() => {
         <form class="space-y-4" novalidate @submit.prevent="!subProblem && !sub.busy && submitSub()">
           <div>
             <label for="po-sub-plan" class="po-label">Plan</label>
-            <input id="po-sub-plan" v-model="sub.plan" type="text" maxlength="80" class="po-input" autocomplete="off" aria-describedby="po-sub-plan-help" />
-            <p id="po-sub-plan-help" class="po-help">Your own name for it, such as Monthly or Yearly.</p>
+            <select id="po-sub-plan" v-model="sub.plan" class="po-input" aria-describedby="po-sub-plan-help">
+              <option value="">No plan: everything is open</option>
+              <option v-if="sub.plan && !planNames.includes(sub.plan)" :value="sub.plan">{{ sub.plan }} (opens everything)</option>
+              <option v-for="p in planNames" :key="p" :value="p">{{ p }}</option>
+            </select>
+            <p id="po-sub-plan-help" class="po-help">{{ planText(sub.plan) }}</p>
           </div>
           <div class="grid gap-4 sm:grid-cols-2">
             <div>
@@ -897,7 +964,7 @@ const shown = computed(() => {
             <button type="button" class="po-btn" @click="extend(3)">+ 3 months</button>
             <button type="button" class="po-btn" @click="extend(12)">+ 1 year</button>
           </div>
-          <p id="po-sub-until-help" class="po-help" :class="{ '!text-rose-700': subProblem }">
+          <p id="po-sub-until-help" class="po-help" :class="{ '!text-red-700': subProblem }">
             {{ subProblem || 'Leave the last day empty if it has no end.' }}
           </p>
           <label class="flex min-h-[44px] cursor-pointer items-start gap-2.5 text-sm" style="color: var(--po-ink-2)">

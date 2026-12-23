@@ -3,6 +3,7 @@ import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { Dialog, toast } from 'frappe-ui'
 import DialogActions from './DialogActions.vue'
 import LinkField from './LinkField.vue'
+import { planHasDoctype } from '../platform'
 import { errorMessage, getDoc, insertDoc, saveChanges } from '../docActions'
 
 // One schema-driven create/edit dialog for every PRIME OS screen. It writes through Frappe's
@@ -58,6 +59,9 @@ function blank(field: FieldDef): any {
   if (field.type === 'table') return field.reqd ? [blankRow(field)] : []
   return field.type === 'check' ? 0 : field.type === 'number' ? null : ''
 }
+
+// A field that points at records the subscription does not include has nothing to offer.
+const fields = computed(() => props.fields.filter((f) => planHasDoctype(f.doctype)))
 
 // A table field holds its lines as plain objects, one per line, each with a key of its own so a
 // removed line does not hand its inputs to the next one.
@@ -118,14 +122,14 @@ watch(
     original = {}
     loadedModified = undefined
     for (const key of Object.keys(values)) delete values[key]
-    for (const field of props.fields) values[field.fieldname] = props.defaults?.[field.fieldname] ?? blank(field)
+    for (const field of fields.value) values[field.fieldname] = props.defaults?.[field.fieldname] ?? blank(field)
     state.value = props.name ? 'loading' : 'ready'
     if (props.name) {
       try {
         const doc = await getDoc(props.doctype, props.name)
         // The dialog may have been closed, or reopened for another record, while this loaded.
         if (mine !== openSeq) return
-        for (const field of props.fields) values[field.fieldname] = toInput(field, doc[field.fieldname])
+        for (const field of fields.value) values[field.fieldname] = toInput(field, doc[field.fieldname])
         original = snapshot()
         loadedModified = doc.modified
         state.value = 'ready'
@@ -151,7 +155,7 @@ watch(
     if (!changed.length) return
     // A message about the last attempt is stale as soon as the user changes anything.
     if (!saving.value) error.value = ''
-    for (const field of props.fields) {
+    for (const field of fields.value) {
       if (field.clearOn?.some((dep) => changed.includes(dep)) && !changed.includes(field.fieldname)) {
         values[field.fieldname] = blank(field)
       }
@@ -163,7 +167,7 @@ watch(
 // What the record held, in the form it would be sent, so lines compare by content.
 function snapshot() {
   const held: Record<string, any> = {}
-  for (const field of props.fields) {
+  for (const field of fields.value) {
     held[field.fieldname] = field.type === 'table' ? JSON.stringify(rowsFor(field, values[field.fieldname])) : values[field.fieldname]
   }
   return held
@@ -201,7 +205,7 @@ async function save() {
   error.value = ''
   // A field that cannot be changed here is not asked for: a record that came without it (a
   // ticket raised by email, say) could otherwise never be saved from this form.
-  const missing = props.fields.filter((f) =>
+  const missing = fields.value.filter((f) =>
     locked(f)
       ? false
       : f.type === 'table'
@@ -213,7 +217,7 @@ async function save() {
     return
   }
   // A line that was started must be finished: name the line and what it lacks.
-  for (const field of props.fields) {
+  for (const field of fields.value) {
     if (field.type !== 'table') continue
     const rows = (values[field.fieldname] as Record<string, any>[]).filter((row) => !rowIsEmpty(field, row))
     for (const [i, row] of rows.entries()) {
@@ -225,7 +229,7 @@ async function save() {
     }
   }
   const payload: Record<string, any> = {}
-  for (const field of props.fields) {
+  for (const field of fields.value) {
     if (locked(field)) continue
     if (props.name && unchanged(field)) continue
     payload[field.fieldname] = toServer(field, values[field.fieldname])
@@ -259,7 +263,7 @@ async function save() {
 }
 
 const inputClass = 'po-input'
-const hasTable = computed(() => props.fields.some((f) => f.type === 'table'))
+const hasTable = computed(() => fields.value.some((f) => f.type === 'table'))
 </script>
 
 <template>

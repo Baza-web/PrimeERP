@@ -5,7 +5,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_months, getdate, today
 
-from primeos.prime_os.payment_plan_builder import list_plans, save_as_template, save_rows
+from primeos.prime_os.payment_plan_builder import list_plans, new_template, save_as_template, save_rows
 
 CAL = "Calendar Month from Agreement Date"
 
@@ -151,6 +151,27 @@ class TestPaymentPlanBuilder(FrappeTestCase):
 		self.assertEqual(template.project, self.project)
 		self.assertEqual(template.is_default, 0)
 		self.assertEqual(self.rows_of(template), self.rows_of(self.plan))
+
+	def test_a_template_is_made_from_two_numbers(self):
+		for first, months, shares in ((20, 3, [20, 26.66, 26.66, 26.68]), (0, 2, [50, 50]), (100, 0, [100]), (10, 1, [10, 90])):
+			with self.subTest(first=first, months=months):
+				name = new_template(f"Two Numbers {frappe.generate_hash(length=6)}", first, months, self.project)
+				self.created_templates.append(name)
+				template = frappe.get_doc("Payment Plan Template", name)
+				self.assertEqual([r.percent_of_price for r in template.installments], shares)
+				self.assertEqual([r.installment_no for r in template.installments], list(range(1 if first else 2, len(shares) + (1 if first else 2))))
+				self.assertEqual((template.project, template.is_default), (self.project, 0))
+		long = new_template(f"Two Numbers {frappe.generate_hash(length=6)}", 0, 240, self.project)
+		self.created_templates.append(long)
+		shares = [r.percent_of_price for r in frappe.get_doc("Payment Plan Template", long).installments]
+		self.assertEqual((len(shares), round(sum(shares), 2)), (240, 100))
+		self.assertGreater(min(shares), 0)
+		for name, first, months in (("", 20, 12), ("X", -1, 12), ("X", 101, 12), ("X", 20, 0), ("X", 20, 361)):
+			with self.subTest(name=name, first=first, months=months), self.assertRaises(frappe.ValidationError):
+				new_template(name, first, months)
+		frappe.set_user(self.noise_user)
+		with self.assertRaises(frappe.PermissionError):
+			new_template("Not mine to make", 20, 12)
 
 	def test_list_plans_includes_unit_project(self):
 		plan = next(p for p in list_plans()["plans"] if p.name == self.plan.name)

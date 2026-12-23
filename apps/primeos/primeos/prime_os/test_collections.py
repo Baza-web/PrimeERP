@@ -120,6 +120,13 @@ class TestCollections(FrappeTestCase):
 	def receive(self, row, amount, **kwargs):
 		return receive_payment(self.plan.name, row, amount, kwargs.pop("mode", MODE), **kwargs)
 
+	def test_a_refusal_speaks_of_the_companys_own_money(self):
+		self.as_("finance")
+		with self.assertRaises(frappe.ValidationError) as stop:
+			self.receive(self.first, 5_000_000)
+		symbol = frappe.db.get_value("Currency", frappe.get_cached_value("Company", self.company, "default_currency"), "symbol")
+		self.assertIn(symbol, str(stop.exception))
+
 	def test_finance_receives_an_instalment_in_two_parts(self):
 		self.as_("finance")
 		self.assertTrue(can_receive())

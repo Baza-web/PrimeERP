@@ -1,7 +1,13 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { createResource, createListResource } from 'frappe-ui'
+import { computed, reactive, ref, watch } from 'vue'
+import { createResource, createListResource, Dialog } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
+import { projectName } from '../projectNames'
+import { currencyOf } from '../companyStore'
+import { can, loadPermissions } from '../permissions'
+
+loadPermissions(['Payment Plan Template'])
+const mayMake = computed(() => can('Payment Plan Template'))
 
 type PlanDoctype = 'Sale Payment Plan' | 'Payment Plan Template'
 interface Row {
@@ -166,6 +172,30 @@ const saveTemplate = createResource({
   },
 })
 
+// ---- a new template, from two numbers ----
+const fresh = reactive({ open: false, template_name: '', first_percent: 20, months: 12, project: '' })
+const projects = createListResource({ doctype: 'Project', fields: ['name', 'project_name'], filters: { status: 'Open' }, orderBy: 'project_name asc', pageLength: 200 })
+function openFresh() {
+  Object.assign(fresh, { open: true, template_name: '', first_percent: 20, months: 12, project: '' })
+  makeTemplate.reset()
+  if (!projects.data) projects.fetch()
+}
+const freshOk = computed(
+  () => !!fresh.template_name.trim() && fresh.first_percent >= 0 && fresh.first_percent <= 100 && (fresh.first_percent === 100 || (fresh.months >= 1 && fresh.months <= 360)),
+)
+const makeTemplate = createResource({
+  url: 'primeos.prime_os.payment_plan_builder.new_template',
+  onSuccess: (name: string) => {
+    fresh.open = false
+    plans.reload()
+    select('Payment Plan Template', name)
+  },
+})
+function createTemplate() {
+  if (!freshOk.value || makeTemplate.loading) return
+  makeTemplate.submit({ template_name: fresh.template_name, first_percent: fresh.first_percent, months: fresh.months, project: fresh.project || null })
+}
+
 function fmtMoney(value: number | null | undefined) {
   if (value === null || value === undefined) return '—'
   return value.toLocaleString('en-US', { maximumFractionDigits: 0 })
@@ -199,7 +229,7 @@ function errorText(resource: any) {
             Sale Plans
           </div>
           <div v-if="!plans.data?.plans.length" class="px-4 py-3 text-sm text-gray-500">
-            No sale plans yet — one is created when a sale agreement is signed.
+            No sale plans yet — make one from a signed agreement in the Sales Pipeline.
           </div>
           <button
             v-for="p in plans.data?.plans"
@@ -209,15 +239,16 @@ function errorText(resource: any) {
             @click="select('Sale Payment Plan', p.name)"
           >
             <div class="font-medium text-gray-900">{{ p.customer }}</div>
-            <div class="text-xs text-gray-500">{{ p.property_unit }} · LKR {{ fmtMoney(p.total_price) }}</div>
+            <div class="text-xs text-gray-500">{{ p.property_unit }} · {{ currencyOf(p.company) }} {{ fmtMoney(p.total_price) }}</div>
           </button>
         </div>
 
         <div class="po-card">
-          <div class="border-b border-gray-200 px-4 py-2 text-xs font-medium uppercase tracking-wide text-gray-500">
+          <div class="flex items-center justify-between gap-2 border-b border-gray-200 py-1 pl-4 pr-2 text-xs font-medium uppercase tracking-wide text-gray-500">
             Templates
+            <button v-if="mayMake" type="button" class="po-btn normal-case tracking-normal" @click="openFresh">New template</button>
           </div>
-          <div v-if="!plans.data?.templates.length" class="px-4 py-3 text-sm text-gray-500">No templates yet.</div>
+          <div v-if="!plans.data?.templates.length" class="px-4 py-3 text-sm text-gray-500">No templates yet. A sale's payment plan starts from one.</div>
           <button
             v-for="t in plans.data?.templates"
             :key="t.name"
@@ -227,7 +258,7 @@ function errorText(resource: any) {
           >
             <div class="font-medium text-gray-900">{{ t.template_name }}</div>
             <div class="text-xs text-gray-500">
-              {{ t.project || 'All projects' }}<span v-if="t.is_default"> · Default</span>
+              {{ projectName(t.project) || 'All projects' }}<span v-if="t.is_default"> · Default</span>
             </div>
           </button>
         </div>
@@ -252,12 +283,12 @@ function errorText(resource: any) {
               </div>
               <div class="text-xs text-gray-500">
                 <template v-if="isSalePlan">
-                  {{ selected.name }} · LKR {{ fmtMoney(doc.data?.total_price) }}
+                  {{ selected.name }} · {{ currencyOf(doc.data?.company) }} {{ fmtMoney(doc.data?.total_price) }}
                   · from template {{ doc.data?.template || '—' }}
                   · {{ doc.data?.anchor_date ? `anchored ${fmtDate(doc.data.anchor_date)}` : 'no anchor date yet' }}
                 </template>
                 <template v-else>
-                  Template · {{ doc.data?.project || 'All projects' }}{{ doc.data?.is_default ? ' · Default' : '' }}
+                  Template · {{ projectName(doc.data?.project) || 'All projects' }}{{ doc.data?.is_default ? ' · Default' : '' }}
                 </template>
               </div>
             </div>
@@ -286,7 +317,7 @@ function errorText(resource: any) {
                 <th class="w-10 px-3 py-2 font-medium">#</th>
                 <th class="px-3 py-2 font-medium">Period</th>
                 <th class="w-24 px-3 py-2 font-medium">%</th>
-                <th v-if="isSalePlan" class="px-3 py-2 text-right font-medium">Amount (LKR)</th>
+                <th v-if="isSalePlan" class="px-3 py-2 text-right font-medium">Amount{{ currencyOf(doc.data?.company) && ` (${currencyOf(doc.data?.company)})` }}</th>
                 <th class="px-3 py-2 font-medium">Due basis</th>
                 <th v-if="isSalePlan" class="px-3 py-2 font-medium">Due date</th>
                 <th class="w-28 px-3 py-2"></th>
@@ -398,5 +429,35 @@ function errorText(resource: any) {
         </div>
       </div>
     </div>
+    <Dialog v-model="fresh.open" title="New template">
+      <template #default>
+        <form class="space-y-4" novalidate @submit.prevent="createTemplate">
+          <div>
+            <label for="po-tpl-name" class="po-label">Name</label>
+            <input id="po-tpl-name" v-model="fresh.template_name" type="text" class="po-input" autocomplete="off" placeholder="e.g. Standard 24 months" />
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label for="po-tpl-first" class="po-label">Paid on signing, %</label>
+              <input id="po-tpl-first" v-model.number="fresh.first_percent" type="number" min="0" max="100" step="0.5" inputmode="decimal" class="po-input" />
+            </div>
+            <div>
+              <label for="po-tpl-months" class="po-label">Then over, months</label>
+              <input id="po-tpl-months" v-model.number="fresh.months" type="number" min="1" max="360" step="1" inputmode="numeric" class="po-input" :disabled="fresh.first_percent === 100" />
+            </div>
+          </div>
+          <div>
+            <label for="po-tpl-project" class="po-label">Project</label>
+            <select id="po-tpl-project" v-model="fresh.project" class="po-input">
+              <option value="">All projects</option>
+              <option v-for="p in projects.data || []" :key="p.name" :value="p.name">{{ p.project_name }}</option>
+            </select>
+          </div>
+          <p class="po-help">You can change every row afterwards, and tie rows to building stages.</p>
+          <p v-if="makeTemplate.error" class="text-sm text-red-700" role="alert">{{ errorText(makeTemplate) }}</p>
+          <button type="submit" class="po-btn-primary w-full" :disabled="!freshOk || makeTemplate.loading">{{ makeTemplate.loading ? 'Making it…' : 'Make the template' }}</button>
+        </form>
+      </template>
+    </Dialog>
   </AppShell>
 </template>

@@ -17,6 +17,8 @@
   "commission_amount",
   "section_break_1",
   "paid_status",
+  "paid_on",
+  "paid_by",
   "payment_entry",
   "amended_from"
  ],
@@ -88,7 +90,22 @@
    "options": "Pending\nPaid"
   },
   {
-   "description": "Set manually once the commission payout is reconciled against accounting (DATABASE_ARCHITECTURE.md \u00a78).",
+   "fieldname": "paid_on",
+   "fieldtype": "Date",
+   "label": "Paid On",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "paid_by",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Marked Paid By",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "description": "Set manually once the commission payout is reconciled against accounting (DATABASE_ARCHITECTURE.md §8).",
    "fieldname": "payment_entry",
    "fieldtype": "Link",
    "label": "Reconciled Payment Entry",
@@ -109,7 +126,7 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-13 09:32:56.425730",
+ "modified": "2026-12-22 22:30:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Pipeline",
  "name": "Commission Entry",

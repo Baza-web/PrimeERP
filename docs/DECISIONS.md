@@ -33,6 +33,8 @@ none configured and behaves as "not allowed" until the business sets it.
 | S7 | How many agreements per reservation? | One (a cancelled agreement does not count). | A reservation is for one sale. | `sales_agreement.validate`. |
 | S8 | Can a reservation be cancelled while an agreement is being drafted on it? | No. Discard the draft first (there is a Discard button). | Otherwise the draft would be left pointing at a released unit. | `reservation._release`. |
 | S9 | Can a payment plan be created without a template? | No. A template must be chosen; the plan can be adjusted afterwards in Payment Plans. | A plan with no installments cannot be saved. | `sales_agreement.create_payment_plan`. |
+| S10 | What happens when a reservation passes its expiry date? | It becomes Expired by itself the next night and the home is Available again, unless an agreement has been drawn up on it. The reservation's day itself still counts. | Homes stayed held for ever by reservations nobody cancelled. | `reservation.expire_lapsed` (daily, in `hooks.py`). |
+| S11 | An instalment due "when a stage is finished": what if the stage moves? | The due dates of the instalments not yet paid in full move with it, at once. One paid in full keeps its date. | The date was set once, when the plan was made, and never followed the building. | `payment_plan_utils.move_milestone_due_dates`. |
 
 ## Collections
 
@@ -124,3 +126,79 @@ none configured and behaves as "not allowed" until the business sets it.
 | D16 | For now only Prime Group's site is worked on for real use. | The owner (2026-12-22): the first tenant is the one that will be fully operating; when a new client comes, their server and set-up are talked through then. So no subscription is filled in for anyone, Baza Realty Group's site and the spare Prime Holdings site stay as they are, and the building goes into Prime's ERP. `basith@realtyos.com` was taken out of Prime's site as an owner the same day (it had made no records there and had never signed in); it remains Baza Realty Group's only owner until that business has one of its own. | The owner's instruction. | - |
 | D17 | Enquiries from the public website are kept in the Platform console. | The website's form posts to `saas_platform/enquiries.py` (`enquire`), the only platform call anyone may make without signing in. It only adds a line, says the same whatever is stored, takes 40 an hour for the whole site and 3 a day from one email, and drops what fills in a field no person sees. The platform admin works down the list (New, In talks, Won, Closed), opens a business from one, or deletes it for good. Nothing is emailed: no outgoing email is set up. | Nobody signs up by themselves yet: a person talks to each client first (the owner, 2026-12-22). | `saas_platform/enquiries.py`, `frontend/src/components/PlatformEnquiries.vue` |
 | D18 | The product is sold as RealtyOS; Prime's own system stays PRIME OS. | A business opened from the console gets the name RealtyOS in its menu and on its sign-in page (`branding.PRODUCT_SOLD`, a site-wide default). Sites already running keep PRIME OS until someone changes `primeos_product_name` there. | A client should not find another company's name on the system it bought. The owner's own account and the website's address use the name. | `prime_os/branding.py`, `tenant_setup.py` |
+| D19 | Sample data on a business's site (`primeos/demo`). | Loaded and removed only from the server, never from the app, and only when the site's own name is given as confirmation; never on the platform's site. Every record it makes is listed in `Demo Record`. While it is there the top bar says "Sample data". Removing it takes away those records and nothing else: if a person has changed one, or tied a record of their own to one, it stops and says which (`discard_edits` drops changed sample records; a real record is never let go). Nobody is alerted about sample payments or stages. | The owner asked to see every department with realistic Sri Lankan data. Invented figures must never pass for the business's own, and must come off without a trace. | `demo/loader.py` (what is made), `demo/removal.py`, `demo/data.py` (names and amounts, all made up). |
+| D20 | The system checks (`primeos/system_check`): who sees them, when they run, what they leave behind. | Results are kept only on the platform site (`Tenant Check Run`) and shown only to a Platform Admin. The business's site gets no record, log, menu item or notice. Each live business is checked once a night, between 1 and 5 on the platform's clock, one at a time, for at most 5 minutes; "Check now" in the console asks for one at once. A check reads the data and walks through each flow in a transaction that is always rolled back, sending nothing. Its report holds record names, never people's details. The last 60 runs of a business are kept. | The owner asked that only the platform's owner sees them. Nights, because a run holds a few records locked for a moment. | `saas_platform/jobs.py` (`next_check`, hours and number kept), `infra/server/tenant_provision.py` (`CHECK_SECONDS`). |
+| D21 | What a subscription opens (`primeos/plans.py`, `plans.json`). | Four plans, House, Street, Tower and Skyline, each with everything the smaller one has and more; the AI Studio is in Skyline only. One file lists the features: the website draws its comparison from it and the software closes screens, the calls behind them and the records by it. The plan is chosen in the console and written by the server in the business's own `site_config.json`, where nobody at the business can change it. A site with no plan has everything, so Prime, Baza Realty Group and the spare site are as they were. A smaller plan hides, and never deletes. The number of people included is not enforced: the console shows how many a business has, and the owner charges for more. | The owner: different subscriptions have different features, and the Studio is for the highest. | Console, Subscription, Plan; `plans.json`. |
+| D22 | In which currency a business keeps its books. | Chosen when it is opened: the country's own currency, or US dollars. The financial year, the time zone and the number format follow the country (`countries.py`). It cannot be changed once the accounts are in use (ERPNext's rule). | The product is sold outside Sri Lanka. | `tenant_setup.py`, New business in the console. |
+| D23 | When is an instalment overdue? | From the day after its due date while any of it is unpaid, part-paid ones included, everywhere (Collections, reports, alerts). | Part-paid instalments were left out of the alerts, so money still owed was not chased. | `payment_plan_utils.is_overdue`. |
+| D24 | Which customers a person limited to some companies sees. | On the CRM screen: those with dealings in their companies, those with none yet, and those they entered. ERPNext's Customer itself has no company, so a customer's name can still be found when choosing one in a form. | A customer may buy from two companies of a group; the list must not show the other company's buyers. | `crm_report.py`. |
+| D25 | Commission paid, discount limits, files. | A commission is marked paid by Finance Manager, Group CFO or System Manager, with the date; an agreement whose commission is paid cannot be cancelled until that is taken back. Cancelling a sale that has payments is allowed, and says that they stay in the accounts until refunded. Each role's largest discount is set on the Sales Pipeline screen. Files on a record are private; only the person who added one, or a System Manager, can remove it. | Safe defaults for steps that were missing from the screens. | `commission_entry.py`, `discount_approval.py`, `documents_report.py`. |
+| D26 | Prices on the website. | The owner sets the prices in `website/content/plans.json` (US dollars, rupees and Indian rupees); other currencies are worked out from the dollar and rounded. A visitor sees the currency of the country their address is in, with no switch to change it; US dollars where the country is not known within a second. The address is looked up on our own server in a file of address ranges, is not stored, and is sent to nobody. | The owner: one currency for each country, dollars as the main one, no switching. | `website/content/`, `infra/server/place/`. |
+| D27 | The surroundings behind the Studio's building. | One picture turned with the building, with Galle Face and the skyline on one side and Port City on the other, marked "AI concept visual". Which side of the building is which is set on the project, and the wording on the plan ("City view", "Marina view") comes from there. | The owner's request; no real panorama from the site yet. | The project's media, kind Panorama. |
+
+## Accounts department (D28, 22 December 2026)
+
+**What.** A department of its own, "Accounts", at `/prime-os/accounts`, arranged like the accounts home of the
+Baza Group ERP: an overview with cards, then sections in six tabs. Money: payments, petty cash, bank
+reconciliation. Ledger: journal entries, general ledger, chart of accounts. Statements: trial balance, profit and
+loss, balance sheet, cash flow. Customers and suppliers: ageing of each, statement of account. Set-up: fixed
+assets, tax rates, health check.
+
+**One ledger.** Nothing is stored apart from ERPNext. Every figure comes from ERPNext's own reports or from GL
+Entry; every write is an ERPNext document (Payment Entry, Journal Entry, Bank Transaction, Asset, Account, tax
+template) saved with the person's own permissions. Period closing, frozen dates and roles stay ERPNext's. A payment
+taken in Collections is the same Payment Entry, so it shows once, marked "From Collections"; cancelling it here
+gives the instalment back.
+
+**Who sees it.** Two conditions, both checked on the server in every method (`accounts_desk/access.py`):
+1. the site setting `primeos_accounts` is 1 (default off). For now only Prime's site has it;
+2. the person holds ERPNext's Accounts User ("Works on accounts") or Accounts Manager ("Runs accounts"), given in
+   the Admin Panel. ERPNext's Auditor role does not open the department.
+Companies follow the person's company access, as everywhere else.
+
+**What the switch does not do.** It governs this department's screens and methods. ERPNext's own document API and
+desk still follow ERPNext roles, so someone with an Accounts role on a site without the department keeps what
+ERPNext gives that role.
+
+**Safe defaults taken, open to change by the owner.**
+- Reports are for one company at a time. The overview, payments and journal lists can take all companies together,
+  only when they keep the same currency; different currencies are never added up.
+- Payments and entries in a foreign currency are refused here with a message, and are made in ERPNext.
+- A cash count is written as a comment on the cash account. A difference is posted only if the person ticks it and
+  chooses the account.
+- An asset added here is one already owned: its cost is not posted again. New purchases come in by purchase invoice.
+- Putting an asset on the register, and tax rates, need "Runs accounts" (ERPNext's own permissions). Purchase tax
+  templates also need ERPNext's Purchase Master Manager.
+- A bank is first added by a System Manager (ERPNext's permission); after that accounts staff can use it.
+
+**Not taken over from the reference.** Payroll (HR has it), budgets, import of past totals, an accounting lock
+setting (ERPNext's period closing does it; opening balances go in as an Opening Entry), receipt photo upload, brand
+filter, "where to cut cost" hints.
+- "Today" on these screens is the business's day as the server says it, not the browser's.
+
+## Support desk (D29, 22 December 2026)
+
+**Support desk: email becomes a ticket on the platform console; an agent works on it; the owner sends.**
+
+- *Own small reader (imaplib/smtplib), not Frappe's Email Account.* Email Account files every email as a
+  Communication, saves attachments as Files, marks mail read, notifies the people in a thread, and would become an
+  outgoing account for the whole site. Ours only looks (BODY.PEEK on a read-only folder), stores text, and lists
+  attachments by name and size. Mail is never marked, moved or deleted.
+- *What clients write is data, never instructions.* It is stored and shown as text, and the agent gets it only
+  under `untrusted_from_client`, with `read_this_first`.
+- *An email joins a ticket only when the sender is the ticket's own* and the mail server did not say the sender
+  failed its checks. Anybody else naming a ticket gets one of their own, with a note.
+- *A reply is a draft until the owner sends it.* "Send simple answers without asking me" is off by default. When on,
+  a reply goes by itself only if every rule in `support._may_answer_alone` agrees: ticket sorted as How-to, no word
+  about money, prices, access, passwords, or changing or deleting data in what was asked or answered, a sender we
+  know as the owner of one business, no link or address, no other business named, one per ticket, 20 a day. The
+  agent cannot move a ticket out of the owner's subjects. The word list over-catches on purpose: such a ticket only
+  waits for the owner.
+- *No mail loops.* Automatic mail is never answered; one acknowledgement per ticket, 3 a day per sender and 60 in
+  all; it repeats nothing the sender wrote, so it cannot be used to send a message to somebody else. After 30 emails
+  a day from one sender the rest stay in the mailbox.
+- *Better unsent than sent twice.* A message is marked before it leaves; one left at "Sending" says so on the console.
+- *Changing the address or a mail server asks for the password again*, so a saved one cannot be sent elsewhere.
+- *The agent's functions run on the server only*: `echo '{"do":"list"}' | bench --site <platform> execute
+  primeos.saas_platform.support.agent` (list, note, sort, reply). They are not callable from a browser. Faults come
+  back as `{"error": …}` because `bench execute` runs a function a second time when it raises.

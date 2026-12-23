@@ -25,6 +25,21 @@ realtysaas.baza-boutique.com {
             header_down -Set-Cookie
         }
     }
+    # which country the visitor is in, so that prices are in its currency (infra/server/place).
+    # The address goes only to that service on this machine, which keeps nothing. header_up writes
+    # over whatever the visitor sent under the same name.
+    @place {
+        method GET
+        path /place
+    }
+    handle @place {
+        reverse_proxy 127.0.0.1:8091 {
+            header_up X-Place-Address {remote_host}
+            header_up -X-Forwarded-For
+            header_up -Cookie
+            header_up -Authorization
+        }
+    }
     handle {
         @kept query v=*
         header @kept Cache-Control "public, max-age=31536000, immutable"

@@ -6,13 +6,19 @@ from a browser.
     report(site, ...)          what the provisioner did, written back
     adopt(site, ...)           note down a site that was set up by hand before the console
     site_stats(owners)         run on a business's own site: how many people, last sign-in
+    next_check()               the business to be checked now, if any (primeos/system_check)
+    report_checks(site, ...)   what that check found
 
 Nothing here commits: run_job does that when the function returns.
 """
 
-import frappe
-from frappe.utils import now_datetime, today
+import json
+import re
 
+import frappe
+from frappe.utils import cint, flt, get_datetime, now_datetime, today
+
+from primeos import plans
 from primeos.saas_platform import api
 from primeos.tenant_setup import PLATFORM_ROLE
 
@@ -70,7 +76,8 @@ def pending():
 		base = {"site": doc.site, "business_name": doc.business_name, "note": doc.note, "request_id": doc.request_id}
 		# "Setting up" still there when a run starts means the last run died part way: go on
 		if doc.status in ("Requested", "Setting up"):
-			jobs.append({**base, "kind": "create", "company": doc.company_name, "abbr": doc.abbr, "owners": owners})
+			jobs.append({**base, "kind": "create", "company": doc.company_name, "abbr": doc.abbr, "owners": owners,
+				"country": doc.country, "currency": doc.currency})
 		elif doc.status == "Waiting for address":
 			jobs.append({**base, "kind": "address"})
 		elif doc.status == "Live" and doc.wanted == "Suspended":
@@ -84,6 +91,8 @@ def pending():
 			]
 			if todo:
 				jobs.append({**base, "kind": "owners", "owners": todo})
+			if plans.known(doc.plan) != (doc.plan_on_site or ""):
+				jobs.append({**base, "kind": "plan", "plan": plans.known(doc.plan)})
 	return jobs
 
 
@@ -103,7 +112,7 @@ def live_sites():
 
 def report(
 	site, status=None, note=None, owners=None, users=None, last_seen=None, link_used=None, site_made=None,
-	request_id=None,
+	request_id=None, plan_on_site=None,
 ):
 	"""Write back what was done. `owners`: [{"email", "link"}] made or given a new link.
 	`link_used`: owners who have chosen their password, so their link is spent. `site_made`:
@@ -119,7 +128,7 @@ def report(
 	doc = frappe.get_doc("Tenant", site)
 	if request_id and doc.request_id != request_id:
 		return {"site": site, "gone": True}
-	if all(v is None for v in (status, note, owners, users, last_seen, link_used, site_made)):
+	if all(v is None for v in (status, note, owners, users, last_seen, link_used, site_made, plan_on_site)):
 		return {"site": site, "status": doc.status, "wanted": doc.wanted}
 	if status:
 		if status == "Live" and not doc.set_up_on:
@@ -127,6 +136,8 @@ def report(
 		doc.status = status
 	if site_made is not None:
 		doc.site_made = 1 if site_made else 0
+	if plan_on_site is not None:
+		doc.plan_on_site = plan_on_site[:80]
 	if note is not None:
 		doc.note = (note or "")[:1000]
 	by_email = {o.email: o for o in doc.owners}
@@ -153,6 +164,72 @@ def report(
 		doc.last_seen = last_seen
 	doc.save(ignore_permissions=True)
 	return {"site": site, "status": doc.status, "wanted": doc.wanted}
+
+
+# every running business is checked once a night, between these hours of the platform site's clock
+NIGHT = range(1, 6)
+RUNS_KEPT = 60  # of each business
+EMAIL = re.compile(r"[^\s@<>\"']+@[^\s@<>\"']+")
+
+
+def next_check():
+	"""The one business to check now, or None: one that was asked for in the console, else, at
+	night, one not checked since the night began. It is noted as started here and now, so a check
+	that breaks off is not begun again every minute; the console says that it gave no answer."""
+	_platform_only()
+	now = now_datetime()
+	live = frappe.get_all(
+		"Tenant", filters={"status": "Live", "wanted": "Live", "site": ["!=", api.this_site()]},
+		fields=["name", "check_wanted", "checked_on"], order_by="checked_on asc, creation asc",
+	)
+	due = next((t for t in live if t.check_wanted), None)
+	if not due and now.hour in NIGHT:
+		began = now.replace(hour=NIGHT[0], minute=0, second=0, microsecond=0)
+		due = next((t for t in live if not t.checked_on or get_datetime(t.checked_on) < began), None)
+	if not due:
+		return None
+	doc = frappe.get_doc("Tenant", due.name)
+	by_hand = cint(doc.check_wanted)
+	doc.check_wanted, doc.checked_on = 0, now
+	doc.save(ignore_permissions=True)
+	return {"site": doc.site, "request_id": doc.request_id, "by_hand": by_hand}
+
+
+def report_checks(site, result=None, problem=None, by_hand=0, request_id=None):
+	"""Keep what a check found, on the platform's site and nowhere else. `problem`: why it could
+	not be run at all."""
+	_platform_only()
+	tenant = frappe.db.get_value("Tenant", site, ["business_name", "request_id"], as_dict=True)
+	if not tenant or (request_id and tenant.request_id != request_id):
+		return {"site": site, "gone": True}
+	result = result or {}
+
+	def words(value, most):
+		return EMAIL.sub("(email)", str(value or ""))[:most]
+
+	checks = [
+		{
+			"area": words(c.get("area"), 60), "check": words(c.get("check"), 200), "ok": bool(c.get("ok")),
+			"detail": words(c.get("detail"), 600), "seconds": round(flt(c.get("seconds")), 2),
+		}
+		for c in (result.get("checks") or [])[:300]
+	]
+	if not checks and not problem:
+		problem = "The check gave no answer."
+	run = frappe.get_doc({
+		"doctype": "Tenant Check Run", "tenant": site, "business_name": tenant.business_name,
+		"passed": sum(1 for c in checks if c["ok"]), "failed": sum(1 for c in checks if not c["ok"]),
+		"seconds": flt(result.get("seconds")), "by_hand": 1 if cint(by_hand) else 0,
+		"sample_data": 1 if result.get("sample_data") else 0, "problem": words(problem, 500),
+		"checks": json.dumps(checks),
+	}).insert(ignore_permissions=True)
+	old = frappe.get_all(
+		"Tenant Check Run", filters={"tenant": site}, pluck="name", order_by="creation desc, name desc",
+		limit_start=RUNS_KEPT, limit_page_length=500,
+	)
+	if old:
+		frappe.db.delete("Tenant Check Run", {"name": ["in", old]})
+	return {"site": site, "run": run.name}
 
 
 def adopt(site, business_name, company_name=None, abbr="CO", owners=None):

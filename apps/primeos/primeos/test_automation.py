@@ -74,6 +74,20 @@ class TestAutomation(FrappeTestCase):
 			"document_name": row_name,
 		}))
 
+	def test_an_instalment_paid_in_part_is_still_chased_until_it_is_all_in(self):
+		from primeos.prime_os.payment_plan_utils import installment_status, is_overdue
+
+		row = self.plan.installments[0]
+		told = {"for_user": self.finance_user.name, "document_type": "Payment Plan Installment Row", "document_name": row.name}
+		row.db_set("paid_amount", row.amount)
+		_alert_overdue_collections()
+		self.assertFalse(frappe.db.exists("Notification Log", told))
+		row.db_set("paid_amount", row.amount / 2)
+		self.assertEqual((installment_status(row), is_overdue(row)), ("Partially Paid", True))
+		self.assertFalse(is_overdue(row, today=row.due_date))
+		_alert_overdue_collections()
+		self.assertTrue(frappe.db.exists("Notification Log", told))
+
 	def test_overdue_milestone_notifies_project_manager_role(self):
 		_alert_overdue_milestones()
 		self.assertTrue(frappe.db.exists("Notification Log", {

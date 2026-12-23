@@ -221,7 +221,7 @@ def group_summary(company=None, fiscal_year=None):
 	period_end = min(end, today)
 
 	revenue_ytd = _root_type_sum("Income", start, period_end, scope)
-	expenses_ytd = _root_type_sum("Expense", start, period_end, scope)
+	expenses_ytd = _root_type_sum("Expense", start, period_end, scope, credit_minus_debit=False)
 	accounts_receivable = _accounts_receivable(scope)
 
 	return {

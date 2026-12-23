@@ -61,6 +61,23 @@ class TestFinanceReport(FrappeTestCase):
 		self.assertGreaterEqual(result["revenue_ytd"], 150_000)
 		self.assertEqual(result["net_profit_ytd"], result["revenue_ytd"] - result["expenses_ytd"])
 
+	def test_an_expense_is_shown_as_a_cost_and_lowers_the_profit(self):
+		before = group_summary(company=COMPANY)
+		account = frappe.db.get_value("Account", {"company": COMPANY, "root_type": "Expense", "is_group": 0, "account_type": ""})
+		entry = frappe.get_doc({
+			"doctype": "Journal Entry", "voucher_type": "Journal Entry", "company": COMPANY, "posting_date": nowdate(),
+			"accounts": [
+				{"account": account, "debit_in_account_currency": 7_000, "cost_center": frappe.get_cached_value("Company", COMPANY, "cost_center")},
+				{"account": "Cash - PLP", "credit_in_account_currency": 7_000},
+			],
+		}).insert()
+		entry.submit()
+		self.addCleanup(lambda: (frappe.delete_doc("Journal Entry", entry.name, force=True, ignore_permissions=True), frappe.db.commit()))
+		self.addCleanup(lambda: frappe.get_doc("Journal Entry", entry.name).cancel())
+		after = group_summary(company=COMPANY)
+		self.assertEqual(after["expenses_ytd"] - before["expenses_ytd"], 7_000)
+		self.assertEqual(before["net_profit_ytd"] - after["net_profit_ytd"], 7_000)
+
 	def test_accounts_receivable_matches_outstanding_sales_invoices(self):
 		result = group_summary(company=COMPANY)
 		self.assertGreaterEqual(result["accounts_receivable"], 50_000)

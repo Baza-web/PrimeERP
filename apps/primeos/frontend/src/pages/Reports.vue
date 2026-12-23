@@ -2,7 +2,7 @@
 import { watch } from 'vue'
 import { createResource } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
-import { activeCompany, allCompaniesSubtitle } from '../companyStore'
+import { activeCompany, allCompaniesSubtitle, currencyOf } from '../companyStore'
 
 const summary = createResource({
   url: 'primeos.prime_os.group_performance_report.summary',
@@ -70,7 +70,7 @@ function pct(value: number | null | undefined) {
           <h3 class="po-section-title">Collections</h3>
           <div class="text-xs uppercase tracking-wide text-gray-500">Overdue Installments</div>
           <div class="mt-1 text-xl font-semibold text-red-700">{{ summary.data.collections.overdue_count }}</div>
-          <div class="text-xs text-gray-400">LKR {{ money(summary.data.collections.overdue_amount) }} outstanding</div>
+          <div class="text-xs text-gray-400">{{ currencyOf(activeCompany) }} {{ money(summary.data.collections.overdue_amount) }} outstanding</div>
         </div>
         <div class="po-card p-4">
           <h3 class="po-section-title">Construction</h3>

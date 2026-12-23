@@ -331,7 +331,7 @@ function newReport() {
             <td class="px-4 py-3 text-gray-600">{{ row.weight ? `${Math.round(row.weight)}%` : '—' }}</td>
             <td
               class="px-4 py-3"
-              :class="row.status !== 'Completed' && row.target_date && row.target_date < today() ? 'font-semibold text-rose-700' : 'text-gray-600'"
+              :class="row.status !== 'Completed' && row.target_date && row.target_date < today() ? 'font-semibold text-red-700' : 'text-gray-600'"
             >
               {{ date(row.target_date) }}
             </td>
@@ -433,7 +433,7 @@ function newReport() {
           />
           <span class="text-sm text-gray-500">%</span>
         </div>
-        <p v-if="!updateValid" class="mt-3 text-xs font-medium text-rose-700" role="alert">Give a number from 0 to 100.</p>
+        <p v-if="!updateValid" class="mt-3 text-xs font-medium text-red-700" role="alert">Give a number from 0 to 100.</p>
         <p class="mt-3 text-xs text-gray-500">To finish the stage, use Complete: it records today's date.</p>
       </template>
       <template #actions>

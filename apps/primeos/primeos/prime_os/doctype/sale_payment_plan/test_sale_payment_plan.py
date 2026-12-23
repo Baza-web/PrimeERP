@@ -111,6 +111,29 @@ class TestSalePaymentPlan(FrappeTestCase):
 		self.assertEqual(getdate(plan.installments[2].due_date), getdate(self.milestone.actual_completion_date))
 		self.assertNotEqual(getdate(plan.installments[2].due_date), getdate(self.milestone.target_date))
 
+	def test_the_due_date_follows_the_stage_until_it_is_paid(self):
+		plan = self.make_plan(anchor_date=getdate("2026-01-10"))
+		plan.resolve_due_dates()
+		row = next(r.name for r in plan.installments if r.milestone)
+		due = lambda: frappe.db.get_value("Payment Plan Installment Row", row, "due_date")  # noqa: E731
+		self.milestone.reload()
+		self.milestone.target_date = "2027-03-01"
+		self.milestone.save()
+		self.assertEqual(due(), getdate("2027-03-01"))
+		amount = frappe.db.get_value("Payment Plan Installment Row", row, "amount")
+		frappe.db.set_value("Payment Plan Installment Row", row, "paid_amount", amount)
+		self.milestone.target_date = "2027-05-01"
+		self.milestone.save()
+		self.assertEqual(due(), getdate("2027-03-01"))  # what is paid keeps the date it was due
+
+	def test_shares_that_do_not_divide_still_make_the_whole_price(self):
+		from primeos.prime_os.payment_plan_utils import split_total
+
+		for total, percents in ((9_600_000, [33.33, 33.33, 33.34]), (100, [33.33] * 3), (1_000_001.01, [12.5] * 8), (7, [100])):
+			shares = split_total(total, percents)
+			self.assertEqual(round(sum(shares), 2), total)
+			self.assertEqual([round(s, 2) for s in shares], shares)
+
 	def test_record_payment_requires_submitted_payment_entry(self):
 		plan = self.make_plan()
 		plan.resolve_due_dates()

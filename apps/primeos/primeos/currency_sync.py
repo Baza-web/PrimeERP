@@ -34,21 +34,35 @@ REQUEST_TIMEOUT_SECONDS = 15
 _SYSTEM_CA_BUNDLE = "/etc/ssl/certs/ca-certificates.crt"
 
 
+def base_currency():
+	"""The currency rates are kept against: the one the business keeps its books in. Where its
+	companies differ, the site's own default."""
+	from primeos.prime_os.branding import TEST_COMPANIES
+
+	used = set(frappe.get_all(
+		"Company", filters={"name": ["not like", TEST_COMPANIES]}, pluck="default_currency",
+	)) - {None, ""}
+	if len(used) == 1:
+		return used.pop()
+	site = frappe.db.get_single_value("Global Defaults", "default_currency")
+	return site if site in used else DEFAULT_BASE_CURRENCY
+
+
 def _tls_verify_option():
 	return _SYSTEM_CA_BUNDLE if os.path.exists(_SYSTEM_CA_BUNDLE) else True
 
 
-def sync_exchange_rates(base_currency: str | None = None) -> dict:
+def sync_exchange_rates(base: str | None = None) -> dict:
 	"""Fetch latest rates and upsert `Currency Exchange` records (both
 	directions) for every enabled Currency against the base currency.
 
 	Safe to call repeatedly (idempotent per calendar day): an existing
 	record for the same from/to/date is updated in place, not duplicated.
 	"""
-	base_currency = base_currency or DEFAULT_BASE_CURRENCY
+	base = base or base_currency()
 
 	response = requests.get(
-		EXCHANGE_RATE_SOURCE_URL.format(base=base_currency),
+		EXCHANGE_RATE_SOURCE_URL.format(base=base),
 		timeout=REQUEST_TIMEOUT_SECONDS,
 		verify=_tls_verify_option(),
 	)
@@ -69,17 +83,17 @@ def sync_exchange_rates(base_currency: str | None = None) -> dict:
 	enabled_currencies = frappe.get_all("Currency", filters={"enabled": 1}, pluck="name")
 
 	for currency in enabled_currencies:
-		if currency == base_currency:
+		if currency == base:
 			continue
 		rate = rates.get(currency)
 		if not rate:
 			continue
-		_upsert_currency_exchange(base_currency, currency, rate, today)
-		_upsert_currency_exchange(currency, base_currency, 1 / rate, today)
+		_upsert_currency_exchange(base, currency, rate, today)
+		_upsert_currency_exchange(currency, base, 1 / rate, today)
 		updated.append(currency)
 
 	frappe.db.commit()
-	return {"status": "ok", "base_currency": base_currency, "date": today, "updated_currencies": updated}
+	return {"status": "ok", "base_currency": base, "date": today, "updated_currencies": updated}
 
 
 def _upsert_currency_exchange(from_currency: str, to_currency: str, rate: float, date: str) -> None:

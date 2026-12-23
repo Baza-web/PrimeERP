@@ -116,7 +116,8 @@ class TestProvisioner(TestCase):
 		"""One whole run, with these requests waiting."""
 		real = self.tp.tool
 		answer = lambda job, site, payload=None, timeout=900: pending if job == "pending" else real(job, site, payload, timeout)  # noqa: E731
-		with patch.object(self.tp, "tool", answer), patch.object(self.p, "stats") as stats:
+		with patch.object(self.tp, "tool", answer), patch.object(self.p, "stats") as stats, \
+				patch.object(self.p, "checks"):
 			self.p.work()
 		return stats
 
@@ -303,6 +304,58 @@ class TestProvisioner(TestCase):
 		self.work([self.job])
 		self.assertEqual(self.jobs(), ["report"])
 
+	def test_a_suspension_that_could_not_be_written_down_opens_the_site_again(self):
+		self.server.wanted[SITE] = "Suspended"
+		real = self.p.report
+
+		def lost(site, **kw):
+			if kw.get("status") == "Suspended":
+				raise RuntimeError("Service Unavailable")
+			return real(site, **kw)
+
+		with patch.object(self.p, "report", lost):
+			self.work([{"kind": "suspend", "site": SITE, "request_id": "req-1"}])
+		commands = [c[0] for c in self.server.calls if not c[1]]
+		self.assertEqual([c.split()[-1] for c in commands], ["on", "off"])
+		self.assertIn("Could not suspend it", self.server.reports[-1]["note"])
+
+	def test_one_business_a_run_is_checked_and_what_it_found_goes_to_the_platform_only(self):
+		answers = {
+			"next_check": {"site": SITE, "request_id": "req-1", "by_hand": 1},
+			"system_check": {"seconds": 9, "passed": 1, "failed": 0, "checks": [{"area": "Homes", "check": "x", "ok": True}]},
+		}
+		asked = []
+
+		def tool(job, site, payload=None, timeout=900):
+			asked.append((job, site, payload, timeout))
+			if isinstance(answers.get(job), Exception):
+				raise answers[job]
+			return answers.get(job)
+
+		with patch.object(self.tp, "tool", tool), patch.object(self.p, "stats"):
+			self.p.work()
+			self.assertEqual([(a[0], a[1]) for a in asked], [
+				("pending", PLATFORM), ("next_check", PLATFORM), ("system_check", SITE), ("report_checks", PLATFORM),
+			])
+			# held to a time limit on the inside, and to a longer one out here
+			self.assertEqual(asked[2][2], {"time_limit": self.tp.CHECK_SECONDS})
+			self.assertGreater(asked[2][3], self.tp.CHECK_SECONDS)
+			told = asked[3][2]
+			self.assertEqual((told["site"], told["request_id"], told["by_hand"]), (SITE, "req-1", 1))
+			self.assertEqual(told["result"], answers["system_check"])
+			# a site that cannot be checked: the platform is told why, and the run goes on
+			answers["system_check"] = RuntimeError("system_check took longer than 10 minutes and was stopped.")
+			asked.clear()
+			self.p.work()
+			self.assertNotIn("result", asked[3][2])
+			self.assertIn("longer than", asked[3][2]["problem"])
+			# nothing due, a strange address, the platform itself, a platform that does not answer
+			for due in (None, {"site": "../etc"}, {"site": PLATFORM}, RuntimeError("Service Unavailable")):
+				answers["next_check"] = due
+				asked.clear()
+				self.p.work()
+				self.assertEqual([a[0] for a in asked], ["pending", "next_check"])
+
 	def test_an_address_whose_database_is_already_there_is_refused_before_anything_is_marked(self):
 		self.server.fail["check_free"] = "A database for acme is already on this server"
 		self.work([self.job])
@@ -344,6 +397,15 @@ class TestProvisioner(TestCase):
 			count = len(self.server.reports)
 			self.p.owners({"site": SITE, "owners": [], "note": said_["note"]})
 			self.assertEqual(len(self.server.reports), count)
+
+	def test_a_plan_is_set_on_the_site_and_then_noted(self):
+		self.work([{"site": SITE, "kind": "plan", "plan": "Tower", "request_id": "req-1"}])
+		self.assertIn(("set_plan", SITE, {"plan": "Tower"}), self.server.calls)
+		self.assertEqual(self.server.reports[-1]["plan_on_site"], "Tower")
+		# the site did not take it: nothing is noted, so the next run tries again
+		self.server.fail["set_plan"] = "no"
+		self.work([{"site": SITE, "kind": "plan", "plan": "", "request_id": "req-1"}])
+		self.assertNotIn("plan_on_site", self.server.reports[-1])
 
 	def test_an_empty_password_file_left_by_a_crash_is_filled(self):
 		path = os.path.join(self.dir.name, "tenants", SITE + ".admin")

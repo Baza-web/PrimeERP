@@ -10,6 +10,7 @@ import frappe
 from frappe.utils import flt
 
 from primeos.prime_os.access import company_filters, company_scope, company_sql
+from primeos.sales_pipeline.doctype.commission_entry.commission_entry import may_pay
 
 
 def _agent_aggregates(agent_names, scope=None):
@@ -97,5 +98,13 @@ def agent_detail(agent):
 			{"tier": r.tier, "condition": r.condition, "rate_percent": r.rate_percent}
 			for r in doc.commission_structure
 		],
+		# what is still to be paid first, then the latest
+		"commissions": frappe.get_all(
+			"Commission Entry",
+			filters={"sales_agent": agent, "docstatus": 1, **company_filters(scope)},
+			fields=["name", "sales_agreement", "commission_amount", "commission_rate_percent", "paid_status", "paid_on"],
+			order_by="paid_status desc, creation desc", limit_page_length=0,
+		),
+		"may_pay_commission": may_pay() and bool(frappe.has_permission("Commission Entry", "write")),
 		**aggregates,
 	}

@@ -104,7 +104,10 @@ class TestGroupPerformanceReport(FrappeTestCase):
 		self.assertGreaterEqual(funnel["quotations"], 1)
 		self.assertGreaterEqual(funnel["reservations"], 1)
 		self.assertGreaterEqual(funnel["signed_agreements"], 1)
-		self.assertEqual(funnel["reservation_to_agreement_percent"], 100.0)
+		# of everything the company has, not only of this test's own sale
+		self.assertEqual(
+			funnel["reservation_to_agreement_percent"], round(100 * funnel["signed_agreements"] / funnel["reservations"], 1)
+		)
 
 	def test_collections_overdue_rollup(self):
 		result = summary(company=self.company)

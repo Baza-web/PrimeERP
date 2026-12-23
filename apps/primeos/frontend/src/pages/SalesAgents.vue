@@ -2,9 +2,12 @@
 import { computed, ref, watch } from 'vue'
 import { createResource } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
+import { projectName } from '../projectNames'
 import DocForm, { type FieldDef } from '../components/DocForm.vue'
 import { can, loadPermissions } from '../permissions'
 import { activeCompany } from '../companyStore'
+import { confirmAct } from '../confirm'
+import { runDocMethod } from '../docActions'
 
 loadPermissions(['Sales Agent'])
 
@@ -111,6 +114,24 @@ const totals = computed(() => {
   }
 })
 
+function setPaid(row: { name: string; commission_amount: number; sales_agreement: string }, paid: boolean) {
+  const reload = () => {
+    agents.fetch({ company: activeCompany.value })
+    if (selected.value) detail.fetch({ agent: selected.value })
+  }
+  confirmAct({
+    title: paid ? 'Mark commission as paid' : 'Mark commission as not paid',
+    message: paid
+      ? `${money(row.commission_amount)} to ${detail.data.agent_name} for ${row.sales_agreement}. This only notes that it was paid; enter the payment itself in the accounts.`
+      : `${money(row.commission_amount)} for ${row.sales_agreement} goes back to pending.`,
+    confirmLabel: paid ? 'Mark as paid' : 'Mark as not paid',
+    danger: !paid,
+    done: paid ? 'Marked as paid' : 'Marked as not paid',
+    action: () => runDocMethod('Commission Entry', row.name, paid ? 'mark_paid' : 'mark_unpaid'),
+    then: reload,
+  })
+}
+
 function money(value: number | string | undefined) {
   const n = Number(value || 0)
   return n.toLocaleString(undefined, { maximumFractionDigits: 0 })
@@ -145,12 +166,12 @@ function money(value: number | string | undefined) {
         <div class="po-kpi po-tone-indigo">
           <span class="po-kpi-icon"><span class="lucide-banknote" aria-hidden="true" /></span>
           <div class="po-kpi-label">Total Sales Value</div>
-          <div class="po-kpi-value">{{ money(totals.salesValue) }}</div>
+          <div class="po-kpi-value po-kpi-money">{{ money(totals.salesValue) }}</div>
         </div>
         <div class="po-kpi po-tone-amber">
           <span class="po-kpi-icon"><span class="lucide-clock" aria-hidden="true" /></span>
           <div class="po-kpi-label">Commission Pending</div>
-          <div class="po-kpi-value">{{ money(totals.commissionPending) }}</div>
+          <div class="po-kpi-value po-kpi-money">{{ money(totals.commissionPending) }}</div>
         </div>
         <div class="po-kpi po-tone-amber">
           <span class="po-kpi-icon"><span class="lucide-trophy" aria-hidden="true" /></span>
@@ -190,7 +211,7 @@ function money(value: number | string | undefined) {
                 <div class="text-base font-medium text-gray-900">{{ detail.data.agent_name }}</div>
                 <div class="text-xs text-gray-500">
                   {{ detail.data.agent_type }} · {{ detail.data.company }}
-                  <span v-if="detail.data.project"> · {{ detail.data.project }}</span>
+                  <span v-if="detail.data.project"> · {{ projectName(detail.data.project) }}</span>
                 </div>
               </div>
               <button
@@ -237,6 +258,24 @@ function money(value: number | string | undefined) {
                 </tr>
               </tbody>
             </table>
+
+            <div class="po-section-title mt-5">Commissions</div>
+            <p v-if="!detail.data.commissions?.length" class="text-sm text-gray-500">None yet. One is recorded when an agreement of this agent is signed.</p>
+            <ul v-else class="divide-y divide-gray-100 text-sm">
+              <li v-for="c in detail.data.commissions" :key="c.name" class="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                <span class="min-w-0 flex-1">
+                  <span class="block font-medium tabular-nums text-gray-900">{{ money(c.commission_amount) }}</span>
+                  <span class="block text-xs text-gray-500">{{ c.sales_agreement }} · {{ c.commission_rate_percent }}%</span>
+                </span>
+                <span class="po-pill" :class="c.paid_status === 'Paid' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'">
+                  {{ c.paid_status === 'Paid' ? `Paid ${c.paid_on || ''}` : 'Pending' }}
+                </span>
+                <template v-if="detail.data.may_pay_commission">
+                  <button v-if="c.paid_status !== 'Paid'" type="button" class="po-link-success" @click="setPaid(c, true)">Mark as paid</button>
+                  <button v-else type="button" class="po-link" @click="setPaid(c, false)">Not paid</button>
+                </template>
+              </li>
+            </ul>
           </template>
         </div>
       </div>

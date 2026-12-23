@@ -136,12 +136,12 @@ const counts = computed(() => {
       </thead>
       <tbody class="divide-y divide-gray-200">
         <tr v-for="row in issues.data" :key="row.name">
-          <td class="px-4 py-3 font-medium text-gray-900">{{ row.name }}</td>
+          <td class="whitespace-nowrap px-4 py-3 font-medium text-gray-900">{{ row.name }}</td>
           <td class="px-4 py-3 text-gray-600">{{ row.subject }}</td>
           <td class="px-4 py-3 text-gray-600">{{ row.customer_name || row.customer || '—' }}</td>
-          <td class="px-4 py-3 text-gray-600">{{ row.prime_property_unit || '—' }}</td>
+          <td class="whitespace-nowrap px-4 py-3 text-gray-600">{{ row.prime_property_unit || '—' }}</td>
           <td class="px-4 py-3 text-gray-600">{{ row.priority || '—' }}</td>
-          <td class="px-4 py-3 text-gray-600">{{ row.opening_date || '—' }}</td>
+          <td class="whitespace-nowrap px-4 py-3 text-gray-600">{{ row.opening_date || '—' }}</td>
           <td class="px-4 py-3">
             <span
               class="po-pill"

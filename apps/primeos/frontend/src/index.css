@@ -456,6 +456,20 @@
       center / 22px no-repeat,
     var(--po-brand-soft);
 }
+/* where the message brings its own icon, that one takes the place of the general one */
+.po-empty:has(> svg)::before {
+  display: none;
+}
+.po-empty > svg:first-child {
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  padding: 11px;
+  border-radius: 14px;
+  background: var(--po-brand-soft);
+  color: var(--po-brand);
+  opacity: 1;
+}
 
 /* ---- Sidebar ----------------------------------------------------------------------- */
 .po-sidebar {

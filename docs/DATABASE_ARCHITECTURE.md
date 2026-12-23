@@ -117,11 +117,16 @@ Kept only on the platform site (module `SaaS Platform`). No business's data is h
 
 | DocType | Purpose | Key fields |
 |---|---|---|
-| `Tenant` | One business and its site | `site` (name, unique), `business_name`, `company_name`, `abbr`, `status` (Requested / Setting up / Waiting for address / Live / Suspended / Failed), `wanted` (Live / Suspended), `note`, `users`, `last_seen`, `set_up_on`, `plan`, `sub_from`, `sub_until` (last day paid for), `sub_auto_suspend` (off unless ticked), `sub_ended` (suspended by the date, not by a person), `sub_note`, `site_made` (the server has made its site), `request_id` (tells a request from an earlier one for the same address) |
+| `Tenant` | One business and its site | `site` (name, unique), `business_name`, `company_name`, `abbr`, `status` (Requested / Setting up / Waiting for address / Live / Suspended / Failed), `wanted` (Live / Suspended), `note`, `users`, `last_seen`, `set_up_on`, `plan`, `sub_from`, `sub_until` (last day paid for), `sub_auto_suspend` (off unless ticked), `sub_ended` (suspended by the date, not by a person), `sub_note`, `site_made` (the server has made its site), `request_id` (tells a request from an earlier one for the same address), `check_wanted` (someone pressed "Check now"), `checked_on` (when its last system check was handed out) |
 | `Platform Enquiry` | Someone who asked on the public website | `person`, `email`, `phone`, `business_name`, `plan`, `size`, `message`, `status` (New / In talks / Won / Closed), `handled_by` |
+| `Tenant Check Run` | One system check of one business (DECISIONS D20) | `tenant`, `business_name`, `passed`, `failed`, `seconds`, `by_hand` (asked for in the console), `sample_data` (the business had sample data then), `problem` (why it could not run), `checks` (JSON list of area, check, ok, detail, seconds; record names only) |
 | `Tenant Owner` (child) | An owner of the business | `email`, `first_name`, `state` (Waiting / Added), `wants_link`, `password_link`, `link_made_on` |
 
 Permissions: no role at all, and changes are not tracked (a set-password link must not be copied into a history). The console's calls (`saas_platform/api.py`) check for a `Platform Admin` and then write with the permission check off; the provisioner reads and writes through `saas_platform/run_job.py` and `jobs.py`, never through the web. `has_permission` and `permission_query_conditions` hooks, and the document's own `validate`, refuse a `Tenant` on any site that is not the platform's.
+
+**System checks (as built).** `primeos/system_check` runs on the business's own site and writes nothing there: `invariants.py` reads the data (one live reservation a home, sold homes have a signed agreement, instalments add up to the price, paid amounts equal the submitted receipts, due dates follow the stage, commission equals the rate on the signed value, companies agree across linked records, the books balance, and others); `flows.py` walks through each flow with its refusals. All of it is in one transaction that is rolled back. The server's job (`tenant_provision.py`) carries the result to the platform site.
+
+**Sample data (as built).** `Demo Record` lists what `primeos/demo` made on a site: `reference_doctype`, `reference_name`, `sequence` (removed in reverse), `record_modified` (to tell whether a person has changed it since). No role can read or change it: it is used only by the commands on the server. `branding.get()` also answers `sample_data`, which the top bar shows (DECISIONS D19).
 
 **Whose site this is (as built):** a site keeps its business name in the site-wide default `primeos_business_name`, and the company names its sign-in page lists (a JSON list, usually empty) in `primeos_login_companies`. `primeos.prime_os.branding.get()` answers anyone, signed in or not, with those two things and nothing else; `set_business_name(name, login_companies)` is for the server only (not whitelisted). `tenant_setup.complete_setup` keeps the company's name when it sets a site up; patch `keep_business_name` does the same for a site with one company and no name yet.
 
@@ -221,3 +226,20 @@ Follows the implementation roadmap (`IMPLEMENTATION_ROADMAP.md`):
 - ERPNext chart of accounts structure and statutory tax/contribution codes (VAT, EPF/ETF) — ERPNext ships configurable tax templates; Sri Lanka-specific rates are **not** assumed.
 - Discount-approval thresholds and commission rule parameters for the `sales_pipeline` module — as of Phase 3, this is now built and enforced in code (`Discount Approval Threshold`, zero authority by default), not just designed; the actual threshold values per role, and the commission tier condition-matching rules, remain business configuration to be confirmed before go-live, never hard-coded.
 - Which `due_date_basis` (calendar-month vs. Construction Milestone) is the *default* for a given project/payment plan — as of Phase 4, both bases are fully built and resolve real due dates (§4/§4a); which one a given plan should default to is still a business decision, never assumed in code.
+
+## Support desk, plans, accounts (22 December 2026)
+
+- **Support Ticket** (`SUP-#####`): subject, status (New, Working on it, Waiting for the client, Solved), category,
+  person, email, tenant + business_name (when the sender owns exactly one business), by_hand, acknowledged,
+  last_client_on, draft / draft_by / draft_on, messages.
+- **Support Message** (child): kind (Client, Us, Note: a note is never sent), by, at, text, files (names and sizes
+  only), automatic, doubtful, shortened, state (Sending, Sent), message_id and mail_key (indexed; mail_key stops an
+  email being taken twice).
+- **Support Mailbox** (single): active, address, from_name, password (encrypted), IMAP and SMTP host and port,
+  simple_answers, uid_validity and last_uid (how far it has read), read_on, problem.
+- No role has permission on them; `tenant_query_conditions` / `tenant_has_permission` close them to everyone but a
+  platform admin on the platform site. Scheduled: `support_mail.run` every five minutes; it does nothing on a
+  business's site or before a mailbox is turned on.
+- **Tenant** gains `country`, `currency` (what the business's books are kept in), and `plan_on_site` (the plan its site was last told; the server's job brings it in step with `plan`).
+- **Commission Entry** gains `paid_on` and `paid_by`.
+- Site settings (`site_config.json`): `primeos_plan` (House, Street, Tower or Skyline; absent means everything is open) and `primeos_accounts` (1 = the site has the Accounts department). The department adds no tables or fields.

@@ -340,13 +340,12 @@ class TestCompanyScoping(FrappeTestCase):
 		self.assertNotIn(self.lead_b.name, {r["name"] for r in leads})
 		self.assertIn(self.lead_b.name, {r["name"] for r in self.as_user(UNRESTRICTED_USER, crm_report.list_leads)})
 
-		# Customer is a group-wide master, so it stays listed, but not its other-company unit.
-		def linked_units(user):
-			rows = self.as_user(user, crm_report.list_customers)
-			return next(r for r in rows if r["name"] == self.customer.name)["linked_units"]
+		# a customer only the other company deals with is not listed: the list carries phone numbers
+		def customers(user):
+			return {r["name"]: r["linked_units"] for r in self.as_user(user, crm_report.list_customers)}
 
-		self.assertEqual(linked_units(RESTRICTED_USER), [])
-		self.assertEqual(linked_units(UNRESTRICTED_USER), [self.unit_b.name])
+		self.assertNotIn(self.customer.name, customers(RESTRICTED_USER))
+		self.assertEqual(customers(UNRESTRICTED_USER)[self.customer.name], [self.unit_b.name])
 
 	def test_sales_pipeline_summary_excludes_other_company(self):
 		from primeos.sales_pipeline.pipeline import summary

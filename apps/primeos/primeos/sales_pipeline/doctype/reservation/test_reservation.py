@@ -94,6 +94,19 @@ class TestReservation(FrappeTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			res.cancel_reservation()
 
+	def test_a_reservation_past_its_date_lets_the_home_go_by_itself(self):
+		from primeos.sales_pipeline.doctype.reservation.reservation import expire_lapsed
+
+		res = self.make_reservation()
+		self.assertNotIn(res.name, expire_lapsed())
+		# its last day still counts
+		frappe.db.set_value("Reservation", res.name, "expiry_date", today())
+		self.assertNotIn(res.name, expire_lapsed())
+		frappe.db.set_value("Reservation", res.name, "expiry_date", add_days(today(), -1))
+		self.assertIn(res.name, expire_lapsed())
+		self.assertEqual(frappe.db.get_value("Reservation", res.name, "status"), "Expired")
+		self.assertEqual(frappe.db.get_value("Property Unit", self.unit.name, "status"), "Available")
+
 	def test_status_cannot_be_set_by_saving(self):
 		# status is read-only in the form; over the API a plain save must not be able to mark a
 		# reservation Cancelled (leaving the unit Reserved) or Converted.

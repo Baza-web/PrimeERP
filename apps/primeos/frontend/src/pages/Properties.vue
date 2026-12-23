@@ -4,9 +4,10 @@ import { createListResource, createResource } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
 import DocForm, { type FieldDef } from '../components/DocForm.vue'
 import { can, loadPermissions } from '../permissions'
+import { planHas } from '../platform'
 import { activeCompany } from '../companyStore'
 
-loadPermissions(['Property Unit', 'Unit Type'])
+loadPermissions(['Project', 'Property Unit', 'Unit Type'])
 
 const search = ref('')
 function listFilters() {
@@ -69,7 +70,7 @@ const unitFields: FieldDef[] = [
     type: 'text',
     reqd: true,
     readOnlyOnEdit: true,
-    help: 'Your own code for the home, such as PM-B0603. It cannot be changed later.',
+    help: 'Your own code for the home, such as A-1203. It cannot be changed later.',
   },
   { fieldname: 'company', label: 'Company', type: 'link', doctype: 'Company', reqd: true, readOnlyOnEdit: true },
   {
@@ -106,6 +107,13 @@ const typeFields: FieldDef[] = [
   { fieldname: 'residence_class', label: 'Class', type: 'select', options: ['Standard', 'Sky Residence', 'Duplex', 'Penthouse'] },
   { fieldname: 'unit_count', label: 'Homes of this type', type: 'number', reqd: true },
 ]
+// Homes belong to a project. Where the subscription has no Projects screen, the building or street
+// they stand in is added here.
+const placeFields: FieldDef[] = [
+  { fieldname: 'project_name', label: 'Name', type: 'text', reqd: true, help: 'The building, street or estate your homes are in.' },
+  { fieldname: 'company', label: 'Company', type: 'link', doctype: 'Company', reqd: true },
+]
+const placeForm = ref(false)
 const unitForm = ref<{ open: boolean; name: string | null }>({ open: false, name: null })
 const typeForm = ref(false)
 const unitDefaults = computed(() => ({ company: activeCompany.value || '' }))
@@ -131,6 +139,9 @@ const shown = (n: number | null) => (n === null ? '—' : n.toLocaleString())
         <p class="po-page-sub">Every unit, its price and its availability. A unit can only be reserved or sold once.</p>
       </div>
       <div class="po-page-actions">
+        <button v-if="!planHas('projects') && can('Project', 'create')" class="po-btn" @click="placeForm = true">
+          <span class="lucide-building-2" aria-hidden="true" />New building
+        </button>
         <button v-if="can('Unit Type', 'create')" class="po-btn" @click="typeForm = true">
           <span class="lucide-layout-grid" aria-hidden="true" />New home type
         </button>
@@ -165,7 +176,7 @@ const shown = (n: number | null) => (n === null ? '—' : n.toLocaleString())
 
     <div class="mb-4 max-w-sm">
       <label class="po-label" for="unit-search">Find a home</label>
-      <input id="unit-search" v-model="search" type="search" class="po-input" placeholder="Home code, such as PM-B06" autocomplete="off" />
+      <input id="unit-search" v-model="search" type="search" class="po-input" placeholder="Home code, such as A-12" autocomplete="off" />
     </div>
 
     <div v-if="units.list.loading && !units.data" class="text-sm text-gray-500">Loading…</div>
@@ -246,6 +257,7 @@ const shown = (n: number | null) => (n === null ? '—' : n.toLocaleString())
       :defaults="unitDefaults"
       @saved="saved"
     />
+    <DocForm v-model="placeForm" title="New building" doctype="Project" :fields="placeFields" :defaults="unitDefaults" />
     <DocForm v-model="typeForm" title="New home type" doctype="Unit Type" :fields="typeFields" />
   </AppShell>
 </template>

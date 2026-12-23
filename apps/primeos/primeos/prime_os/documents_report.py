@@ -34,6 +34,7 @@ ALLOWED_DOCTYPES = [
     "Lead",
     "Construction Milestone",
     "BOQ",
+    "Land Parcel",
 ]
 
 
@@ -81,3 +82,41 @@ def summary():
 
     by_doctype = [{"doctype": dt, "count": counts.get(dt, 0)} for dt in readable if counts.get(dt)]
     return {"total": len(documents), "by_doctype": by_doctype}
+
+
+# Records a file can be put with on the PRIME OS screens. "Land Parcel" holds deeds and surveys.
+FILES_ON = [*ALLOWED_DOCTYPES, "Land Parcel", "Employee", "Supplier"]
+
+
+@frappe.whitelist()
+def files_of(doctype, name):
+    """The files kept with one record, for someone who may open that record."""
+    if doctype not in FILES_ON:
+        frappe.throw("Files are not kept on this kind of record here.")
+    frappe.has_permission(doctype, "read", doc=name, throw=True)
+    rows = frappe.get_all(
+        "File",
+        filters={"attached_to_doctype": doctype, "attached_to_name": str(name), "is_folder": 0},
+        fields=["name", "file_name", "file_url", "file_size", "owner", "creation"],
+        order_by="creation desc", limit_page_length=0,
+    )
+    for row in rows:
+        row["mine"] = _may_remove(row.owner)
+    return rows
+
+
+def _may_remove(owner):
+    return owner == frappe.session.user or "System Manager" in frappe.get_roles()
+
+
+@frappe.whitelist(methods=["POST"])
+def remove_file(file):
+    """Take a file off a record: whoever put it there may, or a System Manager. Anyone else who may
+    edit the record may not, as a scanned agreement is evidence."""
+    row = frappe.db.get_value("File", str(file), ["attached_to_doctype", "attached_to_name", "owner"], as_dict=True)
+    if not row or row.attached_to_doctype not in FILES_ON:
+        frappe.throw("That file is not there any more.")
+    frappe.has_permission(row.attached_to_doctype, "read", doc=row.attached_to_name, throw=True)
+    if not _may_remove(row.owner):
+        frappe.throw("Only the person who added this file can remove it.", frappe.PermissionError)
+    frappe.delete_doc("File", str(file), ignore_permissions=True)

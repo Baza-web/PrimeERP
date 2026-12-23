@@ -216,6 +216,7 @@ async function saveReceive() {
                 :class="statusStyles[row.status] || 'bg-gray-100 text-gray-700'"
                 >{{ row.status }}</span
               >
+              <span v-if="row.late && row.status !== 'Overdue'" class="po-pill ml-1 bg-red-100 text-red-700">Late</span>
             </td>
             <td v-if="canReceive" class="px-4 py-3 text-right" data-label="">
               <button v-if="Number(row.outstanding) > 0.005" type="button" class="po-btn-primary" @click="openReceive(row)">
@@ -311,7 +312,7 @@ async function saveReceive() {
             This posts a receipt to the accounts straight away. To undo one, the accounts team cancels the receipt.
           </p>
           <p v-if="receive.error" class="po-alert" role="alert">{{ receive.error }}</p>
-          <p v-else-if="receiveProblem" class="text-xs font-medium text-rose-700" role="alert">{{ receiveProblem }}</p>
+          <p v-else-if="receiveProblem" class="text-xs font-medium text-red-700" role="alert">{{ receiveProblem }}</p>
         </div>
       </template>
       <template #actions>

@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { createListResource, createResource } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
+import { projectName } from '../projectNames'
 import DocForm, { type FieldDef } from '../components/DocForm.vue'
 import { submitDoc } from '../docActions'
 import { confirmAct } from '../confirm'
@@ -257,7 +258,7 @@ const statusColor: Record<string, string> = {
                   {{ contractorTrade[row.supplier] }}
                 </span>
               </td>
-              <td class="px-4 py-2 text-gray-500">{{ row.project || '—' }}</td>
+              <td class="px-4 py-2 text-gray-500">{{ projectName(row.project) || '—' }}</td>
               <td class="px-4 py-2">
                 <span
                   class="po-pill"
@@ -266,7 +267,7 @@ const statusColor: Record<string, string> = {
                   {{ row.status }}
                 </span>
               </td>
-              <td class="px-4 py-2 text-gray-500">{{ row.schedule_date || '—' }}</td>
+              <td class="whitespace-nowrap px-4 py-2 text-gray-500">{{ row.schedule_date || '—' }}</td>
               <td class="px-4 py-2 text-gray-900">{{ money(row.grand_total) }}</td>
             </tr>
           </tbody>
@@ -281,7 +282,7 @@ const statusColor: Record<string, string> = {
             {{ detail.data.supplier_name || detail.data.supplier }}
           </div>
           <div class="text-xs text-gray-500">
-            {{ detail.data.name }} · {{ detail.data.project ? `Project: ${detail.data.project}` : 'No project linked' }}
+            {{ detail.data.name }} · {{ detail.data.project ? `Project: ${projectName(detail.data.project)}` : 'No project linked' }}
           </div>
           <div v-if="detail.data.docstatus === 0 && can('Purchase Order', 'submit')" class="po-panel-actions">
             <button class="po-btn-primary" @click="placeOrder">Submit order</button>

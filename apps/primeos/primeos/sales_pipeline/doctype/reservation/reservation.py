@@ -4,7 +4,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import getdate
+from frappe.utils import getdate, nowdate
 
 from primeos.prime_os.access import set_derived_company, stored
 
@@ -66,8 +66,8 @@ class Reservation(Document):
 		try:
 			unit.reserve(self.name)
 		except Exception:
+			# No commit here: it would keep whatever else this request had done before it failed.
 			frappe.delete_doc("Reservation", self.name, ignore_permissions=True, force=True)
-			frappe.db.commit()
 			raise
 
 	@frappe.whitelist(methods=["POST"])
@@ -100,3 +100,43 @@ class Reservation(Document):
 		if self.status not in OPEN_STATUSES:
 			frappe.throw(_("Reservation {0} is already {1}.").format(self.name, self.status))
 		self.db_set("status", "Converted")
+
+
+def _tell_released(doc):
+	"""Whoever made the hold hears that the home is on sale again."""
+	from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
+
+	if doc.owner in ("Administrator", "Guest"):
+		return
+	enqueue_create_notification([doc.owner], {
+		"type": "Alert", "document_type": "Reservation", "document_name": doc.name,
+		"subject": _("{0} ran out on {1}. {2} is on sale again.").format(
+			doc.name, frappe.format(doc.expiry_date, "Date"), doc.property_unit),
+	}, dedupe_on=["document_type", "document_name"])
+
+
+def expire_lapsed():
+	"""Daily: a reservation whose expiry date has passed no longer holds its home, which goes back
+	on sale. One with a draft agreement drawn up on it is left alone: the sale is under way, and a
+	person decides. To hold a home longer, move the reservation's expiry date."""
+	lapsed = frappe.get_all(
+		"Reservation", filters={"status": "Active", "expiry_date": ["<", nowdate()]}, pluck="name", order_by="name"
+	)
+	drafted = set(
+		frappe.get_all("Sales Agreement", filters={"docstatus": 0, "reservation": ["in", lapsed]}, pluck="reservation")
+	) if lapsed else set()
+	expired = []
+	for name in lapsed:
+		if name in drafted:
+			continue
+		frappe.db.savepoint("expire_reservation")
+		try:
+			doc = frappe.get_doc("Reservation", name)
+			doc.mark_expired()
+			expired.append(name)
+			_tell_released(doc)
+		except Exception:
+			# this one stays as it was; the rest must still be looked at
+			frappe.db.rollback(save_point="expire_reservation")
+			frappe.log_error(f"Reservation {name} could not be expired")
+	return expired

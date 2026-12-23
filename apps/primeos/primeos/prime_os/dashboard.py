@@ -22,7 +22,7 @@ def executive_summary(company=None):
 	total_projects = frappe.db.count("Project", filters=filters)
 	active_projects = frappe.db.count("Project", filters={**filters, "status": "Open"})
 
-	unit_counts = {"Available": 0, "Reserved": 0, "Sold": 0}
+	unit_counts = {"Available": 0, "Reserved": 0, "Sold": 0, "Handed Over": 0}
 	for row in frappe.get_all(
 		"Property Unit", filters=filters, fields=["status", "count(name) as n"], group_by="status"
 	):
@@ -65,7 +65,7 @@ def executive_summary(company=None):
 		"active_projects": active_projects,
 		"units_available": unit_counts["Available"],
 		"units_reserved": unit_counts["Reserved"],
-		"units_sold": unit_counts["Sold"],
+		"units_sold": unit_counts["Sold"] + unit_counts["Handed Over"],  # sold, and since handed over
 		"unsold_inventory_value": unsold_inventory_value,
 		"sales_pipeline_value": sales_pipeline_value,
 		"signed_sales_value": signed_sales_value,

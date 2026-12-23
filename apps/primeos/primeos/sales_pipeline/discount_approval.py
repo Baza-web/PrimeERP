@@ -40,3 +40,43 @@ def check_discount_authority(user, base_price, discount_amount):
 			"(0% until a Discount Approval Threshold is configured for their role) — BRD.md item 4."
 		).format(discount_percent, user, allowed))
 	return discount_percent
+
+
+# the roles a sales discount goes to; any other role that already has a limit is shown too
+ROLES = ("Sales Executive", "Sales Manager", "Group Chief Financial Officer", "Group Chief Executive Officer")
+LIMIT = "Discount Approval Threshold"
+
+
+@frappe.whitelist()
+def limits():
+	"""The largest discount each role may approve. For those who may set them."""
+	frappe.has_permission(LIMIT, "write", throw=True)
+	held = {}
+	for row in frappe.get_all(LIMIT, fields=["role", "max_discount_percent"]):
+		held[row.role] = max(flt(row.max_discount_percent), held.get(row.role, 0))
+	roles = [r for r in ROLES if frappe.db.exists("Role", r)] + sorted(set(held) - set(ROLES))
+	return [{"role": role, "max_discount_percent": held.get(role, 0)} for role in roles]
+
+
+@frappe.whitelist(methods=["POST"])
+def save_limits(limits):
+	frappe.has_permission(LIMIT, "write", throw=True)
+	asked = frappe.parse_json(limits) or {}
+	allowed = set(ROLES) | set(frappe.get_all(LIMIT, pluck="role"))
+	for role, percent in asked.items():
+		if role not in allowed or not frappe.db.exists("Role", role):
+			frappe.throw(_("{0} is not a role discounts can be given to here.").format(role))
+		if not 0 <= flt(percent) <= 100:
+			frappe.throw(_("A discount limit is a share of the price, from 0 to 100%."))
+	for role, percent in asked.items():
+		names = frappe.get_all(LIMIT, filters={"role": role}, pluck="name", order_by="creation")
+		if not names and not flt(percent):
+			continue
+		doc = frappe.get_doc(LIMIT, names[0]) if names else frappe.get_doc({"doctype": LIMIT, "role": role})
+		if names and flt(doc.max_discount_percent) == flt(percent) and len(names) == 1:
+			continue
+		doc.max_discount_percent = flt(percent)
+		doc.save()
+		# one row a role: the highest one counts, so an older second row would keep its own limit
+		for extra in names[1:]:
+			frappe.db.set_value(LIMIT, extra, "max_discount_percent", flt(percent))

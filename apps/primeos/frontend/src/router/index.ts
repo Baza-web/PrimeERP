@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { fetchSession, isLoggedIn, session } from '../session'
-import { loadPlatform, platform } from '../platform'
+import { loadPlatform, platform, planOpens } from '../platform'
 
 const placeholder = (title: string, phase?: string) => ({
   component: () => import('../pages/ComingSoon.vue'),
@@ -121,6 +121,31 @@ const routes = [
     name: 'CustomerService',
     component: () => import('../pages/CustomerService.vue'),
   },
+  // Accounts: its own department, with a page for each section (src/accounts.ts)
+  {
+    path: '/prime-os/accounts',
+    component: () => import('../pages/accounts/AccountsLayout.vue'),
+    children: [
+      { path: '', name: 'Accounts', component: () => import('../pages/accounts/Overview.vue') },
+      { path: 'payments', component: () => import('../pages/accounts/Payments.vue') },
+      { path: 'petty-cash', component: () => import('../pages/accounts/PettyCash.vue') },
+      { path: 'bank-reconciliation', component: () => import('../pages/accounts/BankReconciliation.vue') },
+      { path: 'journal-entries', component: () => import('../pages/accounts/JournalEntries.vue') },
+      { path: 'general-ledger', component: () => import('../pages/accounts/GeneralLedger.vue') },
+      { path: 'chart-of-accounts', component: () => import('../pages/accounts/ChartOfAccounts.vue') },
+      { path: 'trial-balance', component: () => import('../pages/accounts/TrialBalance.vue') },
+      { path: 'profit-and-loss', component: () => import('../pages/accounts/ProfitAndLoss.vue') },
+      { path: 'balance-sheet', component: () => import('../pages/accounts/BalanceSheet.vue') },
+      { path: 'cash-flow', component: () => import('../pages/accounts/CashFlow.vue') },
+      { path: 'customer-ageing', component: () => import('../pages/accounts/Ageing.vue'), props: { side: 'Customer' } },
+      { path: 'supplier-ageing', component: () => import('../pages/accounts/Ageing.vue'), props: { side: 'Supplier' } },
+      { path: 'statements', component: () => import('../pages/accounts/PartyStatement.vue') },
+      { path: 'fixed-assets', component: () => import('../pages/accounts/FixedAssets.vue') },
+      { path: 'tax-rates', component: () => import('../pages/accounts/TaxRates.vue') },
+      { path: 'health-check', component: () => import('../pages/accounts/HealthCheck.vue') },
+      { path: ':rest(.*)*', redirect: '/prime-os/accounts' },
+    ],
+  },
   // Intelligence
   {
     path: '/prime-os/ai-command-centre',
@@ -142,6 +167,11 @@ const routes = [
     path: '/prime-os/currency-exchange',
     name: 'CurrencyExchange',
     component: () => import('../pages/CurrencyExchange.vue'),
+  },
+  {
+    path: '/prime-os/not-in-plan/:page',
+    name: 'NotInPlan',
+    component: () => import('../pages/NotInPlan.vue'),
   },
   {
     path: '/prime-os/platform',
@@ -170,6 +200,10 @@ router.beforeEach(async (to) => {
     await loadPlatform()
     if (platform.platform && to.name !== 'Platform') return { name: 'Platform' }
     if (!platform.platform && to.name === 'Platform') return { name: 'Dashboard' }
+    // a screen the subscription does not include says so, at its own address
+    if (to.name !== 'NotInPlan' && !planOpens(to.path)) {
+      return { name: 'NotInPlan', params: { page: to.path.split('/')[2] }, replace: true }
+    }
   }
   return true
 })

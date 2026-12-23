@@ -4,7 +4,7 @@
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from primeos.prime_os.documents_report import list_documents, summary
+from primeos.prime_os.documents_report import files_of, list_documents, remove_file, summary
 
 
 class TestDocumentsReport(FrappeTestCase):
@@ -48,6 +48,35 @@ class TestDocumentsReport(FrappeTestCase):
 	def test_filter_by_doctype_outside_allowed_list_returns_nothing(self):
 		rows = list_documents(doctype="ToDo")
 		self.assertEqual(rows, [])
+
+	def test_the_files_of_one_record_and_who_may_take_them_off(self):
+		email = "test_docs_seller@example.com"
+		if not frappe.db.exists("User", email):
+			frappe.get_doc({
+				"doctype": "User", "email": email, "first_name": "Seller", "send_welcome_email": 0,
+				"roles": [{"role": "Sales Manager"}],
+			}).insert(ignore_permissions=True)
+		self.addCleanup(frappe.delete_doc, "User", email, force=True, ignore_permissions=True)
+		self.addCleanup(frappe.set_user, "Administrator")
+		self.assertEqual([f.name for f in files_of("Lead", self.lead.name)], [self.file_on_lead.name])
+		with self.assertRaises(frappe.ValidationError):
+			files_of("ToDo", self.todo.name)
+		with self.assertRaises(frappe.ValidationError):
+			remove_file(self.file_outside_scope.name)
+
+		frappe.set_user(email)
+		seen = files_of("Lead", self.lead.name)
+		self.assertEqual([(f.name, f.mine) for f in seen], [(self.file_on_lead.name, False)])
+		with self.assertRaises(frappe.PermissionError):
+			remove_file(self.file_on_lead.name)
+		frappe.set_user("Administrator")
+		frappe.db.set_value("File", self.file_on_lead.name, "owner", email)
+		frappe.set_user(email)
+		remove_file(self.file_on_lead.name)
+		self.assertEqual(files_of("Lead", self.lead.name), [])
+		with self.assertRaises(frappe.PermissionError):
+			frappe.set_user("Guest")
+			files_of("Lead", self.lead.name)
 
 	def test_summary_counts_reflect_listed_documents(self):
 		result = summary()
