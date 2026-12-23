@@ -14,6 +14,9 @@
   "column_break_1",
   "size_sqft",
   "bedrooms",
+  "bathrooms",
+  "storeys",
+  "features",
   "residence_class",
   "customisable",
   "is_sample_data",
@@ -49,7 +52,7 @@
    "read_only": 1
   },
   {
-   "description": "Mixed-use projects keep apartment and house plans in separate galleries (DATABASE_ARCHITECTURE.md \u00a79).",
+   "description": "Mixed-use projects keep apartment and house plans in separate galleries (DATABASE_ARCHITECTURE.md §9).",
    "fieldname": "kind",
    "fieldtype": "Select",
    "in_list_view": 1,
@@ -72,6 +75,25 @@
    "fieldname": "bedrooms",
    "fieldtype": "Int",
    "label": "Bedrooms"
+  },
+  {
+   "fieldname": "bathrooms",
+   "fieldtype": "Int",
+   "label": "Bathrooms",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "storeys",
+   "fieldtype": "Int",
+   "label": "Storeys",
+   "non_negative": 1,
+   "description": "How many levels the home rises through. Empty: one, or two for a duplex."
+  },
+  {
+   "fieldname": "features",
+   "fieldtype": "Small Text",
+   "label": "Also Has",
+   "description": "One on each line, such as Maid's facilities or Swimming pool."
   },
   {
    "fieldname": "residence_class",
@@ -117,7 +139,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-21 09:00:00.000000",
+ "modified": "2026-12-23 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "Property",
  "name": "Unit Type",

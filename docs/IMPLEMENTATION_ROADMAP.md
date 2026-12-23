@@ -425,3 +425,11 @@ Each feature is built as a complete vertical slice: database → backend service
 - [x] Books in any country's currency; first payment template from the screen; lead owner; files on records; commission paid; discount limits; longer holds; cancelling a signed agreement.
 - [x] Website redesigned, with prices in the visitor's currency.
 - [ ] Rentals: rent schedule, reminders, renewals, arrears (promised on the website as being built next).
+
+## Round of 23 December 2026: the real Prime Marina
+
+- [x] The brochure's project in place of the sample: 653 homes, 30 types with their floor plans and pictures, amenities map,
+  specification, team, a film made from the pictures (`property/project_book.py`, `projects/prime-marina`, D41).
+- [x] The 3D building, level plans and sunlight drawn from the real floor plans, homes over three storeys included.
+- [x] The project, its amenities and its specification in the Studio, on the buyer's page and in the brochure; edited in the Studio.
+- [ ] From the client: price list, what is sold or reserved, building and handover dates, and the readings listed in D41.

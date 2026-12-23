@@ -5535,3 +5535,451 @@ button.po-buyer-bar {
 .po-bell-new .po-bell-dot {
   background: var(--po-brand);
 }
+
+/* ---- a building with its real outline ------------------------------------------------------------ */
+.po-level-paper {
+  fill: #ffffff;
+}
+.po-level-line {
+  fill: none;
+  stroke: #334155;
+  stroke-width: 0.22;
+  pointer-events: none;
+}
+.po-level-lifts {
+  fill: #b8c4d9;
+}
+.po-level-other {
+  fill: rgba(255, 255, 255, 0.55);
+}
+.po-level-mine {
+  fill: #fbbf24;
+}
+.po-level-pin {
+  stroke: #ffffff;
+  stroke-width: 0.3;
+}
+.po-level-name,
+.po-level-side {
+  fill: #ffffff;
+  font-size: 1.75px;
+  font-weight: 800;
+  text-anchor: middle;
+  pointer-events: none;
+}
+.po-level-side {
+  fill: #a5f3fc;
+  font-size: 2.1px;
+  font-weight: 700;
+}
+.po-level-out {
+  transition: opacity 0.5s ease;
+}
+.po-level-out.is-gone,
+.po-level.is-alone .po-level-lifts,
+.po-level.is-alone .is-only .po-level-pin,
+.po-level.is-alone .is-only .po-level-name {
+  opacity: 0;
+}
+.po-level .po-plate-unit:focus-visible .po-level-line {
+  stroke: #f59e0b;
+  stroke-width: 0.6;
+}
+.po-facade-plan .po-level {
+  max-height: 100%;
+}
+.po-where {
+  display: grid;
+  grid-template-columns: minmax(140px, 260px) minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #0b1030 0%, #141a52 100%);
+  padding: 14px 18px;
+  font-size: 14px;
+  color: #e0e7ff;
+}
+.po-has {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+  color: #334155;
+}
+.po-has li {
+  border-radius: 8px;
+  background: #f1f5f9;
+  padding: 4px 9px;
+}
+.po-hero-tag {
+  margin-top: 6px;
+  font-size: clamp(18px, 2.2vw, 26px);
+  font-weight: 600;
+  color: #fde68a;
+}
+.po-sun-real {
+  background: linear-gradient(180deg, #0f1a4d 0%, #1c2f73 100%);
+}
+.po-sun-real .po-sun-svg {
+  padding: 8px;
+}
+.po-sun-wind {
+  fill: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  text-anchor: middle;
+}
+
+/* ---- what is said about the project ---------------------------------------------------------------- */
+.po-stage-read {
+  height: auto;
+  max-height: none;
+  overflow: visible;
+}
+.po-about {
+  padding: clamp(20px, 3.4vw, 44px);
+  color: #e6eaff;
+}
+.po-about h3 {
+  margin-top: 34px;
+  font-size: 20px;
+  font-weight: 800;
+  color: #ffffff;
+}
+.po-about-tag {
+  margin-bottom: 14px;
+  font-size: clamp(24px, 3.4vw, 38px);
+  font-weight: 800;
+  line-height: 1.15;
+  color: #fde68a;
+  text-wrap: balance;
+}
+.po-about-text {
+  max-width: 72ch;
+  margin-top: 12px;
+  font-size: 16px;
+  line-height: 1.65;
+}
+.po-about-facts {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 18px 22px;
+}
+.po-about-facts div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+.po-about-facts dd {
+  font-size: 26px;
+  font-weight: 800;
+  color: #ffffff;
+}
+.po-about-facts dt {
+  font-size: 14px;
+  color: #c7d2fe;
+}
+.po-about-team {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 18px 28px;
+}
+.po-about-team dt,
+.po-about-lists dt {
+  font-size: 13px;
+  font-weight: 700;
+  color: #a5b4fc;
+}
+.po-about-team dd {
+  font-weight: 700;
+  color: #ffffff;
+}
+.po-about small {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: #c7d2fe;
+}
+.po-about-reach {
+  margin-top: 34px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  padding-top: 18px;
+}
+.po-about-reach a {
+  font-weight: 700;
+  color: #fde68a;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.po-about-lists {
+  columns: 280px 3;
+  column-gap: 36px;
+}
+.po-about-lists section {
+  break-inside: avoid;
+  padding-bottom: 28px;
+}
+.po-about-lists h3 {
+  margin-top: 0;
+}
+.po-about-lists ul,
+.po-about-lists dl {
+  margin-top: 10px;
+}
+.po-about-lists li,
+.po-about-lists dl div {
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 8px 0;
+}
+.po-site {
+  margin-bottom: 34px;
+}
+.po-site-map {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+}
+.po-site-map img {
+  display: block;
+  width: 100%;
+}
+.po-site-map figcaption {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  max-width: calc(100% - 24px);
+  border-radius: 999px;
+  background: rgba(11, 16, 48, 0.85);
+  padding: 7px 16px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+}
+.po-site-mark {
+  position: absolute;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  transform: translate(-50%, -50%);
+}
+.po-site-mark span {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  background: #1e2a78;
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffffff;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+.po-site-mark.is-on {
+  z-index: 2;
+}
+.po-site-mark.is-on span {
+  transform: scale(1.45);
+  background: #fbbf24;
+  color: #1c1303;
+}
+.po-site-mark:focus-visible,
+.po-site-list button:focus-visible {
+  outline: 2px solid #fbbf24;
+  outline-offset: 1px;
+  border-radius: 10px;
+}
+.po-site-list h4 {
+  margin-top: 20px;
+  font-size: 15px;
+  font-weight: 800;
+  color: #ffffff;
+}
+.po-site-list ol {
+  margin-top: 6px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 2px 14px;
+}
+.po-site-list button {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  gap: 10px;
+  border-radius: 10px;
+  padding: 4px 8px;
+  text-align: left;
+  font-size: 14.5px;
+}
+.po-site-list b {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 12px;
+}
+.po-site-list button[aria-pressed='true'] {
+  background: rgba(251, 191, 36, 0.2);
+}
+.po-site-list button[aria-pressed='true'] b {
+  background: #fbbf24;
+  color: #1c1303;
+}
+@media (max-width: 640px) {
+  .po-site-mark {
+    width: 24px;
+    height: 24px;
+  }
+  .po-site-mark span {
+    width: 15px;
+    height: 15px;
+    border-width: 1px;
+    font-size: 8px;
+  }
+  .po-where {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.po-prof-row {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 2fr 44px;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+@media (max-width: 640px) {
+  .po-prof-row {
+    grid-template-columns: minmax(0, 1fr) 44px;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 10px;
+  }
+  .po-prof-row > :not(button) {
+    grid-column: 1;
+  }
+  .po-prof-row > button {
+    grid-area: 1 / 2;
+  }
+}
+
+/* the project's texts on a buyer's page and in the brochure */
+.po-buyer-more {
+  overflow: hidden;
+  border-radius: 20px;
+  background: linear-gradient(170deg, #0b1030 0%, #1b1f63 100%);
+}
+.po-buyer-more summary {
+  cursor: pointer;
+  padding: 18px 22px;
+  font-size: 20px;
+  font-weight: 800;
+  color: #ffffff;
+}
+.po-buyer-more .po-about {
+  padding-top: 6px;
+}
+.po-bro-where {
+  margin: 6mm 18mm 0;
+  display: grid;
+  grid-template-columns: 62mm 1fr;
+  align-items: center;
+  gap: 8mm;
+  border-radius: 4mm;
+  background: #11164a;
+  padding: 4mm 6mm;
+  color: #ffffff;
+}
+.po-bro-text > :is(p, dl, h2) + .po-bro-eye {
+  margin-top: 5mm;
+}
+.po-bro-para {
+  margin-top: 3mm;
+  font-size: 11pt;
+  line-height: 1.55;
+}
+.po-bro-map {
+  position: relative;
+  margin-top: 4mm;
+}
+.po-bro-map img {
+  display: block;
+  width: 100%;
+  border-radius: 3mm;
+}
+.po-bro-map i {
+  position: absolute;
+  display: grid;
+  width: 5mm;
+  height: 5mm;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  border: 0.3mm solid #ffffff;
+  border-radius: 50%;
+  background: #1e2a78;
+  font-size: 7pt;
+  font-style: normal;
+  font-weight: 800;
+  color: #ffffff;
+}
+.po-bro-marks {
+  margin-top: 3mm;
+  columns: 4;
+  font-size: 8.5pt;
+  line-height: 1.6;
+}
+.po-bro-lists {
+  margin-top: 5mm;
+  columns: 2;
+  column-gap: 10mm;
+}
+.po-bro-lists > div {
+  break-inside: avoid;
+  padding-bottom: 4mm;
+}
+.po-bro-lists h3 {
+  font-size: 11.5pt;
+  font-weight: 800;
+}
+.po-bro-lists p {
+  margin-top: 1mm;
+  font-size: 9pt;
+  line-height: 1.45;
+}
+
+.po-bro-para + .po-bro-eye,
+.po-bro-facts + .po-bro-eye {
+  margin-top: 6mm;
+}
+@media (max-width: 640px) {
+  /* many pictures: swiped sideways, a chapter at a time, instead of one long page */
+  .po-buyer-amenities {
+    display: flex;
+    margin-inline: -16px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 16px;
+    padding-inline: 16px;
+    padding-bottom: 6px;
+  }
+  .po-buyer-amenities figure {
+    width: 82%;
+    flex: none;
+    scroll-snap-align: start;
+  }
+  .po-site-map figcaption {
+    position: static;
+    max-width: none;
+    border-radius: 0;
+    text-align: center;
+  }
+}

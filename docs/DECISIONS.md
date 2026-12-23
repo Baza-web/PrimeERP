@@ -56,7 +56,7 @@ none configured and behaves as "not allowed" until the business sets it.
 | # | Question | Default taken | Why | Where to change |
 |---|----------|---------------|-----|-----------------|
 | P1 | Which company owns Prime Marina? | Prime Melwa (Pvt) Ltd, project name "Prime Marina". | It is the group company with no trading yet; change when the real owner is confirmed. | `property/sample_marina.py` (COMPANY, PROJECT_NAME). |
-| P2 | Is the Prime Marina inventory real? | No. 448 homes in four wings (A to D; the sample began with 224 in two, and the client then said the building has four), 6 unit types and all prices are sample data, flagged `is_sample_data` and labelled "Sample data" on screen. All homes Available, as asked. | The user will load the real figures later; `sample_marina.remove()` clears the sample homes (refused while any has sales paperwork). | `property/sample_marina.py`. |
+| P2 | Is the Prime Marina inventory real? | Since 23 December 2026, yes: see D41. Before that, no. 448 homes in four wings (A to D; the sample began with 224 in two, and the client then said the building has four), 6 unit types and all prices are sample data, flagged `is_sample_data` and labelled "Sample data" on screen. All homes Available, as asked. | The user will load the real figures later; `sample_marina.remove()` clears the sample homes (refused while any has sales paperwork). | `property/sample_marina.py`. |
 | P3 | How are sample prices set? | A USD price per ft² by type, plus a small rise per floor, converted to LKR at the latest stored USD→LKR rate in Currency Exchange. | No market data was invented beyond the stated mock; the rate used is a recorded one. | `sample_marina.TYPES`, `price()`. |
 | P4 | Duplex floor number | A duplex is stored on its lower floor (19, 21, 23, 25) and shown as "Levels 19–20". | One unit, one floor number; the Studio draws it two storeys tall. | `sample_marina.layout`, `Studio.vue`. |
 | P5 | Who may ask for interior customisation? | Duplexes and penthouses only (from the unit type's residence class), and only a buyer with signed agreements for 2 or more homes in the same project and company, this one included. An open reservation does not count. | Counting reservations let the rule be met with a reservation cancelled right after signing. | `sales_agreement._check_customisation`. |
@@ -284,5 +284,52 @@ notice to the person responsible when something is.
   leaves the telling there, so nobody is told twice.
 - A person sees only what they may read anyway: each check goes through the doctype's permissions and the person's
   companies. A check whose records the plan does not include is not shown.
+- After review (same decision): nobody is told about a record they may not open, whoever is named on it; more than three
+  new misses in one check come as one notice; switching the telling off and on tells nobody twice; a check that fails is
+  written to the error log and the others go on. A visit moved to another day waits from the day it was moved, a quotation
+  that led to a reservation counts as answered, and a contract that has ended stays on the panel for 30 days (ERPNext marks
+  it Inactive the same night). A check that is switched off is listed on the panel, to be switched on again.
 - Notices go to the bell inside PRIME OS only. Sending them by WhatsApp or email, or an AI-written morning summary,
   would cost money and has not been built; it waits for the owner's approval.
+
+## D41 — Prime Marina's real data, from the developer's brochure
+
+The client sent the 71-page brochure and asked for the sample project to be replaced with the real one. Everything it
+says is in `projects/prime-marina/project.json`; the pictures travel beside that file and are not in git. It is loaded
+by `property/project_book.py`, which works for any other project given in the same form.
+
+**What the brochure says, and is used as it stands:** 30 types of home with their plans, sizes, bedrooms, bathrooms and
+features; the place of every home on its floor; the amenities with their numbered map; the specification; the design
+team; the figures of Port City Colombo; its pictures (and a short silent film we made by moving over ten of them); the address, phone and website.
+
+**What we had to read out of it, to be confirmed by the client:**
+- 653 homes in Tower A and Tower B. "Up to 17th floor" is read as floors 2 to 17 (two storeys of shops and entrance
+  stand below), "18th and above" as 18 and 19 on the side wings, where the penthouses begin on 20, and 18 to 23 in the
+  middle. Homes of type 4A, 4B and 3B stop at 19. TA23 (type 3B) begins on the ground, as drawn. TA9 is on 3 to 23.
+  TA12A13 is taken as 18 to 22, though a penthouse is drawn close to it on 22.
+- Penthouses 3 and 9 rise through three floors (20 to 22); the others are on one.
+- Numbers such as PM-TA17-12 are the place on the plan and the floor. The brochure gives no numbers of its own.
+- The names of the views ("Pools and waterfront", "Courtyard and pools", "Marina side", "Marina and waterfront",
+  "Waterfront") are ours. The directions come from the north arrow on the floor plans.
+- The outline of each home was measured from the floor plan pages and fitted to the sizes of the home plans. Neighbouring
+  homes are often the mirror of the one drawn; the screens say so.
+- Pictures are named by what they show where the brochure has no caption.
+
+**What is left out or empty:**
+- Prices, and which homes are sold or reserved: the brochure has none. Every home came in as Available with no price.
+- The dates of building and handover. The nine sample stages went with the sample.
+- Two figures that look like misprints ("40 ha including green space and beach", "101 ha swimmable lagoon").
+
+**How it is built:**
+- The outline ("plate") is kept on the Project. With one, the 3D building, the level plans, the sun and the buyer's page
+  are drawn from it; a project without one looks as it did before.
+- Where the real plan of a home is shown, nothing is made up beside it: no sample room layout, and the sunlight speaks of
+  the balcony side only.
+- What buyers read about a project (Project Profile) can be edited in the Studio by whoever may edit it.
+- Loading takes the sample homes away first and refuses if real sales work has touched one, if a home somebody edited is
+  still of a sample type, or if somebody added a picture to a sample type. The sample's picture files are deleted only
+  after everything else is safely in. A second run adds only homes that are not there; it never undoes a price, a new name
+  or a picture taken down.
+- The 360° surroundings stay, labelled "AI concept visual", until there are drone photographs.
+- The brochure names the developer "Prime Melwa Portcity (Pvt) Ltd"; the company in the books is "Prime Melwa (Pvt) Ltd".
+  The first is shown to buyers, the second keeps the accounts.

@@ -40,10 +40,11 @@ from primeos.property import studio
 PAGE = "/prime-os/home/"
 DEFAULT_DAYS = 30
 MAX_HOMES = 6
-MAX_PICTURES = 24
+MAX_PICTURES = 48
 VISIT_TIMES = tuple(f"{hour:02d}:00" for hour in range(9, 18))
 VISIT_DAYS = 60
 MAX_CODES = 300
+NO_LEVEL = "none"  # the homes whose level is not known, printed together
 MAX_WAITING = 20  # requests from one home's printed code that wait to be confirmed
 QR = "q."
 # coming back within this time is the same visit
@@ -71,7 +72,10 @@ def qr_key(property_unit, known=None):
 	key = known or frappe.db.get_value("Property Unit", property_unit, "qr_key")
 	if not key:
 		key = frappe.generate_hash(length=16)
-		frappe.db.set_value("Property Unit", property_unit, "qr_key", key, update_modified=False)
+		# two people may print the same home for the first time at once: the first key stays
+		frappe.db.sql("update `tabProperty Unit` set qr_key = %s where name = %s and ifnull(qr_key, '') = ''", (key, property_unit))
+		frappe.clear_document_cache("Property Unit", property_unit)
+		key = frappe.db.sql("select qr_key from `tabProperty Unit` where name = %s for update", property_unit)[0][0]
 	return key
 
 
@@ -263,7 +267,10 @@ def qr_codes(project=None, property_unit=None, tower=None, floor_from=None, floo
 	)
 	for row in rows:
 		row.floor = studio.parse_floor(row.pop("floor_no"))
-	if floor_from not in (None, "") and floor_to not in (None, ""):
+	if floor_from == NO_LEVEL:
+		rows = [r for r in rows if r.floor is None]
+		whole_level = True
+	elif floor_from not in (None, "") and floor_to not in (None, ""):
 		low, high = sorted((cint(floor_from), cint(floor_to)))
 		rows = [r for r in rows if r.floor is not None and low <= r.floor <= high]
 		whole_level = low == high
@@ -297,7 +304,8 @@ def _parts(rows):
 			parts[-1].update(to=level, homes=parts[-1]["homes"] + levels[level])
 		else:
 			parts.append({"from": level, "to": level, "homes": levels[level]})
-	return parts
+	rest = sum(1 for row in rows if row.floor is None)
+	return parts + ([{"from": NO_LEVEL, "to": NO_LEVEL, "homes": rest}] if rest else [])
 
 
 @frappe.whitelist(methods=["POST"])
@@ -331,6 +339,7 @@ def _shown(link, unit, token):
 	kept = [building or (photos[0] if photos else None)]
 	kept.append(next((m for m in project if m["view_type"] == "Panorama"), None))
 	kept.append(next((m for m in project if m["view_type"] == "Video"), None))
+	kept.append(next((m for m in project if m["view_type"] == "Site Map"), None))
 	kept.append(next((
 		m for m in project if m["view_type"] == "Floor Cutaway" and floor is not None and m["floor_from"] is not None
 		and m["floor_from"] <= floor <= (m["floor_to"] if m["floor_to"] is not None else m["floor_from"])
@@ -363,23 +372,46 @@ def _unit(link, n=0):
 	unit = frappe.db.get_value(
 		"Property Unit", link.homes[n if 0 <= n < len(link.homes) else 0],
 		["name", "unit_code", "project", "company", "tower", "floor_no", "unit_type", "size_sqft", "status", "list_price",
-			"view", "is_sample_data"],
+			"view", "position", "is_sample_data"],
 		as_dict=True,
 	)
 	return None if unit and link.qr and unit.status in GONE else unit
 
 
 def _storeys(inventory):
-	"""How high the homes go. A level whose homes are all duplexes rises through two storeys."""
-	duplex = set(frappe.get_all(
-		"Unit Type", filters={"name": ["in", list({u.unit_type or "" for u in inventory})], "residence_class": "Duplex"}, pluck="name",
-	)) if inventory else set()
+	"""How high the homes go. A level whose homes all rise through two storeys counts both."""
+	kinds = {
+		k.name: studio.storeys_of(k) for k in frappe.get_all(
+			"Unit Type", filters={"name": ["in", list({u.unit_type or "" for u in inventory})]}, fields=["name", "storeys", "residence_class"],
+		)
+	} if inventory else {}
 	levels = {}
 	for u in inventory:
 		floor = studio.parse_floor(u.floor_no)
 		if floor is not None:
-			levels.setdefault(((u.tower or "").strip(), floor), []).append(u.unit_type in duplex)
-	return max([floor + (1 if all(kinds) else 0) for (_tower, floor), kinds in levels.items()] or [0])
+			levels.setdefault(((u.tower or "").strip(), floor), []).append(kinds.get(u.unit_type, 1))
+	return max([floor + min(spans) - 1 for (_tower, floor), spans in levels.items()] or [0])
+
+
+def _on_plate(plate, unit, inventory, spans):
+	"""The level the home is on, from the building's outline: the outline of each home there (never
+	whose it is or what it costs), the corridors and lifts, and which one is this home. None where the
+	building has no outline, or the home no place on it."""
+	floor = studio.parse_floor(unit.floor_no)
+	if not plate or floor is None or not unit.position or unit.position not in plate["homes"]:
+		return None
+	homes = {}
+	for u in inventory:
+		at = studio.parse_floor(u.floor_no)
+		if at is None or not u.position or (u.tower or "").strip() != (unit.tower or "").strip():
+			continue
+		for level, key in studio.plate_levels(u.position, at, spans.get(u.unit_type, 1)):
+			if level == floor and key in plate["homes"]:
+				homes[key] = plate["homes"][key]["at"]
+	return {
+		"position": unit.position, "up": plate.get("up"), "homes": homes, "home": plate["homes"][unit.position],
+		"structure": [s for s in plate.get("structure") or [] if s["floors"][0] <= floor <= s["floors"][1]],
+	}
 
 
 def _card(link, unit, token):
@@ -404,7 +436,8 @@ def home(token=None, n=0):
 	if not unit:
 		return {"open": False, "sold": True} if link and link.qr else {"open": False}
 	kind = frappe.db.get_value(
-		"Unit Type", unit.unit_type, ["type_name", "bedrooms", "size_sqft", "residence_class"], as_dict=True,
+		"Unit Type", unit.unit_type,
+		["type_name", "bedrooms", "bathrooms", "storeys", "features", "size_sqft", "residence_class"], as_dict=True,
 	) if unit.unit_type else None
 	kind = kind or frappe._dict()
 	project_media, home_media = _shown(link, unit, token)
@@ -412,7 +445,7 @@ def home(token=None, n=0):
 	# where the home stands, for the way up the building in the walkthrough
 	inventory = frappe.get_all(
 		"Property Unit", filters={"project": unit.project, "company": unit.company},
-		fields=["name", "unit_code", "tower", "floor_no", "unit_type"], limit_page_length=0,
+		fields=["name", "unit_code", "tower", "floor_no", "unit_type", "position"], limit_page_length=0,
 	) if unit.project else []
 	floor = studio.parse_floor(unit.floor_no)
 	tower = (unit.tower or "").strip()
@@ -426,6 +459,14 @@ def home(token=None, n=0):
 	payment = next(iter(studio.plans_at(price, [template])), None) if template else None
 	sun = studio.read_sun(unit.project) if unit.project else None
 	view = (unit.view or "").strip() or None
+	plate = studio.read_plate(unit.project) if unit.project else None
+	spans = {k.name: studio.storeys_of(k) for k in frappe.get_all(
+		"Unit Type", filters={"project": unit.project}, fields=["name", "storeys", "residence_class"],
+	)} if plate else {}
+	level_plan = _on_plate(plate, unit, inventory, spans)
+	# which way the home looks: its own outline knows, else its view does
+	faces = level_plan["home"].get("faces") if level_plan else None
+	faces = sun["faces"].get(view) if sun and faces is None else faces
 	return {
 		"open": True,
 		"business": business_name() or unit.company,
@@ -443,14 +484,17 @@ def home(token=None, n=0):
 			"homes": len(inventory),
 			"storeys": _storeys(inventory),
 			"media": project_media,
+			"profile": studio.read_profile(unit.project) if unit.project else None,
 		},
 		"home": {
 			"code": unit.unit_code, "tower": tower, "floor": floor, "view": view,
-			"sun": {k: sun[k] for k in ("latitude", "longitude", "time_zone")} | {"faces": sun["faces"][view]}
-			if sun and view in sun["faces"] else None,
+			"sun": {k: sun[k] for k in ("latitude", "longitude", "time_zone")} | {"faces": faces}
+			if sun and faces is not None else None,
 			"status": unit.status, "sample": bool(unit.is_sample_data),
 			"size_sqft": flt(unit.size_sqft) or flt(kind.size_sqft) or None,
 			"type_name": kind.type_name, "bedrooms": cint(kind.bedrooms) or None,
+			"bathrooms": cint(kind.bathrooms) or None, "features": studio.features_of(kind),
+			"storeys": studio.storeys_of(kind), "on_plate": level_plan,
 			"residence_class": kind.residence_class or None,
 			"place": level.index(unit.name) + 1 if unit.name in level else 0, "homes_on_level": len(level),
 			"media": home_media,

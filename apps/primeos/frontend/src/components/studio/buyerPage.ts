@@ -2,6 +2,9 @@
 // the page on the phone and the printed brochure say the same things.
 import { computed, type Ref } from 'vue'
 import { levelLabel, type JourneyPicture } from './homeJourney'
+import type { LevelHome } from './LevelPlan.vue'
+import type { PlateHome, PlatePart, Point } from './plate'
+import type { Profile } from './profile'
 import { useSunHome, type SunSite } from './sun'
 
 export interface Instalment {
@@ -44,7 +47,7 @@ export interface BuyerPage {
   buyer: string
   expires_on: string | null
   contact: { name: string; phone: string }
-  project: { name: string; homes: number; storeys: number; media: (JourneyPicture & { chapter?: string })[] }
+  project: { name: string; homes: number; storeys: number; media: (JourneyPicture & { chapter?: string })[]; profile?: Profile | null }
   home: {
     code: string
     tower: string
@@ -55,6 +58,12 @@ export interface BuyerPage {
     size_sqft: number | null
     type_name: string | null
     bedrooms: number | null
+    bathrooms?: number | null
+    features?: string[]
+    /** how many levels it rises through */
+    storeys?: number
+    /** its level in the building's real outline: every home's shape, and which is this one */
+    on_plate?: null | { position: string; up: number; homes: Record<string, Point[]>; home: PlateHome; structure: PlatePart[] }
     residence_class: string | null
     place: number
     sun: null | (SunSite & { faces: number })
@@ -83,7 +92,11 @@ export function useBuyerPage(page: Ref<BuyerPage | null>) {
     }
     return [...groups].map(([name, pictures]) => ({ name, pictures }))
   })
-  const span = computed(() => (home.value.residence_class === 'Duplex' ? 2 : 1))
+  const span = computed(() => home.value.storeys || (home.value.residence_class === 'Duplex' ? 2 : 1))
+  const onPlate = computed(() => home.value.on_plate || null)
+  /** its level, as the plan of it is drawn: only outlines, for where the home is */
+  const levelHomes = computed<LevelHome[]>(() => Object.entries(onPlate.value?.homes || {}).map(([key, at]) => ({ key, shape: { at } })))
+  const siteMap = computed(() => inProject('Site Map'))
   const inProject = (kind: string) => project.value.media.find((m) => m.view_type === kind) || null
   const ofHome = (kind: string) => home.value.media.filter((m) => m.view_type === kind)
   const money = (v: number) => `${page.value!.price?.currency || ''} ${number(v)}`.trim()
@@ -95,17 +108,18 @@ export function useBuyerPage(page: Ref<BuyerPage | null>) {
     [
       { label: 'Size', value: size.value },
       { label: 'Bedrooms', value: home.value.bedrooms },
+      { label: 'Bathrooms', value: home.value.bathrooms },
       { label: 'Where', value: where.value },
       { label: 'Looks out on', value: home.value.view },
     ].filter((f) => f.value),
   )
   const light = useSunHome(() => {
     const h = page.value?.open ? page.value.home : null
-    if (!h?.sun || h.bedrooms == null) return null
+    if (!h?.sun || (h.bedrooms == null && !h.on_plate)) return null
     const unit = { name: h.code, unit_code: h.code, status: h.status, size: h.size_sqft, label: h.type_name || '', bedrooms: h.bedrooms, view: h.view }
     // its place in its row, so the rooms stand the way they do in the Studio; the others are only a number
     const neighbours = h.place ? Array.from({ length: h.homes_on_level }, (_, i) => (i === h.place - 1 ? unit : { ...unit, name: `${i}`, unit_code: '' })) : []
-    return { unit, neighbours, site: h.sun, faces: h.sun.faces }
+    return { unit, neighbours, site: h.sun, faces: h.sun.faces, real: !!h.on_plate }
   })
-  return { home, project, contact, building, span, inProject, ofHome, money, size, bedrooms, where, status, facts, light }
+  return { home, project, contact, building, span, onPlate, levelHomes, siteMap, inProject, ofHome, money, size, bedrooms, where, status, facts, light }
 }

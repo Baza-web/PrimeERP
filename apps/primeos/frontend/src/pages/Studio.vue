@@ -16,18 +16,24 @@ import type { StackFloor } from '../components/studio/Building3D.vue'
 import BuildingPicture from '../components/studio/BuildingPicture.vue'
 import type { FloorArea } from '../components/studio/BuildingPicture.vue'
 import FloorPlate, { type PlateWing } from '../components/studio/FloorPlate.vue'
+import LevelPlan, { type LevelHome } from '../components/studio/LevelPlan.vue'
+import { homeOn, type Plate } from '../components/studio/plate'
+import ProjectAbout from '../components/studio/ProjectAbout.vue'
+import ProfileEdit from '../components/studio/ProfileEdit.vue'
+import type { Profile } from '../components/studio/profile'
 import CutawayViewer, { type RoomPin } from '../components/studio/CutawayViewer.vue'
 import HomePlan from '../components/studio/HomePlan.vue'
 import AroundView from '../components/studio/AroundView.vue'
 import type { Around } from '../components/studio/around'
 import type { PlateUnit } from '../components/studio/homePlan'
 import HomeJourney from '../components/studio/HomeJourney.vue'
-import { journeyOf, levelLabel, type JourneyPicture } from '../components/studio/homeJourney'
+import { journeyOf, levelLabel, partName, type JourneyPicture } from '../components/studio/homeJourney'
 import FindHome, { type Wish } from '../components/studio/FindHome.vue'
 import SellHome from '../components/studio/SellHome.vue'
 import HomeQr from '../components/studio/HomeQr.vue'
 import ShareHome from '../components/studio/ShareHome.vue'
 import SunStage from '../components/studio/SunStage.vue'
+import SunCompass from '../components/studio/SunCompass.vue'
 import SunTimes from '../components/studio/SunTimes.vue'
 import SunSetup from '../components/studio/SunSetup.vue'
 import CompareHomes, { type Compared } from '../components/studio/CompareHomes.vue'
@@ -46,7 +52,7 @@ interface Media {
   row: string
   title: string
   url: string
-  view_type: 'Plan' | 'Photo' | 'Panorama' | '360 Tour' | 'Video' | '3D Model' | 'Cutaway' | 'Fly-in' | 'Floor Cutaway'
+  view_type: 'Plan' | 'Photo' | 'Panorama' | '360 Tour' | 'Video' | '3D Model' | 'Cutaway' | 'Fly-in' | 'Floor Cutaway' | 'Site Map'
   ai_generated?: boolean
   floor_from?: number | null
   floor_to?: number | null
@@ -65,6 +71,10 @@ interface UnitType {
   type_name: string
   kind: string
   bedrooms: number | null
+  bathrooms?: number | null
+  /** how many levels it rises through */
+  storeys?: number
+  features?: string[]
   size_sqft: number | null
   residence_class?: string | null
   customisable?: boolean
@@ -81,6 +91,8 @@ interface Unit {
   status: string
   list_price: number | null
   view?: string | null
+  /** its place on the building's outline */
+  position?: string | null
   is_sample_data?: boolean
 }
 
@@ -111,10 +123,12 @@ const data = computed(() => building.data as null | {
     company: string
     currency: string
     sun?: (SunSite & { faces: Record<string, number> }) | null
+    plate?: Plate | null
+    profile?: Profile | null
     usd_rate?: { rate: number; date: string } | null
     rates?: { currency: string; rate: number | null; date: string | null }[]
   }
-  can_manage: { project: boolean; unit_type: boolean; unit: boolean }
+  can_manage: { project: boolean; unit_type: boolean; unit: boolean; profile?: boolean }
   media: Media[]
   timeline?: Timeline
   unit_types: Record<string, UnitType>
@@ -198,11 +212,11 @@ const floors = computed<StackFloor[]>(() => {
     if (!map.has(key)) map.set(key, { tower, floor: u.floor_no, units: [] })
     // a larger home is drawn wider: its own size, or its type's
     const size = u.size_sqft || (u.unit_type && data.value?.unit_types[u.unit_type]?.size_sqft) || null
-    map.get(key)!.units.push({ ...u, size })
+    map.get(key)!.units.push({ ...u, size, span: spanOf(u) })
   }
   const list = [...map.values()]
-  // a level of duplexes rises through two storeys
-  for (const f of list) f.span = f.units.every((u) => classOf(u as Unit) === 'Duplex') ? 2 : 1
+  // a level whose homes all rise through two storeys counts both
+  for (const f of list) f.span = Math.min(...f.units.map((u) => u.span || 1))
   for (const f of list) f.units.sort((a, b) => a.unit_code.localeCompare(b.unit_code, undefined, { numeric: true }))
   return list.sort((a, b) => a.tower.localeCompare(b.tower) || a.floor - b.floor)
 })
@@ -215,6 +229,8 @@ const wingsOfOneBuilding = computed(() => {
 const hasRoofDeck = computed(() =>
   (data.value?.media || []).some((m) => m.view_type === 'Photo' && /roof|sky deck|pool/i.test(`${m.chapter || ''} ${m.title || ''}`)),
 )
+const partWord = computed(() => partName(wings.value))
+const spanOf = (u: Unit) => (u.unit_type && data.value?.unit_types[u.unit_type]?.storeys) || (classOf(u) === 'Duplex' ? 2 : 1)
 const classOf = (u: Unit) => (u.unit_type && data.value?.unit_types[u.unit_type]?.residence_class) || ''
 
 // Bands of floors by the kind of home on them (residences, sky residences, duplexes,
@@ -224,7 +240,7 @@ const bands = computed(() => {
   for (const f of floors.value) {
     for (const u of f.units) {
       const key = classOf(u as Unit) || 'Homes'
-      const top = f.floor + (f.span || 1) - 1
+      const top = f.floor + (u.span || 1) - 1
       const b = map.get(key) || { key, from: f.floor, to: top, homes: 0, available: 0 }
       b.from = Math.min(b.from, f.floor)
       b.to = Math.max(b.to, top)
@@ -316,6 +332,7 @@ async function saveHomePins(pins: RoomPin[]) {
 
 const projectModel = computed(() => (data.value?.media || []).find((m) => m.view_type === '3D Model') || null)
 const projectPhotos = computed(() => (data.value?.media || []).filter((m) => m.view_type === 'Photo'))
+const siteMap = computed(() => (data.value?.media || []).find((m) => m.view_type === 'Site Map') || null)
 const projectFilms = computed(() => (data.value?.media || []).filter((m) => m.view_type === 'Video'))
 // Chapters of the project (Rooftop, Arrival…): its photos grouped by the chapter set on them.
 const chapters = computed(() => {
@@ -328,6 +345,8 @@ const chapters = computed(() => {
   return [...map.entries()].map(([name, items]) => ({ name, items }))
 })
 const openChapter = computed(() => chapters.value.find((c) => buildingView.value === `chapter:${c.name}`) || null)
+/** the gallery is open, on all its pictures or on one chapter */
+const inGallery = computed(() => buildingView.value === 'photos' || !!openChapter.value)
 const chapterPick = ref(0)
 const chapterShot = computed(() => openChapter.value?.items[chapterPick.value] || openChapter.value?.items[0] || null)
 // 'stack' (the tower), 'floor' (the open level from above), 'model', 'photos', 'films', or
@@ -359,7 +378,10 @@ const heroFilm = computed(() => projectFilms.value[0] || null)
 const heroCover = computed(() => projectPhotos.value[0] || null)
 const heroAi = computed(() => !!(heroFilm.value?.ai_generated || (!heroFilm.value && heroCover.value?.ai_generated)))
 const allSample = computed(() => !!data.value?.units.length && data.value.units.every((u) => u.is_sample_data))
-const storeys = computed(() => Math.max(0, ...floors.value.map((f) => f.floor + (f.span || 1) - 1)))
+/** A level whose homes all rise through two storeys counts both (as in buyer_link._storeys). */
+const storeys = computed(() => Math.max(0, ...floors.value.filter((f) => f.units.length).map((f) => f.floor + Math.min(...f.units.map((u) => u.span || 1)) - 1)))
+/** Homes on the ground floor too: the building is that floor and the numbered ones above it. */
+const height = computed(() => (!storeys.value ? '' : floors.value.some((f) => f.floor === 0) ? `ground and ${storeys.value} floors` : `${storeys.value} storeys`))
 const wings = computed(() => [...new Set(floors.value.map((f) => f.tower).filter(Boolean))])
 const fromPrice = computed(() => {
   const prices = (data.value?.units || []).filter((u) => u.status === 'Available' && u.list_price).map((u) => u.list_price!)
@@ -420,6 +442,32 @@ const around = computed<Around | null>(() => {
   return { src: m.url, title: m.title, ai: m.ai_generated, sides: sides as Around['sides'] }
 })
 const levelUnits = computed(() => plateWings.value.flatMap((w) => w.units))
+// The building's real outline, where it has one: the level is then its real floor plan.
+const plate = computed(() => {
+  const p = data.value?.project.plate
+  return p && data.value!.units.some((u) => u.position && p.homes[u.position]) ? p : null
+})
+const planOf = (u: Unit, storey = 0) => {
+  const list = (typeOf(u)?.media || []).filter((m) => m.view_type === 'Plan' && !/\.pdf$/i.test(m.url))
+  return (list[storey] || (storey ? null : list[0]))?.url || null
+}
+const planPicture = (u: { name: string }, storey: number) => {
+  const own = (data.value?.units || []).find((x) => x.name === u.name)
+  return own ? planOf(own, storey) : null
+}
+const levelHomes = computed<LevelHome[]>(() => {
+  const f = floorKey.value
+  if (!plate.value || !f) return []
+  return (data.value?.units || []).flatMap((u) => {
+    const storey = u.floor_no == null ? -1 : f.floor - u.floor_no
+    if ((u.tower || '') !== f.tower || !u.position || storey < 0 || storey >= spanOf(u)) return []
+    const shape = homeOn(plate.value!, u.position, f.floor)
+    return shape ? [{ key: u.position, shape, name: u.name, code: u.unit_code, label: typeLine(typeOf(u)), status: u.status, view: u.view, picture: planOf(u, storey) }] : []
+  })
+})
+/** The level's real plan, when every home on it has its place there; if not, all are drawn as boxes. */
+const onPlan = computed(() => !!levelHomes.value.length && levelHomes.value.length >= levelUnits.value.length)
+const levelParts = computed(() => (plate.value && floorKey.value ? plate.value.structure.filter((x) => floorKey.value!.floor >= x.floors[0] && floorKey.value!.floor <= x.floors[1]) : []))
 const hoverUnit = ref<string | null>(null)
 const hovered = computed(() => (data.value?.units || []).find((u) => u.name === hoverUnit.value) || null)
 
@@ -503,10 +551,11 @@ const compared = computed<Compared[]>(() =>
           priceText: money(u.list_price),
           perArea: each ? `${money(Math.round(each))} / ${areaUnit.value === 'ft' ? 'ft²' : 'm²'}` : '—',
           sizeText: area(sqft),
-          level: u.floor_no == null ? '—' : t?.residence_class === 'Duplex' ? `${u.floor_no}–${u.floor_no + 1}` : `${u.floor_no}`,
+          level: u.floor_no == null ? '—' : spanOf(u) > 1 ? `${u.floor_no}–${u.floor_no + spanOf(u) - 1}` : u.floor_no ? `${u.floor_no}` : 'Ground',
           wing: u.tower || '',
           sample: !!u.is_sample_data,
-          faces: data.value?.project.sun?.faces[(u.view || '').trim()] ?? null,
+          faces: facesOf(u),
+          real: !!shapeOf(u),
         }
       }),
 )
@@ -599,12 +648,16 @@ const journey = computed(() => {
 // project is offered to record it; nobody else sees an empty tab.
 const viewNames = computed(() => [...new Set((data.value?.units || []).map((u) => (u.view || '').trim()).filter(Boolean))].sort())
 const sunSetup = ref(false)
+/** the home's own shape on the building's outline; its direction there comes before its view's */
+const shapeOf = (u: Unit) => (plate.value && u.position && plate.value.homes[u.position]) || null
+const facesOf = (u: Unit) => shapeOf(u)?.faces ?? data.value?.project.sun?.faces[(u.view || '').trim()] ?? null
+const realShape = computed(() => (unit.value ? shapeOf(unit.value) : null))
 const light = useSunHome(() => {
   const site = data.value?.project.sun
-  const faces = site?.faces[(unit.value?.view || '').trim()]
-  return plannedUnit.value && canDraw.value && site && faces !== undefined ? { unit: plannedUnit.value, neighbours: neighbours.value, site, faces } : null
+  const faces = unit.value ? facesOf(unit.value) : null
+  return plannedUnit.value && (canDraw.value || realShape.value) && site && faces !== null ? { unit: plannedUnit.value, neighbours: neighbours.value, site, faces, real: !!realShape.value } : null
 })
-const canSetSun = computed(() => !!data.value?.can_manage.project && !presenting.value && viewNames.value.length > 0)
+const canSetSun = computed(() => !realShape.value && !!data.value?.can_manage.project && !presenting.value && viewNames.value.length > 0)
 type UnitTab = 'home' | 'views' | 'film' | 'photos' | 'tour' | 'plan' | 'sun' | 'model'
 const unitTab = ref<UnitTab>('photos')
 const sceneRow = ref<string | null>(null)
@@ -612,7 +665,10 @@ const photoIndex = ref(0)
 const viewIndex = ref(0)
 const scene = computed(() => tours.value.find((t) => t.row === sceneRow.value) || tours.value[0] || null)
 // The sample plan needs to know how many rooms there are; a plot of land has none to draw.
-const canDraw = computed(() => unitType.value?.bedrooms != null)
+// Where the home has its real floor plan nothing is made up beside it.
+const canDraw = computed(() => unitType.value?.bedrooms != null && !(realShape.value && plans.value.length))
+const planPick = ref(0)
+const plan = computed(() => plans.value[planPick.value] || plans.value[0] || null)
 const showDrawn = ref(true)
 const allUnitTabs = computed(
   () =>
@@ -639,7 +695,7 @@ const onStage = computed<Media | null>(() => {
   if (unitTab.value === 'views') return views.value[viewIndex.value] || null
   if (unitTab.value === 'film') return films.value[0] || null
   if (unitTab.value === 'tour') return scene.value
-  if (unitTab.value === 'plan') return plans.value[0] || null
+  if (unitTab.value === 'plan') return plan.value
   if (unitTab.value === 'sun') return null
   return model.value
 })
@@ -652,6 +708,7 @@ function openUnit(u: Unit) {
   if (u.floor_no !== null && u.floor_no !== undefined) floorKey.value = { tower: u.tower || '', floor: u.floor_no }
   sceneRow.value = null
   photoIndex.value = 0
+  planPick.value = 0
   viewIndex.value = 0
   editing.value = false
   pinning.value = false
@@ -747,7 +804,8 @@ function pickCurrency(c: string) {
 const isShown = (c: string) => (shownRate.value ? shownRate.value.currency === c : c === baseCurrency.value)
 const recorded = (v: number | null | undefined) =>
   v === null || v === undefined || !v ? '—' : `${baseCurrency.value} ${number(v)}`.trim()
-const unitSpan = computed(() => (unit.value && classOf(unit.value) === 'Duplex' ? 2 : 1))
+const unitSpan = computed(() => (unit.value ? spanOf(unit.value) : 1))
+const editingProfile = ref(false)
 function goScene(target: string) {
   const next = tours.value.find((t) => t.row === target || t.title === target)
   if (next) sceneRow.value = next.row
@@ -811,6 +869,7 @@ const accept: Record<Media['view_type'], string> = {
   Cutaway: 'image/*',
   'Fly-in': '.mp4,.webm',
   'Floor Cutaway': 'image/*',
+  'Site Map': 'image/*',
 }
 function manageMedia(parentDoctype: 'Unit Type' | 'Project', parent: string) {
   Object.assign(media, { open: true, parentDoctype, parent, title: '', url: '', floorFrom: null, floorTo: null, chapter: '', ai: false, busy: false })
@@ -1088,20 +1147,21 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                     </template>
                     <template v-else-if="unitTab === 'plan'">
                       <HomePlan
-                        v-if="plannedUnit && canDraw && (showDrawn || !plans[0])"
+                        v-if="plannedUnit && canDraw && (showDrawn || !plan)"
                         :unit="plannedUnit"
                         :neighbours="neighbours"
                         :pictures="pinTargets"
                         :around="around"
                         @open="openFromPin"
                       />
-                      <template v-else-if="plans[0]">
-                        <a v-if="/\.pdf$/i.test(plans[0].url)" :href="plans[0].url" target="_blank" rel="noopener" class="po-stage-empty underline">Open the floor plan (PDF)</a>
-                        <img v-else :src="plans[0].url" :alt="plans[0].title" class="size-full bg-white object-contain" />
+                      <template v-else-if="plan">
+                        <a v-if="/\.pdf$/i.test(plan.url)" :href="plan.url" target="_blank" rel="noopener" class="po-stage-empty underline">Open the floor plan (PDF)</a>
+                        <img v-else :src="plan.url" :alt="plan.title" class="size-full bg-white object-contain p-3" />
                       </template>
                     </template>
                     <template v-else-if="unitTab === 'sun'">
-                      <SunStage v-if="light.ready" :light="light" />
+                      <SunCompass v-if="light.ready && realShape" :light="light" :shape="realShape" :up="plate!.up" :picture="planOf(unit)" />
+                      <SunStage v-else-if="light.ready" :light="light" />
                       <div v-else class="po-stage-empty">
                         <span class="lucide-sun size-10" aria-hidden="true" />
                         <div class="mt-3 font-semibold">Which way does {{ unit.view }} look?</div>
@@ -1122,6 +1182,13 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
               <SunTimes v-if="unitTab === 'sun' && light.ready" :light="light" class="mt-3">
                 <button v-if="canSetSun" type="button" class="po-link min-h-11" @click="sunSetup = true">Change the directions</button>
               </SunTimes>
+              <div v-if="unitTab === 'plan' && plans.length > 1" class="mt-3 flex flex-wrap gap-2">
+                <button v-for="(p, i) in plans" :key="p.row" type="button" class="po-chip" :aria-pressed="planPick === i && !(canDraw && showDrawn)" @click="planPick = i; showDrawn = false">{{ p.title }}</button>
+              </div>
+              <div v-if="unitTab === 'plan' && realShape && levelHomes.length" class="po-where mt-3">
+                <LevelPlan :homes="levelHomes.map((h) => ({ key: h.key, shape: h.shape }))" :structure="levelParts" :up="plate!.up" :mark="unit.position" />
+                <p><strong>Where it is on its floor</strong><br />Taken from the building's floor plans. Some homes are the mirror of the plan shown.</p>
+              </div>
               <div v-if="unitTab === 'plan' && plans[0] && canDraw" class="mt-3 flex flex-wrap gap-2">
                 <button type="button" class="po-chip" :aria-pressed="!showDrawn" @click="showDrawn = false">The plan</button>
                 <button type="button" class="po-chip" :aria-pressed="showDrawn" @click="showDrawn = true">Room by room (sample layout)</button>
@@ -1132,6 +1199,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
               <div v-if="unitTab === 'views' && views.length > 1" class="mt-3 flex flex-wrap gap-2">
                 <button v-for="(v, i) in views" :key="v.row" type="button" class="po-chip" :aria-pressed="viewIndex === i" @click="viewIndex = i">{{ v.title }}</button>
               </div>
+              <p v-if="unitTab === 'photos' && photos.length && data.project.profile?.picture_note" class="mt-3 text-sm text-gray-600">{{ data.project.profile.picture_note }}</p>
               <div v-if="unitTab === 'photos' && photos.length > 1" class="mt-3 flex gap-2 overflow-x-auto pb-1">
                 <button v-for="(p, i) in photos" :key="p.row" type="button" class="po-thumb" :aria-pressed="photoIndex === i" :aria-label="p.title" @click="photoIndex = i">
                   <img :src="p.url" alt="" class="size-full object-cover" />
@@ -1160,10 +1228,15 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
               <dl class="mt-3 grid grid-cols-2 gap-3">
                 <div class="po-spec"><dt>Size</dt><dd>{{ area(size) }}</dd></div>
                 <div class="po-spec"><dt>Bedrooms</dt><dd>{{ unitType?.bedrooms || '—' }}</dd></div>
-                <div class="po-spec"><dt>{{ unitSpan > 1 ? 'Levels' : 'Level' }}</dt><dd>{{ unit.floor_no == null ? '—' : unitSpan > 1 ? `${unit.floor_no}–${unit.floor_no + 1}` : unit.floor_no }}</dd></div>
-                <div class="po-spec"><dt>Wing</dt><dd>{{ unit.tower || '—' }}</dd></div>
+                <div v-if="unitType?.bathrooms" class="po-spec"><dt>Bathrooms</dt><dd>{{ unitType.bathrooms }}</dd></div>
+                <div class="po-spec"><dt>{{ unitSpan > 1 ? 'Levels' : 'Level' }}</dt><dd>{{ unit.floor_no == null ? '—' : unitSpan > 1 ? `${unit.floor_no}–${unit.floor_no + unitSpan - 1}` : unit.floor_no || 'Ground' }}</dd></div>
+                <div class="po-spec"><dt>{{ partWord }}</dt><dd>{{ unit.tower || '—' }}</dd></div>
                 <div v-if="unit.view" class="po-spec col-span-2"><dt>Looks out on</dt><dd>{{ unit.view }}</dd></div>
               </dl>
+              <div v-if="unitType?.features?.length" class="mt-4">
+                <div class="text-xs font-semibold uppercase tracking-wider text-gray-500">It has</div>
+                <ul class="po-has"><li v-for="f in unitType.features" :key="f">{{ f }}</li></ul>
+              </div>
 
               <div v-if="showPrices" class="po-price mt-5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1180,10 +1253,10 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                     >{{ c.currency }}</button>
                   </div>
                 </div>
-                <div class="mt-1 text-2xl font-extrabold tabular-nums text-gray-900">{{ money(unit.list_price) }}</div>
+                <div class="mt-1 text-2xl font-extrabold tabular-nums text-gray-900">{{ unit.list_price ? money(unit.list_price) : 'Not set yet' }}</div>
                 <div v-if="usd(unit.list_price)" class="text-sm font-semibold tabular-nums text-gray-700">{{ usd(unit.list_price) }}</div>
                 <div v-else-if="converting && unit.list_price" class="text-sm font-semibold tabular-nums text-gray-700">{{ recorded(unit.list_price) }} recorded price</div>
-                <div class="mt-1 text-sm text-gray-600">
+                <div v-if="unit.list_price" class="mt-1 text-sm text-gray-600">
                   {{ perArea ? `${money(Math.round(perArea))} per ${areaUnit === 'ft' ? 'ft²' : 'm²'}` : 'Price per area needs a price and a size' }}
                 </div>
                 <div v-if="shownRate" class="mt-2 text-[11px] text-gray-500">
@@ -1255,8 +1328,9 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                   <span v-if="heroAi" class="po-ai-tag !static"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> AI concept visual</span>
                 </div>
                 <h1 class="po-hero-title">{{ data.project.project_name }}</h1>
+                <p v-if="data.project.profile?.tagline" class="po-hero-tag">{{ data.project.profile.tagline }}</p>
                 <p class="po-hero-sub">
-                  {{ data.project.company }}<template v-if="storeys"> · {{ storeys }} storeys</template><template v-if="wings.length > 1"> · {{ wings.length }} wings</template>
+                  {{ data.project.profile?.developer || data.project.company }}<template v-if="wings.length > 1"> · {{ wings.length }} {{ partWord.toLowerCase() }}s</template><template v-if="height"> · {{ height }}</template>
                 </p>
                 <dl class="po-hero-stats">
                   <div><dt>Homes</dt><dd>{{ totals.total }}</dd></div>
@@ -1283,7 +1357,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                 </div>
                 <div class="mt-6 flex flex-wrap gap-3">
                   <button type="button" class="po-btn-gold" @click="explore">
-                    <span class="lucide-building-2 size-4" aria-hidden="true" /> Explore the tower
+                    <span class="lucide-building-2 size-4" aria-hidden="true" /> Explore the {{ wings.length > 1 ? 'building' : 'tower' }}
                   </button>
                   <button v-if="onSale.length" type="button" class="po-btn-glass" @click="startFind">
                     <span class="lucide-search size-4" aria-hidden="true" /> Find my home
@@ -1301,7 +1375,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                     <span class="lucide-milestone size-4" aria-hidden="true" /> Construction progress
                   </button>
                   <button v-for="f in projectFilms" :key="f.row" type="button" class="po-btn-glass" @click="playFilm(f)">
-                    <span class="lucide-play size-4" aria-hidden="true" /> {{ f.title }}
+                    <span class="lucide-play size-4" aria-hidden="true" /> {{ projectFilms.length > 1 || f.title !== data.project.project_name ? f.title : 'Watch the film' }}
                   </button>
                 </div>
               </div>
@@ -1331,20 +1405,13 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                     <button v-if="floorCutaway && currentFloor" type="button" role="tab" class="po-tab" :class="buildingView === 'floor' ? 'po-tab-active' : ''" :aria-selected="buildingView === 'floor'" @click="buildingView = 'floor'">
                       {{ levelLabel(currentFloor.floor, currentFloor.span) }}
                     </button>
-                    <button
-                      v-for="c in chapters"
-                      :key="c.name"
-                      type="button"
-                      role="tab"
-                      class="po-tab"
-                      :class="buildingView === `chapter:${c.name}` ? 'po-tab-active' : ''"
-                      :aria-selected="buildingView === `chapter:${c.name}`"
-                      @click="buildingView = `chapter:${c.name}`"
-                    >
-                      {{ c.name }}
-                    </button>
+                    <template v-if="data.project.profile">
+                      <button type="button" role="tab" class="po-tab" :class="buildingView === 'about' ? 'po-tab-active' : ''" :aria-selected="buildingView === 'about'" @click="buildingView = 'about'">The project</button>
+                      <button v-if="siteMap || data.project.profile.lines.some((l) => l.part === 'Amenities')" type="button" role="tab" class="po-tab" :class="buildingView === 'amenities' ? 'po-tab-active' : ''" :aria-selected="buildingView === 'amenities'" @click="buildingView = 'amenities'">Amenities</button>
+                      <button v-if="data.project.profile.lines.some((l) => l.part === 'Specification')" type="button" role="tab" class="po-tab" :class="buildingView === 'specification' ? 'po-tab-active' : ''" :aria-selected="buildingView === 'specification'" @click="buildingView = 'specification'">Specification</button>
+                    </template>
                     <button v-if="data.timeline?.milestones.length" type="button" role="tab" class="po-tab" :class="buildingView === 'progress' ? 'po-tab-active' : ''" :aria-selected="buildingView === 'progress'" @click="buildingView = 'progress'">Progress</button>
-                    <button v-if="projectPhotos.length" type="button" role="tab" class="po-tab" :class="buildingView === 'photos' ? 'po-tab-active' : ''" :aria-selected="buildingView === 'photos'" @click="buildingView = 'photos'">Gallery</button>
+                    <button v-if="projectPhotos.length" type="button" role="tab" class="po-tab" :class="inGallery ? 'po-tab-active' : ''" :aria-selected="inGallery" @click="buildingView = 'photos'">Gallery</button>
                     <button v-if="projectFilms.length" type="button" role="tab" class="po-tab" :class="buildingView === 'films' ? 'po-tab-active' : ''" :aria-selected="buildingView === 'films'" @click="buildingView = 'films'">Films</button>
                     <button v-if="projectModel" type="button" role="tab" class="po-tab" :class="buildingView === 'model' ? 'po-tab-active' : ''" :aria-selected="buildingView === 'model'" @click="buildingView = 'model'">Architect's model</button>
                   </div>
@@ -1355,14 +1422,22 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                     <button v-if="!presenting && buildingView === 'floor' && floorCutaway && data.can_manage.project && homeSlots.length" type="button" class="po-btn" :aria-pressed="pinningHomes" @click="pinningHomes = !pinningHomes">
                       <span class="lucide-map-pin size-4" aria-hidden="true" /> {{ pinningHomes ? 'Placing home pins' : 'Place home pins' }}
                     </button>
+                    <button v-if="!presenting && data.can_manage.profile && (!data.project.profile || ['about', 'amenities', 'specification'].includes(buildingView))" type="button" class="po-btn" @click="editingProfile = true">
+                      <span class="lucide-pencil size-4" aria-hidden="true" /> {{ data.project.profile ? 'Edit the texts' : 'Describe the project' }}
+                    </button>
                     <button v-if="!presenting && data.can_manage.project" type="button" class="po-btn" @click="manageMedia('Project', data.project.name)">
                       <span class="lucide-upload size-4" aria-hidden="true" /> Manage media
                     </button>
                   </div>
                 </div>
-                <div class="po-stage po-stage-dark" :style="buildingView === 'stack' && floors.length ? skyStyle : undefined">
+                <div v-if="inGallery && chapters.length" class="mb-3 flex flex-wrap gap-2" role="group" aria-label="Pictures of">
+                  <button type="button" class="po-chip" :aria-pressed="buildingView === 'photos'" @click="buildingView = 'photos'">All {{ projectPhotos.length }}</button>
+                  <button v-for="c in chapters" :key="c.name" type="button" class="po-chip" :aria-pressed="buildingView === `chapter:${c.name}`" @click="buildingView = `chapter:${c.name}`">{{ c.name }}</button>
+                </div>
+                <div class="po-stage po-stage-dark" :class="{ 'po-stage-read': ['about', 'amenities', 'specification'].includes(buildingView) }" :style="buildingView === 'stack' && floors.length ? skyStyle : undefined">
+                  <ProjectAbout v-if="data.project.profile && (buildingView === 'about' || buildingView === 'amenities' || buildingView === 'specification')" :key="buildingView" :profile="data.project.profile" :part="buildingView" :site="siteMap" />
                   <BuildingPicture
-                    v-if="buildingView === 'picture' && facadePhoto"
+                    v-else-if="buildingView === 'picture' && facadePhoto"
                     :src="facadePhoto.url"
                     :title="facadePhoto.title"
                     :areas="facadePhoto.floor_areas || []"
@@ -1393,7 +1468,8 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                       </template>
                       <div v-else class="po-facade-plan">
                         <AroundView :around="around" quiet class="po-facade-plan-around" />
-                        <FloorPlate :wings="plateWings" :selected="hoverUnit" :from="lastUnit" :around="around" :matches="matches" @pick="openOnPlan" @hover="(n) => (hoverUnit = n)" />
+                        <LevelPlan v-if="plate && onPlan" :homes="levelHomes" :structure="levelParts" :up="plate.up" :selected="hoverUnit" :from="lastUnit" :matches="matches" @pick="openOnPlan" @hover="(n) => (hoverUnit = n)" />
+                        <FloorPlate v-else :wings="plateWings" :selected="hoverUnit" :from="lastUnit" :around="around" :matches="matches" @pick="openOnPlan" @hover="(n) => (hoverUnit = n)" />
                       </div>
                     </template>
                   </BuildingPicture>
@@ -1404,6 +1480,8 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                       :selected="floorKey"
                       :hour="hour"
                       :joined="wingsOfOneBuilding"
+                      :plate="plate"
+                      :plan-picture="planPicture"
                       :roof-garden="hasRoofDeck"
                       :around="around"
                       :from="lastUnit"
@@ -1426,7 +1504,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                       <span><i style="background: #10b981" />Available</span>
                       <span><i style="background: #f59e0b" />Reserved</span>
                       <span><i style="background: #6366f1" />Sold</span>
-                      <span class="opacity-70">Drawn from the inventory · indicative layout · drag to walk round · choose a home</span>
+                      <span class="opacity-70">{{ plate ? 'Drawn from the floor plans' : 'Drawn from the inventory · indicative layout' }} · drag to walk round · choose a home</span>
                     </div>
                   </template>
                   <template v-else-if="buildingView === 'floor' && floorCutaway && currentFloor">
@@ -1502,7 +1580,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                     </div>
                     <button type="button" class="po-btn" @click="closeLevel">All levels</button>
                   </div>
-                  <div v-if="levelWings.length > 1" class="flex flex-wrap gap-2 border-b border-gray-100 px-5 py-3" role="group" aria-label="The same level in another wing">
+                  <div v-if="levelWings.length > 1" class="flex flex-wrap gap-2 border-b border-gray-100 px-5 py-3" role="group" :aria-label="`The same level in another ${partWord.toLowerCase()}`">
                     <button v-for="w in levelWings" :key="w.tower" type="button" class="po-chip" :aria-pressed="w.tower === currentFloor.tower" @click="openLevel(w)">
                       {{ w.tower }} <span class="opacity-70">· {{ count(w.units, 'Available') }}</span>
                     </button>
@@ -1510,7 +1588,8 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                   <div class="po-plate-wrap p-4">
                     <img v-if="floorPlan && !/\.pdf$/i.test(floorPlan.url)" :src="floorPlan.url" :alt="floorPlan.title" class="mb-4 w-full rounded-xl border border-gray-100 bg-white object-contain" />
                     <a v-else-if="floorPlan" :href="floorPlan.url" target="_blank" rel="noopener" class="po-link mb-4 block">Open the floor plan (PDF)</a>
-                    <FloorPlate :wings="plateWings" :selected="hoverUnit" :from="lastUnit" :around="around" :matches="matches" @pick="openOnPlan" @hover="(n) => (hoverUnit = n)" />
+                    <LevelPlan v-if="plate && onPlan" :homes="levelHomes" :structure="levelParts" :up="plate.up" :selected="hoverUnit" :from="lastUnit" :matches="matches" @pick="openOnPlan" @hover="(n) => (hoverUnit = n)" />
+                    <FloorPlate v-else :wings="plateWings" :selected="hoverUnit" :from="lastUnit" :around="around" :matches="matches" @pick="openOnPlan" @hover="(n) => (hoverUnit = n)" />
                     <div class="po-plate-card" aria-live="polite">
                       <template v-if="hovered">
                         <div class="flex items-center justify-between gap-2">
@@ -1522,7 +1601,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                         </div>
                         <div v-if="showPrices && hovered.list_price" class="text-sm font-semibold tabular-nums">{{ money(hovered.list_price) }}</div>
                       </template>
-                      <span v-else class="text-sm text-gray-500">Choose a home to go inside. Sample floor plan, drawn from the home types and sizes, not to scale. The architect's plan takes its place once it is uploaded.</span>
+                      <span v-else class="text-sm text-gray-500">{{ plate ? 'Choose a home to go inside. Drawn from the floor plans of the project.' : 'Choose a home to go inside. Sample floor plan, drawn from the home types and sizes, not to scale. The architect’s plan takes its place once it is uploaded.' }}</span>
                     </div>
                     <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-indigo-100">
                       <span class="inline-flex items-center gap-1.5"><i class="size-2.5 rounded-full" style="background: #10b981" />Available</span>
@@ -1544,7 +1623,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                         <span class="min-w-0">
                           <span class="block font-bold text-gray-900">{{ u.unit_code }}</span>
                           <span class="block text-sm text-gray-600">{{ typeLine(typeOf(u)) }}</span>
-                          <span class="block text-xs text-gray-500">{{ [u.floor_no == null ? '' : `Level ${u.floor_no}`, u.view, area(u.size_sqft || typeOf(u)?.size_sqft)].filter(Boolean).join(' · ') }}</span>
+                          <span class="block text-xs text-gray-500">{{ [u.floor_no == null ? '' : levelLabel(u.floor_no, spanOf(u)), u.view, area(u.size_sqft || typeOf(u)?.size_sqft)].filter(Boolean).join(' · ') }}</span>
                         </span>
                         <span v-if="showPrices" class="flex-none text-sm font-bold tabular-nums text-gray-900">{{ money(u.list_price) }}</span>
                       </button>
@@ -1564,7 +1643,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                     <div v-if="bands.length > 1" class="mt-3 flex flex-wrap gap-2">
                       <button type="button" class="po-chip" :aria-pressed="!band" @click="band = null">All</button>
                       <button v-for="b in bands" :key="b.key" type="button" class="po-chip" :aria-pressed="band === b.key" @click="band = band === b.key ? null : b.key">
-                        {{ bandName(b.key) }} <span class="opacity-70">· L{{ b.from }}{{ b.to > b.from ? `–${b.to}` : '' }}</span>
+                        {{ bandName(b.key) }} <span class="opacity-70">· {{ b.from ? `L${b.from}` : 'G' }}{{ b.to > b.from ? `–${b.to}` : '' }}</span>
                       </button>
                     </div>
                   </div>
@@ -1641,6 +1720,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
         @open="openCompared"
         @remove="(n) => pick(pickedUnits.find((u) => u.name === n)!)"
       />
+      <ProfileEdit v-if="data" v-model="editingProfile" :project="data.project.name" :profile="data.project.profile || null" @saved="(p) => ((data!.project.profile = p), (editingProfile = false))" />
       <HomeQr v-if="showQr && unit && data" :unit="unit" :line="typeLine(unitType)" :can-switch="data.can_manage.unit" :presenting="presenting" :project="data.project.name" @close="showQr = false" />
       <SunSetup v-if="sunSetup && data" :project="data.project.name" :views="viewNames" :sun="data.project.sun || null" @close="sunSetup = false" @saved="(s) => ((data!.project.sun = s), (sunSetup = false))" />
       <ShareHome
@@ -1675,7 +1755,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                     </button>
                   </template>
                 </FileUploader>
-                <button type="button" class="po-link-danger" @click="removeMedia(m.row)">Remove</button>
+                <button v-if="m.view_type !== 'Site Map'" type="button" class="po-link-danger" @click="removeMedia(m.row)">Remove</button>
               </span>
             </li>
           </ul>

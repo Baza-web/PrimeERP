@@ -9,6 +9,9 @@ import CutawayViewer, { type RoomPin } from '../components/studio/CutawayViewer.
 import HomeJourney from '../components/studio/HomeJourney.vue'
 import { journeyOf } from '../components/studio/homeJourney'
 import type { Around } from '../components/studio/around'
+import LevelPlan from '../components/studio/LevelPlan.vue'
+import ProjectAbout from '../components/studio/ProjectAbout.vue'
+import SunCompass from '../components/studio/SunCompass.vue'
 import SunStage from '../components/studio/SunStage.vue'
 import SunTimes from '../components/studio/SunTimes.vue'
 import AskVisit from '../components/studio/AskVisit.vue'
@@ -68,7 +71,7 @@ function choose(i: number) {
   nextTick(() => goTo(top.value))
 }
 
-const { home, project, contact, building, span, inProject, ofHome, money, size, bedrooms, where, status, facts, light } = useBuyerPage(page)
+const { home, project, contact, building, span, onPlate, levelHomes, siteMap, inProject, ofHome, money, size, bedrooms, where, status, facts, light } = useBuyerPage(page)
 const cover = computed(() => inProject('Photo'))
 const photos = computed(() => ofHome('Photo'))
 const views = computed(() => ofHome('Panorama'))
@@ -119,6 +122,16 @@ const first = computed(() => contact.value.name || 'us')
 const write = (text: string) => `https://wa.me/${contact.value.phone}?text=${encodeURIComponent(text)}`
 const ask = computed(() => write(`Hello${contact.value.name ? ` ${contact.value.name}` : ''}, I have been looking at ${home.value.code} at ${project.value.name}.`))
 const allRows = ref(false)
+const told = computed(() => {
+  const p = project.value.profile
+  if (!p) return []
+  const has = (part: string) => p.lines.some((l) => l.part === part)
+  return [
+    { part: 'about' as const, title: 'About the project', on: !!(p.about || p.location || has('Facts') || has('Team')) },
+    { part: 'amenities' as const, title: 'Amenities', on: has('Amenities') || !!siteMap.value },
+    { part: 'specification' as const, title: 'What it is built with', on: has('Specification') },
+  ].filter((x) => x.on)
+})
 const FEW = 5
 const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.rows : page.value!.price?.plan?.rows.slice(0, FEW)) || [])
 </script>
@@ -252,9 +265,16 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
           </div>
         </section>
 
+        <section v-for="t in told" :key="t.part">
+          <details class="po-buyer-more" :open="t.part === 'about'">
+            <summary>{{ t.title }}</summary>
+            <ProjectAbout :profile="project.profile!" :part="t.part" :site="siteMap" />
+          </details>
+        </section>
+
         <section v-if="light.ready">
           <h2>{{ page.qr ? 'Sunlight in this home' : several ? `Sunlight in ${home.code}` : 'Sunlight in your home' }}</h2>
-          <div class="po-stage po-stage-dark"><SunStage :light="light" /></div>
+          <div class="po-stage po-stage-dark"><SunCompass v-if="onPlate" :light="light" :shape="onPlate.home" :up="onPlate.up" :picture="drawings.find((d) => !/\.pdf($|\?)/i.test(d.url))?.url" /><SunStage v-else :light="light" /></div>
           <SunTimes :light="light" class="mt-4" />
         </section>
 
@@ -264,10 +284,15 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
           <dl class="po-buyer-facts">
             <div v-for="f in facts" :key="f.label"><dt>{{ f.label }}</dt><dd>{{ f.value }}</dd></div>
           </dl>
+          <ul v-if="home.features?.length" class="po-has"><li v-for="f in home.features" :key="f">{{ f }}</li></ul>
           <router-link :to="`/prime-os/home/${encodeURIComponent(token)}/brochure`" class="po-btn mt-4 min-h-11"><span class="lucide-book-open size-4" aria-hidden="true" /> {{ page.qr ? 'A brochure' : 'Your brochure' }}, to print or keep</router-link>
           <div v-for="d in drawings" :key="d.row" class="mt-4">
             <a v-if="/\.pdf($|\?)/i.test(d.url)" :href="d.url" target="_blank" rel="noopener" class="po-btn min-h-11">Open {{ d.title }}</a>
-            <img v-else :src="d.url" :alt="d.title" class="w-full rounded-2xl bg-white" loading="lazy" />
+            <figure v-else class="rounded-2xl bg-white p-3"><img :src="d.url" :alt="d.title" class="mx-auto max-h-[80vh]" loading="lazy" /><figcaption v-if="drawings.length > 1" class="pt-2 text-center text-sm text-gray-700">{{ d.title }}</figcaption></figure>
+          </div>
+          <div v-if="onPlate" class="po-where mt-4">
+            <LevelPlan :homes="levelHomes" :structure="onPlate.structure" :up="onPlate.up" :mark="onPlate.position" />
+            <p><strong>{{ where }}</strong><br />Where the home is on its floor. Some homes are the mirror of the plan shown.</p>
           </div>
         </section>
 
@@ -308,6 +333,7 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
         </section>
 
         <footer>
+          <p v-if="project.profile?.picture_note" class="mb-3">{{ project.profile.picture_note }}</p>
           <p v-if="page.qr">{{ page.business }}. {{ home.sample ? 'The home shown is sample data. ' : '' }}Ask us for the price and the payment plans.</p>
           <p v-else>{{ page.business }}. This private page works until {{ day(page.expires_on) }}. {{ contact.name || 'The person who sent it' }} can see when it is opened.</p>
         </footer>

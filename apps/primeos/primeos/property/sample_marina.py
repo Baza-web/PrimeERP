@@ -595,13 +595,15 @@ def _pin_rooms(key, unit_type, pins):
 		doc.save()
 
 
-def remove():
+def remove(project=None, everything=False):
 	"""Delete the sample homes, unit types and construction stages once the real ones are ready.
 
 	Refuses while any sample home has a real reservation or any sales record, so no sale is ever
 	left pointing at a deleted unit (homes that are only mock Sold or Reserved go with the rest).
-	Sample stages a payment plan relies on stay. The project itself and its media stay."""
-	project = _project()
+	Sample stages a payment plan relies on stay. The project itself and its media stay, and so do the
+	sample types that carry pictures, unless `everything` is to go (project_book, when the real ones
+	come in the same step and nothing is kept unless all of it works)."""
+	project = project or _project()
 	if not project:
 		return {"removed": 0}
 	units = frappe.get_all(
@@ -632,9 +634,10 @@ def remove():
 			frappe.delete_doc("Construction Milestone", name, ignore_permissions=True)
 	for name in frappe.get_all("Unit Type", filters={"project": project, "is_sample_data": 1}, pluck="name"):
 		doc = frappe.get_doc("Unit Type", name)
-		if doc.plan_documents:
+		if doc.plan_documents and not everything:
 			# Keep the type with its visuals; only the sample flag and figures are the placeholder.
 			continue
 		frappe.delete_doc("Unit Type", name, ignore_permissions=True)
-	frappe.db.commit()
+	if not everything:
+		frappe.db.commit()
 	return {"removed": len(units)}

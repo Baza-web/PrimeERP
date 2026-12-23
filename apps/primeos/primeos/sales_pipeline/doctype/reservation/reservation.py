@@ -112,7 +112,7 @@ def _tell_released(doc):
 		"type": "Alert", "document_type": "Reservation", "document_name": doc.name,
 		"subject": _("{0} ran out on {1}. {2} is on sale again.").format(
 			doc.name, frappe.format(doc.expiry_date, "Date"), doc.property_unit),
-	}, dedupe_on=["document_type", "document_name"])
+	}, dedupe_on=["document_type", "document_name", "subject"])
 
 
 def expire_lapsed():

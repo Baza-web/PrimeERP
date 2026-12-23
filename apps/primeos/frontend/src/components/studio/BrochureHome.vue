@@ -2,10 +2,11 @@
 // The brochure's pages about one home: its rooms, its drawings, and its price where it was chosen.
 import { computed, toRef } from 'vue'
 import { day, useBuyerPage, type BuyerPage, type Instalment } from './buyerPage'
-import { clock, sunDay } from './sun'
+import LevelPlan from './LevelPlan.vue'
+import { clock, mainRoom, sunDay } from './sun'
 
 const props = defineProps<{ page: BuyerPage; today: string }>()
-const { home, project, ofHome, money, bedrooms, where, status, facts, light } = useBuyerPage(toRef(props, 'page'))
+const { home, project, ofHome, money, bedrooms, where, status, facts, light, onPlate, levelHomes } = useBuyerPage(toRef(props, 'page'))
 const photos = computed(() => ofHome('Photo'))
 const cutaway = computed(() => ofHome('Cutaway')[0] || null)
 // a drawing kept as a PDF cannot be laid on the page
@@ -14,15 +15,15 @@ const main = computed(() => photos.value[0] || cutaway.value || drawings.value[0
 const rest = computed(() => photos.value.slice(1, 5))
 const inside = computed(() => (cutaway.value && main.value !== cutaway.value ? cutaway.value : null))
 
-/** The sun in the living room through the year: a printed page is read on another day than today. */
+/** The sun in the living room (on the balcony side, where the rooms are not measured) through the year: a printed page is read on another day than today. */
 const sunny = computed(() => {
   const ready = light.ready
-  const living = ready?.rooms.find((r) => r.key === 'living')
-  if (!ready || !living) return []
+  if (!ready || !ready.rooms.length) return []
   const year = light.days[0].key.slice(0, 4)
   return [['20 March', '03-20'], ['21 June', '06-21'], ['21 December', '12-21']].map(([label, date]) => {
-    const times = sunDay(ready.home, `${year}-${date}`, ready.site, ready.faces).rooms.find((r) => r.key === 'living')?.times || []
-    return { label, times: times.map(([a, b]) => `${clock(a)} to ${clock(b)}`).join(' and ') || 'Daylight, no direct sun' }
+    const times = sunDay(ready.real ? null : ready.home, `${year}-${date}`, ready.site, ready.faces).rooms
+    const at = mainRoom(times)?.times || []
+    return { label, times: at.map(([a, b]) => `${clock(a)} to ${clock(b)}`).join(' and ') || 'Daylight, no direct sun' }
   })
 })
 
@@ -60,12 +61,13 @@ const payments = computed(() => {
         <dl class="po-bro-facts">
           <div v-for="f in facts" :key="f.label"><dt>{{ f.label }}</dt><dd>{{ f.value }}</dd></div>
         </dl>
+        <p v-if="home.features?.length" class="po-bro-small">It has: {{ home.features.join(', ') }}.</p>
         <template v-if="sunny.length">
-          <p class="po-bro-eye">Sunlight in the living room</p>
+          <p class="po-bro-eye">{{ onPlate ? 'Sunlight on the balcony side' : 'Sunlight in the living room' }}</p>
           <dl class="po-bro-facts po-bro-three">
             <div v-for="s in sunny" :key="s.label"><dt>{{ s.label }}</dt><dd>{{ s.times }}</dd></div>
           </dl>
-          <p class="po-bro-small">Worked out from the sun's path for a sample layout. Clouds, nearby buildings and the other wings are not counted.</p>
+          <p class="po-bro-small">{{ onPlate ? 'Worked out from the sun\'s path and the way the home stands. Clouds, nearby buildings and the rest of the building are not counted.' : 'Worked out from the sun\'s path for a sample layout. Clouds, nearby buildings and the other wings are not counted.' }}</p>
         </template>
       </div>
       <footer><span>{{ home.code }}</span><span>{{ status }} on {{ today }}<template v-if="home.sample"> · Sample data</template></span></footer>
@@ -95,6 +97,10 @@ const payments = computed(() => {
         <h2>{{ d.title }}</h2>
       </div>
       <figure class="po-bro-plan"><img :src="d.url" :alt="d.title" /></figure>
+      <div v-if="onPlate && d === drawings[0]" class="po-bro-where">
+        <LevelPlan :homes="levelHomes" :structure="onPlate.structure" :up="onPlate.up" :mark="onPlate.position" />
+        <p>Where the home is on its floor. Some homes are the mirror of the plan shown.</p>
+      </div>
       <footer><span>{{ home.code }}</span><span>{{ project.name }}</span></footer>
     </section>
 

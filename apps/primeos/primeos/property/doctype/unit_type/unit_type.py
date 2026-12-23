@@ -30,6 +30,7 @@ class UnitType(Document):
 			"kind": self.kind,
 			"size_sqft": self.size_sqft,
 			"bedrooms": self.bedrooms,
+			"bathrooms": self.bathrooms,
 			"residence_class": self.residence_class,
 			# a client is never shown sample figures or an AI visual without being told so
 			"is_sample_data": self.is_sample_data,

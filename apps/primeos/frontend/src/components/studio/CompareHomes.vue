@@ -3,6 +3,7 @@
 // home's own from the inventory; a line says which home has the lowest price or the most space, and
 // nothing is recommended.
 import { computed, onBeforeUnmount, nextTick, onMounted, ref, watch } from 'vue'
+import { partName } from './homeJourney'
 import type { PlateUnit } from './homePlan'
 import { clock, homeSun, type SunSite } from './sun'
 
@@ -20,6 +21,8 @@ export interface Compared {
   wing: string
   sample: boolean
   faces: number | null
+  /** drawn from its real floor plan */
+  real?: boolean
 }
 const props = defineProps<{ homes: Compared[]; project: string; showPrices: boolean; site: SunSite | null }>()
 const emit = defineEmits<{ close: []; open: [name: string]; remove: [name: string] }>()
@@ -34,7 +37,7 @@ function best(values: (number | null)[], pick: (...v: number[]) => number) {
 const sun = computed(() =>
   props.homes.map((h) => {
     if (!props.site || h.faces === null || h.unit.bedrooms == null || !h.unit.size) return ''
-    const times = homeSun(h.unit, h.neighbours, props.site, h.faces)
+    const times = homeSun(h.unit, h.neighbours, props.site, h.faces, h.real)
     return times.length ? times.map(([a, b]) => `${clock(a)} to ${clock(b)}`).join(', ') : 'No direct sun'
   }),
 )
@@ -47,9 +50,9 @@ const rows = computed(() => {
     marked('Size', h.map((x) => x.sizeText), best(h.map((x) => x.unit.size), Math.max), 'Largest'),
     plain('Bedrooms', h.map((x) => `${x.unit.bedrooms ?? '—'}`)),
     plain('Level', h.map((x) => x.level)),
-    plain('Wing', h.map((x) => x.wing || '—')),
+    plain(partName(props.homes.map((x) => x.wing)), h.map((x) => x.wing || '—')),
     plain('Looks out on', h.map((x) => x.unit.view || '—')),
-    ...(sun.value.some(Boolean) ? [plain('Sun in the living room today', sun.value.map((s) => s || 'Not set'))] : []),
+    ...(sun.value.some(Boolean) ? [plain(props.homes.some((h) => h.real) ? 'Sun on the balcony side today' : 'Sun in the living room today', sun.value.map((s) => s || 'Not set'))] : []),
   ].map((r) => ({ ...r, same: new Set(r.values).size === 1 }))
 })
 
@@ -113,7 +116,7 @@ onBeforeUnmount(() => before?.focus?.())
     </table>
     <p class="po-compare-note">
       <template v-if="homes.some((h) => h.picture)">Pictures show the apartment type, not this very home. </template>
-      <template v-if="sun.some(Boolean)">Sun times are worked out for a sample layout; clouds, nearby buildings and the other wings are not counted.</template>
+      <template v-if="sun.some(Boolean)">{{ homes.some((h) => h.real) ? 'Sun times are worked out from the way each home stands; clouds, nearby buildings and the rest of the building are not counted.' : 'Sun times are worked out for a sample layout; clouds, nearby buildings and the other wings are not counted.' }}</template>
     </p>
   </div>
 </template>

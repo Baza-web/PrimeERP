@@ -12,8 +12,10 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { levelLabel } from './homeJourney'
 import { ROW_H, drawHome, easeInOut, pinOf, type PlateUnit } from './homePlan'
 import type { Around } from './around'
+import { homeOn, indoors, inset, middle, nearestTower, onFront, onPicture, placeName, within, type Plate, type PlateHome, type Point } from './plate'
 
 export interface StackUnit {
   name: string
@@ -23,6 +25,9 @@ export interface StackUnit {
   size?: number | null
   /** What the home looks out on, when the inventory says. */
   view?: string | null
+  /** its place on the building's outline, and how many levels it rises through */
+  position?: string | null
+  span?: number
 }
 export interface StackFloor {
   tower: string
@@ -52,6 +57,10 @@ const props = defineProps<{
   plan?: (unit: StackUnit) => PlateUnit
   /** the homes a buyer is looking for: they glow and the others go quiet */
   matches?: Set<string> | null
+  /** the building's real outline: homes, corridors and grounds are drawn to it instead of from shares */
+  plate?: Plate | null
+  /** a home's own floor plan, for each level it has */
+  planPicture?: (unit: StackUnit, storey: number) => string | null
 }>()
 const emit = defineEmits<{ pick: [floor: StackFloor]; open: [unit: StackUnit, floor: StackFloor] }>()
 
@@ -87,6 +96,9 @@ interface Spot {
   /** its place in the row, and on its floor */
   at: number
   place: number
+  /** on a real outline: its shape here, and which of its levels this is */
+  shape?: PlateHome
+  storey?: number
 }
 const floorGroups: { group: THREE.Group; floor: StackFloor; baseY: number; order: number; pivot: { x: number; z: number }; reach: number; spots: Spot[] }[] = []
 const labels: THREE.Sprite[] = []
@@ -411,6 +423,7 @@ function build() {
   scene.add(structure)
   facade ||= bayTextures()
 
+  if (props.plate) return buildOnPlate(props.plate)
   const towers = [...new Set(props.floors.map((f) => f.tower))]
   const most = towers.map((t) => Math.max(1, ...props.floors.filter((f) => f.tower === t).map((f) => f.units.length)))
   const { out: plan, cores, joined } = shapes(towers, most)
@@ -562,21 +575,6 @@ function build() {
   })
 
   // ---- structure around the homes ----
-  const concrete = () => new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.85 })
-  // blue glass, as on the core and the end walls in the project's pictures
-  const glass = () =>
-    new THREE.MeshPhysicalMaterial({ color: 0x86a8dc, roughness: 0.15, clearcoat: 1, emissive: 0x1e3a6e, emissiveIntensity: 0.55 })
-  // glass with the lights on behind it: the lobby
-  const litGlass = () =>
-    new THREE.MeshPhysicalMaterial({ color: 0xf3d9ae, roughness: 0.2, clearcoat: 1, emissive: 0xffb65c, emissiveIntensity: 0.3 })
-  const add = (mesh: THREE.Mesh, kind: 'glass' | 'lit' | 'solid' = 'solid') => {
-    mesh.castShadow = true
-    mesh.receiveShadow = true
-    mesh.userData.kind = kind
-    mesh.userData.day = (mesh.material as THREE.MeshStandardMaterial).emissiveIntensity
-    structure!.add(mesh)
-    return mesh
-  }
   const block = (r: Rect, y: number, h: number, material: THREE.Material, kind: 'glass' | 'lit' | 'solid' = 'solid') => {
     const mesh = add(new THREE.Mesh(new THREE.BoxGeometry(r.w, h, r.d), material), kind)
     mesh.position.set(r.x, y + h / 2, r.z)
@@ -644,9 +642,37 @@ function build() {
     }
   })
 
-  // The quay in front of the court, its palms, and the marina beyond it.
+  waterfront(box, base ? 3.4 : 1.6)
+  settleIn(box, top, (cores.length ? 1.0 : 0) + (props.roofGarden ? 0.8 : 0.2), base ? 2.5 : 0)
+}
+
+// ---- what every building stands in ------------------------------------------------------------
+interface Ground {
+  x0: number
+  x1: number
+  z0: number
+  z1: number
+}
+const concrete = () => new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.85 })
+// blue glass, as on the core and the end walls in the project's pictures
+const glass = () =>
+  new THREE.MeshPhysicalMaterial({ color: 0x86a8dc, roughness: 0.15, clearcoat: 1, emissive: 0x1e3a6e, emissiveIntensity: 0.55 })
+// glass with the lights on behind it: the lobby
+const litGlass = () =>
+  new THREE.MeshPhysicalMaterial({ color: 0xf3d9ae, roughness: 0.2, clearcoat: 1, emissive: 0xffb65c, emissiveIntensity: 0.3 })
+const add = (mesh: THREE.Mesh, kind: 'glass' | 'lit' | 'solid' = 'solid') => {
+  mesh.castShadow = true
+  mesh.receiveShadow = true
+  mesh.userData.kind = kind
+  mesh.userData.day = (mesh.material as THREE.MeshStandardMaterial).emissiveIntensity
+  structure!.add(mesh)
+  return mesh
+}
+
+// The quay in front of the building, its palms, and the marina beyond it.
+function waterfront(box: Ground, out: number) {
   const centre = (box.x0 + box.x1) / 2
-  const quay = box.z1 + (base ? 3.4 : 1.6)
+  const quay = box.z1 + out
   // With a picture of the surroundings the building stands on its own quay with water all round, as
   // far as the town in the picture; without one, on paving with the water in front.
   const island = !!props.around
@@ -656,19 +682,34 @@ function build() {
     groundMesh.scale.setScalar(island ? wide / 600 : 1)
     groundMesh.position.set(island ? centre : 0, -0.06, island ? quay - wide : 0)
   }
-  block({ x: centre, z: quay - 0.45, w: box.x1 - box.x0 + 16, d: 0.9 }, -0.06, 0.12, new THREE.MeshStandardMaterial({ color: 0xe7e2d6, roughness: 0.9 }))
+  const edge = add(
+    new THREE.Mesh(new THREE.BoxGeometry(box.x1 - box.x0 + 16, 0.12, 0.9), new THREE.MeshStandardMaterial({ color: 0xe7e2d6, roughness: 0.9 })),
+  )
+  edge.position.set(centre, 0, quay - 0.45)
   const along = box.x1 - box.x0 + 12
-  for (let n = 0, count = Math.max(4, Math.round(along / 2.6)); n < count; n++) {
-    const px = centre - along / 2 + (along * n) / (count - 1)
-    const trunk = add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 1.3, 6), new THREE.MeshStandardMaterial({ color: 0x8b6b4a, roughness: 1 })))
-    trunk.position.set(px, 0.65, quay - 1.3)
-    const crown = add(new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshStandardMaterial({ color: 0x2f9e58, roughness: 0.9 })))
-    crown.scale.y = 0.5
-    crown.position.set(px, 1.4, quay - 1.3)
+  const spots: THREE.Vector3[] = []
+  for (let n = 0, count = Math.max(4, Math.round(along / 2.6)); n < count; n++) spots.push(new THREE.Vector3(centre - along / 2 + (along * n) / (count - 1), 0, quay - 1.3))
+  trees(spots, 1)
+}
+// Palms, all of them in two drawings: their trunks and their crowns.
+function trees(spots: THREE.Vector3[], size: number) {
+  if (!spots.length) return
+  const parts: [THREE.BufferGeometry, number, number][] = [
+    [new THREE.CylinderGeometry(0.05, 0.08, 1.3, 6), 0x8b6b4a, 0.65],
+    [new THREE.SphereGeometry(0.5, 8, 6).scale(1, 0.5, 1), 0x2f9e58, 1.4],
+  ]
+  for (const [shape, color, up] of parts) {
+    const mesh = new THREE.InstancedMesh(shape, new THREE.MeshStandardMaterial({ color, roughness: 0.95 }), spots.length)
+    spots.forEach((p, i) => {
+      // not all the same height
+      const k = size * (0.85 + ((i * 7) % 5) * 0.07)
+      mesh.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y + up * k, p.z), new THREE.Quaternion(), new THREE.Vector3(k, k, k)))
+    })
+    add(mesh)
   }
-
-  const extra = (cores.length ? 1.0 : 0) + (props.roofGarden ? 0.8 : 0.2)
-  const margin = base ? 2.5 : 0
+}
+// The building is up: look at all of it, and open the floor that was chosen.
+function settleIn(box: Ground, top: number, extra: number, margin: number) {
   // seen from the corner, a deep building shows some of its depth as width
   fit = { top: top + extra, width: box.x1 - box.x0 + margin + (box.z1 - box.z0) * 0.6 }
   controls.target.set((box.x0 + box.x1) / 2, (top + extra) * 0.47, (box.z0 + box.z1) / 2)
@@ -678,6 +719,283 @@ function build() {
   fadedAt = -1
   paint()
   if (props.selected) openAt(true)
+}
+
+// ---- a building with its real outline ------------------------------------------------------------
+// The same building, drawn to the developer's floor plans: every home in its own shape and place, the
+// corridors and lifts between them, and the gardens, pools and decks round it. The top of the plan is
+// the front of the scene.
+const METRE = 0.2
+const STOREY = FLOOR_H + GAP
+const flat = (p: Point): Point => [-p[0] * METRE, -p[1] * METRE]
+interface Prism {
+  at: Point[]
+  y: number
+  h: number
+}
+// Upright blocks on any outline, as one drawing. `bays` repeats the window along the walls.
+function prisms(list: Prism[], bays = false) {
+  const place: number[] = []
+  const uv: number[] = []
+  for (const { at, y, h } of list) {
+    let pts = at.map(flat).map(([x, z]) => new THREE.Vector2(x, z))
+    if (THREE.ShapeUtils.area(pts) < 0) pts = pts.reverse()
+    pts.forEach((a, i) => {
+      const b = pts[(i + 1) % pts.length]
+      const run = bays ? Math.max(1, Math.round(a.distanceTo(b) / 0.55)) : 1
+      const rows = bays ? Math.max(1, Math.round(h / STOREY)) : 1
+      place.push(a.x, y, a.y, a.x, y + h, a.y, b.x, y + h, b.y, a.x, y, a.y, b.x, y + h, b.y, b.x, y, b.y)
+      uv.push(0, 0, 0, rows, run, rows, 0, 0, run, rows, run, 0)
+    })
+    for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(pts, [])) {
+      for (const n of [k, j, i]) place.push(pts[n].x, y + h, pts[n].y)
+      for (const n of [i, j, k]) place.push(pts[n].x, y, pts[n].y)
+      for (let n = 0; n < 6; n++) uv.push(0.5, 0.96)
+    }
+  }
+  const shape = new THREE.BufferGeometry()
+  shape.setAttribute('position', new THREE.Float32BufferAttribute(place, 3))
+  shape.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  shape.computeVertexNormals()
+  return shape
+}
+const homeSpan = (u: StackUnit) => Math.max(1, u.span || 1)
+function buildOnPlate(plate: Plate) {
+  // a home that is not on the outline has no place in the drawing; it stays in the lists
+  const placed = props.floors.flatMap((floor) => floor.units.flatMap((unit) => (unit.position && plate.homes[unit.position] ? [{ floor, unit, shape: plate.homes[unit.position] }] : [])))
+  if (!placed.length) return
+  const towers = [...new Set(placed.map((p) => p.floor.tower))]
+  const seen = [...new Map(placed.map((p) => [`${p.floor.tower}|${p.unit.position}`, { tower: p.floor.tower, at: middle(p.shape.at) }])).values()]
+  const parts = plate.structure.map((s) => ({ ...s, tower: nearestTower(s.at, seen) }))
+  const lowest = Math.min(...props.floors.map((f) => f.floor), 0)
+  const yOf = (floor: number) => (floor - lowest) * STOREY
+  const box: Ground = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity }
+  const cover = (b: Ground, at: Point[]) => {
+    for (const [x, z] of at.map(flat)) {
+      b.x0 = Math.min(b.x0, x)
+      b.x1 = Math.max(b.x1, x)
+      b.z0 = Math.min(b.z0, z)
+      b.z1 = Math.max(b.z1, z)
+    }
+  }
+  let top = 0
+  const caps: Prism[] = []
+  const lifts: Prism[] = []
+  for (const tower of towers) {
+    const own: Ground = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity }
+    const homes = placed.filter((p) => p.floor.tower === tower)
+    homes.forEach((p) => cover(own, p.shape.at))
+    box.x0 = Math.min(box.x0, own.x0)
+    box.x1 = Math.max(box.x1, own.x1)
+    box.z0 = Math.min(box.z0, own.z0)
+    box.z1 = Math.max(box.z1, own.z1)
+    const pivot = { x: (own.x0 + own.x1) / 2, z: (own.z0 + own.z1) / 2 }
+    const reach = Math.hypot(own.x1 - own.x0, own.z1 - own.z0) / 2
+    const partsOn = (n: number) => parts.filter((s) => s.tower === tower && n >= s.floors[0] && n <= s.floors[1])
+    let towerTop = 0
+    for (const floor of props.floors.filter((f) => f.tower === tower)) {
+      const group = new THREE.Group()
+      const spots: Spot[] = []
+      const slabs: Prism[] = []
+      const above: Prism[] = [] // slabs of the upper levels of homes that rise through several
+      const here = homes.filter((p) => p.floor === floor)
+      here.forEach(({ unit, shape }) => {
+        const levels = Array.from({ length: homeSpan(unit) }, (_, n) => ({ y: n * STOREY, shape: homeOn(plate, unit.position!, floor.floor + n)! }))
+        towerTop = Math.max(towerTop, yOf(floor.floor) + levels.length * STOREY)
+        slabs.push({ at: shape.at, y: -0.05, h: 0.05 })
+        levels.slice(1).forEach((l) => above.push({ at: l.shape.at, y: l.y - 0.05, h: 0.05 }))
+        const status = new THREE.Color(STATUS_COLOR[unit.status] ?? 0x94a3b8)
+        const mesh = new THREE.Mesh(
+          // the walls of a level reach the slab of the next, so a home of several storeys has no gap in it
+          prisms(levels.map((l, n) => ({ at: inset(indoors(plate, l.shape), 0.12), y: l.y, h: n < levels.length - 1 ? STOREY - 0.05 : FLOOR_H })), true),
+          new THREE.MeshPhysicalMaterial({
+            color: GLASS.clone().lerp(status, 0.14),
+            map: facade!.day,
+            roughness: 0.18,
+            metalness: 0.1,
+            clearcoat: 0.8,
+            emissive: 0xffc98a,
+            emissiveMap: facade!.lit,
+            emissiveIntensity: 0,
+          }),
+        )
+        mesh.castShadow = true
+        mesh.receiveShadow = true
+        mesh.userData.unit = unit
+        mesh.userData.lit = 0.35 + (([...unit.unit_code].reduce((a, c) => a + c.charCodeAt(0), 0) * 7) % 10) / 15
+        group.add(mesh)
+        for (const part of [levels.slice(0, 1), levels.slice(1)]) {
+          if (!part.length) continue
+          const band = new THREE.Mesh(
+            prisms(part.map((l) => ({ at: inset(l.shape.at, 0.1), y: l.y, h: FLOOR_H * 0.3 }))),
+            new THREE.MeshStandardMaterial({ color: status, roughness: 0.35, emissive: status, emissiveIntensity: 0.35 }),
+          )
+          Object.assign(band.userData, { band: unit, unit, stands: true, upper: part[0].y > 0 })
+          group.add(band)
+        }
+        spots.push(plateSpot(unit, shape, 0, floor))
+        // the roof, where nothing stands on it
+        const last = levels[levels.length - 1]
+        const next = floor.floor + levels.length
+        const c = middle(last.shape.body || last.shape.at)
+        if (!homes.some((p) => next >= p.floor.floor && next < p.floor.floor + homeSpan(p.unit) && within(c, homeOn(plate, p.unit.position!, next)!.at)))
+          caps.push({ at: last.shape.body || last.shape.at, y: yOf(next) - GAP, h: 0.1 })
+      })
+      // the upper levels of homes that begin below: drawn with their own floor, chosen from this one too
+      for (const p of homes) {
+        const storey = floor.floor - p.floor.floor
+        if (storey <= 0 || storey >= homeSpan(p.unit)) continue
+        const shape = homeOn(plate, p.unit.position!, floor.floor)!
+        spots.push(plateSpot(p.unit, shape, storey, floor))
+        const ghost = new THREE.Mesh(prisms([{ at: shape.at, y: 0, h: FLOOR_H }]), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }))
+        ghost.userData.ghost = p.unit
+        ghost.visible = false
+        group.add(ghost)
+      }
+      const ways = partsOn(floor.floor)
+      ways.forEach((s) => slabs.push({ at: s.at, y: -0.05, h: 0.05 }))
+      const slab = new THREE.Mesh(prisms(slabs), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.9 }))
+      slab.userData.slab = true
+      slab.receiveShadow = true
+      group.add(slab)
+      if (above.length) {
+        const upper = new THREE.Mesh(prisms(above), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.9 }))
+        Object.assign(upper.userData, { slab: true, upper: true })
+        group.add(upper)
+      }
+      if (ways.length) {
+        const corridor = new THREE.Mesh(
+          prisms(ways.map((s) => ({ at: s.at, y: 0, h: FLOOR_H }))),
+          new THREE.MeshStandardMaterial({ color: 0xa9c0e4, roughness: 0.35, emissive: 0xffd9a0, emissiveIntensity: 0.05 }),
+        )
+        Object.assign(corridor.userData, { slab: true, corridor: true, stands: true })
+        corridor.castShadow = true
+        group.add(corridor)
+      }
+      const y = yOf(floor.floor)
+      group.position.y = y
+      scene.add(group)
+      floorGroups.push({ group, floor, baseY: y, order: floor.floor - lowest, pivot, reach, spots })
+    }
+    for (const s of parts.filter((x) => x.tower === tower)) {
+      const y = yOf(s.floors[1] + 1) - GAP
+      if (s.kind === 'lifts') lifts.push({ at: s.at, y, h: 0.55 })
+      else caps.push({ at: s.at, y, h: 0.1 })
+    }
+    top = Math.max(top, towerTop)
+    if (towers.length > 1 && tower) {
+      const name = textLabel(tower, 'center')
+      name.position.set(pivot.x, towerTop + 2.3, pivot.z)
+      scene.add(name)
+      labels.push(name)
+    }
+  }
+  // floor numbers, up the front corner
+  const numbers = [...new Set(props.floors.map((f) => f.floor))].sort((a, b) => a - b)
+  const highest = numbers[numbers.length - 1]
+  for (const n of numbers) {
+    if (!(n === highest || n === numbers[0] || n % 5 === 0) || (n !== highest && highest - n < 2)) continue
+    const label = textLabel(n ? String(n) : 'G', 'right')
+    label.position.set(box.x0 - 0.5, yOf(n) + FLOOR_H / 2, box.z1)
+    scene.add(label)
+    labels.push(label)
+  }
+
+  // ---- the grounds ----
+  const solid = (color: number, rough = 0.9) => new THREE.MeshStandardMaterial({ color, roughness: rough })
+  const things = (plate.around || []).map((t) => ({ ...t, y: yOf(t.level), h: (t.height || 0) * STOREY }))
+  const of = (...kinds: string[]) => things.filter((t) => kinds.includes(t.kind))
+  const draw = (list: Prism[], material: THREE.Material, kind: 'glass' | 'lit' | 'solid' = 'solid') => {
+    if (!list.length) return material.dispose()
+    add(new THREE.Mesh(prisms(list), material), kind)
+  }
+  draw(caps, concrete())
+  draw(lifts, glass(), 'glass')
+  draw(of('base').map((t) => ({ at: inset(t.at, 0.5), y: t.y, h: t.h - 0.16 })), litGlass(), 'lit')
+  draw(of('base').map((t) => ({ at: t.at, y: t.y + t.h - 0.17, h: 0.12 })), concrete())
+  draw(of('deck').map((t) => ({ at: t.at, y: t.y, h: t.h })), solid(0xd8d2c2))
+  draw(of('bridge').map((t) => ({ at: t.at, y: t.y, h: 0.3 })), concrete())
+  draw(of('bridge').map((t) => ({ at: t.at, y: t.y + t.h - 0.18, h: 0.18 })), concrete())
+  draw(of('bridge').map((t) => ({ at: inset(t.at, 1.4), y: t.y + 0.3, h: t.h - 0.48 })), glass(), 'glass')
+  draw(of('lawn').map((t) => ({ at: t.at, y: t.y, h: 0.035 })), solid(0x6fae5c))
+  draw(of('court').map((t) => ({ at: t.at, y: t.y, h: 0.03 })), solid(0x3f86b8))
+  draw(of('play').map((t) => ({ at: t.at, y: t.y, h: 0.03 })), solid(0xe9b67c))
+  draw(of('pavilion').map((t) => ({ at: inset(t.at, 0.8), y: t.y, h: t.h - 0.08 })), litGlass(), 'lit')
+  draw(of('pavilion').map((t) => ({ at: t.at, y: t.y + t.h - 0.08, h: 0.08 })), solid(0xffffff, 0.6))
+  draw(of('pool').map((t) => ({ at: inset(t.at, -0.5), y: t.y, h: 0.045 })), solid(0xf4f1e8))
+  draw(of('pool').map((t) => ({ at: t.at, y: t.y, h: 0.06 })), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.45, roughness: 0.12 }), 'lit')
+  trees(of('trees').flatMap((t) => t.at.map(flat).map(([x, z]) => new THREE.Vector3(x, t.y, z))), 0.5)
+  of('deck').forEach((t) => cover(box, t.at))
+
+  waterfront(box, 2.4)
+  settleIn(box, top, 1.6, 2)
+}
+function plateSpot(unit: StackUnit, shape: PlateHome, storey: number, floor: StackFloor): Spot {
+  const [x, z] = flat(middle(shape.body || shape.at))
+  return { unit, x, z, long: 1, deep: 1, alongX: true, out: 1, at: 0, place: floor.units.indexOf(unit), shape, storey }
+}
+// The floor plan of each home of an open level, lying where the home is, its walls standing up round it.
+const planMaps = new Map<string, THREE.Texture>()
+function layPlans(f: (typeof floorGroups)[number], plate: Plate) {
+  const walls: THREE.Matrix4[] = []
+  const rails: THREE.Matrix4[] = []
+  for (const s of f.spots) {
+    const { shape } = s
+    if (!shape) continue
+    const src = shape.plan && props.planPicture?.(s.unit, s.storey || 0)
+    if (src) {
+      let map = planMaps.get(src)
+      if (!map) {
+        map = new THREE.TextureLoader().load(src)
+        map.colorSpace = THREE.SRGBColorSpace
+        map.anisotropy = 8
+        planMaps.set(src, map)
+      }
+      const at = shape.at.map(flat).map(([x, z]) => new THREE.Vector2(x, z))
+      const place: number[] = []
+      const uv: number[] = []
+      for (const tri of THREE.ShapeUtils.triangulateShape(at, [])) {
+        const up = THREE.ShapeUtils.area(tri.map((n) => at[n])) > 0 ? [tri[2], tri[1], tri[0]] : tri
+        for (const n of up) {
+          const [u, v] = onPicture(shape.plan!, shape.at[n])
+          place.push(at[n].x, 0.03, at[n].y)
+          uv.push(u, 1 - v)
+        }
+      }
+      const sheet = new THREE.BufferGeometry()
+      sheet.setAttribute('position', new THREE.Float32BufferAttribute(place, 3))
+      sheet.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+      const mesh = new THREE.Mesh(sheet, new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0, toneMapped: false }))
+      rooms!.add(mesh)
+    }
+    const front = onFront(plate, shape)
+    shape.at.forEach((p, i) => {
+      const q = shape.at[(i + 1) % shape.at.length]
+      const [[x1, z1], [x2, z2]] = [flat(p), flat(q)]
+      const long = Math.hypot(x2 - x1, z2 - z1)
+      if (long < 0.02) return
+      const rail = front(p) && front(q)
+      const h = rail ? 0.14 : 0.26
+      ;(rail ? rails : walls).push(
+        new THREE.Matrix4().compose(
+          new THREE.Vector3((x1 + x2) / 2, h / 2, (z1 + z2) / 2),
+          new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.atan2(z2 - z1, x2 - x1)),
+          new THREE.Vector3(long + 0.03, h, rail ? 0.015 : 0.035),
+        ),
+      )
+    })
+    const pin = pinSprite(placeName(s.unit.position || ''), STATUS_COLOR[s.unit.status] ?? 0x64748b)
+    pin.position.set(s.x, 0.6, s.z)
+    rooms!.add(pin)
+  }
+  for (const [list, color, most] of [[walls, 0xffffff, 1], [rails, 0x7cc4ee, 0.6]] as const) {
+    if (!list.length) continue
+    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color, roughness: 0.8, transparent: true, opacity: 0 }), list.length)
+    list.forEach((m, i) => mesh.setMatrixAt(i, m))
+    mesh.castShadow = most === 1
+    mesh.userData.most = most
+    rooms!.add(mesh)
+  }
 }
 
 // ---- the building opening at a floor ----------------------------------------------------------
@@ -752,6 +1070,12 @@ const ROOM: Record<string, number> = { balcony: 0xc9d8c4, bath: 0xbfdceb, kitche
 const WALL_H = 0.34
 function buildRooms(f: (typeof floorGroups)[number]) {
   rooms = new THREE.Group()
+  if (props.plate) {
+    layPlans(f, props.plate)
+    f.group.add(rooms)
+    fadedAt = -1
+    return
+  }
   const boxes: Record<'floor' | 'wall' | 'glass' | 'fit', { m: THREE.Matrix4; c: THREE.Color }[]> = { floor: [], wall: [], glass: [], fit: [] }
   for (const s of f.spots) {
     const unit: PlateUnit = props.plan?.(s.unit) || { ...s.unit, size: s.unit.size || null, label: '', bedrooms: null }
@@ -805,7 +1129,7 @@ function pinSprite(text: string, colour: number) {
   g.lineWidth = 7
   g.strokeStyle = '#ffffff'
   g.stroke()
-  g.font = '700 42px Inter, system-ui, sans-serif'
+  g.font = `700 ${text.length > 4 ? 25 : text.length > 2 ? 32 : 42}px Inter, system-ui, sans-serif`
   g.textAlign = 'center'
   g.textBaseline = 'middle'
   g.fillStyle = colour === STATUS_COLOR.Reserved ? '#1f1300' : '#ffffff'
@@ -841,18 +1165,23 @@ function fade() {
     const own = f === shown
     for (const o of f.group.children) {
       if (o === rooms) continue
+      if (o.userData.ghost) {
+        o.visible = own && v > 0.6
+        continue
+      }
       if (!own) see(o, others)
+      // what a home has above this level would hide its rooms
+      else if (o.userData.upper) see(o, 1 - part(v, 0.2, 0.6))
       else if (o.userData.band) {
         // the status sinks to a coloured edge round the home, so its rooms show
         see(o, 1)
         o.scale.y = 1 - 0.96 * part(v, 0.3, 0.8)
-        o.position.y = FLOOR_H * 0.15 * o.scale.y
+        o.position.y = o.userData.stands ? 0 : FLOOR_H * 0.15 * o.scale.y
       } else if (o.userData.slab && !o.userData.corridor) see(o, 1)
       else if (o.userData.corridor) {
         see(o, 1)
-        const h = (o as THREE.Mesh<THREE.BoxGeometry>).geometry.parameters.height
         o.scale.y = 1 - 0.9 * part(v, 0.4, 1)
-        o.position.y = (h * o.scale.y) / 2
+        o.position.y = o.userData.stands ? 0 : ((o as THREE.Mesh<THREE.BoxGeometry>).geometry.parameters.height * o.scale.y) / 2
       } else {
         // the glass of the open floor goes, but still takes the click for its home
         see(o, 1 - part(v, 0.42, 0.9))
@@ -1075,10 +1404,12 @@ function floorAt(event: PointerEvent) {
   // The podium, the lift core and the roof hide the homes behind them, so they take the click too.
   const hit = raycaster
     .intersectObjects([...floorGroups.map((f) => f.group), ...(structure ? [structure] : [])], true)
-    .find((h) => (h.object as THREE.Mesh).isMesh && h.object.parent !== rooms && h.object.visible && h.object.parent?.visible)
+    .find((h) => (h.object as THREE.Mesh).isMesh && h.object.parent !== rooms && h.object.visible && h.object.parent?.visible
+      // the upper storeys of a home on the open floor are out of sight: they do not take the click
+      && !(shown && h.object.parent === shown.group && h.point.y > shown.baseY + FLOOR_H + 0.05))
   if (!hit) return null
   const found = floorGroups.find((f) => f.group === hit.object.parent)
-  return found ? { ...found, found, unit: (hit.object.userData.unit as StackUnit | undefined) || null } : null
+  return found ? { ...found, found, unit: ((hit.object.userData.unit || hit.object.userData.ghost) as StackUnit | undefined) || null } : null
 }
 
 function onMove(event: PointerEvent) {
@@ -1093,7 +1424,7 @@ function onMove(event: PointerEvent) {
   if (f && host.value) {
     const rect = host.value.getBoundingClientRect()
     const free = f.floor.units.filter((u) => u.status === 'Available').length
-    const where = `${f.floor.tower ? f.floor.tower + ' · ' : ''}Floor ${f.floor.floor}`
+    const where = `${f.floor.tower ? f.floor.tower + ' · ' : ''}${levelLabel(f.floor.floor)}`
     hint.value = {
       x: Math.min(Math.max(event.clientX - rect.left, Math.min(150, rect.width / 2)), Math.max(rect.width - 150, rect.width / 2)),
       y: Math.max(event.clientY - rect.top, 64),
@@ -1228,7 +1559,7 @@ onMounted(() => {
   tick()
 })
 
-watch(() => [props.floors, props.joined, props.roofGarden], build)
+watch(() => [props.floors, props.joined, props.roofGarden, props.plate], build)
 watch(
   () => (props.selected ? `${props.selected.tower}|${props.selected.floor}` : ''),
   () => {
@@ -1295,10 +1626,13 @@ function light() {
   const up = Math.max(0, Math.sin(elevation))
   // the sun's direction in the scene: north is -z, east is +x
   const r = 60
+  // On a real outline the front of the scene is a known compass direction, so the sun stands where it
+  // does over the building.
+  const turn = props.plate ? THREE.MathUtils.degToRad(props.plate.up) + Math.PI : 0
   sun.position.set(
-    r * Math.cos(elevation) * Math.sin(azimuth),
+    r * Math.cos(elevation) * Math.sin(azimuth - turn),
     Math.max(2, r * Math.sin(elevation)),
-    -r * Math.cos(elevation) * Math.cos(azimuth),
+    -r * Math.cos(elevation) * Math.cos(azimuth - turn),
   )
   const low = 1 - Math.min(1, up * 2.2)
   sun.color.setRGB(1, 1 - low * 0.35, 1 - low * 0.6)
@@ -1320,6 +1654,7 @@ onBeforeUnmount(() => {
   panorama?.material.map?.dispose()
   if (water) (water.material as THREE.MeshPhysicalMaterial).alphaMap?.dispose()
   if (scene) dispose(scene)
+  planMaps.forEach((m) => m.dispose())
   facade?.day.dispose()
   facade?.lit.dispose()
   backdrop?.dispose()

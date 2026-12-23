@@ -27,13 +27,14 @@ from primeos.construction.timeline import timeline, timelines
 from primeos.prime_os.access import company_scope, company_sql
 from primeos.prime_os.payment_plan_utils import resolve_installment_due_date, split_total
 
-VIEW_TYPES = ("Plan", "Photo", "Panorama", "360 Tour", "Video", "3D Model", "Cutaway", "Fly-in", "Floor Cutaway")
+VIEW_TYPES = ("Plan", "Photo", "Panorama", "360 Tour", "Video", "3D Model", "Cutaway", "Fly-in", "Floor Cutaway", "Site Map")
 # What each kind of parent may carry. A walk-through (360° rooms), the cutaway of the home (the
 # roof lifted off, with a pin on each room) and the fly-in film that lands on it belong to an
-# apartment type; a floor cutaway (a whole floor from above, a pin on each home) to the project.
+# apartment type; a floor cutaway (a whole floor from above, a pin on each home) and a site map (the
+# grounds from above, a numbered mark on each amenity) to the project.
 PARENT_VIEW_TYPES = {
-	"Project": ("Plan", "Photo", "Panorama", "Video", "3D Model", "Floor Cutaway"),
-	"Unit Type": tuple(v for v in VIEW_TYPES if v != "Floor Cutaway"),
+	"Project": ("Plan", "Photo", "Panorama", "Video", "3D Model", "Floor Cutaway", "Site Map"),
+	"Unit Type": tuple(v for v in VIEW_TYPES if v not in ("Floor Cutaway", "Site Map")),
 }
 IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp")
 EXTENSIONS = {
@@ -46,6 +47,7 @@ EXTENSIONS = {
 	"Cutaway": IMAGE_EXTENSIONS,
 	"Fly-in": (".mp4", ".webm"),
 	"Floor Cutaway": IMAGE_EXTENSIONS,
+	"Site Map": IMAGE_EXTENSIONS,
 }
 # Pictures that may carry the same view at night, for the day and night slider.
 NIGHT_VIEW_TYPES = ("Cutaway", "Floor Cutaway")
@@ -161,7 +163,7 @@ def _media_rows(parent_doctype, parents):
 			"floor_to": floor_to,
 			"ai_generated": bool(row.ai_generated),
 		}
-		if view_type in ("360 Tour", "Cutaway", "Floor Cutaway"):
+		if view_type in ("360 Tour", "Cutaway", "Floor Cutaway", "Site Map"):
 			entry["hotspots"] = _read_hotspots(row.hotspots)
 		# a project's wide picture is what is around the building: its marks name the sides
 		if parent_doctype == "Project" and view_type == "Panorama":
@@ -266,7 +268,7 @@ def building(project):
 		filters={"project": proj.name, "company": proj.company},
 		fields=[
 			"name", "unit_code", "tower", "floor_no", "unit_type", "size_sqft", "status", "list_price",
-			"view", "is_sample_data",
+			"view", "position", "is_sample_data",
 		],
 		order_by="unit_code asc",
 		limit_page_length=0,
@@ -275,6 +277,7 @@ def building(project):
 		unit.floor_no = parse_floor(unit.floor_no)
 		unit.tower = (unit.tower or "").strip()
 		unit.view = (unit.view or "").strip() or None
+		unit.position = (unit.position or "").strip() or None
 		unit.size_sqft = flt(unit.size_sqft) or None
 		unit.list_price = flt(unit.list_price) or None
 		unit.is_sample_data = bool(unit.is_sample_data)
@@ -282,8 +285,8 @@ def building(project):
 	types = frappe.get_all(
 		"Unit Type", filters={"project": proj.name},
 		fields=[
-			"name", "type_name", "kind", "bedrooms", "size_sqft", "residence_class", "customisable",
-			"is_sample_data",
+			"name", "type_name", "kind", "bedrooms", "bathrooms", "storeys", "features", "size_sqft",
+			"residence_class", "customisable", "is_sample_data",
 		],
 		order_by="type_name asc",
 	)
@@ -292,6 +295,7 @@ def building(project):
 		t.name: {
 			"name": t.name, "type_name": t.type_name, "kind": t.kind,
 			"bedrooms": cint(t.bedrooms) or None, "size_sqft": flt(t.size_sqft) or None,
+			"bathrooms": cint(t.bathrooms) or None, "storeys": storeys_of(t), "features": features_of(t),
 			"residence_class": t.residence_class or None,
 			"customisable": bool(t.customisable),
 			"is_sample_data": bool(t.is_sample_data),
@@ -311,11 +315,14 @@ def building(project):
 			"usd_rate": _usd_rate(currency),
 			"rates": display_rates(currency),
 			"sun": read_sun(proj.name),
+			"plate": read_plate(proj.name),
+			"profile": read_profile(proj.name),
 		},
 		"can_manage": {
 			"project": bool(frappe.has_permission("Project", "write", doc=proj.name)),
 			"unit_type": bool(frappe.has_permission("Unit Type", "write")),
 			"unit": bool(frappe.has_permission("Property Unit", "write")),
+			"profile": bool(frappe.has_permission("Project Profile", "write")),
 		},
 		"media": _media_rows("Project", [proj.name])[proj.name],
 		# how far the building has got, so a buyer sees the progress without Construction access
@@ -323,6 +330,81 @@ def building(project):
 		"unit_types": unit_types,
 		"units": units,
 	}
+
+
+# ---- what a home and its building are ------------------------------------------------------------
+
+def storeys_of(kind):
+	"""How many levels a home of this type rises through."""
+	return cint(kind.get("storeys")) or (2 if kind.get("residence_class") == "Duplex" else 1)
+
+
+def features_of(kind):
+	return [line.strip() for line in (kind.get("features") or "").splitlines() if line.strip()]
+
+
+def read_plate(project):
+	"""The outline of every home and of the building round them, as project_book keeps it; None for a
+	project whose building is drawn from its inventory alone."""
+	try:
+		plate = json.loads(frappe.db.get_value("Project", project, "prime_plate") or "null")
+	except ValueError:
+		return None
+	return plate if isinstance(plate, dict) and isinstance(plate.get("homes"), dict) and plate["homes"] else None
+
+
+def plate_levels(position, floor, storeys):
+	"""Where a home is on the outline, as [(floor, key)]: a home of several storeys may have another
+	shape higher up, kept as "PH3@21"."""
+	return [(floor + n, position if not n else f"{position}@{floor + n}") for n in range(max(1, storeys))]
+
+
+PROFILE_TEXTS = ("tagline", "developer", "address", "phone", "website", "about", "location", "picture_note")
+PROFILE_PARTS = ("Facts", "Team", "Amenities", "Specification")
+MAX_PROFILE_LINES = 200
+
+
+def read_profile(project):
+	"""What is said about the project to its buyers; None until somebody has written it."""
+	row = frappe.db.get_value("Project Profile", {"project": project}, ["name", *PROFILE_TEXTS], as_dict=True) if project else None
+	if not row:
+		return None
+	lines = frappe.get_all(
+		"Project Profile Line", filters={"parenttype": "Project Profile", "parent": row.name},
+		fields=["part", "section", "title", "detail"], order_by="idx asc", limit_page_length=0,
+	)
+	return {field: row[field] or "" for field in PROFILE_TEXTS} | {
+		"lines": [{k: line[k] or "" for k in ("part", "section", "title", "detail")} for line in lines]
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_profile(project, texts, lines):
+	"""Write what buyers read about the project. For whoever may edit its profile."""
+	proj = _studio_project(project)
+	texts, lines = frappe.parse_json(texts), frappe.parse_json(lines)
+	if not isinstance(texts, dict) or not isinstance(lines, list):
+		frappe.throw(_("The project's details could not be read. Reload the page and try again."))
+	if len(lines) > MAX_PROFILE_LINES:
+		frappe.throw(_("There is room for {0} lines, and these are {1}.").format(MAX_PROFILE_LINES, len(lines)))
+	name = frappe.db.get_value("Project Profile", {"project": proj.name})
+	doc = frappe.get_doc("Project Profile", name) if name else frappe.new_doc("Project Profile", project=proj.name)
+	doc.check_permission("write" if name else "create")
+	for field in PROFILE_TEXTS:
+		if field in texts:
+			doc.set(field, frappe.utils.cstr(texts[field]).strip())
+	doc.set("lines", [])
+	for line in lines:
+		if not isinstance(line, dict) or line.get("part") not in PROFILE_PARTS:
+			frappe.throw(_("Each line belongs to one of: {0}.").format(", ".join(PROFILE_PARTS)))
+		title = frappe.utils.cstr(line.get("title")).strip()
+		rest = {k: frappe.utils.cstr(line.get(k)).strip() for k in ("section", "detail")}
+		if title:
+			doc.append("lines", {"part": line["part"], "title": title} | rest)
+		elif rest["detail"]:
+			frappe.throw(_("{0}: the line \"{1}\" needs its middle box filled in.").format(_(line["part"]), rest["detail"][:80]))
+	doc.save()
+	return read_profile(proj.name)
 
 
 # Currencies a buyer can switch Studio prices into, besides the project's own.

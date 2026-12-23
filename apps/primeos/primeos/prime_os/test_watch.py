@@ -4,6 +4,8 @@
 """The Management Panel (prime_os/watch.py): what counts as coming up, waiting and missed, who sees
 it, and who is told, once, when work is missed."""
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, add_to_date, now_datetime, nowdate
@@ -56,7 +58,7 @@ class TestWatch(FrappeTestCase):
 			"scheduled_on": on or add_to_date(now_datetime(), days=5), "status": status, "conducted_by": self.agent.name,
 		}).insert()
 		if asked_days_ago:
-			frappe.db.set_value("Site Visit", doc.name, "creation", add_to_date(now_datetime(), days=-asked_days_ago), update_modified=False)
+			frappe.db.set_value("Site Visit", doc.name, "requested_on", add_to_date(now_datetime(), days=-asked_days_ago), update_modified=False)
 		return doc
 
 	def rule(self, key, user=SALES_A, **more):
@@ -190,6 +192,9 @@ class TestWatch(FrappeTestCase):
 		watch.notify()
 		self.assertEqual(self.told(SALES_A), [])
 		self.assertIsNone(self.rule("visit_requests")[0])
+		# it can be switched on again from the panel, by whoever may set it
+		self.assertEqual([r["key"] for r in self.rule("visit_requests", ADMIN)[1]["off"]], ["visit_requests"])
+		self.assertEqual(self.rule("visit_requests", MANAGER)[1]["off"], [])
 		frappe.set_user(ADMIN)
 		watch.set_rule("visit_requests", off=0)
 		watch.notify()
@@ -208,6 +213,76 @@ class TestWatch(FrappeTestCase):
 		self.assertEqual(watch.set_rule("visit_requests", 4)["days"], 4)
 		self.assertEqual(frappe.db.get_single_value("Watch Settings", "escalate_after"), 2)
 		self.assertTrue(visit.name)
+
+	def test_nobody_hears_of_a_record_they_may_not_open(self):
+		visit = self.visit(asked_days_ago=3)
+		# the person named has moved to another company: those who hold the role there now hear of it
+		frappe.db.delete("User Permission", {"user": SALES_A})
+		_user(SALES_A, ["Sales Executive"], frappe.get_all("Company", filters={"name": ["not like", "_Test%"]}, pluck="name")[1])
+		watch.notify()
+		self.assertEqual((self.told(SALES_A), len(self.told(MANAGER))), ([], 1))
+		rule, row, known = watch.BY_KEY["visit_requests"], frappe._dict(name=visit.name, company=None), {}
+		# a record of no company is for those who see every company
+		self.assertFalse(watch._may(rule, row, MANAGER, known))
+		self.assertFalse(watch._may(rule, frappe._dict(name=visit.name, company=self.company), NO_ROLE, known))
+
+	def test_many_new_misses_come_as_one_notice(self):
+		for _n in range(watch.FEW + 1):
+			self.visit(asked_days_ago=3)
+		watch.notify()
+		watch.notify()
+		self.assertEqual(len(self.told(SALES_A)), 1)
+		self.assertIn(f"{watch.FEW + 1} records", self.told(SALES_A)[0])
+		self.assertEqual(frappe.db.count("Watch Alert", {"rule": "visit_requests", "level": 1}), watch.FEW + 1)
+
+	def test_switching_telling_off_and_on_does_not_tell_twice(self):
+		self.visit(asked_days_ago=3)
+		watch.notify()
+		watch.set_telling(quiet=1)
+		watch.notify()
+		watch.set_telling(quiet=0)
+		watch.set_rule("visit_requests", off=1)
+		watch.notify()
+		watch.set_rule("visit_requests", off=0)
+		watch.notify()
+		self.assertEqual(len(self.told(SALES_A)), 1)
+
+	def test_a_check_that_fails_does_not_stop_the_others(self):
+		self.visit(asked_days_ago=3)
+		found = watch._found
+
+		def broken(rule, *args, **kwargs):
+			if rule["key"] == "new_leads":
+				raise ValueError("a broken check")
+			return found(rule, *args, **kwargs)
+
+		with patch.object(watch, "_found", broken):
+			watch.notify()
+			self.assertEqual(len(self.told(SALES_A)), 1)
+			rule, data = self.rule("visit_requests")
+			self.assertEqual((rule["missed"], data["failed"]), (1, ["New enquiries to follow up"]))
+
+	def test_a_visit_moved_to_another_day_waits_afresh(self):
+		visit = self.visit(asked_days_ago=5)
+		visit.reload()
+		visit.scheduled_on = add_to_date(now_datetime(), days=8)
+		visit.save()
+		self.assertEqual(self.rule("visit_requests")[0]["missed"], 0)
+
+	def test_a_quotation_that_led_to_a_reservation_was_answered(self):
+		quotation = frappe.get_doc({
+			"doctype": "Property Quotation", "property_unit": self.unit.name, "lead": self.lead.name, "status": "Sent",
+			"valid_till": add_days(nowdate(), 5),
+		})
+		quotation.flags.ignore_mandatory = quotation.flags.ignore_validate = True
+		quotation.insert()
+		frappe.db.set_value("Property Quotation", quotation.name, {"company": self.company, "valid_till": add_days(nowdate(), -2)})
+		names = lambda: [row.name for row in watch._found(watch.BY_KEY["quotations"], [self.company], frappe.get_all, watch._settings())]
+		self.assertIn(quotation.name, names())
+		held = frappe.get_doc({"doctype": "Reservation", "quotation": quotation.name, "status": "Active", "property_unit": self.unit.name})
+		held.name = f"RES-{self.tag}"
+		held.db_insert()
+		self.assertNotIn(quotation.name, names())
 
 	# ---- setting it
 

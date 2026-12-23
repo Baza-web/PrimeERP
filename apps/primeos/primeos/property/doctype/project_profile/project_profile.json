@@ -1,0 +1,150 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-23 16:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-23 16:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Property",
+ "owner": "Administrator",
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "name": "Project Profile",
+ "field_order": [
+  "project",
+  "company",
+  "tagline",
+  "developer",
+  "column_break_1",
+  "address",
+  "phone",
+  "website",
+  "section_break_1",
+  "about",
+  "location",
+  "picture_note",
+  "lines"
+ ],
+ "fields": [
+  {
+   "fieldname": "project",
+   "fieldtype": "Link",
+   "label": "Project",
+   "options": "Project",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "read_only": 1,
+   "fetch_from": "project.company",
+   "in_standard_filter": 1,
+   "description": "Set automatically from the Project; it is what restricts this record to users assigned to that company."
+  },
+  {
+   "fieldname": "tagline",
+   "fieldtype": "Data",
+   "label": "Tagline"
+  },
+  {
+   "fieldname": "developer",
+   "fieldtype": "Data",
+   "label": "Developer"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "address",
+   "fieldtype": "Data",
+   "label": "Address"
+  },
+  {
+   "fieldname": "phone",
+   "fieldtype": "Data",
+   "label": "Phone"
+  },
+  {
+   "fieldname": "website",
+   "fieldtype": "Data",
+   "label": "Website"
+  },
+  {
+   "fieldname": "section_break_1",
+   "fieldtype": "Section Break",
+   "label": "What Buyers Read"
+  },
+  {
+   "fieldname": "about",
+   "fieldtype": "Long Text",
+   "label": "About the Project"
+  },
+  {
+   "fieldname": "location",
+   "fieldtype": "Long Text",
+   "label": "About the Place"
+  },
+  {
+   "fieldname": "picture_note",
+   "fieldtype": "Small Text",
+   "label": "Note With the Pictures"
+  },
+  {
+   "fieldname": "lines",
+   "fieldtype": "Table",
+   "label": "Facts, Team, Amenities and Specification",
+   "options": "Project Profile Line"
+  }
+ ],
+ "permissions": [
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1,
+   "delete": 1,
+   "role": "System Manager"
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1,
+   "role": "Sales Manager"
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1,
+   "role": "Project Manager"
+  }
+ ],
+ "autoname": "field:project",
+ "naming_rule": "By fieldname",
+ "description": "What is said about a project to its buyers."
+}

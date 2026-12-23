@@ -311,7 +311,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
                 currentNav.label
               }}</span>
               <span
-                v-if="branding.sampleData"
+                v-if="branding.sampleData && !route.path.startsWith('/prime-os/studio')"
                 class="po-pill shrink-0 bg-amber-100 text-amber-900"
                 title="Made-up records are loaded on this site so every screen has something to show. They can be taken away again."
                 >Sample data</span

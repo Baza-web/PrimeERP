@@ -204,6 +204,7 @@ fixtures = [
 					"Project-prime_budget_column_break",
 					"Project-prime_budget_section",
 					"Project-prime_plans_section",
+					"Project-prime_plate",
 					"Project-prime_sunlight",
 					"Project-total_budget",
 					"Supplier-is_contractor",

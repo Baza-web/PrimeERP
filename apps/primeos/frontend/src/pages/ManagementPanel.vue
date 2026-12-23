@@ -55,6 +55,8 @@ interface Panel {
   quiet: boolean
   escalate_after: number
   can_set: boolean
+  off: { key: string; title: string }[]
+  failed: string[]
 }
 interface Opened {
   key: string
@@ -69,6 +71,7 @@ interface Opened {
   told: string
   items: Item[]
   total: number
+  more: boolean
 }
 
 const data = ref<Panel | null>(null)
@@ -122,7 +125,7 @@ const dayTime = (v: string) => {
 }
 const SCREEN: Record<string, string> = {
   'sales-pipeline': 'Sales Pipeline', crm: 'CRM', collections: 'Collections', construction: 'Construction', procurement: 'Procurement',
-  accounts: 'Accounts', legal: 'Legal', 'customer-service': 'Customer Service', handover: 'Property Handover', hr: 'HR',
+  accounts: 'Accounts', finance: 'Finance', legal: 'Legal', 'customer-service': 'Customer Service', handover: 'Property Handover', hr: 'HR',
 }
 
 // ---- the ring: each department around the number that matters most
@@ -211,8 +214,9 @@ async function saveTelling() {
       <p v-if="!data && loading" class="po-mp-empty">Reading every department…</p>
 
       <template v-if="data">
-        <p v-if="!data.departments.length" class="po-mp-empty">Nothing you may read is watched here. Ask an administrator for access to a department.</p>
-        <template v-else>
+        <p v-if="data.failed.length" class="po-mp-error" role="alert">This could not be read just now, and is not counted below: {{ data.failed.join(', ') }}.</p>
+        <p v-if="!data.departments.length && !data.off.length" class="po-mp-empty">Nothing you may read is watched here. Ask an administrator for access to a department.</p>
+        <template v-if="data.departments.length">
           <section class="po-mp-top">
             <div class="po-mp-hub" :data-state="worst(data.totals)">
               <svg viewBox="0 0 100 100" aria-hidden="true">
@@ -300,16 +304,24 @@ async function saveTelling() {
               </div>
             </article>
           </section>
+        </template>
 
+        <template v-if="data.departments.length || data.off.length">
           <section class="po-mp-how">
             <h2>How the panel works</h2>
             <p>
               Each line is a record with a date that has come, read from the screens you already use. The check for missed work runs every hour<template v-if="data.last_run">; the last was on {{ dayTime(data.last_run) }}</template>.
-              {{ data.quiet ? 'Nobody is told about missed work: telling is switched off.' : 'When work is missed, the person responsible is told once in the bell at the top of the screen. If it is still missed later, their manager is told too.' }}
+              {{ data.quiet ? 'Telling is switched off here. Only overdue instalments and construction stages are still told, by their own daily check.' : 'When work is missed, the person responsible is told once in the bell at the top of the screen. If it is still missed later, their manager is told too.' }}
               Nobody is told about sample records. Open a check to see when it counts work as missed.
             </p>
+            <div v-if="data.off.length" class="mt-4">
+              <h3 class="font-bold">Switched off</h3>
+              <div class="mt-2 flex flex-wrap gap-2">
+                <button v-for="r in data.off" :key="r.key" type="button" class="po-btn-glass" :disabled="opening === r.key" @click="open(r.key)">{{ r.title }} · Set</button>
+              </div>
+            </div>
             <form v-if="data.can_set" class="po-mp-set" @submit.prevent="saveTelling">
-              <label class="flex min-h-11 items-center gap-2"><input v-model="telling.quiet" type="checkbox" class="size-5" /> Tell nobody (the panel still shows everything)</label>
+              <label class="flex min-h-11 items-center gap-2"><input v-model="telling.quiet" type="checkbox" class="size-5" /> Tell nobody from this panel (it still shows everything)</label>
               <label class="flex min-h-11 items-center gap-2">Days before a manager is told <input v-model.number="telling.escalate_after" type="number" min="0" max="365" inputmode="numeric" /></label>
               <button type="submit" class="po-btn-glass">Save</button>
             </form>
@@ -333,8 +345,8 @@ async function saveTelling() {
             <router-link :to="`/prime-os/${opened.route}`" class="po-btn mt-3 min-h-11 justify-center">Open {{ SCREEN[opened.route] || 'the screen' }} to deal with them</router-link>
           </section>
           <section>
-            <h3 class="po-label">{{ opened.total ? `${plural(opened.total, 'record')}` : 'Nothing here' }}</h3>
-            <p v-if="!opened.total" class="text-sm text-gray-600">Nothing is coming up, waiting or missed.</p>
+            <h3 class="po-label">{{ opened.off ? 'Switched off' : opened.total ? `${plural(opened.total, 'record')}${opened.more ? ' or more' : ''}` : 'Nothing here' }}</h3>
+            <p v-if="!opened.total" class="text-sm text-gray-600">{{ opened.off ? 'This check is not read while it is off.' : 'Nothing is coming up, waiting or missed.' }}</p>
             <ul class="po-mp-list">
               <li v-for="i in opened.items" :key="i.name">
                 <span class="po-pill" :class="i.state === 'missed' ? 'bg-red-100 text-red-800' : i.state === 'waiting' ? 'bg-amber-100 text-amber-900' : 'bg-sky-100 text-sky-900'">{{ STATE[i.state].label }}</span>

@@ -17,7 +17,7 @@ export interface JourneyPicture extends JourneyMedia {
 export interface JourneyHome {
   tower: string
   floor: number | null
-  /** 2 for a duplex */
+  /** how many levels it rises through: 2 for a duplex */
   span: number
   /** its place on its level, from 1; 0 when not known */
   place: number
@@ -25,7 +25,9 @@ export interface JourneyHome {
   /** the media of its type */
   media: JourneyPicture[]
 }
-export const levelLabel = (floor: number, span = 1) => (span > 1 ? `Levels ${floor}–${floor + span - 1}` : `Level ${floor}`)
+/** What a project calls its parts, from their own names. */
+export const partName = (names: string[]) => (names.some((n) => /^tower\b/i.test(n)) ? 'Tower' : 'Wing')
+export const levelLabel = (floor: number, span = 1) => (span > 1 ? `Levels ${floor || 'G'}–${floor + span - 1}` : floor ? `Level ${floor}` : 'Ground floor')
 
 export function journeyOf(
   home: JourneyHome,

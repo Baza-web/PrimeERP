@@ -167,7 +167,7 @@ class TestStudio(FrappeTestCase):
 		penthouse = data["unit_types"][self.penthouse.name]
 		self.assertEqual((penthouse["bedrooms"], penthouse["size_sqft"]), (4, 2400))
 		self.assertEqual(data["project"]["currency"], frappe.db.get_value("Company", self.company_a, "default_currency"))
-		self.assertEqual(data["can_manage"], {"project": False, "unit_type": False, "unit": False})
+		self.assertEqual(data["can_manage"], {"project": False, "unit_type": False, "unit": False, "profile": False})
 
 	def test_a_home_carries_what_it_looks_out_on(self):
 		frappe.db.set_value("Property Unit", self.u_21a.name, "view", " Marina view ")

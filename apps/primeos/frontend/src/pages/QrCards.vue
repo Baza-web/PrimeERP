@@ -23,15 +23,15 @@ const towers = ref<string[]>([])
 const tower = ref('')
 const loading = ref(true)
 const tooMany = ref(false)
-// levels that fit on one printing, when a wing or a project has too many homes for one
-const parts = ref<{ from: number; to: number; homes: number }[]>([])
+// levels that fit on one printing, when a tower or a project has too many homes for one
+const parts = ref<{ from: number | 'none'; to: number | 'none'; homes: number }[]>([])
 const part = ref('')
 const error = ref('')
 const PER = 8
 const cards = computed(() => homes.value.filter((h) => !h.gone && !h.qr_off))
 const sheets = computed(() => Array.from({ length: Math.ceil(cards.value.length / PER) }, (_, i) => cards.value.slice(i * PER, (i + 1) * PER)))
 let asking = 0
-async function load(wing = '', levels?: { from: number; to: number }) {
+async function load(wing = '', levels?: { from: number | 'none'; to: number | 'none' }) {
   const mine = ++asking
   tower.value = wing
   part.value = levels ? `${levels.from}-${levels.to}` : ''
@@ -74,19 +74,19 @@ onBeforeUnmount(() => {
   <div class="po-bro">
     <div class="po-bro-bar flex-wrap">
       <router-link to="/prime-os/studio" class="po-btn-glass">Back</router-link>
-      <div v-if="towers.length > 1" class="flex flex-1 flex-wrap gap-2" role="group" aria-label="Wing">
+      <div v-if="towers.length > 1" class="flex flex-1 flex-wrap gap-2" role="group" aria-label="Part of the project">
         <button v-if="!tooMany" type="button" class="po-btn-glass" :aria-pressed="!tower" @click="load()">All</button>
         <button v-for="t in towers" :key="t" type="button" class="po-btn-glass" :aria-pressed="tower === t" @click="load(t)">{{ t }}</button>
       </div>
       <button type="button" class="po-btn-gold" :disabled="loading || !cards.length" @click="print"><span class="lucide-printer size-4" aria-hidden="true" /> {{ loading ? 'Drawing the codes…' : `Print ${cards.length} codes` }}</button>
     </div>
     <p v-if="error" class="po-qr-note" role="alert">{{ error }}</p>
-    <p v-else-if="!loading && tooMany && !tower && towers.length > 1" class="po-qr-note">This project has many homes. Choose a wing to print.</p>
+    <p v-else-if="!loading && tooMany && !tower && towers.length > 1" class="po-qr-note">This project has many homes. Choose one of its parts above to print.</p>
     <div v-else-if="parts.length && (tooMany || part)" class="po-qr-note">
       <p>There are too many homes here for one printing. Choose the levels to print.</p>
       <div class="mt-3 flex flex-wrap justify-center gap-2" role="group" aria-label="Levels">
         <button v-for="p in parts" :key="p.from" type="button" class="po-btn-glass" :aria-pressed="part === `${p.from}-${p.to}`" @click="load(tower, p)">
-          {{ p.from === p.to ? `Level ${p.from}` : `Levels ${p.from} to ${p.to}` }} ({{ p.homes }})
+          {{ p.from === 'none' ? 'Homes with no level' : p.from === p.to ? (p.from ? `Level ${p.from}` : 'Ground floor') : `${p.from ? `Levels ${p.from}` : 'Ground floor'} to ${p.to}` }} ({{ p.homes }})
         </button>
       </div>
     </div>

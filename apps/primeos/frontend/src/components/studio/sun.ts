@@ -2,7 +2,8 @@
 // latitude and longitude, the date and the clock of its time zone (the usual low-precision
 // formulas of the Astronomical Almanac, good to a small fraction of a degree). The light in a room
 // is worked out from the sample layout: its windows, the ceiling, and the balcony of the home above.
-// Buildings around are not counted, and every screen that shows this says so.
+// A home drawn from its real floor plan has no rooms measured for it, so there only the side its balcony
+// is on is spoken of. Buildings around are not counted, and every screen that shows this says so.
 import { computed, reactive, ref, watch } from 'vue'
 import { homeAlone, type Home, type PlateUnit } from './homePlan'
 
@@ -116,13 +117,16 @@ export function sunlit(home: Home, zoneKey: string, sun: SunPlace, faces: number
 }
 
 const STEP = 1 / 12
-/** The day's sunrise and sunset, and when the sun falls in each room on the window side. */
-export function sunDay(home: Home, day: string, site: SunSite, faces: number) {
+/** Whether the sun stands in front of a side that looks towards `faces`. */
+const onSide = (sun: SunPlace, faces: number) => sun.elevation > 0 && Math.cos((sun.azimuth - faces) * RAD) > 0.03
+/** The day's sunrise and sunset, and when the sun falls in each room on the window side; for a home
+ * whose rooms are not measured (`home` is null), when it is on the balcony side. */
+export function sunDay(home: Home | null, day: string, site: SunSite, faces: number) {
   const midnight = clockAt(day, 0, site.time_zone).getTime()
   const at = (hour: number) => sunPlace(new Date(midnight + hour * 3600000), site)
   let rise: number | null = null
   let set: number | null = null
-  const rooms: SunnyRoom[] = home.zones.filter((z) => z.side === 'view').map((z) => ({ key: z.key, label: z.label, times: [] }))
+  const rooms: SunnyRoom[] = !home ? [{ key: 'side', label: 'Balcony side', times: [] }] : home.zones.filter((z) => z.side === 'view').map((z) => ({ key: z.key, label: z.label, times: [] }))
   for (let i = 0; i <= 24 / STEP; i++) {
     const hour = i * STEP
     const sun = at(hour)
@@ -132,7 +136,7 @@ export function sunDay(home: Home, day: string, site: SunSite, faces: number) {
       set = hour
     }
     for (const room of rooms) {
-      if (sunlit(home, room.key, sun, faces) < 0.02) continue
+      if (home ? sunlit(home, room.key, sun, faces) < 0.02 : !onSide(sun, faces)) continue
       const last = room.times[room.times.length - 1]
       if (last && hour - last[1] < STEP * 1.5) last[1] = hour
       else room.times.push([hour, hour])
@@ -142,12 +146,14 @@ export function sunDay(home: Home, day: string, site: SunSite, faces: number) {
   return { rise, set, rooms, at }
 }
 
-/** When the sun is in a home's living room today. */
-export const homeSun = (unit: PlateUnit, neighbours: PlateUnit[], site: SunSite, faces: number) =>
-  sunDay(homeAlone(unit, neighbours), today(site.time_zone), site, faces).rooms.find((r) => r.key === 'living')?.times || []
+/** The room that matters most to say when the sun is in it. */
+export const mainRoom = (rooms: SunnyRoom[]) => rooms.find((r) => r.key === 'living') || rooms[0]
+/** When the sun is in a home's living room today, or on its balcony side where its rooms are not measured. */
+export const homeSun = (unit: PlateUnit, neighbours: PlateUnit[], site: SunSite, faces: number, real = false) =>
+  mainRoom(sunDay(real ? null : homeAlone(unit, neighbours), today(site.time_zone), site, faces).rooms)?.times || []
 
 /** One home's sunlight for a screen: the day and hour on show, the light then, and the times of the day. */
-export function useSunHome(from: () => { unit: PlateUnit; neighbours: PlateUnit[]; site: SunSite; faces: number } | null) {
+export function useSunHome(from: () => { unit: PlateUnit; neighbours: PlateUnit[]; site: SunSite; faces: number; real?: boolean } | null) {
   const zone = () => from()?.site.time_zone || 'UTC'
   const now = ref(today(zone()))
   const days = computed(() => {
@@ -170,11 +176,11 @@ export function useSunHome(from: () => { unit: PlateUnit; neighbours: PlateUnit[
     const f = from()
     if (!f) return null
     const home = homeAlone(f.unit, f.neighbours)
-    return { ...f, home, ...sunDay(home, day.value, f.site, f.faces) }
+    return { ...f, home, ...sunDay(f.real ? null : home, day.value, f.site, f.faces) }
   })
   /** the main room, and the longest time the sun is in it */
   const best = computed(() => {
-    const room = ready.value?.rooms.find((r) => r.key === 'living')
+    const room = ready.value && mainRoom(ready.value.rooms)
     return [...(room?.times || [])].sort((a, b) => b[1] - b[0] - (a[1] - a[0]))[0] || null
   })
   // begin where there is something to see
