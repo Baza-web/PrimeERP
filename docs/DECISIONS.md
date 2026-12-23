@@ -227,3 +227,9 @@ filter, "where to cut cost" hints.
   so a plan saved from one customer's deal is never shown to another by accident.
 - Numbers are cleaned in the record itself, so the Desk and the API follow the same rules as the Studio.
 - Deleting a home deletes its links; removing the sample data does too.
+
+## Homes side by side (D37, 23 December 2026)
+
+- Up to three homes of one project, chosen from "Find my home" or on a home itself. The choice lives on the screen only:
+  nothing is saved about a buyer.
+- It marks the lowest price and the largest size as facts and recommends nothing. With prices hidden, no figure shows.

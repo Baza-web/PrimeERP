@@ -142,6 +142,10 @@ export function sunDay(home: Home, day: string, site: SunSite, faces: number) {
   return { rise, set, rooms, at }
 }
 
+/** When the sun is in a home's living room today. */
+export const homeSun = (unit: PlateUnit, neighbours: PlateUnit[], site: SunSite, faces: number) =>
+  sunDay(homeAlone(unit, neighbours), today(site.time_zone), site, faces).rooms.find((r) => r.key === 'living')?.times || []
+
 /** One home's sunlight for a screen: the day and hour on show, the light then, and the times of the day. */
 export function useSunHome(from: () => { unit: PlateUnit; neighbours: PlateUnit[]; site: SunSite; faces: number } | null) {
   const zone = () => from()?.site.time_zone || 'UTC'

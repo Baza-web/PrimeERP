@@ -29,6 +29,7 @@ import ShareHome from '../components/studio/ShareHome.vue'
 import SunStage from '../components/studio/SunStage.vue'
 import SunTimes from '../components/studio/SunTimes.vue'
 import SunSetup from '../components/studio/SunSetup.vue'
+import CompareHomes, { type Compared } from '../components/studio/CompareHomes.vue'
 import { useSunHome, type SunSite } from '../components/studio/sun'
 import WelcomeShow from '../components/studio/WelcomeShow.vue'
 import ProjectTimeline, { type Timeline } from '../components/ProjectTimeline.vue'
@@ -135,6 +136,8 @@ function openProject(name: string) {
   choseDiagram = false
   clearFind()
   buyer.value = ''
+  picked.value = []
+  comparing.value = false
   selling.value = false
   stage.value = 'building'
   // not the last project's building while this one loads
@@ -460,6 +463,47 @@ function startFind() {
   if (floorKey.value) closeLevel()
   if (buildingView.value !== 'picture' && buildingView.value !== 'stack') buildingView.value = facadePhoto.value && !choseDiagram ? 'picture' : 'stack'
   explore()
+}
+
+// ---- compare: up to three homes the buyer is choosing between ----------------------------------------
+const MOST = 3
+const picked = ref<string[]>([])
+const comparing = ref(false)
+const pickedUnits = computed(() => picked.value.map((n) => (data.value?.units || []).find((u) => u.name === n)).filter((u): u is Unit => !!u))
+function pick(u: Unit) {
+  if (picked.value.includes(u.name)) picked.value = picked.value.filter((n) => n !== u.name)
+  else if (picked.value.length < MOST) picked.value = [...picked.value, u.name]
+  if (picked.value.length < 2) comparing.value = false
+}
+const compared = computed<Compared[]>(() =>
+  !comparing.value
+    ? []
+    : pickedUnits.value.map((u) => {
+        const t = typeOf(u)
+        const plate = plateUnit(u)
+        const sqft = plate.size
+        const level = floors.value.find((f) => f.floor === u.floor_no && f.tower === (u.tower || ''))
+        const pic = t?.media.find((m) => m.view_type === 'Photo') || t?.media.find((m) => m.view_type === 'Cutaway') || null
+        const each = u.list_price && sqft ? u.list_price / (areaUnit.value === 'ft' ? sqft : sqft * SQM_PER_SQFT) : null
+        return {
+          unit: plate,
+          neighbours: u.floor_no == null ? [] : (level?.units || []).map((x) => plateUnit(x as Unit)),
+          picture: pic ? { url: pic.url, ai: !!pic.ai_generated } : null,
+          status: statusLabel(u.status),
+          price: u.list_price,
+          priceText: money(u.list_price),
+          perArea: each ? `${money(Math.round(each))} / ${areaUnit.value === 'ft' ? 'ft²' : 'm²'}` : '—',
+          sizeText: area(sqft),
+          level: u.floor_no == null ? '—' : t?.residence_class === 'Duplex' ? `${u.floor_no}–${u.floor_no + 1}` : `${u.floor_no}`,
+          wing: u.tower || '',
+          sample: !!u.is_sample_data,
+          faces: data.value?.project.sun?.faces[(u.view || '').trim()] ?? null,
+        }
+      }),
+)
+function openCompared(name: string) {
+  comparing.value = false
+  openUnitByName(name)
 }
 
 // ---- one buyer: the welcome with their name, then holding or quoting the home on show ------------
@@ -1156,6 +1200,9 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                 <button v-if="can('Buyer Link') && !['Sold', 'Handed Over'].includes(unit.status)" type="button" class="po-btn min-h-11 justify-center" @click="sharing = 'home'">
                   <span class="lucide-send size-4" aria-hidden="true" /> Send this home to a buyer
                 </button>
+                <button type="button" class="po-btn min-h-11 justify-center" :aria-pressed="picked.includes(unit.name)" :disabled="!picked.includes(unit.name) && picked.length >= MOST" @click="pick(unit)">
+                  <span :class="picked.includes(unit.name) ? 'lucide-check' : 'lucide-columns-3'" class="size-4" aria-hidden="true" /> {{ picked.includes(unit.name) ? 'In the comparison' : picked.length >= MOST ? `${MOST} homes are being compared` : 'Compare with another home' }}
+                </button>
                 <button type="button" :class="canSell ? 'po-btn min-h-11' : 'po-btn-gold !rounded-[10px]'" class="justify-center" :disabled="unit.status !== 'Available'" @click="bookViewing">
                   <span class="lucide-calendar-check size-4" aria-hidden="true" /> Book a viewing
                 </button>
@@ -1474,6 +1521,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                   </div>
                   <ul class="max-h-[34rem] divide-y divide-gray-100 overflow-auto">
                     <li v-for="u in fitting" :key="u.name">
+                      <div class="flex items-stretch">
                       <button type="button" class="po-fit-row" @click="openUnit(u)">
                         <span class="min-w-0">
                           <span class="block font-bold text-gray-900">{{ u.unit_code }}</span>
@@ -1482,6 +1530,10 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                         </span>
                         <span v-if="showPrices" class="flex-none text-sm font-bold tabular-nums text-gray-900">{{ money(u.list_price) }}</span>
                       </button>
+                      <button type="button" class="po-fit-pick" :aria-pressed="picked.includes(u.name)" :disabled="!picked.includes(u.name) && picked.length >= MOST" :aria-label="picked.includes(u.name) ? `Take ${u.unit_code} out of the comparison` : `Compare ${u.unit_code}`" @click="pick(u)">
+                        <span :class="picked.includes(u.name) ? 'lucide-check' : 'lucide-plus'" class="size-4" aria-hidden="true" />
+                      </button>
+                      </div>
                     </li>
                     <li v-if="!fitting.length" class="px-5 py-6 text-sm text-gray-600">No home on sale fits all of this. Try a higher budget, or any view.</li>
                   </ul>
@@ -1555,6 +1607,21 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
         :note="priceNote"
         @close="selling = false"
         @sold="reload"
+      />
+      <div v-if="pickedUnits.length && !comparing && data" class="po-compare-bar" role="region" aria-label="Homes to compare">
+        <button v-for="u in pickedUnits" :key="u.name" type="button" class="po-compare-chip" :aria-label="`Take ${u.unit_code} out`" @click="pick(u)">{{ u.unit_code }} <span class="lucide-x size-3.5" aria-hidden="true" /></button>
+        <button v-if="pickedUnits.length > 1" type="button" class="po-btn-gold min-h-11" @click="comparing = true">Compare {{ pickedUnits.length }} homes</button>
+        <span v-else class="px-2 text-sm">Add one more home</span>
+      </div>
+      <CompareHomes
+        v-if="comparing && data"
+        :homes="compared"
+        :project="data.project.project_name"
+        :show-prices="showPrices"
+        :site="data.project.sun || null"
+        @close="comparing = false"
+        @open="openCompared"
+        @remove="(n) => pick(pickedUnits.find((u) => u.name === n)!)"
       />
       <SunSetup v-if="sunSetup && data" :project="data.project.name" :views="viewNames" :sun="data.project.sun || null" @close="sunSetup = false" @saved="(s) => ((data!.project.sun = s), (sunSetup = false))" />
       <ShareHome
