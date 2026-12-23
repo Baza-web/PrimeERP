@@ -12,7 +12,10 @@ TERMINAL_STATUSES = {"Sold", "Handed Over"}
 class PropertyUnit(Document):
 	def on_trash(self):
 		# a private page of a home that is gone shows nothing: it goes with the home
-		frappe.db.delete("Buyer Link", {"property_unit": self.name})
+		links = frappe.get_all("Buyer Link", filters={"property_unit": self.name}, pluck="name")
+		frappe.db.delete("Buyer Link", {"name": ["in", links]})
+		frappe.db.delete("Buyer Link Home", {"parent": ["in", links]})
+		frappe.db.delete("Buyer Link Home", {"property_unit": self.name})
 
 	def validate(self):
 		self.validate_status_is_not_reversed()

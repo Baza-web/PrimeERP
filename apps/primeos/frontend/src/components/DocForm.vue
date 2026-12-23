@@ -61,7 +61,7 @@ function blank(field: FieldDef): any {
 }
 
 // A field that points at records the subscription does not include has nothing to offer.
-const fields = computed(() => props.fields.filter((f) => planHasDoctype(f.doctype)))
+const fields = computed(() => props.fields.filter((f) => typeof f.doctype === 'function' || planHasDoctype(f.doctype)))
 
 // A table field holds its lines as plain objects, one per line, each with a key of its own so a
 // removed line does not hand its inputs to the next one.
@@ -320,8 +320,8 @@ const hasTable = computed(() => fields.value.some((f) => f.type === 'table'))
               <button
                 type="button"
                 class="po-rows-remove"
-                :aria-label="`Remove line ${i + 1} of ${field.label}`"
-                @click="removeRow(field, i)"
+                :aria-label="`Remove line ${Number(i) + 1} of ${field.label}`"
+                @click="removeRow(field, Number(i))"
               >
                 <span class="lucide-trash-2" aria-hidden="true" />
               </button>

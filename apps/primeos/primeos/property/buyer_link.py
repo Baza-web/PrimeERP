@@ -1,15 +1,21 @@
 # Copyright (c) 2026, Prime Lands PLC and contributors
 # For license information, please see license.txt
 
-"""A private page of one home for one buyer, sent on WhatsApp and opened without signing in.
+"""A private page of one home, or of the few a buyer likes, sent to them and opened without signing in.
 
 `create`, `links` and `switch_off` are the salesperson's, under the ordinary permissions of the
 Buyer Link record. `home`, `opened`, `picture` and `code` are the buyer's: the only calls here that take a
 guest, and each starts from the link's token. The token is the record's name with a signature made
 from the site's own secret key, so it cannot be guessed or made from the record, and it is not
-stored. It opens that one home and nothing else: no other home, no other buyer, no customer
+stored. It opens the homes on that link and nothing else: no other home, no other buyer, no customer
 record, and no price unless the salesperson chose to show it. A link that has ended, was switched
 off or never existed gives the same answer: that it does not open.
+
+Every home also has a page of its own behind a QR code, for a door, a model or a screen: the same page
+without a buyer's name and never with a price. Its token is signed the same way from the home's name, so
+it exists only once a colleague has shown or printed the code, and it can be switched off on the home.
+
+`ask_visit` is the one thing a guest can write: a Site Visit marked Requested, for the sales team to confirm.
 
 WhatsApp reads a page to draw the preview of a link. The opens are therefore counted by a call the
 page itself makes, which a preview does not."""
@@ -21,14 +27,22 @@ from io import BytesIO
 
 import frappe
 from frappe import _
+from frappe.rate_limiter import rate_limit
 from frappe.utils import add_days, add_to_date, cint, cstr, flt, getdate, now_datetime, nowdate, quote
 
 from primeos import plans
+from primeos.prime_os.access import company_filters, company_scope
 from primeos.prime_os.branding import business_name
 from primeos.property import studio
 
 PAGE = "/prime-os/home/"
 DEFAULT_DAYS = 30
+MAX_HOMES = 6
+MAX_PICTURES = 24
+VISIT_TIMES = tuple(f"{hour:02d}:00" for hour in range(9, 18))
+VISIT_DAYS = 60
+MAX_CODES = 300
+QR = "q."
 # coming back within this time is the same visit
 SAME_VISIT_MINUTES = 30
 GONE = ("Sold", "Handed Over")
@@ -49,19 +63,39 @@ def token_of(name):
 	return f"{name}-{_signature(name)}"
 
 
+def qr_token(property_unit):
+	return f"{QR}{property_unit}-{_signature(QR + property_unit)}"
+
+
 def _link(token):
-	"""The record a token opens, or None."""
-	name, _dash, signature = cstr(token if isinstance(token, str) else "").partition("-")
+	"""The record a token opens, or None. For a home's QR code it is made up on the spot."""
+	name, _dash, signature = cstr(token if isinstance(token, str) else "").rpartition("-")
 	if not name or not hmac.compare_digest(signature.encode(), _signature(name).encode()):
 		return None
+	if name.startswith(QR):
+		unit = frappe.db.get_value("Property Unit", name[len(QR):], ["name", "qr_off", "company"], as_dict=True)
+		if not unit or unit.qr_off:
+			return None
+		return frappe._dict(
+			name=None, qr=True, homes=[unit.name], buyer_name="", expires_on=None, show_price=0, payment_plan=None,
+			contact_name="", contact_phone=read_number(frappe.db.get_value("Company", unit.company, "phone_no"), unit.company) or "",
+		)
 	link = frappe.db.get_value(
 		"Buyer Link", name,
-		["name", "buyer_name", "property_unit", "expires_on", "switched_off", "show_price", "contact_name", "contact_phone", "payment_plan"],
+		["name", "buyer_name", "property_unit", "expires_on", "switched_off", "show_price", "contact_name", "contact_phone", "payment_plan",
+			"mobile", "email", "owner"],
 		as_dict=True,
 	)
 	if not link or link.switched_off or getdate(link.expires_on) < getdate(nowdate()):
 		return None
+	link.homes = [link.property_unit, *_more(link.name)]
 	return link
+
+
+def _more(name):
+	return frappe.get_all(
+		"Buyer Link Home", filters={"parent": name, "parenttype": "Buyer Link"}, order_by="idx asc", pluck="property_unit",
+	)
 
 
 # ---- the salesperson's side ---------------------------------------------------------------------
@@ -73,9 +107,9 @@ def _dial_code(company):
 	return re.sub(r"\D", "", cstr((get_country_info(country) or {}).get("isd"))) if country else ""
 
 
-def whatsapp_number(value, company):
+def read_number(value, company):
 	"""The number the way WhatsApp takes it: country code first, digits only. A number written the
-	local way (077 …) gets the code of the company's country."""
+	local way (077 …) gets the code of the company's country. None when it is not a whole number."""
 	text = cstr(value).strip()
 	# "+94 (0)77 …": the 0 in brackets is only for calls inside the country
 	digits = re.sub(r"\D", "", text.replace("(0)", ""))
@@ -94,8 +128,13 @@ def whatsapp_number(value, company):
 	# the same 0 without its brackets, "+94 077 …"
 	if code and code not in KEEPS_ZERO and digits.startswith(f"{code}0"):
 		digits = code + digits[len(code) + 1:]
-	if not 8 <= len(digits) <= 15:
-		frappe.throw(_("{0} is not a full phone number. Write it with its country code, like +94 77 123 4567.").format(text))
+	return digits if 8 <= len(digits) <= 15 else None
+
+
+def whatsapp_number(value, company):
+	digits = read_number(value, company)
+	if digits is None:
+		frappe.throw(_("{0} is not a full phone number. Write it with its country code, like +94 77 123 4567.").format(cstr(value).strip()))
 	return digits
 
 
@@ -109,11 +148,14 @@ def plan_of(name, project):
 
 def _row(link):
 	live = not link.switched_off and getdate(link.expires_on) >= getdate(nowdate())
+	homes = [link.property_unit, *_more(link.name)]
+	codes = dict(frappe.get_all("Property Unit", filters={"name": ["in", homes]}, fields=["name", "unit_code"], as_list=True))
 	return {
 		"name": link.name, "buyer_name": link.buyer_name, "property_unit": link.property_unit,
-		"unit_code": frappe.db.get_value("Property Unit", link.property_unit, "unit_code"),
+		"unit_code": ", ".join(codes.get(home, home) for home in homes), "homes": len(homes),
 		"expires_on": link.expires_on, "switched_off": bool(link.switched_off), "live": live,
-		"show_price": bool(link.show_price), "contact_name": link.contact_name, "mobile": cstr(link.mobile).lstrip("+"),
+		"show_price": bool(link.show_price), "contact_name": link.contact_name, "mobile": cstr(link.mobile).lstrip("+"), "email": link.email,
+		"visit": _visit_of(link.name),
 		"opens": cint(link.opens), "last_opened": link.last_opened, "creation": link.creation,
 		"path": PAGE + token_of(link.name) if live else None,
 	}
@@ -129,12 +171,17 @@ def my_contact(property_unit):
 
 
 @frappe.whitelist(methods=["POST"])
-def create(property_unit, buyer_name, mobile=None, days=DEFAULT_DAYS, show_price=0, contact_name=None, contact_phone=None, payment_plan=None):
+def create(property_unit, buyer_name, mobile=None, days=DEFAULT_DAYS, show_price=0, contact_name=None, contact_phone=None, payment_plan=None, more_homes=None, email=None):
 	unit = studio._home_for_sale(property_unit)
+	others = frappe.parse_json(more_homes) if isinstance(more_homes, str) and more_homes else more_homes or []
+	if not isinstance(others, list) or not all(isinstance(home, str) for home in others):
+		frappe.throw(_("Those homes could not be read."))
+	others = [studio._home_for_sale(home).name for home in others[:MAX_HOMES]]
 	doc = frappe.get_doc({
 		"doctype": "Buyer Link", "property_unit": unit.name, "company": unit.company,
 		"buyer_name": cstr(buyer_name).strip()[:100],
-		"mobile": cstr(mobile),
+		"mobile": cstr(mobile), "email": cstr(email).strip(),
+		"more_homes": [{"property_unit": home} for home in others],
 		"expires_on": add_days(nowdate(), cint(days)), "show_price": 1 if cint(show_price) else 0,
 		"contact_name": cstr(contact_name).strip()[:100], "contact_phone": cstr(contact_phone),
 		"payment_plan": cstr(payment_plan),
@@ -147,9 +194,12 @@ def links(project=None, property_unit=None):
 	"""The links sent for a home, or for a whole project, newest first."""
 	if not project and not property_unit:
 		frappe.throw(_("Choose a project or a home."))
-	filters = {"property_unit": property_unit} if property_unit else {"project": project}
+	either = None
+	if property_unit:
+		beside = frappe.get_all("Buyer Link Home", filters={"property_unit": property_unit, "parenttype": "Buyer Link"}, pluck="parent")
+		either = [["property_unit", "=", property_unit], ["name", "in", beside]]
 	return [_row(row) for row in frappe.get_list(
-		"Buyer Link", filters=filters, fields=["*"], order_by="creation desc", limit_page_length=100,
+		"Buyer Link", filters=None if property_unit else {"project": project}, or_filters=either, fields=["*"], order_by="creation desc", limit_page_length=100,
 	)]
 
 
@@ -164,10 +214,74 @@ def switch_off(name):
 	return _row(doc)
 
 
+def _square(address):
+	"""A QR code as a drawing. The lighter correction level keeps the squares large enough to scan from paper."""
+	import pyqrcode
+
+	out = BytesIO()
+	pyqrcode.create(address, error="M").svg(out, scale=4, quiet_zone=2, xmldecl=False)
+	# it takes the size of the place it is put in
+	return re.sub(r'height="(\d+)" width="(\d+)"', r'viewBox="0 0 \2 \1"', out.getvalue().decode(), count=1)
+
+
+def _address(token):
+	return frappe.utils.get_url(PAGE + quote(token))
+
+
+@frappe.whitelist()
+def qr_codes(project=None, property_unit=None, tower=None):
+	"""The QR code of one home, or of every home of a project or of one of its wings, to show or print.
+	A project with very many homes is printed a wing at a time: then only its wings come back."""
+	frappe.has_permission("Buyer Link", "create", throw=True)
+	towers = []
+	if property_unit:
+		filters = {"name": studio._home_for_sale(property_unit).name}
+	elif project:
+		filters = {"project": project, **company_filters(company_scope())}
+		towers = sorted({cstr(t).strip() for t in frappe.get_list("Property Unit", filters=filters, pluck="tower", distinct=True, limit_page_length=0)} - {""})
+		if tower:
+			filters["tower"] = tower
+	else:
+		frappe.throw(_("Choose a project or a home."))
+	rows = frappe.get_list(
+		"Property Unit", filters=filters,
+		fields=["name", "unit_code", "tower", "floor_no", "status", "qr_off", "unit_type"], limit_page_length=MAX_CODES + 1,
+	)
+	if len(rows) > MAX_CODES:
+		return {"homes": [], "towers": towers, "too_many": True}
+	kinds = {k.name: k for k in frappe.get_all(
+		"Unit Type", filters={"name": ["in", list({r.unit_type for r in rows if r.unit_type})]}, fields=["name", "type_name", "bedrooms"],
+	)}
+	rows.sort(key=lambda u: (cstr(u.tower), studio.parse_floor(u.floor_no) or 0, _natural(u.unit_code)))
+	for row in rows:
+		kind = kinds.get(row.pop("unit_type")) or frappe._dict()
+		token = qr_token(row.name)
+		row.update({
+			"type_name": kind.type_name, "bedrooms": cint(kind.bedrooms) or None, "floor": studio.parse_floor(row.pop("floor_no")),
+			"gone": row.status in GONE, "path": PAGE + quote(token), "svg": _square(_address(token)),
+		})
+	return {"homes": rows, "towers": towers, "too_many": False}
+
+
+@frappe.whitelist(methods=["POST"])
+def switch_qr(property_unit, on):
+	"""Close or open the page behind a home's printed code. For whoever may edit the home."""
+	doc = studio._home_for_sale(property_unit)
+	doc.check_permission("write")
+	doc.db_set("qr_off", 0 if cint(on) else 1)
+	return {"qr_off": bool(doc.qr_off)}
+
+
 # ---- the buyer's side ---------------------------------------------------------------------------
 
+def _natural(code):
+	""""Home 2" before "Home 10", the order the Studio puts a level in."""
+	return [(0, int(t), "") if t.isdigit() else (1, 0, t.lower()) for t in re.split(r"(\d+)", cstr(code)) if t]
+
+
 def _shown(link, unit, token):
-	"""What the page may show, as (project rows, type rows); private files go through `picture`."""
+	"""What the page may show, as (project rows, type rows); private files go through `picture`. The
+	building's own picture is the first photo; the others are of the building and what it offers."""
 	floor, tower = studio.parse_floor(unit.floor_no), (unit.tower or "").strip()
 	project = studio._media_rows("Project", [unit.project])[unit.project] if unit.project else []
 	home = studio._media_rows("Unit Type", [unit.unit_type])[unit.unit_type] if unit.unit_type else []
@@ -184,7 +298,8 @@ def _shown(link, unit, token):
 		m for m in project if m["view_type"] == "Floor Cutaway" and floor is not None and m["floor_from"] is not None
 		and m["floor_from"] <= floor <= (m["floor_to"] if m["floor_to"] is not None else m["floor_from"])
 	), None))
-	project = [m for m in kept if m]
+	taken = {m["row"] for m in kept if m}
+	project = [m for m in kept if m] + [m for m in photos if m["row"] not in taken][:MAX_PICTURES]
 	for m in project:
 		if m.get("floor_areas"):
 			m["floor_areas"] = [a for a in m["floor_areas"] if covers(a)]
@@ -204,13 +319,17 @@ def _shown(link, unit, token):
 	return project, home
 
 
-def _unit(link):
-	return frappe.db.get_value(
-		"Property Unit", link.property_unit,
+def _unit(link, n=0):
+	"""The n-th home of the link, from 0. A sold home's QR code opens nothing: somebody lives there now,
+	or soon will, and its page is closed to passers-by."""
+	n = cint(n)
+	unit = frappe.db.get_value(
+		"Property Unit", link.homes[n if 0 <= n < len(link.homes) else 0],
 		["name", "unit_code", "project", "company", "tower", "floor_no", "unit_type", "size_sqft", "status", "list_price",
 			"view", "is_sample_data"],
 		as_dict=True,
 	)
+	return None if unit and link.qr and unit.status in GONE else unit
 
 
 def _storeys(inventory):
@@ -226,12 +345,27 @@ def _storeys(inventory):
 	return max([floor + (1 if all(kinds) else 0) for (_tower, floor), kinds in levels.items()] or [0])
 
 
+def _card(link, unit, token):
+	"""One home of several, for the row the buyer chooses from."""
+	kind = frappe.db.get_value("Unit Type", unit.unit_type, ["type_name", "bedrooms", "size_sqft"], as_dict=True) if unit.unit_type else None
+	kind = kind or frappe._dict()
+	pictures = [m for m in _shown(link, unit, token)[1] if m["view_type"] in ("Photo", "Cutaway")]
+	return {
+		"code": unit.unit_code, "status": unit.status, "type_name": kind.type_name, "bedrooms": cint(kind.bedrooms) or None,
+		"size_sqft": flt(unit.size_sqft) or flt(kind.size_sqft) or None, "floor": studio.parse_floor(unit.floor_no),
+		"tower": (unit.tower or "").strip(), "view": (unit.view or "").strip() or None,
+		"price": flt(unit.list_price) or None if link.show_price and unit.status not in GONE else None,
+		"picture": pictures[0]["url"] if pictures else None, "ai": bool(pictures and pictures[0]["ai_generated"]),
+	}
+
+
 @frappe.whitelist(allow_guest=True)
-def home(token=None):
+def home(token=None, n=0):
+	"""One home of the link: the first, or the n-th from 0."""
 	link = _link(token)
-	unit = _unit(link) if link else None
+	unit = _unit(link, n) if link else None
 	if not unit:
-		return {"open": False}
+		return {"open": False, "sold": True} if link and link.qr else {"open": False}
 	kind = frappe.db.get_value(
 		"Unit Type", unit.unit_type, ["type_name", "bedrooms", "size_sqft", "residence_class"], as_dict=True,
 	) if unit.unit_type else None
@@ -245,8 +379,7 @@ def home(token=None):
 	) if unit.project else []
 	floor = studio.parse_floor(unit.floor_no)
 	tower = (unit.tower or "").strip()
-	# "Home 2" before "Home 10", the order the Studio puts a level in
-	inventory.sort(key=lambda u: [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", cstr(u.unit_code))])
+	inventory.sort(key=lambda u: _natural(u.unit_code))
 	level = [
 		u.name for u in inventory
 		if floor is not None and studio.parse_floor(u.floor_no) == floor and (u.tower or "").strip() == tower
@@ -260,6 +393,10 @@ def home(token=None):
 		"open": True,
 		"business": business_name() or unit.company,
 		"buyer": link.buyer_name,
+		"qr": bool(link.qr),
+		"homes": [_card(link, _unit(link, i), token) for i in range(len(link.homes))] if len(link.homes) > 1 else [],
+		"visit": _visit_of(link.name) if link.name else None,
+		"knows_phone": bool(link.get("mobile")),
 		"expires_on": link.expires_on,
 		"contact": {"name": link.contact_name or "", "phone": cstr(link.contact_phone).lstrip("+")},
 		"project": {
@@ -290,7 +427,7 @@ def home(token=None):
 def opened(token=None):
 	"""The page says it has been opened. A colleague looking at it, signed in, is not the buyer."""
 	link = _link(token)
-	if link and frappe.session.user == "Guest":
+	if link and link.name and frappe.session.user == "Guest":
 		now = now_datetime()
 		frappe.db.sql(
 			"""update `tabBuyer Link` set opens = opens + 1, first_opened = ifnull(first_opened, %(now)s), last_opened = %(now)s
@@ -304,8 +441,10 @@ def opened(token=None):
 def picture(token=None, row=None, night=None):
 	"""One private picture or film, only if it is one this buyer's page shows."""
 	link = _link(token)
-	unit = _unit(link) if link else None
-	if unit:
+	for n in range(len(link.homes) if link else 0):
+		unit = _unit(link, n)
+		if not unit:
+			continue
 		project_media, home_media = _shown(link, unit, token)
 		if any(m["row"] == row for m in project_media):
 			return studio.send_media("Project", unit.project, row, night)
@@ -320,11 +459,74 @@ def code(token=None):
 	link = _link(token)
 	if not link:
 		return {"open": False}
-	import pyqrcode
+	return {"open": True, "svg": _square(_address(token))}
 
-	out = BytesIO()
-	pyqrcode.create(frappe.utils.get_url(PAGE + token_of(link.name))).svg(out, scale=4, quiet_zone=2, xmldecl=False)
-	return {"open": True, "svg": out.getvalue().decode()}
+
+# ---- asking for a visit ----------------------------------------------------------------------------
+
+def _visit_of(name):
+	"""The visit asked for on a link, while it is still ahead."""
+	return frappe.db.get_value(
+		"Site Visit", {"buyer_link": name, "status": ["in", ["Requested", "Scheduled"]], "scheduled_on": [">=", nowdate()]},
+		["scheduled_on", "status"], as_dict=True, order_by="creation desc",
+	)
+
+
+def _lead(name, phone, email, unit, owner):
+	"""The lead with that number in this company, or a new one. The guest is never told which."""
+	known = frappe.db.sql(
+		"""select name from `tabLead` where company = %s and status != 'Do Not Contact'
+		and regexp_replace(ifnull(mobile_no, ''), '[^0-9]', '') like %s order by modified desc limit 1""",
+		(unit.company, f"%{phone[-9:]}"),
+	)
+	if known:
+		return known[0][0]
+	return frappe.get_doc({
+		"doctype": "Lead", "first_name": name, "mobile_no": f"+{phone}", "email_id": email or None, "company": unit.company,
+		"prime_project": unit.project, "prime_unit_interest": unit.unit_type, "lead_owner": owner,
+	}).insert(ignore_permissions=True).name
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=30, seconds=60 * 60)
+def ask_visit(token=None, day=None, time=None, name=None, phone=None, note=None, n=0, all_homes=0):
+	"""A buyer asks to come and see. It waits as a Requested visit until the sales team confirms it."""
+	link = _link(token)
+	unit = _unit(link, n) if link else None
+	if not unit or not unit.project:
+		return {"open": False}
+	if unit.status in GONE:
+		frappe.throw(_("This home is no longer available."))
+	try:
+		on = getdate(day) if isinstance(day, str) and day else None
+	except Exception:
+		on = None
+	if not on or not getdate(add_days(nowdate(), 1)) <= on <= getdate(add_days(nowdate(), VISIT_DAYS)) or time not in VISIT_TIMES:
+		frappe.throw(_("Choose a day from tomorrow on, and a time."))
+	name = link.buyer_name or cstr(name).strip()[:100]
+	if not name:
+		frappe.throw(_("Give your name."))
+	number = cstr(link.mobile).lstrip("+") or read_number(cstr(phone)[:30], unit.company)
+	if not number:
+		frappe.throw(_("Give a phone number we can call, like 077 123 4567."))
+	owner = link.owner if link.owner and frappe.db.get_value("User", link.owner, "enabled") else None
+	lead = _lead(name, number, link.email, unit, owner)
+	words = cstr(note).strip()[:500]
+	if cint(all_homes) and len(link.homes) > 1:
+		words = "\n".join(filter(None, [_("Wants to see all of these: {0}").format(", ".join(link.homes)), words]))
+	# asking again moves the same request, it does not make another
+	waiting = {"status": "Requested", "lead": lead, "buyer_link": link.name} if link.name else {
+		"status": "Requested", "lead": lead, "property_unit": unit.name,
+	}
+	before = frappe.db.get_value("Site Visit", waiting)
+	visit = frappe.get_doc("Site Visit", before) if before else frappe.new_doc("Site Visit")
+	visit.update({
+		"lead": lead, "property_unit": unit.name, "project": unit.project, "scheduled_on": f"{on} {time}:00",
+		"status": "Requested", "request_note": words, "buyer_link": link.name or "",
+		"conducted_by": frappe.db.get_value("Sales Agent", {"user": owner}) if owner else None,
+	})
+	visit.save(ignore_permissions=True)
+	return {"open": True, "visit": {"scheduled_on": visit.scheduled_on, "status": visit.status}}
 
 
 def preview(path):
@@ -337,8 +539,9 @@ def preview(path):
 	unit = _unit(link) if link else None
 	if unit:
 		project = frappe.db.get_value("Project", unit.project, "project_name") if unit.project else ""
-		out["share_title"] = f"{unit.unit_code}, {project}" if project else unit.unit_code
-		out["share_text"] = _("Walk through this home, prepared for you by {0}.").format(business_name() or unit.company)
+		what = unit.unit_code if len(link.homes) == 1 else _("{0} homes").format(len(link.homes))
+		out["share_title"] = f"{what}, {project}" if project else what
+		out["share_text"] = _("Walk through it, prepared for you by {0}.").format(business_name() or unit.company)
 		cover = next((m["url"] for m in _shown(link, unit, "")[0] if m["view_type"] == "Photo"), "")
 		if cover.startswith("/files/"):
 			out["share_image"] = frappe.utils.get_url(cover)

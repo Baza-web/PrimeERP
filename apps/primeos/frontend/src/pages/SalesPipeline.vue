@@ -9,7 +9,7 @@ import FilesDialog from '../components/FilesDialog.vue'
 import DocForm, { type FieldDef } from '../components/DocForm.vue'
 import LinkField from '../components/LinkField.vue'
 import { activeCompany } from '../companyStore'
-import { act, runDocMethod, submitDoc } from '../docActions'
+import { act, runDocMethod, setValues, submitDoc } from '../docActions'
 import { confirmAct } from '../confirm'
 import { can, loadPermissions } from '../permissions'
 import { planHas } from '../platform'
@@ -36,7 +36,7 @@ const visits = createListResource({
   filters: companyFilter(),
   fields: [
     'name', 'lead', 'lead.lead_name as lead_name', 'project', 'project.project_name as project_name',
-    'property_unit', 'scheduled_on', 'conducted_by', 'status', 'feedback',
+    'property_unit', 'scheduled_on', 'conducted_by', 'status', 'feedback', 'request_note',
   ],
   orderBy: 'scheduled_on desc',
   pageLength: 50,
@@ -105,7 +105,13 @@ watch(activeCompany, (company) => {
   summary.reload()
 })
 
+// a visit a buyer asked for on their private page or from a home's QR code
+async function confirmVisit(row: { name: string }) {
+  if (await act('Visit confirmed. Let the buyer know.', () => setValues('Site Visit', row.name, { status: 'Scheduled' }))) visits.reload()
+}
+
 const visitStatusStyles: Record<string, string> = {
+  Requested: 'bg-violet-100 text-violet-800',
   Scheduled: 'bg-blue-100 text-blue-700',
   Completed: 'bg-green-100 text-green-700',
   'No Show': 'bg-amber-100 text-amber-700',
@@ -170,7 +176,7 @@ const visitFields: FieldDef[] = [
     label: 'Status',
     type: 'select',
     reqd: true,
-    options: ['Scheduled', 'Completed', 'No Show', 'Cancelled'],
+    options: ['Requested', 'Scheduled', 'Completed', 'No Show', 'Cancelled'],
   },
   { fieldname: 'feedback', label: 'Feedback', type: 'textarea' },
 ]
@@ -534,8 +540,10 @@ async function createPlan() {
             <td class="px-4 py-3 text-gray-600">{{ dateTime(row.scheduled_on) }}</td>
             <td class="px-4 py-3">
               <span class="po-pill" :class="visitStatusStyles[row.status] || 'bg-gray-100 text-gray-700'">{{ row.status }}</span>
+              <div v-if="row.request_note" class="mt-1 max-w-60 whitespace-pre-line text-xs text-gray-600">{{ row.request_note }}</div>
             </td>
-            <td class="px-4 py-3 text-right">
+            <td class="whitespace-nowrap px-4 py-3 text-right">
+              <button v-if="row.status === 'Requested' && can('Site Visit', 'write')" class="po-link mr-4" @click="confirmVisit(row)">Confirm</button>
               <button v-if="can('Site Visit', 'write')" class="po-link" @click="openForm('visit', row.name)">
                 Update
               </button>

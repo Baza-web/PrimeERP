@@ -242,3 +242,18 @@ filter, "where to cut cost" hints.
   plan may be renamed or deleted after a link has shown it.
 - A project keeps its own time zone for sunlight. A place that cannot keep that clock is refused.
 - `npm test` in the frontend checks the sun's times against known sunrises and sunsets.
+
+## Sharing homes, a QR code for each, and asking for a visit (D39, 23 December 2026)
+
+- A buyer who likes several homes gets one private link with all of them (up to six of one project), not one link each. The
+  brochure, the building and its amenities are on the same page.
+- WhatsApp and email open in the salesperson's own apps with the message written. The server sends nothing, so no mail
+  account is needed and the buyer can answer the person they met.
+- Every home has a QR code of its own, for a door, a model or the screen. Its page never has a name or a price, because
+  anyone passing can scan it. It closes by itself when the home is sold and can be switched off on the home. Nothing is
+  stored for it: the address is signed with the site's own key, so it cannot be guessed or turned to another home.
+- "Book a visit" is the one thing a guest can write. It makes a Site Visit marked Requested, for the sales team to confirm,
+  and finds the lead by phone number or makes one. A requested visit is not counted as a visit in any report. Asking again
+  moves the request instead of adding one. The page never says whether the number was already known.
+- `npm test` now also checks the types of our screens. The command used before (`vue-tsc -p .`) read no files, so it
+  always passed.

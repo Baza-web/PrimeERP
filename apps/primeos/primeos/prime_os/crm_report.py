@@ -59,7 +59,7 @@ def list_leads():
 		return []
 
 	names = [row.name for row in leads]
-	has_site_visit = set(frappe.get_all("Site Visit", filters={"lead": ["in", names]}, pluck="lead"))
+	has_site_visit = set(frappe.get_all("Site Visit", filters={"lead": ["in", names], "status": ["!=", "Requested"]}, pluck="lead"))
 	has_quotation = set(
 		frappe.get_all("Property Quotation", filters={"lead": ["in", names]}, pluck="lead")
 	)

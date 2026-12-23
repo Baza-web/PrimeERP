@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { Dialog, toast } from 'frappe-ui'
-import { accounts, ask, changed, company, currency, day, money, openEntry, range, saveCsv, short, useReport } from '../../accounts'
+import { accounts, ask, changed, company, day, money, openEntry, range, saveCsv, short, useReport } from '../../accounts'
 import AccountSelect from '../../components/accounts/AccountSelect.vue'
 import FilterBar from '../../components/accounts/FilterBar.vue'
 import ReportState from '../../components/accounts/ReportState.vue'

@@ -4720,7 +4720,7 @@ i.po-unit-sold {
 .po-bro-pay th,
 .po-bro-pay td {
   border-bottom: 0.3mm solid #dfe3f3;
-  padding: 2.4mm 2mm 2.4mm 0;
+  padding: 2.1mm 2mm 2.1mm 0;
   text-align: left;
 }
 .po-bro-pay th {
@@ -4780,4 +4780,242 @@ i.po-unit-sold {
   .po-sun-side {
     font-size: 7px;
   }
+}
+
+/* several homes on a buyer's page, the building's pictures, and asking for a visit */
+.po-buyer-homes {
+  display: grid;
+  gap: 14px;
+}
+@media (min-width: 640px) {
+  .po-buyer-homes {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+}
+.po-buyer-homes > button {
+  display: grid;
+  grid-template-columns: 38% 1fr;
+  overflow: hidden;
+  border: 2px solid transparent;
+  border-radius: 18px;
+  background: #fff;
+  text-align: left;
+  box-shadow: 0 6px 24px rgba(16, 22, 63, 0.1);
+}
+@media (min-width: 640px) {
+  .po-buyer-homes > button {
+    display: block;
+  }
+}
+.po-buyer-homes > button[aria-pressed='true'] {
+  border-color: #4f46e5;
+}
+.po-buyer-homepic {
+  position: relative;
+  display: block;
+  min-height: 130px;
+  background: #1b2050;
+}
+.po-buyer-homepic img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.po-buyer-homepic i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 14px 8px 5px;
+  background: linear-gradient(transparent, rgba(8, 11, 40, 0.8));
+  font-size: 11px;
+  font-style: normal;
+  color: #fff;
+}
+.po-buyer-homes .p-4 {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  font-size: 14px;
+  color: #4b5475;
+}
+.po-buyer-homes strong {
+  font-size: 18px;
+  color: #10163f;
+}
+.po-buyer-homes b {
+  margin-top: 4px;
+  color: #10163f;
+}
+.po-buyer-main h3 {
+  margin-bottom: 8px;
+  font-size: 17px;
+  font-weight: 700;
+}
+.po-buyer-amenities {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 12px;
+}
+.po-buyer-amenities img {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  border-radius: 14px;
+  object-fit: cover;
+}
+.po-buyer-amenities figcaption {
+  margin-top: 5px;
+  font-size: 13px;
+  color: #4b5475;
+}
+.po-visit {
+  display: grid;
+  gap: 18px;
+}
+.po-visit legend,
+.po-visit > label:not(.po-visit-all) {
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+.po-visit > label:not(.po-visit-all) {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.po-visit-days,
+.po-visit-times {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+@media (min-width: 640px) {
+  .po-visit-days {
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .po-visit-times {
+    grid-template-columns: repeat(9, 1fr);
+  }
+}
+.po-visit fieldset button {
+  min-height: 48px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  font-weight: 600;
+  color: #fff;
+}
+.po-visit fieldset button small {
+  display: block;
+  font-weight: 500;
+  opacity: 0.85;
+}
+.po-visit fieldset button[aria-pressed='true'] {
+  border-color: #fbbf24;
+  background: #fbbf24;
+  color: #1c1400;
+}
+.po-visit :is(input:not([type='checkbox']), textarea) {
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: 12px;
+  background: #fff;
+  padding: 10px 14px;
+  font-size: 16px;
+  font-weight: 500;
+  color: #10163f;
+}
+.po-visit .po-visit-other {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+.po-visit .po-visit-other input {
+  width: auto;
+  flex: 1;
+}
+.po-visit-all {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 10px;
+}
+.po-visit-all input {
+  width: 22px;
+  height: 22px;
+}
+.po-visit-error {
+  border-radius: 12px;
+  background: #fff1f1;
+  padding: 10px 14px;
+  font-weight: 600;
+  color: #a31212;
+}
+.po-visit-done {
+  display: flex;
+  gap: 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.12);
+  padding: 18px;
+}
+.po-visit-link {
+  min-height: 44px;
+  font-weight: 700;
+  text-decoration: underline;
+}
+button.po-buyer-bar {
+  justify-content: center;
+}
+.po-buyer-bar:hover:not(:disabled) {
+  transform: translateX(-50%);
+}
+.po-bro-amenities img {
+  height: 66mm;
+}
+.po-qr {
+  width: min(320px, 78vw);
+  margin: 18px auto;
+}
+.po-qr svg,
+.po-qr-sheet svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.po-qr-note {
+  padding: 60px 24px;
+  text-align: center;
+  color: #fff;
+}
+.po-bro-bar [aria-pressed='true'] {
+  background: #fff;
+  color: #10163f;
+}
+.po-qr-sheet {
+  display: grid;
+  grid-template: repeat(4, 1fr) / 1fr 1fr;
+  gap: 6mm;
+  padding: 10mm;
+}
+.po-qr-sheet article {
+  display: grid;
+  grid-template-columns: 38mm 1fr;
+  align-items: center;
+  gap: 5mm;
+  border: 0.3mm solid #cdd2ea;
+  border-radius: 4mm;
+  padding: 5mm;
+  font-size: 9.5pt;
+}
+.po-qr-sheet h2 {
+  margin: 1mm 0;
+  font-size: 17pt;
+}
+.po-qr-sheet strong {
+  display: block;
+  margin-top: 3mm;
+  color: #4338ca;
 }

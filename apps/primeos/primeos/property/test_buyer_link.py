@@ -5,6 +5,7 @@
 and that a link opens one home, for as long as it was meant to."""
 
 import json
+from urllib.parse import unquote
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
@@ -302,6 +303,7 @@ class TestBuyerLink(FrappeTestCase):
 		drawn = buyer_link.code(token)
 		self.assertTrue(drawn["open"])
 		self.assertTrue(drawn["svg"].startswith("<svg"))
+		self.assertIn("viewBox=", drawn["svg"])
 		self.assertNotIn("<script", drawn["svg"])
 		self.assertEqual(buyer_link.code(made["name"]), {"open": False})
 		self.assertEqual(buyer_link.code(None), {"open": False})
@@ -313,6 +315,137 @@ class TestBuyerLink(FrappeTestCase):
 		page = buyer_link.preview(buyer_link.PAGE + token)
 		self.assertIn(self.unit.unit_code, page["share_title"])
 		self.assertEqual(buyer_link.preview(f"{buyer_link.PAGE}{token}/brochure"), page)
+
+	# ---- several homes on one page
+
+	def test_the_homes_a_buyer_likes_are_on_one_page(self):
+		made, token = self.send(more_homes=json.dumps([self.other.name, self.unit.name]), show_price=1, email="p@example.com")
+		self.assertEqual(made["homes"], 2)
+		page = buyer_link.home(token)
+		self.assertEqual([h["code"] for h in page["homes"]], [self.unit.unit_code, self.other.unit_code])
+		self.assertEqual(page["home"]["code"], self.unit.unit_code)
+		self.assertEqual(buyer_link.home(token, 1)["home"]["code"], self.other.unit_code)
+		for n in (9, -1, "x"):
+			self.assertEqual(buyer_link.home(token, n)["home"]["code"], self.unit.unit_code)
+		# the pictures of both, and of no third
+		served = []
+		real, buyer_link.studio.send_media = buyer_link.studio.send_media, lambda *a: served.append(a[2])
+		self.addCleanup(setattr, buyer_link.studio, "send_media", real)
+		row = self.other_type.plan_documents[0].name
+		buyer_link.picture(token, row)
+		self.assertEqual(served, [row])
+		frappe.set_user(SALES_A)
+		self.assertEqual([r["name"] for r in buyer_link.links(property_unit=self.other.name)], [made["name"]])
+
+	def test_a_price_not_chosen_is_not_on_the_row_of_homes(self):
+		_made, token = self.send(more_homes=[self.other.name])
+		self.assertNotIn(str(PRICE), json.dumps(buyer_link.home(token), default=str))
+
+	def test_homes_of_another_project_or_company_are_refused(self):
+		elsewhere = frappe.get_doc({"doctype": "Project", "project_name": f"Test Link 3 {self.tag}", "company": self.company}).insert()
+		far = frappe.get_doc({
+			"doctype": "Property Unit", "unit_code": f"TLF-{self.tag}", "project": elsewhere.name, "company": self.company, "floor_no": "1",
+		}).insert()
+		self.assertRaises(frappe.ValidationError, self.send, more_homes=[far.name])
+		frappe.set_user("Administrator")
+		frappe.db.set_value("Property Unit", self.other.name, "status", "Sold")
+		self.assertRaises(frappe.ValidationError, self.send, more_homes=[self.other.name])
+		self.assertRaises(frappe.ValidationError, self.send, more_homes="{}")
+
+	# ---- the QR code of a home
+
+	def qr(self, user=SALES_A, **which):
+		frappe.set_user(user)
+		rows = buyer_link.qr_codes(**(which or {"property_unit": self.unit.name}))["homes"]
+		frappe.set_user("Guest")
+		return rows, unquote(rows[0]["path"].rsplit("/", 1)[-1])
+
+	def test_a_homes_qr_opens_its_page_without_a_name_or_a_price(self):
+		rows, token = self.qr()
+		self.assertTrue(rows[0]["svg"].startswith("<svg"))
+		page = buyer_link.home(token)
+		self.assertTrue(page["open"] and page["qr"])
+		self.assertEqual((page["buyer"], page["home"]["code"], page["price"]), ("", self.unit.unit_code, None))
+		self.assertNotIn(str(PRICE), json.dumps(page, default=str))
+		buyer_link.opened(token)
+		self.assertTrue(buyer_link.code(token)["open"])
+		self.assertIn(self.unit.unit_code, buyer_link.preview(buyer_link.PAGE + token)["share_title"])
+
+	def test_a_qr_cannot_be_made_up_or_turned_to_another_home(self):
+		_rows, token = self.qr()
+		signature = token.rsplit("-", 1)[1]
+		for bad in (f"q.{self.other.name}-{signature}", f"{self.unit.name}-{signature}", f"q.{self.unit.name}-{'0' * 32}", f"q.{self.unit.name}"):
+			self.assertEqual(buyer_link.home(bad), {"open": False}, bad)
+
+	def test_a_qr_closes_when_the_home_is_sold_or_it_is_switched_off(self):
+		_rows, token = self.qr()
+		frappe.db.set_value("Property Unit", self.unit.name, "status", "Sold")
+		self.assertEqual(buyer_link.home(token), {"open": False, "sold": True})
+		self.assertEqual(buyer_link.ask_visit(token, add_days(nowdate(), 2), "10:00", "A", "0771234567"), {"open": False})
+		frappe.db.set_value("Property Unit", self.unit.name, {"status": "Available", "qr_off": 1})
+		self.assertEqual(buyer_link.home(token), {"open": False})
+
+	def test_who_may_print_the_codes(self):
+		rows, _token = self.qr(project=self.project.name)
+		self.assertEqual([r["unit_code"] for r in rows], [self.unit.unit_code, self.other.unit_code])
+		for user in (SALES_B, NO_ROLE, "Guest"):
+			with self.subTest(user=user), self.assertRaises(frappe.PermissionError):
+				self.qr(user)
+		frappe.set_user(SALES_B)
+		self.assertEqual(buyer_link.qr_codes(project=self.project.name)["homes"], [])
+		for user in (SALES_A, SALES_B, "Guest"):
+			frappe.set_user(user)
+			self.assertRaises(frappe.PermissionError, buyer_link.switch_qr, self.unit.name, 0)
+		frappe.set_user("Administrator")
+		self.assertTrue(buyer_link.switch_qr(self.unit.name, 0)["qr_off"])
+		self.assertFalse(buyer_link.switch_qr(self.unit.name, 1)["qr_off"])
+
+	# ---- asking for a visit
+
+	def visits(self):
+		return frappe.get_all("Site Visit", filters={"project": self.project.name}, fields=["*"])
+
+	def test_a_buyer_asks_for_a_visit(self):
+		frappe.db.set_value("Company", self.company, "country", "Sri Lanka")
+		made, token = self.send(mobile="077 555 0101")
+		soon = add_days(nowdate(), 3)
+		self.assertTrue(buyer_link.ask_visit(token, soon, "10:00", note="With my parents")["open"])
+		(visit,) = self.visits()
+		self.assertEqual((visit.status, visit.property_unit, visit.request_note), ("Requested", self.unit.name, "With my parents"))
+		lead = frappe.get_doc("Lead", visit.lead)
+		self.assertEqual((lead.lead_name, lead.company, lead.lead_owner), ("Mr Perera", self.company, SALES_A))
+		self.assertEqual(str(buyer_link.home(token)["visit"]["scheduled_on"]), f"{soon} 10:00:00")
+		# asked again, it moves
+		buyer_link.ask_visit(token, soon, "15:00")
+		(visit,) = self.visits()
+		self.assertEqual(str(visit.scheduled_on), f"{soon} 15:00:00")
+		frappe.set_user(SALES_A)
+		self.assertEqual(buyer_link.links(property_unit=self.unit.name)[0]["visit"]["status"], "Requested")
+		self.assertEqual(frappe.get_list("Site Visit", filters={"name": visit.name}, pluck="name"), [visit.name])
+
+	def test_a_passer_by_gives_a_name_and_number_and_a_known_one_is_found(self):
+		frappe.db.set_value("Company", self.company, "country", "Sri Lanka")
+		_rows, token = self.qr()
+		soon = add_days(nowdate(), 3)
+		for name, phone in (("", "0775550102"), ("Ms Silva", ""), ("Ms Silva", "12")):
+			self.assertRaises(frappe.ValidationError, buyer_link.ask_visit, token, soon, "10:00", name, phone)
+		self.assertEqual(self.visits(), [])
+		frappe.set_user("Administrator")
+		known = frappe.get_doc({"doctype": "Lead", "first_name": "Dilani Silva", "company": self.company, "mobile_no": "077 555 0102"}).insert()
+		frappe.set_user("Guest")
+		answer = buyer_link.ask_visit(token, soon, "10:00", "Ms Silva", "+94 77 555 0102")
+		self.assertEqual(self.visits()[0].lead, known.name)
+		# nothing of the lead goes back to a guest
+		self.assertNotIn("Dilani", json.dumps(answer, default=str))
+		self.assertNotIn(known.name, json.dumps(answer, default=str))
+
+	def test_a_visit_is_on_a_day_ahead_at_a_time_offered(self):
+		_made, token = self.send(mobile="+94775550103")
+		for day, time in ((nowdate(), "10:00"), (add_days(nowdate(), 61), "10:00"), (add_days(nowdate(), 2), "03:00"), ("soon", "10:00"), (None, "10:00"), (add_days(nowdate(), 2), None)):
+			with self.subTest(day=day, time=time):
+				self.assertRaises(frappe.ValidationError, buyer_link.ask_visit, token, day, time)
+		self.assertEqual(buyer_link.ask_visit("x", add_days(nowdate(), 2), "10:00"), {"open": False})
+		self.assertEqual(self.visits(), [])
 
 	def test_a_plan_without_the_studio_closes_it(self):
 		_made, token = self.send()

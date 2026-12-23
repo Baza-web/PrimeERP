@@ -3,7 +3,7 @@
 // and a walk through its rooms. Every number comes from the live inventory; every picture, plan,
 // film, 360° view and 3D model is one the team uploaded. Pictures made with an AI tool carry an
 // "AI concept visual" label wherever they appear, and sample inventory says it is sample data.
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { call, createResource, Dialog, FileUploader } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
@@ -25,6 +25,7 @@ import HomeJourney from '../components/studio/HomeJourney.vue'
 import { journeyOf, levelLabel, type JourneyPicture } from '../components/studio/homeJourney'
 import FindHome, { type Wish } from '../components/studio/FindHome.vue'
 import SellHome from '../components/studio/SellHome.vue'
+import HomeQr from '../components/studio/HomeQr.vue'
 import ShareHome from '../components/studio/ShareHome.vue'
 import SunStage from '../components/studio/SunStage.vue'
 import SunTimes from '../components/studio/SunTimes.vue'
@@ -146,7 +147,7 @@ function openProject(name: string) {
 }
 /** The keyboard goes on from the bar when what it was on has gone. */
 const toBar = () =>
-  nextTick(() => (root.value?.querySelector<HTMLElement>('.po-compare-bar .po-btn-gold') || root.value?.querySelector<HTMLElement>('.po-compare-bar button'))?.focus())
+  nextTick(() => (root.value?.querySelector<HTMLElement>('.po-compare-bar .po-compare-go') || root.value?.querySelector<HTMLElement>('.po-compare-bar button'))?.focus())
 function back(to: 'projects' | 'building' | 'floor') {
   if (to === 'projects') {
     stage.value = 'projects'
@@ -292,7 +293,6 @@ watch([floorKey, floorCutaway], ([f, cut], [oldF]) => {
   } else if (buildingView.value === 'floor') buildingView.value = onPicture ? 'picture' : 'stack'
 })
 // the plan of a level has room for its wings side by side on a wide stage
-const wideStage = window.matchMedia('(min-width: 1024px)').matches
 const homeSlots = computed(() =>
   (currentFloor.value?.units || []).map((u, i) => ({ row: String(i + 1), title: `Home ${i + 1} (${u.unit_code})`, view_type: 'Home' })),
 )
@@ -472,8 +472,9 @@ function startFind() {
   explore()
 }
 
-// ---- compare: up to three homes the buyer is choosing between ----------------------------------------
-const MOST = 3
+// ---- the homes a buyer likes: up to six to send them, two or three of them to compare side by side ----------------------------------------
+const MOST = 6
+const SIDE = 3
 const picked = ref<string[]>([])
 const comparing = ref(false)
 const pickedUnits = computed(() => picked.value.map((n) => (data.value?.units || []).find((u) => u.name === n)).filter((u): u is Unit => !!u))
@@ -482,6 +483,7 @@ function pick(u: Unit) {
   else if (picked.value.length < MOST) picked.value = [...picked.value, u.name]
   if (picked.value.length < 2) comparing.value = false
 }
+const shareable = computed(() => pickedUnits.value.filter((u) => !['Sold', 'Handed Over'].includes(u.status)))
 const compared = computed<Compared[]>(() =>
   !comparing.value
     ? []
@@ -536,7 +538,8 @@ function endWelcome() {
 }
 const selling = ref(false)
 // a private page of this home for one buyer, or the list of those sent for the project
-const sharing = ref<'' | 'home' | 'project'>('')
+const sharing = ref<'' | 'home' | 'picked' | 'project'>('')
+const showQr = ref(false)
 const canSell = computed(() => can('Reservation') || can('Property Quotation'))
 const priceNote = computed(() =>
   shownRate.value ? `Shown in ${shownRate.value.currency} at the recorded rate of ${shownRate.value.date}; the sale is in ${baseCurrency.value}.` : null,
@@ -544,6 +547,7 @@ const priceNote = computed(() =>
 watch(unitName, () => {
   selling.value = false
   sharing.value = ''
+  showQr.value = false
 })
 
 // ---- one apartment --------------------------------------------------------------------
@@ -1206,10 +1210,13 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                   <span class="lucide-lock size-4" aria-hidden="true" /> {{ unit.status === 'Available' ? 'Hold or quote this home' : `This home is ${statusLabel(unit.status).toLowerCase()}` }}
                 </button>
                 <button v-if="can('Buyer Link') && !['Sold', 'Handed Over'].includes(unit.status)" type="button" class="po-btn min-h-11 justify-center" @click="sharing = 'home'">
-                  <span class="lucide-send size-4" aria-hidden="true" /> Send this home to a buyer
+                  <span class="lucide-send size-4" aria-hidden="true" /> Share by WhatsApp or email
+                </button>
+                <button v-if="can('Buyer Link') && !['Sold', 'Handed Over'].includes(unit.status)" type="button" class="po-btn min-h-11 justify-center" @click="showQr = true">
+                  <span class="lucide-qr-code size-4" aria-hidden="true" /> Show the QR code
                 </button>
                 <button type="button" class="po-btn min-h-11 justify-center" :aria-pressed="picked.includes(unit.name)" :disabled="!picked.includes(unit.name) && picked.length >= MOST" @click="pick(unit)">
-                  <span :class="picked.includes(unit.name) ? 'lucide-check' : 'lucide-columns-3'" class="size-4" aria-hidden="true" /> {{ picked.includes(unit.name) ? 'In the comparison' : picked.length >= MOST ? `${MOST} homes are being compared` : 'Compare with another home' }}
+                  <span :class="picked.includes(unit.name) ? 'lucide-check' : 'lucide-columns-3'" class="size-4" aria-hidden="true" /> {{ picked.includes(unit.name) ? 'On the buyer’s list' : picked.length >= MOST ? `The list holds ${MOST} homes` : 'The buyer likes this one' }}
                 </button>
                 <button type="button" :class="canSell ? 'po-btn min-h-11' : 'po-btn-gold !rounded-[10px]'" class="justify-center" :disabled="unit.status !== 'Available'" @click="bookViewing">
                   <span class="lucide-calendar-check size-4" aria-hidden="true" /> Book a viewing
@@ -1287,6 +1294,9 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                   <button v-if="!presenting && can('Buyer Link', 'read')" type="button" class="po-btn-glass" @click="sharing = 'project'">
                     <span class="lucide-send size-4" aria-hidden="true" /> Links sent to buyers
                   </button>
+                  <router-link v-if="!presenting && can('Buyer Link')" :to="`/prime-os/studio/qr/${encodeURIComponent(data.project.name)}`" class="po-btn-glass">
+                    <span class="lucide-qr-code size-4" aria-hidden="true" /> QR code for every home
+                  </router-link>
                   <button v-if="built !== null" type="button" class="po-btn-glass" @click="buildingView = 'progress'; explore()">
                     <span class="lucide-milestone size-4" aria-hidden="true" /> Construction progress
                   </button>
@@ -1538,7 +1548,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                         </span>
                         <span v-if="showPrices" class="flex-none text-sm font-bold tabular-nums text-gray-900">{{ money(u.list_price) }}</span>
                       </button>
-                      <button type="button" class="po-fit-pick" :aria-pressed="picked.includes(u.name)" :disabled="!picked.includes(u.name) && picked.length >= MOST" :aria-label="picked.includes(u.name) ? `Take ${u.unit_code} out of the comparison` : `Compare ${u.unit_code}`" @click="pick(u)">
+                      <button type="button" class="po-fit-pick" :aria-pressed="picked.includes(u.name)" :disabled="!picked.includes(u.name) && picked.length >= MOST" :aria-label="picked.includes(u.name) ? `Take ${u.unit_code} off the buyer’s list` : `The buyer likes ${u.unit_code}`" @click="pick(u)">
                         <span :class="picked.includes(u.name) ? 'lucide-check' : 'lucide-plus'" class="size-4" aria-hidden="true" />
                       </button>
                       </div>
@@ -1616,10 +1626,10 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
         @close="selling = false"
         @sold="reload"
       />
-      <div v-if="stage === 'building' && pickedUnits.length && !comparing && data" class="po-compare-bar" role="region" aria-label="Homes to compare">
+      <div v-if="stage === 'building' && pickedUnits.length && !comparing && data" class="po-compare-bar" role="region" aria-label="Homes the buyer likes">
         <button v-for="u in pickedUnits" :key="u.name" type="button" class="po-compare-chip" :aria-label="`Take ${u.unit_code} out`" @click="pick(u); toBar()">{{ u.unit_code }} <span class="lucide-x size-3.5" aria-hidden="true" /></button>
-        <button v-if="pickedUnits.length > 1" type="button" class="po-btn-gold min-h-11" @click="comparing = true">Compare {{ pickedUnits.length }} homes</button>
-        <span v-else class="px-2 text-sm">Add one more home</span>
+        <button v-if="can('Buyer Link') && shareable.length" type="button" class="po-btn-gold min-h-11" @click="sharing = 'picked'"><span class="lucide-send size-4" aria-hidden="true" /> Share {{ shareable.length > 1 ? `${shareable.length} homes` : shareable[0].unit_code }}</button>
+        <button v-if="pickedUnits.length > 1 && pickedUnits.length <= SIDE" type="button" class="po-btn-glass po-compare-go min-h-11" @click="comparing = true"><span class="lucide-columns-3 size-4" aria-hidden="true" /> Compare</button>
       </div>
       <CompareHomes
         v-if="stage === 'building' && comparing && data"
@@ -1631,10 +1641,11 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
         @open="openCompared"
         @remove="(n) => pick(pickedUnits.find((u) => u.name === n)!)"
       />
+      <HomeQr v-if="showQr && unit && data" :unit="unit" :line="typeLine(unitType)" :can-switch="data.can_manage.unit" :presenting="presenting" :project="data.project.name" @close="showQr = false" />
       <SunSetup v-if="sunSetup && data" :project="data.project.name" :views="viewNames" :sun="data.project.sun || null" @close="sunSetup = false" @saved="(s) => ((data!.project.sun = s), (sunSetup = false))" />
       <ShareHome
         v-if="sharing && data"
-        :unit="sharing === 'home' ? unit : null"
+        :units="sharing === 'home' ? (unit ? [unit] : []) : sharing === 'picked' ? shareable : []"
         :project="data.project"
         :line="typeLine(unitType)"
         :buyer="buyer"

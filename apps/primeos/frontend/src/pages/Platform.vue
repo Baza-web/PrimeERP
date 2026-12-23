@@ -183,7 +183,7 @@ watch(
   () => form.country,
   () => (form.currency = homeCurrency.value),
 )
-function openNew(from?: { business_name?: string; email?: string; person?: string }) {
+function openNew(from?: { business_name?: string | null; email?: string; person?: string }) {
   Object.assign(form, fresh(), { open: true })
   if (!places.data) places.fetch()
   if (!from) return

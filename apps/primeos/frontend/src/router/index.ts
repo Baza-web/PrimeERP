@@ -78,6 +78,11 @@ const routes = [
     component: () => import('../pages/Studio.vue'),
   },
   {
+    path: '/prime-os/studio/qr/:project',
+    name: 'QrCards',
+    component: () => import('../pages/QrCards.vue'),
+  },
+  {
     path: '/prime-os/sales-pipeline',
     name: 'SalesPipeline',
     component: () => import('../pages/SalesPipeline.vue'),

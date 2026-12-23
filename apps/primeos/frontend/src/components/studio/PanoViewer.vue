@@ -32,7 +32,7 @@ let drag: { x: number; y: number; lon: number; lat: number; moved: boolean } | n
 // The room turns slowly by itself until someone takes hold of it.
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 let drifting = !reduceMotion
-let hovering = false // a pointer over the room holds it still, so a doorway can be clicked
+let hovering = false as boolean // a pointer over the room holds it still, so a doorway can be clicked
 const shown = ref(false)
 // Which way the view faces, in whole degrees, shown like a compass.
 const heading = ref(0)
@@ -191,7 +191,7 @@ onBeforeUnmount(() => {
   <div
     ref="host"
     class="po-pano relative size-full overflow-hidden rounded-2xl bg-slate-900 outline-none"
-    :data-shown="shown"
+    :data-shown="String(shown)"
     :class="editing ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'"
     tabindex="0"
     role="application"

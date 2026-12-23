@@ -60,6 +60,8 @@ def summary(company=None):
 	quotation_filters = company_filters(scope)
 	agreement_filters = {"docstatus": 1, **company_filters(scope)}
 
+	# asked for by a buyer and not yet confirmed
+	site_visit_filters["status"] = ["!=", "Requested"]
 	site_visits = frappe.db.count("Site Visit", filters=site_visit_filters)
 	quotations = frappe.db.count("Property Quotation", filters=quotation_filters)
 	reservations = frappe.db.count("Reservation", filters=reservation_filters)

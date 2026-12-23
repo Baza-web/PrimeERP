@@ -4,10 +4,10 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import add_days, getdate, nowdate
+from frappe.utils import add_days, getdate, nowdate, validate_email_address
 
 from primeos.prime_os.access import set_derived_company
-from primeos.property.buyer_link import GONE, plan_of, whatsapp_number
+from primeos.property.buyer_link import GONE, MAX_HOMES, plan_of, whatsapp_number
 
 MAX_DAYS = 90
 # written only by the buyer's page (property/buyer_link.py), never by whoever edits the record
@@ -26,10 +26,14 @@ class BuyerLink(Document):
 		before = self.get_doc_before_save()
 		if not before and frappe.db.get_value("Property Unit", self.property_unit, "status") in GONE:
 			frappe.throw(_("This home is sold. Choose another home."))
+		self._homes(before)
 		# only what is new or changed is checked: a link must always be able to be switched off
 		def changed(*fields):
 			return not before or any((before.get(f) or "") != (self.get(f) or "") for f in fields)
 
+		self.email = (self.email or "").strip()
+		if self.email and changed("email"):
+			validate_email_address(self.email, throw=True)
 		for field in ("mobile", "contact_phone"):
 			if not changed(field):
 				continue
@@ -44,3 +48,24 @@ class BuyerLink(Document):
 		if not before or getdate(before.expires_on) != getdate(self.expires_on):
 			if not getdate(nowdate()) <= getdate(self.expires_on) <= getdate(add_days(nowdate(), MAX_DAYS)):
 				frappe.throw(_("A link works for up to {0} days.").format(MAX_DAYS))
+
+	def _homes(self, before):
+		"""The other homes on the page are of the same project, each there once."""
+		kept = {row.property_unit for row in before.more_homes} if before else set()
+		seen = {self.property_unit}
+		rows = []
+		for row in self.more_homes:
+			if row.property_unit in seen:
+				continue
+			seen.add(row.property_unit)
+			rows.append(row)
+			if row.property_unit in kept:
+				continue
+			home = frappe.db.get_value("Property Unit", row.property_unit, ["project", "company", "status"], as_dict=True)
+			if not home or home.project != self.project or home.company != self.company:
+				frappe.throw(_("All homes on one page must be of the same project."))
+			if home.status in GONE:
+				frappe.throw(_("{0} is sold. Choose another home.").format(row.property_unit))
+		if len(seen) > MAX_HOMES:
+			frappe.throw(_("One page can show up to {0} homes.").format(MAX_HOMES))
+		self.set("more_homes", rows)

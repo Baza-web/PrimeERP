@@ -1,9 +1,9 @@
 <script setup lang="ts">
-// One home, for one buyer, on their own phone: the page behind a link a salesperson sent. No sign-in,
-// no menu, nothing of any other home. Everything on it comes from one call that takes the link's
+// One home, or the few a buyer likes, on their own phone: the page behind a link a salesperson sent, or
+// behind the QR code of a home (then without a name or a price). No sign-in, no menu, nothing else. Everything on it comes from one call that takes the link's
 // token (property/buyer_link.py); the price is there only where the salesperson chose to show it.
-import { computed, defineAsyncComponent, nextTick, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { call } from 'frappe-ui'
 import CutawayViewer, { type RoomPin } from '../components/studio/CutawayViewer.vue'
 import HomeJourney from '../components/studio/HomeJourney.vue'
@@ -11,32 +11,62 @@ import { journeyOf } from '../components/studio/homeJourney'
 import type { Around } from '../components/studio/around'
 import SunStage from '../components/studio/SunStage.vue'
 import SunTimes from '../components/studio/SunTimes.vue'
-import { day, useBuyerPage, type BuyerPage } from '../components/studio/buyerPage'
+import AskVisit from '../components/studio/AskVisit.vue'
+import { areaText, day, useBuyerPage, type BuyerPage } from '../components/studio/buyerPage'
 
 const PanoramaViewer = defineAsyncComponent(() => import('../components/studio/PanoramaViewer.vue'))
 
-const token = String(useRoute().params.token || '')
+const route = useRoute()
+const router = useRouter()
+const token = String(route.params.token || '')
+/** which of the link's homes is on show, from 0; in the address so that Back works */
+const n = computed(() => Math.max(0, (Number(route.query.home) || 1) - 1))
 const page = ref<BuyerPage | null>(null)
 const failed = ref(false)
 const refused = ref(false)
+let asking = 0
 async function load() {
+  const mine = ++asking
   failed.value = false
   try {
-    const answer: BuyerPage = await call('primeos.property.buyer_link.home', { token })
+    const answer: BuyerPage = await call('primeos.property.buyer_link.home', { token, n: n.value })
+    // a home chosen since has its own answer coming
+    if (mine !== asking) return
+    watching.value = false
+    shown.value = null
+    allRows.value = false
     page.value = answer
     if (!answer.open) return
     document.title = `${answer.home.code}, ${answer.project.name}`
+    if (counted) return
+    counted = true
     // the salesperson sees that it was opened; the page says so at its foot
     call('primeos.property.buyer_link.opened', { token }).catch(() => undefined)
   } catch (e) {
+    if (mine !== asking) return
     // refused is for good; anything else is worth another try
     refused.value = (e as { status?: number })?.status === 403
     failed.value = !refused.value
   }
 }
+let counted = false
 onMounted(load)
+const visits = ref<HTMLElement | null>(null)
+/** the form to ask for a visit is on screen: the bar at the foot would cover it */
+const atVisit = ref(false)
+const seen = new IntersectionObserver(([e]) => (atVisit.value = e.isIntersecting))
+watch(visits, (el) => {
+  seen.disconnect()
+  if (el) seen.observe(el)
+})
+onBeforeUnmount(() => seen.disconnect())
+watch(n, load)
+function choose(i: number) {
+  if (i !== n.value) router.push({ query: i ? { home: i + 1 } : {} })
+  nextTick(() => goTo(top.value))
+}
 
-const { home, project, contact, span, inProject, ofHome, money, size, bedrooms, where, status, facts, light } = useBuyerPage(page)
+const { home, project, contact, building, span, inProject, ofHome, money, size, bedrooms, where, status, facts, light } = useBuyerPage(page)
 const cover = computed(() => inProject('Photo'))
 const photos = computed(() => ofHome('Photo'))
 const views = computed(() => ofHome('Panorama'))
@@ -65,6 +95,7 @@ const canWalk = computed(() => !!(cutaway.value || photos.value.length || views.
 const watching = ref(false)
 const walk = ref<HTMLElement | null>(null)
 const inside = ref<HTMLElement | null>(null)
+const top = ref<HTMLElement | null>(null)
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const goTo = (el: HTMLElement | null) => el?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' })
 function play() {
@@ -85,7 +116,6 @@ function openRoom(row: string | null) {
 const first = computed(() => contact.value.name || 'us')
 const write = (text: string) => `https://wa.me/${contact.value.phone}?text=${encodeURIComponent(text)}`
 const ask = computed(() => write(`Hello${contact.value.name ? ` ${contact.value.name}` : ''}, I have been looking at ${home.value.code} at ${project.value.name}.`))
-const visit = computed(() => write(`Hello${contact.value.name ? ` ${contact.value.name}` : ''}, I would like to visit ${home.value.code} at ${project.value.name}.`))
 const allRows = ref(false)
 const FEW = 5
 const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.rows : page.value!.price?.plan?.rows.slice(0, FEW)) || [])
@@ -101,8 +131,9 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
       </template>
       <p v-else-if="!page && !refused" role="status">Opening your home…</p>
       <template v-else>
-        <h1>This link no longer opens</h1>
-        <p>Private links work for a limited time. Ask the person who sent it to you for a new one.</p>
+        <h1>{{ page?.sold ? 'This home has been sold' : 'This link no longer opens' }}</h1>
+        <p v-if="page?.sold">Ask our sales team which homes are still available.</p>
+        <p v-else>Private links work for a limited time. Ask the person who sent it to you for a new one.</p>
       </template>
     </div>
 
@@ -115,18 +146,37 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
           <span v-if="cover?.ai_generated" class="po-buyer-tag"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> AI concept visual</span>
         </div>
         <div class="po-buyer-words">
-          <p class="po-buyer-for">Prepared for</p>
-          <h1>{{ page.buyer }}</h1>
-          <p class="po-buyer-line">{{ home.code }} at {{ project.name }}</p>
-          <p class="po-buyer-sub">{{ [bedrooms, where, home.view].filter(Boolean).join(' · ') }}</p>
+          <p v-if="page.buyer" class="po-buyer-for">Prepared for</p>
+          <h1>{{ page.buyer || home.code }}</h1>
+          <p class="po-buyer-line">{{ page.homes.length ? `${page.homes.length} homes` : page.buyer ? home.code : home.type_name || 'A home' }} at {{ project.name }}</p>
+          <p class="po-buyer-sub">{{ page.homes.length ? page.homes.map((h) => h.code).join(' · ') : [bedrooms, where, home.view].filter(Boolean).join(' · ') }}</p>
           <div class="mt-6 flex flex-wrap gap-3">
-            <button v-if="canWalk" type="button" class="po-btn-gold" @click="play"><span class="lucide-play size-4" aria-hidden="true" /> Walk through your home</button>
-            <button v-if="cutaway || rooms.length" type="button" class="po-btn-glass" @click="goTo(inside)">Look around the rooms</button>
+            <button v-if="canWalk" type="button" class="po-btn-gold" @click="play"><span class="lucide-play size-4" aria-hidden="true" /> {{ page.qr ? 'Walk through this home' : 'Walk through your home' }}</button>
+            <button v-if="page.homes.length" type="button" class="po-btn-glass" @click="goTo(top)">See all {{ page.homes.length }}</button>
+            <button v-else-if="cutaway || rooms.length" type="button" class="po-btn-glass" @click="goTo(inside)">Look around the rooms</button>
+            <button type="button" class="po-btn-glass" @click="goTo(visits)"><span class="lucide-calendar-check size-4" aria-hidden="true" /> Book a visit</button>
           </div>
         </div>
       </header>
 
       <main class="po-buyer-main">
+        <section v-if="page.homes.length" ref="top" class="scroll-mt-4">
+          <h2>Your {{ page.homes.length }} homes</h2>
+          <p class="po-buyer-hint">Choose one to walk through it.</p>
+          <div class="po-buyer-homes">
+            <button v-for="(h, i) in page.homes" :key="h.code" type="button" :aria-pressed="h.code === home.code" @click="choose(i)">
+              <span class="po-buyer-homepic"><img v-if="h.picture" :src="h.picture" alt="" /><i v-if="h.ai">AI concept visual</i></span>
+              <span class="p-4">
+                <strong>{{ h.code }}</strong>
+                <span>{{ [h.bedrooms ? `${h.bedrooms} bedroom${h.bedrooms > 1 ? 's' : ''}` : h.type_name, h.floor != null ? `Level ${h.floor}` : '', h.view].filter(Boolean).join(' · ') }}</span>
+                <span>{{ areaText(h.size_sqft) }}</span>
+                <b v-if="h.price">{{ money(h.price) }}</b>
+                <b v-if="!['Available', 'Reserved'].includes(h.status)">No longer available</b>
+              </span>
+            </button>
+          </div>
+        </section>
+
         <section v-if="watching" ref="walk" class="scroll-mt-4" aria-label="Walkthrough">
           <div class="po-stage po-stage-dark">
             <HomeJourney
@@ -185,6 +235,20 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
           </div>
         </section>
 
+        <section v-if="building.length || inProject('Panorama')">
+          <h2>{{ project.name }}</h2>
+          <figure v-if="inProject('Panorama')" class="po-stage po-stage-dark">
+            <PanoramaViewer :src="inProject('Panorama')!.url" :title="inProject('Panorama')!.title" />
+            <span v-if="inProject('Panorama')!.ai_generated" class="po-ai-tag"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> AI concept visual</span>
+          </figure>
+          <div v-for="g in building" :key="g.name" class="mt-5">
+            <h3>{{ g.name }}</h3>
+            <div class="po-buyer-amenities">
+              <figure v-for="p in g.pictures" :key="p.row"><img :src="p.url" :alt="p.title" loading="lazy" /><figcaption>{{ p.title }}<template v-if="p.ai_generated"> · AI concept visual</template></figcaption></figure>
+            </div>
+          </div>
+        </section>
+
         <section v-if="light.ready">
           <h2>Sunlight in your home</h2>
           <div class="po-stage po-stage-dark"><SunStage :light="light" /></div>
@@ -197,7 +261,7 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
           <dl class="po-buyer-facts">
             <div v-for="f in facts" :key="f.label"><dt>{{ f.label }}</dt><dd>{{ f.value }}</dd></div>
           </dl>
-          <router-link :to="`/prime-os/home/${token}/brochure`" class="po-btn mt-4 min-h-11"><span class="lucide-book-open size-4" aria-hidden="true" /> Your brochure, to print or keep</router-link>
+          <router-link :to="`/prime-os/home/${encodeURIComponent(token)}/brochure`" class="po-btn mt-4 min-h-11"><span class="lucide-book-open size-4" aria-hidden="true" /> Your brochure, to print or keep</router-link>
           <div v-for="d in drawings" :key="d.row" class="mt-4">
             <a v-if="/\.pdf($|\?)/i.test(d.url)" :href="d.url" target="_blank" rel="noopener" class="po-btn min-h-11">Open {{ d.title }}</a>
             <img v-else :src="d.url" :alt="d.title" class="w-full rounded-2xl bg-white" loading="lazy" />
@@ -220,19 +284,32 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
           <p class="mt-2 text-xs text-gray-600">The list price today, with dates as if signed today. It is not an offer; your written quotation is.</p>
         </section>
 
-        <section v-if="contact.phone" class="po-buyer-contact">
+        <section ref="visits" class="po-buyer-contact scroll-mt-4">
           <h2>Come and see it</h2>
-          <p>{{ contact.name ? `${contact.name} is` : 'We are' }} happy to show you around and answer anything.</p>
-          <a :href="visit" target="_blank" rel="noopener" class="po-btn-whatsapp mt-5">Ask for a visit</a>
-          <a :href="`tel:+${contact.phone}`" class="po-btn-glass mt-3 justify-center">Call +{{ contact.phone }}</a>
+          <p class="mb-5">{{ contact.name ? `${contact.name} is` : 'We are' }} happy to show you around and answer anything.</p>
+          <AskVisit
+            :key="home.code"
+            :token="token"
+            :n="n"
+            :code="home.code"
+            :homes="page.homes.length || 1"
+            :asked="page.visit"
+            :needs-name="!page.buyer"
+            :needs-phone="!page.knows_phone"
+            :who="contact.name || 'Our sales team'"
+            @asked="(v) => (page!.visit = v)"
+          />
+          <a v-if="contact.phone" :href="`tel:+${contact.phone}`" class="po-btn-glass mt-3 justify-center">Call +{{ contact.phone }}</a>
         </section>
 
         <footer>
-          <p>{{ page.business }}. This private page works until {{ day(page.expires_on) }}. {{ contact.name || 'The person who sent it' }} can see when it is opened.</p>
+          <p v-if="page.qr">{{ page.business }}. {{ home.sample ? 'The home shown is sample data. ' : '' }}Ask us for the price and the payment plans.</p>
+          <p v-else>{{ page.business }}. This private page works until {{ day(page.expires_on) }}. {{ contact.name || 'The person who sent it' }} can see when it is opened.</p>
         </footer>
       </main>
 
-      <a v-if="contact.phone" :href="ask" target="_blank" rel="noopener" class="po-btn-whatsapp po-buyer-bar">
+      <button v-if="page.qr && !atVisit" type="button" class="po-btn-gold po-buyer-bar" @click="goTo(visits)"><span class="lucide-calendar-check size-5" aria-hidden="true" /> Book a visit</button>
+      <a v-else-if="contact.phone && !atVisit" :href="ask" target="_blank" rel="noopener" class="po-btn-whatsapp po-buyer-bar">
         <span class="lucide-message-circle size-5" aria-hidden="true" /> Message {{ first }}
       </a>
     </template>

@@ -7,7 +7,8 @@
     "dev": "FRAPPE_BENCH_PATH=../../../development/frappe-bench vite",
     "build": "FRAPPE_BENCH_PATH=../../../development/frappe-bench vue-tsc -b && FRAPPE_BENCH_PATH=../../../development/frappe-bench vite build",
     "preview": "vite preview",
-    "test": "node tests/sun.mjs"
+    "types": "node tests/types.mjs",
+    "test": "node tests/types.mjs && node tests/sun.mjs"
   },
   "dependencies": {
     "@types/three": "^0.171.0",

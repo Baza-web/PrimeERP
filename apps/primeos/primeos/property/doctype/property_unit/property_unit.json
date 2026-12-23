@@ -17,6 +17,7 @@
   "view",
   "size_sqft",
   "status",
+  "qr_off",
   "section_break_1",
   "list_price",
   "peak_list_price",
@@ -54,7 +55,7 @@
    "fieldtype": "Column Break"
   },
   {
-   "description": "Plain text for now \u2014 becomes a Link to a Unit Type child/doctype once the Project Plans module (\u00a79) is built in Phase 3.",
+   "description": "Plain text for now — becomes a Link to a Unit Type child/doctype once the Project Plans module (§9) is built in Phase 3.",
    "fieldname": "unit_type",
    "fieldtype": "Link",
    "label": "Unit Type",
@@ -95,6 +96,13 @@
    "options": "Available\nReserved\nSold\nHanded Over"
   },
   {
+   "fieldname": "qr_off",
+   "fieldtype": "Check",
+   "label": "QR Page Switched Off",
+   "default": "0",
+   "description": "The printed QR code of this home then opens nothing."
+  },
+  {
    "fieldname": "section_break_1",
    "fieldtype": "Section Break"
   },
@@ -113,7 +121,7 @@
    "description": "The highest list price this unit has carried. Price reductions are measured from it."
   },
   {
-   "description": "Set only by Reservation's own insert/cancel flow \u2014 never edited directly.",
+   "description": "Set only by Reservation's own insert/cancel flow — never edited directly.",
    "fieldname": "active_reservation",
    "fieldtype": "Link",
    "label": "Active Reservation",
@@ -131,7 +139,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-22 21:30:00.000000",
+ "modified": "2026-12-23 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Property",
  "name": "Property Unit",

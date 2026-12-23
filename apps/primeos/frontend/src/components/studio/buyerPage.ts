@@ -11,13 +11,38 @@ export interface Instalment {
   due: string | null
   on_stage: boolean
 }
+export interface HomeCard {
+  code: string
+  status: string
+  type_name: string | null
+  bedrooms: number | null
+  size_sqft: number | null
+  floor: number | null
+  tower: string
+  view: string | null
+  price: number | null
+  picture: string | null
+  ai: boolean
+}
+export interface VisitAsked {
+  scheduled_on: string
+  status: string
+}
 export interface BuyerPage {
   open: boolean
+  /** a QR code of a home that has been sold since */
+  sold?: boolean
+  /** opened from a home's QR code: nobody's name, and no price */
+  qr: boolean
+  /** all the homes of the link when there are several, in the order of ?home= */
+  homes: HomeCard[]
+  visit: VisitAsked | null
+  knows_phone: boolean
   business: string
   buyer: string
-  expires_on: string
+  expires_on: string | null
   contact: { name: string; phone: string }
-  project: { name: string; homes: number; storeys: number; media: JourneyPicture[] }
+  project: { name: string; homes: number; storeys: number; media: (JourneyPicture & { chapter?: string })[] }
   home: {
     code: string
     tower: string
@@ -38,6 +63,7 @@ export interface BuyerPage {
 }
 
 export const number = (v: number) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(v)
+export const areaText = (sqft: number | null) => (sqft ? `${number(sqft)} ft² (${number(sqft * 0.09290304)} m²)` : null)
 export const day = (v: string | null) =>
   v ? new Date(`${v}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : ''
 
@@ -46,11 +72,20 @@ export function useBuyerPage(page: Ref<BuyerPage | null>) {
   const home = computed(() => page.value!.home)
   const project = computed(() => page.value!.project)
   const contact = computed(() => page.value!.contact)
+  /** the building and what it offers: its photos after the first, under the chapter set on them */
+  const building = computed(() => {
+    const groups = new Map<string, BuyerPage['project']['media']>()
+    for (const m of project.value.media.filter((x) => x.view_type === 'Photo').slice(1)) {
+      const name = m.chapter || 'The building'
+      groups.set(name, [...(groups.get(name) || []), m])
+    }
+    return [...groups].map(([name, pictures]) => ({ name, pictures }))
+  })
   const span = computed(() => (home.value.residence_class === 'Duplex' ? 2 : 1))
   const inProject = (kind: string) => project.value.media.find((m) => m.view_type === kind) || null
   const ofHome = (kind: string) => home.value.media.filter((m) => m.view_type === kind)
   const money = (v: number) => `${page.value!.price?.currency || ''} ${number(v)}`.trim()
-  const size = computed(() => (home.value.size_sqft ? `${number(home.value.size_sqft)} ft² (${number(home.value.size_sqft * 0.09290304)} m²)` : null))
+  const size = computed(() => areaText(home.value.size_sqft))
   const bedrooms = computed(() => (home.value.bedrooms ? `${home.value.bedrooms} bedroom${home.value.bedrooms > 1 ? 's' : ''}` : ''))
   const where = computed(() => [home.value.tower, home.value.floor != null ? levelLabel(home.value.floor, span.value) : ''].filter(Boolean).join(', '))
   const status = computed(() => ({ Available: 'Available', Reserved: 'Reserved' })[home.value.status] || 'No longer available')
@@ -70,5 +105,5 @@ export function useBuyerPage(page: Ref<BuyerPage | null>) {
     const neighbours = h.place ? Array.from({ length: h.homes_on_level }, (_, i) => (i === h.place - 1 ? unit : { ...unit, name: `${i}`, unit_code: '' })) : []
     return { unit, neighbours, site: h.sun, faces: h.sun.faces }
   })
-  return { home, project, contact, span, inProject, ofHome, money, size, bedrooms, where, status, facts, light }
+  return { home, project, contact, building, span, inProject, ofHome, money, size, bedrooms, where, status, facts, light }
 }

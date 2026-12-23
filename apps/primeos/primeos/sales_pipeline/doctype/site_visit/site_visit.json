@@ -15,6 +15,8 @@
   "scheduled_on",
   "conducted_by",
   "status",
+  "request_note",
+  "buyer_link",
   "section_break_1",
   "feedback"
  ],
@@ -76,7 +78,21 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Status",
-   "options": "Scheduled\nCompleted\nNo Show\nCancelled"
+   "options": "Requested\nScheduled\nCompleted\nNo Show\nCancelled"
+  },
+  {
+   "fieldname": "request_note",
+   "fieldtype": "Small Text",
+   "label": "Asked by the Buyer",
+   "read_only": 1,
+   "description": "What the buyer wrote when asking for the visit on their private page or from the QR code."
+  },
+  {
+   "fieldname": "buyer_link",
+   "fieldtype": "Data",
+   "label": "From Private Link",
+   "read_only": 1,
+   "hidden": 1
   },
   {
    "fieldname": "section_break_1",
@@ -92,7 +108,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-21 09:00:00.000000",
+ "modified": "2026-12-23 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Pipeline",
  "name": "Site Visit",
