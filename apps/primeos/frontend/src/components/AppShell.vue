@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import NotifyBell from './NotifyBell.vue'
+import SearchBox from './SearchBox.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Dropdown } from 'frappe-ui'
@@ -115,6 +116,14 @@ const navGroups = computed(() => {
   if (!accounts.on) return open
   const at = open.findIndex((g) => g.title === 'Group Operations')
   return [...open.slice(0, at), accountsGroup, ...open.slice(at)]
+})
+
+/** every screen of the menu, for the search */
+const allScreens = computed(() => {
+  const menu = [...navTop.value, ...navGroups.value.flatMap((g) => g.items)]
+  // finding a home by budget, bedrooms and view: on the building where there is a Studio, in the list of homes else
+  const place = ['/prime-os/studio', '/prime-os/properties'].find((to) => menu.some((s) => s.to === to))
+  return place ? [{ label: 'Find my home', text: 'By budget, bedrooms and view', to: `${place}?find=1`, icon: 'lucide-house', first: true }, ...menu] : menu
 })
 
 const initials = computed(() => {
@@ -315,7 +324,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
                 v-if="branding.sampleData && !route.path.startsWith('/prime-os/studio')"
                 class="po-pill shrink-0 bg-amber-100 text-amber-900"
                 title="Made-up records are loaded on this site so every screen has something to show. They can be taken away again."
-                >Sample data</span
+                >Sample<span class="hidden sm:inline">&nbsp;data</span></span
               >
             </nav>
             <!-- On a phone the company in view sits under the page title, where there is room for its name. -->
@@ -363,6 +372,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
             </Dropdown>
           </div>
 
+          <SearchBox v-if="!onPlatform" :screens="allScreens" />
           <NotifyBell v-if="!onPlatform" />
           <Dropdown :options="userMenuOptions">
             <template #default>

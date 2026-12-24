@@ -24,6 +24,8 @@ apply (see e.g. `group_performance_report.py`'s own note on permission gating).
 
 import frappe
 
+from primeos.property import hidden
+
 ALLOWED_DOCTYPES = [
     "Sales Agreement",
     "Property Handover",
@@ -63,9 +65,16 @@ def list_documents(doctype=None):
         limit_page_length=0,
     )
 
+    # files of a project that is out of sight, and of what stands in it
+    gone = {"Project": set(hidden.names())}
+    if gone["Project"]:
+        for dt in ("Construction Milestone", "BOQ"):
+            gone[dt] = set(frappe.get_all(dt, filters={"project": ["in", list(gone["Project"])]}, pluck="name"))
+
     return [
         row for row in rows
-        if frappe.has_permission(row.attached_to_doctype, "read", doc=row.attached_to_name)
+        if row.attached_to_name not in gone.get(row.attached_to_doctype, ())
+        and frappe.has_permission(row.attached_to_doctype, "read", doc=row.attached_to_name)
     ]
 
 

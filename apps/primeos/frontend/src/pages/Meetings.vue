@@ -13,6 +13,7 @@ import { activeCompany } from '../companyStore'
 import { act, errorMessage } from '../docActions'
 import { confirmAct } from '../confirm'
 import { session } from '../session'
+import { draft, HOWS, localToday, mailTo, NEXT_STEPS as NEXT, whatsappTo } from '../salesMessages'
 
 type Tab = 'todo' | 'answers' | 'overview'
 interface Task {
@@ -102,25 +103,10 @@ const hint = (t: Task) => ({
 })[t.kind]
 const due = (t: Task) => (t.late > 0 ? `${t.late} day${t.late > 1 ? 's' : ''} late` : t.late === 0 ? 'Today' : t.late === -1 ? 'Tomorrow' : day(t.due_on))
 const day = (v: string) => new Date(`${v.slice(0, 10)}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-/** a message to begin with; the salesperson reads it, changes it and sends it */
-function draft(t: Task) {
-  const hello = `Hello ${t.buyer_name},`
-  const at = t.project_name ? ` about ${t.project_name}` : ''
-  const body = {
-    'Thank-you': `Thank you for meeting me${at}. It was good to talk with you. If a question comes up, write to me here.`,
-    'Written answers': `Here are the answers I promised you${at}:\n\n${t.about.split('\n').filter((l) => l.trim()).map((l, i) => `${i + 1}. ${l.trim()}\n`).join('\n')}`,
-    Call: '',
-    'Next step': '',
-    'Weekly update': `A short update${at}: `,
-  }[t.kind]
-  return [hello, body, session.fullName || ''].filter(Boolean).join('\n\n')
-}
-const whatsapp = (t: Task) => `https://wa.me/${t.mobile}?text=${encodeURIComponent(draft(t))}`
-const mail = (t: Task) => `mailto:${encodeURIComponent(t.email)}?subject=${encodeURIComponent(t.project_name || 'Our meeting')}&body=${encodeURIComponent(draft(t).replace(/\n/g, '\r\n'))}`
-
-const HOWS = ['WhatsApp', 'Email', 'Call', 'Video call', 'Met in person']
-const NEXT = ['Second visit', 'Call with the family', 'Video call', 'Send written answers', 'Reserve the home', 'Call back']
-const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+const text = (t: Task) => draft({ kind: 'follow_up', buyer: t.buyer_name, project: t.project_name, task: t }, session.fullName || '')
+const whatsapp = (t: Task) => whatsappTo(t.mobile, text(t))
+const mail = (t: Task) => mailTo(t.email, t.project_name || 'Our meeting', text(t))
+const today = localToday()
 const doing = reactive({ name: '', what: '' as '' | 'done' | 'move', how: '', note: '', next: '', on: '', busy: false })
 function open(t: Task, what: 'done' | 'move', how = '') {
   Object.assign(doing, { name: t.name, what: doing.name === t.name && doing.what === what && !how ? '' : what, how, note: '', next: '', on: '', busy: false })

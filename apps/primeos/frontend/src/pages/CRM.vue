@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { call, createResource, Dialog } from 'frappe-ui'
 import ClientSheet from '../components/ClientSheet.vue'
 import AppShell from '../components/AppShell.vue'
@@ -88,6 +89,35 @@ const customerFields: FieldDef[] = [
 ]
 
 const filesOpen = ref(false)
+// opened from the search: the lead or customer it names, with its details in sight
+const route = useRoute()
+watch(
+  () => route.query,
+  ({ lead, customer }) => {
+    if (!lead && !customer) return
+    // entered since the list was read
+    const list = lead ? leads : customers
+    if (list.data && !list.data.some((r: any) => r.name === (lead || customer))) list.reload()
+    activeTab.value = lead ? 'leads' : 'customers'
+    if (lead) selectedLead.value = String(lead)
+    else selectedCustomer.value = String(customer)
+  },
+  { immediate: true },
+)
+// once for each search: not again when the list is read anew after an edit
+let sought: unknown = null
+watch(
+  () => [route.query, leads.data, customers.data] as const,
+  async ([query]) => {
+    const list = query.lead ? leads.data : query.customer ? customers.data : null
+    if (sought === query || !list?.some((r: any) => r.name === (query.lead || query.customer))) return
+    sought = query
+    await nextTick()
+    document.querySelector('.po-row-selected')?.scrollIntoView({ block: 'nearest' })
+    document.querySelector('.po-crm-card')?.scrollIntoView({ block: window.innerWidth < 768 ? 'start' : 'nearest' })
+  },
+  { immediate: true },
+)
 const leadForm = ref<{ open: boolean; name: string | null }>({ open: false, name: null })
 const customerForm = ref<{ open: boolean; name: string | null }>({ open: false, name: null })
 
@@ -260,13 +290,13 @@ const stageColor: Record<string, string> = {
                   </span>
                 </td>
                 <td class="px-4 py-2 text-gray-500">{{ row.project_name || row.prime_project || '—' }}</td>
-                <td class="px-4 py-2 text-gray-500">{{ row.lead_owner || '—' }}</td>
+                <td class="px-4 py-2 text-gray-500 [overflow-wrap:anywhere]">{{ row.lead_owner || '—' }}</td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <div class="po-card p-4 md:col-span-1">
+        <div class="po-card po-crm-card p-4 md:col-span-1">
           <div v-if="!selectedLead" class="text-sm text-gray-500">Select a lead to see its details.</div>
           <template v-else>
             <template v-for="row in leads.data" :key="row.name">
@@ -347,7 +377,7 @@ const stageColor: Record<string, string> = {
           </table>
         </div>
 
-        <div class="po-card p-4 md:col-span-1">
+        <div class="po-card po-crm-card p-4 md:col-span-1">
           <div v-if="!selectedCustomer" class="text-sm text-gray-500">Select a customer to see its details.</div>
           <template v-else>
             <template v-for="row in customers.data" :key="row.name">

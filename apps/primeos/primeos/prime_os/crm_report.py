@@ -89,18 +89,21 @@ def _customers_of(customers, scope, theirs):
 	"""For someone kept to some of the companies: the customers those companies deal with, and the
 	ones nobody has dealt with yet (just entered, say). A customer known only to another company is
 	left out: the list carries phone numbers and email addresses."""
-	known = set()
+	if not customers:
+		return []
+	known, names = set(), [c.name for c in customers]
 	for doctype, field in CUSTOMER_RECORDS:
 		meta = frappe.get_meta(doctype)
 		if not meta.has_field("company"):
 			continue
 		only = {"party_type": "Customer"} if meta.has_field("party_type") else {}
-		for row in frappe.get_all(doctype, filters={**only, field: ["is", "set"]}, fields=[f"{field} as customer", "company"], distinct=True):
+		for row in frappe.get_all(doctype, filters={**only, field: ["in", names]}, fields=[f"{field} as customer", "company"], distinct=True):
 			known.add(row.customer)
 			if row.company in scope:
 				theirs.add(row.customer)
 	# the company a customer first asked, when they were a lead
-	leads = dict(frappe.get_all("Lead", filters={"company": ["is", "set"]}, fields=["name", "company"], as_list=True))
+	asked = [c.lead_name for c in customers if c.lead_name]
+	leads = dict(frappe.get_all("Lead", filters={"name": ["in", asked], "company": ["is", "set"]}, fields=["name", "company"], as_list=True)) if asked else {}
 	for c in customers:
 		if c.lead_name in leads:
 			known.add(c.name)

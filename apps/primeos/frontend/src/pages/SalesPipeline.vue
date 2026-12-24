@@ -13,6 +13,7 @@ import { act, runDocMethod, setValues, submitDoc } from '../docActions'
 import { confirmAct } from '../confirm'
 import { can, loadPermissions } from '../permissions'
 import { planHas } from '../platform'
+import { projectName } from '../projectNames'
 
 loadPermissions(['Discount Approval Threshold', 'Site Visit', 'Property Quotation', 'Reservation', 'Sales Agreement', 'Sale Payment Plan'])
 
@@ -535,7 +536,7 @@ async function createPlan() {
           <tr v-for="row in visits.data" :key="row.name">
             <td class="px-4 py-3 font-medium text-gray-900">{{ row.name }}</td>
             <td class="px-4 py-3 text-gray-600">{{ row.lead_name || row.lead }}</td>
-            <td class="px-4 py-3 text-gray-600">{{ row.project_name || row.project }}</td>
+            <td class="px-4 py-3 text-gray-600">{{ row.project_name || projectName(row.project) }}</td>
             <td class="px-4 py-3 text-gray-600">{{ row.property_unit || '—' }}</td>
             <td class="px-4 py-3 text-gray-600">{{ dateTime(row.scheduled_on) }}</td>
             <td class="px-4 py-3">

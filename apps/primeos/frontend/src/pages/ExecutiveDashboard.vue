@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { createResource } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
 import { activeCompany, allCompaniesSubtitle } from '../companyStore'
@@ -22,6 +23,9 @@ function money(value: number | string | undefined) {
 }
 
 const notForMe = computed(() => (summary.error as any)?.exc_type === 'PermissionError')
+// the group's figures are not for everybody: the others begin with their own day
+const router = useRouter()
+watch(notForMe, (no) => no && router.replace('/prime-os/workspace'))
 
 const greeting = computed(() => {
   const hour = new Date().getHours()

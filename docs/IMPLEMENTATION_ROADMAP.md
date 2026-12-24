@@ -441,4 +441,9 @@ Each feature is built as a complete vertical slice: database → backend service
 - [x] The view from each home in photographic pictures by side and floor, the brochure's first (`HomeView.vue`, D43).
 - [x] Demo sales (sold and reserved homes) on a real project, marked and cleared in one step (`property/demo_sales.py`, D44).
 - [x] Studio meeting guide, client sheet on the lead, homes that fit (`sales_pipeline/meeting.py`, `studio/MeetingGuide.vue`, D45).
-- Answers to 26 objections with a listening help panel, follow-ups after each meeting, and a sales manager's overview, on the new Meetings screen (D46).
+- [x] Answers to 26 objections with a listening help panel, follow-ups after each meeting, and a sales manager's overview, on the new Meetings screen (D46).
+- [x] My Workspace: whom to contact today and why, the message begun, contacts written down, the morning summary and one notice each morning (D47).
+- [x] One search box for every record and screen, with a card for buyers and homes (D48).
+- [x] Find my home on the Studio's first screen, in Properties and in the search box (D48).
+- [x] Hide a project and bring it back; nothing is deleted (D49).
+- [x] Add a new project in the Studio, step by step, with its homes entered floor by floor in one go (D50).

@@ -90,7 +90,7 @@ def projects(company=None):
 	scope = company_scope(company)
 	rows = frappe.db.sql(
 		"""select p.name, p.project_name, p.company from `tabProject` p join `tabProperty Unit` u on u.project = p.name
-		where p.status = 'Open' group by p.name, p.project_name, p.company order by count(u.name) desc, p.project_name""", as_dict=True,
+		where p.status = 'Open' and ifnull(p.is_active, '') != 'No' group by p.name, p.project_name, p.company order by count(u.name) desc, p.project_name""", as_dict=True,
 	)
 	return [r for r in rows if r.company and (scope is None or r.company in scope) and not r.company.startswith("_Test")]
 

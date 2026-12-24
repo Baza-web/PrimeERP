@@ -10,6 +10,7 @@ import frappe
 from frappe.utils import flt
 
 from primeos.prime_os.access import company_filters, company_scope, company_sql
+from primeos.property import hidden
 
 
 @frappe.whitelist()
@@ -19,12 +20,15 @@ def executive_summary(company=None):
 	filters = company_filters(scope)
 	scope_clause, scope_params = company_sql(scope)
 
-	total_projects = frappe.db.count("Project", filters=filters)
-	active_projects = frappe.db.count("Project", filters={**filters, "status": "Open"})
+	total_projects = frappe.db.count("Project", filters=hidden.not_hidden("Project", filters))
+	active_projects = frappe.db.count("Project", filters=hidden.not_hidden("Project", {**filters, "status": "Open"}))
+	homes = hidden.not_hidden("Property Unit", filters)
+	gone = tuple(hidden.names())
+	home_clause = f"{scope_clause} and ifnull(project, '') not in %(gone)s" if gone else scope_clause
 
 	unit_counts = {"Available": 0, "Reserved": 0, "Sold": 0, "Handed Over": 0}
 	for row in frappe.get_all(
-		"Property Unit", filters=filters, fields=["status", "count(name) as n"], group_by="status"
+		"Property Unit", filters=homes, fields=["status", "count(name) as n"], group_by="status"
 	):
 		if row.status in unit_counts:
 			unit_counts[row.status] = row.n
@@ -34,15 +38,15 @@ def executive_summary(company=None):
 			"""
 			select coalesce(sum(list_price), 0) from `tabProperty Unit`
 			where (status in ('Available', 'Reserved') or status_is_demo = 1) %s
-			""" % scope_clause,
-			scope_params,
+			""" % home_clause,
+			{**scope_params, "gone": gone},
 		)[0][0]
 	)
 
 	# demo prices are counted with the rest, and the screen says so
-	demo_prices = bool(frappe.db.exists("Property Unit", {**filters, "price_is_demo": 1, "status": ["in", ["Available", "Reserved"]]}))
+	demo_prices = bool(frappe.db.exists("Property Unit", {**homes, "price_is_demo": 1, "status": ["in", ["Available", "Reserved"]]}))
 
-	demo_sales = bool(frappe.db.exists("Property Unit", {**filters, "status_is_demo": 1}))
+	demo_sales = bool(frappe.db.exists("Property Unit", {**homes, "status_is_demo": 1}))
 
 	sales_pipeline_value = flt(
 		frappe.db.sql(

@@ -150,6 +150,8 @@ after_install = "primeos.install.after_install"
 permission_query_conditions = {
 	# what the business's subscription does not include (plans.py)
 	"*": "primeos.plans.query_conditions",
+	# hidden projects and what stands in them
+	**{d: "primeos.property.hidden.conditions" for d in ("Project", "Property Unit", "Unit Type", "Construction Milestone", "Site Progress Report", "BOQ")},
 	"Tenant": "primeos.saas_platform.api.tenant_query_conditions",
 	"Platform Enquiry": "primeos.saas_platform.api.tenant_query_conditions",
 	"Tenant Check Run": "primeos.saas_platform.api.tenant_query_conditions",
@@ -250,6 +252,8 @@ doc_events = {
 		"on_update": "primeos.sales_pipeline.follow_up.lead_changed",
 		"on_trash": "primeos.sales_pipeline.meeting.forget_lead",
 	},
+	"Customer": {"on_trash": "primeos.sales_pipeline.assistant.forget"},
+	"Buyer Link": {"on_trash": "primeos.sales_pipeline.assistant.forget"},
 	"Client Meeting": {
 		"on_trash": "primeos.sales_pipeline.follow_up.forget_meeting",
 	},
@@ -260,7 +264,11 @@ doc_events = {
 
 scheduler_events = {
 	# the support mailbox: does nothing on a business's own site, nor before one is set up
-	"cron": {"*/5 * * * *": ["primeos.saas_platform.support_mail.run"]},
+	"cron": {
+		"*/5 * * * *": ["primeos.saas_platform.support_mail.run"],
+		# My Workspace: a word in the bell before work begins, in the site's own time
+		"30 6 * * *": ["primeos.prime_os.morning.send"],
+	},
 	# the Management Panel: tells whoever is responsible for work that has been missed
 	"hourly": ["primeos.prime_os.watch.notify"],
 	"daily": [
@@ -298,7 +306,7 @@ scheduler_events = {
 
 # a payment plan may be deleted though a private link once showed it; the page then shows the price alone
 # a client sheet goes with its lead, and lets go of a home or a project that is deleted
-ignore_links_on_delete = ["Buyer Link", "Client Meeting", "Meeting Follow-up", "Sales Answer"]
+ignore_links_on_delete = ["Buyer Link", "Client Meeting", "Meeting Follow-up", "Sales Answer", "Buyer Contact"]
 
 # Request Events
 # ----------------

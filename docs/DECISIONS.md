@@ -452,3 +452,57 @@ From the user's sales playbook (study: `docs/playbook/PHASE0_SALES_PLAYBOOK.md`;
 - The Management Panel has two new checks (follow-ups, meetings not finished), and no longer calls a lead "not followed
   up" once somebody has met them.
 - **Overview** is for sales managers (System Manager, Sales Manager). It counts what was written down in meetings.
+
+## D47 — My Workspace: who to contact today, and the morning summary
+
+- **Rules, not AI.** The owner chose the free versions. `sales_pipeline/assistant.py` reads records that exist already
+  (visits, follow-ups, new enquiries, holds and quotations near their last day, private pages opened, buyers gone quiet)
+  and puts one card per buyer in order, with every reason in words. The screen says the order comes from fixed rules.
+- **Nothing is sent.** The first words of a message are filled in (`salesMessages.ts`) from the record only; the
+  salesperson reads, changes and sends them from their own WhatsApp or mail.
+- **Writing it down** makes a "Buyer Contact". The buyer leaves the list until tomorrow, unless they ask for a visit or
+  open their page after that. "No answer" closes nothing, so they come back. A buyer reached moves from Open to Replied.
+- **Who sees what.** A salesperson sees their own buyers; a sales manager also those nobody looks after, and the whole
+  team on request. Buyers marked Do Not Contact appear only for a visit or a follow-up that was agreed.
+- **The morning summary** (`prime_os/morning.py`) is for those who lead. Each line is shown only to those who may read its
+  records; amounts are never added across currencies. Sample records count on the screen, with a mark.
+- **One notice each morning** at 06:30 in the site's own time, to those who sell or lead and have something to hear.
+  Sample records stay out of it. Each person can switch it off, and "quiet" in Watch Settings stops it for all.
+- **Not built, because they cost money:** an AI that writes or answers freely, and WhatsApp or email sent by the system.
+  Each needs the owner's approval of the price first.
+- **After the review.** A buyer nobody looks after (scanned a QR code, or their salesperson left) is shown to the sales
+  manager. A customer of two companies has a separate story in each. A visit time that has passed is not proposed again.
+  Only a call can go unanswered. "Nothing is overdue" is said only to those who may read the payment plans.
+
+## D48 — One search box
+
+- **One box in the top bar** (Ctrl K) finds buyers, customers, homes, projects, quotations, reservations, agreements,
+  agents, suppliers, land, requests, contracts, people and the screens of the menu (`prime_os/search.py`,
+  `SearchBox.vue`). A phone number is found however it is written.
+- It finds only what the person may read, in their companies (and the one chosen in the top bar), and only what the
+  subscription opens. A buyer or a home first shows a card with what is on record, with Call, WhatsApp and Email.
+- **Find my home** stands on the Studio's first screen, above the list in Properties (every project at once), and first
+  among the screens in the search box. The homes that fit open in the Studio.
+
+## D49 — Hidden projects
+
+- **A project can be put out of sight** (Projects → Hide) and brought back (Hidden projects → Show again). Nothing is
+  deleted. ERPNext's own field holds it: `Project.is_active = "No"` (`property/hidden.py`).
+- Its homes, home types, building stages, site reports and bills of quantities go with it, from lists, pickers, counts,
+  the dashboard, the Studio and the search.
+- **Buyers and papers stay**: leads, quotations, sales, payments. Money that was agreed does not vanish because a
+  project is out of sight.
+- It is tidiness, not secrecy: a record opened by its name, or a buyer's private page, still opens.
+- A buyer's payment plan still shows its building stages. A new request in Customer Service cannot pick a home of a hidden
+  project: show the project again first. ERPNext's own Profitability Analysis and timesheet invoicing leave it out too.
+
+## D50 — A new project from the Studio
+
+- **"Add new project"** on the Studio's first screen, for whoever may see the Studio and create a project. A sales manager
+  may not create one, but adds its home types, homes and prices. After the name and the company,
+  the project opens with five steps: the words, the home types, the homes, pictures and plans, prices. Each step shows
+  what is done, and opens later under "Project set-up".
+- **Homes are added in one go** (`property/add_homes.py`): what stands on a floor, and from which floor to which. The
+  number and the codes are shown first; then all are entered, or none. At most 1000 at a time.
+- The building, its floors and a sample floor layout draw themselves from the homes. Real drawings, photos and films are
+  uploaded in the same place. A photo-real model like Prime Marina's is separate work for each project.

@@ -27,6 +27,7 @@ from frappe.utils import add_days, cint, flt, nowdate
 from primeos.construction.timeline import timeline, timelines
 from primeos.prime_os.access import company_scope, company_sql
 from primeos.prime_os.payment_plan_utils import resolve_installment_due_date, split_total
+from primeos.property import hidden
 
 VIEW_TYPES = ("Plan", "Photo", "Panorama", "360 Tour", "Video", "3D Model", "Cutaway", "Fly-in", "Floor Cutaway", "Site Map")
 # What each kind of parent may carry. A walk-through (360° rooms), the cutaway of the home (the
@@ -222,8 +223,9 @@ def projects(company=None):
 	):
 		floors[name] = max(floors.get(name, 0), count)
 
-	names = set(counts)
-	if frappe.has_permission("Project", "read"):
+	names = set(counts) - set(hidden.names())
+	# one without homes yet, for those who follow projects and those who enter its homes
+	if frappe.has_permission("Project", "read") or frappe.has_permission("Property Unit", "create"):
 		filters = [["status", "!=", "Cancelled"], ["company", "not like", "_Test%"]]
 		if scope is not None:
 			filters.append(["company", "in", scope])

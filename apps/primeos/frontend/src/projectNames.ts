@@ -4,8 +4,7 @@ import { createResource } from 'frappe-ui'
 // once and shared by every screen. Someone who may not read projects keeps seeing the number.
 
 const names = createResource({
-  url: 'frappe.client.get_list',
-  params: { doctype: 'Project', fields: ['name', 'project_name'], limit_page_length: 0 },
+  url: 'primeos.property.hidden.project_names',
   transform: (rows: { name: string; project_name: string }[]) => Object.fromEntries(rows.map((p) => [p.name, p.project_name])),
 })
 const askedFor = new Set<string>()

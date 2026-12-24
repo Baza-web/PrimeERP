@@ -36,6 +36,7 @@ from frappe.utils.user import get_users_with_role
 from primeos.demo import names as demo_names
 from primeos.prime_os.collections_report import _all_installment_rows
 from primeos.prime_os.payment_plan_utils import is_overdue, money
+from primeos.property import hidden
 
 
 def run_daily_alerts():
@@ -75,8 +76,8 @@ def _alert_overdue_milestones():
 	today = getdate(nowdate())
 	milestones = frappe.get_all(
 		"Construction Milestone",
-		# sample (placeholder) stages never raise real alerts
-		filters={"status": ["!=", "Completed"], "is_sample_data": 0},
+		# sample (placeholder) stages never raise real alerts, nor those of a project out of sight
+		filters=hidden.not_hidden("Construction Milestone", {"status": ["!=", "Completed"], "is_sample_data": 0}),
 		fields=["name", "project", "milestone_name", "target_date", "status"],
 	)
 	sample = demo_names("Construction Milestone")

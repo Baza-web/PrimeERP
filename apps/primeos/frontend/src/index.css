@@ -4765,6 +4765,354 @@ i.po-unit-sold {
   }
 }
 
+/* a new project: the card that adds one, and the steps to set it up */
+.po-setup-mark {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: #e0e7ff;
+  font-size: 14px;
+  font-weight: 800;
+  color: #3730a3;
+}
+.po-setup-done {
+  background: #047857;
+  color: #ffffff;
+}
+.po-add-project {
+  display: flex;
+  min-height: 190px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 2px dashed #a5b4fc;
+  padding: 24px;
+  text-align: center;
+}
+.po-add-project > span:first-child {
+  display: inline-flex;
+  width: 56px;
+  height: 56px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--po-grad);
+  color: #ffffff;
+}
+/* search, over the page */
+.po-seek-open {
+  display: inline-flex;
+  height: 40px;
+  min-width: 40px;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--po-line);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--po-ink-2);
+}
+.po-seek-open:hover {
+  background: #f9fafb;
+}
+.po-seek-hint {
+  display: none;
+}
+@media (min-width: 1100px) {
+  .po-seek-open {
+    padding-inline: 14px 8px;
+  }
+  .po-seek-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 18px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .po-seek-hint kbd {
+    border-radius: 999px;
+    background: #f3f4f6;
+    padding: 3px 9px;
+    font: inherit;
+    font-size: 12px;
+    color: #4b5563;
+  }
+}
+.po-seek-shade {
+  position: fixed;
+  inset: 0;
+  z-index: 75;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  background: rgba(17, 14, 48, 0.5);
+  padding: 10vh 16px 16px;
+}
+.po-seek {
+  display: flex;
+  max-height: 76vh;
+  width: 100%;
+  max-width: 640px;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 30px 80px rgba(17, 14, 48, 0.4);
+}
+.po-seek-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--po-line);
+  padding: 8px 8px 8px 18px;
+}
+.po-seek-top input {
+  height: 48px;
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 17px;
+  color: #111827;
+}
+.po-seek-top input:focus {
+  outline: none;
+  box-shadow: none;
+}
+.po-seek-x {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  cursor: pointer;
+  place-items: center;
+  border-radius: 12px;
+  color: #4b5563;
+}
+.po-seek-x:hover {
+  background: #f3f4f6;
+}
+.po-seek-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+}
+.po-seek-list h3 {
+  padding: 10px 12px 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #4b5563;
+}
+.po-seek-row {
+  display: flex;
+  min-height: 52px;
+  width: 100%;
+  cursor: pointer;
+  align-items: center;
+  gap: 12px;
+  border-radius: 12px;
+  padding: 6px 12px;
+  text-align: left;
+  color: #111827;
+}
+.po-seek-row:hover,
+.po-seek-row[aria-selected='true'] {
+  background: var(--po-brand-soft);
+}
+.po-seek-row[aria-selected='true'] {
+  box-shadow: inset 0 0 0 2px var(--po-brand);
+}
+.po-seek-row strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.po-seek-row small {
+  display: block;
+  font-size: 13px;
+  color: #4b5563;
+}
+.po-seek-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--po-brand);
+}
+.po-seek-say,
+.po-seek-more {
+  padding: 18px 12px;
+  font-size: 14px;
+  color: #4b5563;
+}
+.po-seek-more {
+  padding-block: 4px 10px;
+}
+.po-seek-card {
+  overflow-y: auto;
+  padding: 6px 18px 20px;
+}
+.po-seek-back {
+  display: inline-flex;
+  min-height: 44px;
+  cursor: pointer;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--po-brand);
+}
+.po-seek-back:focus-visible {
+  border-radius: 8px;
+  outline: 2px solid var(--po-brand);
+  outline-offset: 2px;
+}
+.po-seek-card h2 {
+  font-size: 22px;
+  font-weight: 800;
+  color: #111827;
+}
+.po-seek-card dl {
+  margin-top: 10px;
+}
+.po-seek-card dl > div {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 12px;
+  border-top: 1px solid var(--po-line);
+  padding: 9px 0;
+  font-size: 14px;
+}
+.po-seek-card dt {
+  color: #4b5563;
+}
+.po-seek-card dd {
+  font-weight: 600;
+  color: #111827;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .po-seek-shade {
+    padding: 0;
+  }
+  .po-seek {
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+/* My Workspace: the person's day */
+.po-day-head {
+  margin-bottom: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  border-radius: 20px;
+  background: linear-gradient(120deg, #141a52, #4a2bb0);
+  padding: 20px 22px;
+  color: #ffffff;
+}
+.po-day-head h2 {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.po-day-head p {
+  color: rgba(255, 255, 255, 0.85);
+}
+.po-day-tell {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.po-day-label {
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--po-muted);
+}
+.po-day-line {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 12px;
+  border-radius: 10px;
+  padding: 4px 8px;
+  margin-inline: -8px;
+  color: #374151;
+}
+.po-day-line:hover {
+  background: #f5f3ff;
+}
+.po-day-line strong {
+  min-width: 34px;
+  text-align: right;
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #111827;
+}
+.po-day-line[data-late] strong {
+  color: #b91c1c;
+}
+.po-day-line small {
+  display: block;
+  font-size: 13px;
+  color: #4b5563;
+  overflow-wrap: anywhere;
+}
+.po-day-buyer {
+  display: flex;
+  gap: 14px;
+  padding: 16px;
+}
+.po-day-buyer[data-first] {
+  border-color: #a78bfa;
+  box-shadow: 0 10px 28px rgba(76, 29, 149, 0.14);
+}
+.po-day-no {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--po-brand-soft);
+  font-weight: 800;
+  color: var(--po-brand);
+}
+.po-day-buyer[data-first] .po-day-no {
+  background: linear-gradient(135deg, #ffd76a, #f5a100);
+  color: #1b1440;
+}
+.po-day-buyer details[open] summary > span {
+  transform: rotate(90deg);
+}
+@media (max-width: 640px) {
+  .po-day-buyer {
+    gap: 10px;
+    padding: 14px;
+  }
+  .po-day-buyer .po-todo-form {
+    margin-left: -44px;
+  }
+}
+
 /* help with an objection */
 .po-help > * + * {
   margin-top: 14px;

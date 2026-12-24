@@ -38,7 +38,7 @@ const routes = [
   {
     path: '/prime-os/workspace',
     name: 'Workspace',
-    ...placeholder('My Workspace', 'in a later phase'),
+    component: () => import('../pages/Workspace.vue'),
   },
   // Development
   {

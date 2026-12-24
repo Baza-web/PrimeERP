@@ -41,6 +41,7 @@ from primeos.demo import names as demo_names
 from primeos.prime_os.access import allowed_companies, company_filters, company_scope
 from primeos.prime_os.collections_report import _all_installment_rows
 from primeos.prime_os.payment_plan_utils import TOLERANCE, money
+from primeos.property import hidden
 
 SOON, WAITING, MISSED = "soon", "waiting", "missed"
 ORDER = {MISSED: 0, WAITING: 1, SOON: 2}
@@ -304,6 +305,8 @@ BY_KEY = {rule["key"]: rule for rule in RULES}
 ROUTES = {
 	# several checks may read one kind of record: the first one names its screen
 	**{rule["doctype"]: rule["route"] for rule in reversed(RULES)},
+	# the morning notice (morning.py) is about the person's own day
+	"User": "workspace",
 	"Payment Plan Installment Row": "collections", "Sale Payment Plan": "collections",
 }
 
@@ -416,7 +419,7 @@ def _found(rule, scope, fetch, settings, today=None, most=MOST):
 	else:
 		filters = rule["filters"]() if callable(rule["filters"]) else rule["filters"]
 		rows = fetch(
-			rule["doctype"], filters={**filters, **company_filters(scope)},
+			rule["doctype"], filters=hidden.not_hidden(rule["doctype"], {**filters, **company_filters(scope)}) if rule["doctype"] in hidden.IN_PROJECT else {**filters, **company_filters(scope)},
 			fields=list(dict.fromkeys(["name", "owner", "company", "creation", rule["date"], *rule["fields"]])),
 			order_by=f"`{rule['date']}` asc", limit_page_length=most,
 		)
@@ -532,6 +535,11 @@ def _mine(rule, row, known, roles):
 @frappe.whitelist()
 def panel(company=None):
 	"""Every check the person may see, by department, with what waits for the person themselves."""
+	return look(company)
+
+
+def look(company=None, shown_elsewhere=None):
+	"""`shown_elsewhere(item)`: what the screen shows in another place is left out of the person's own."""
 	scope = company_scope(company)
 	settings = _settings()
 	roles, known = set(frappe.get_roles()), {}
@@ -559,7 +567,7 @@ def panel(company=None):
 				item = _item(rule, row, own)
 				if len(items) < SHOWN:
 					items.append(item)
-				if own:
+				if own and not (shown_elsewhere and shown_elsewhere(item)):
 					mine.append(item)
 		dept = departments[rule["dept"]]
 		for key, n in counts.items():

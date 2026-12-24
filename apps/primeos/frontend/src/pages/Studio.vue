@@ -4,7 +4,7 @@
 // film, 360° view and 3D model is one the team uploaded. Pictures made with an AI tool carry an
 // "AI concept visual" label wherever they appear, and sample inventory says it is sample data.
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { call, createResource, Dialog, FileUploader } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
 import DialogActions from '../components/DialogActions.vue'
@@ -28,6 +28,8 @@ import type { Around } from '../components/studio/around'
 import type { PlateUnit } from '../components/studio/homePlan'
 import HomeJourney from '../components/studio/HomeJourney.vue'
 import { journeyOf, levelLabel, partName, type JourneyPicture } from '../components/studio/homeJourney'
+import DocForm, { type FieldDef } from '../components/DocForm.vue'
+import ProjectSetup from '../components/studio/ProjectSetup.vue'
 import FindHome, { type Wish } from '../components/studio/FindHome.vue'
 import MeetingGuide from '../components/studio/MeetingGuide.vue'
 import type { Home as MeetingHome } from '../components/studio/meeting'
@@ -107,7 +109,8 @@ interface Unit {
 }
 
 const router = useRouter()
-loadPermissions(['Property Quotation', 'Reservation', 'Customer', 'Buyer Link', 'Client Meeting', 'Lead'])
+const route = useRoute()
+loadPermissions(['Property Quotation', 'Reservation', 'Customer', 'Buyer Link', 'Client Meeting', 'Lead', 'Project'])
 const projects = createResource({
   url: 'primeos.property.studio.projects',
   makeParams: () => ({ company: activeCompany.value || undefined }),
@@ -150,7 +153,67 @@ const built = computed(() => {
   return t && t.milestones.length && t.percent_complete !== null ? Math.floor(t.percent_complete) : null
 })
 
+// ---- a new project: its name first, then what it needs, step by step ---------------------------
+const newProject = ref(false)
+const projectFields: FieldDef[] = [
+  { fieldname: 'project_name', label: 'Project name', type: 'text', reqd: true },
+  { fieldname: 'company', label: 'Company', type: 'link', doctype: 'Company', reqd: true, help: 'The company that builds and sells it. It cannot be changed later.' },
+  { fieldname: 'expected_start_date', label: 'Expected start', type: 'date' },
+  { fieldname: 'expected_end_date', label: 'Expected finish', type: 'date' },
+]
+const projectDefaults = computed(() => ({ company: activeCompany.value || '' }))
+const settingUp = ref(false)
+function projectAdded(doc: { name?: string }) {
+  projects.reload()
+  if (doc?.name) openProject(doc.name)
+}
+
+// Find my home from the first screen, and from the search: the project is chosen first when there are several.
+const choosing = ref(false)
+const findNext = ref(false)
+let handled: unknown = null
+const homeNext = ref('')
+const withHomes = computed(() => ((projects.data || []) as { name: string; project_name: string; available: number }[]).filter((p) => p.available))
+function findIn(name: string) {
+  openProject(name)
+  findNext.value = true
+}
+function findHome() {
+  if (withHomes.value.length === 1) findIn(withHomes.value[0].name)
+  else choosing.value = !choosing.value
+}
+// ?find=1 opens it, ?project=…&home=… goes to one home
+watch(
+  [() => route.query, () => projects.data],
+  ([query, list]) => {
+    if (!list || handled === query) return
+    handled = query
+    const project = String(query.project || '')
+    if (project && list.some((p: any) => p.name === project)) {
+      openProject(project)
+      homeNext.value = String(query.home || '')
+      findNext.value = !!query.find
+    } else if (query.find) {
+      if (stage.value === 'building' && data.value) startFind()
+      else if (withHomes.value.length === 1) findIn(withHomes.value[0].name)
+      else choosing.value = true
+    }
+  },
+)
+watch(data, async (now) => {
+  if (!now || !(homeNext.value || findNext.value)) return
+  await nextTick()
+  if (homeNext.value) openUnitByName(homeNext.value)
+  else if (findNext.value && onSale.value.length) startFind()
+  homeNext.value = ''
+  findNext.value = false
+})
+
 function openProject(name: string) {
+  settingUp.value = false
+  choosing.value = false
+  findNext.value = false
+  homeNext.value = ''
   pinningHomes.value = false
   window.clearTimeout(closeTimer)
   closing.value = false
@@ -535,6 +598,7 @@ const fitting = computed(() =>
 )
 const matches = computed(() => (wished.value ? new Set(fitting.value.map((u) => u.name)) : null))
 function startFind() {
+  unitName.value = null
   finding.value = true
   if (floorKey.value) closeLevel()
   if (buildingView.value !== 'picture' && buildingView.value !== 'stack') buildingView.value = facadePhoto.value && !choseDiagram ? 'picture' : 'stack'
@@ -1109,9 +1173,28 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
           Could not load projects: {{ projects.error.messages?.[0] || projects.error.message }}
         </div>
         <div v-else-if="!projects.data?.length" class="po-empty">
-          No projects with units yet. Add units under Properties and they appear here.
+          <p>No projects yet.</p>
+          <button v-if="can('Project', 'create')" type="button" class="po-btn-primary mt-3" @click="newProject = true"><span class="lucide-plus size-4" aria-hidden="true" /> Add new project</button>
         </div>
-        <div v-else class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <template v-else>
+        <section v-if="withHomes.length" class="po-find mb-5" aria-label="Find my home">
+          <div class="po-find-head items-center">
+            <div>
+              <div class="po-find-title">Find my home</div>
+              <div class="po-find-count">By budget, bedrooms and view. The homes that fit light up on the building.</div>
+            </div>
+            <button type="button" class="po-btn-gold flex-none" :aria-expanded="withHomes.length > 1 ? choosing : undefined" @click="findHome">
+              <span class="lucide-search size-4" aria-hidden="true" /> Find<span class="hidden sm:inline">&nbsp;a home</span>
+            </button>
+          </div>
+          <div v-if="choosing" class="mt-4">
+            <span class="po-find-label">In which project?</span>
+            <div class="flex flex-wrap gap-2">
+              <button v-for="p in withHomes" :key="p.name" type="button" class="po-find-chip" @click="findIn(p.name)">{{ p.project_name }} · {{ p.available }}</button>
+            </div>
+          </div>
+        </section>
+        <div class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
           <button v-for="p in projects.data" :key="p.name" type="button" class="po-project-card group" @click="openProject(p.name)">
             <div class="po-project-cover">
               <img v-if="p.cover" :src="p.cover" :alt="`${p.project_name}`" class="size-full object-cover transition-transform duration-700 group-hover:scale-105" />
@@ -1139,7 +1222,13 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
               </div>
             </div>
           </button>
+          <button v-if="can('Project', 'create') && !presenting" type="button" class="po-project-card po-add-project" @click="newProject = true">
+            <span aria-hidden="true"><span class="lucide-plus size-7" /></span>
+            <strong class="text-lg text-gray-900">Add new project</strong>
+            <span class="text-sm text-gray-600">Its homes, plans, pictures and prices, step by step.</span>
+          </button>
         </div>
+        </template>
       </template>
 
       <!-- 2. building, floor and apartment -->
@@ -1480,7 +1569,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                   >{{ c.currency }}</button>
                 </div>
                 <div class="mt-6 flex flex-wrap gap-3">
-                  <button type="button" class="po-btn-gold" @click="explore">
+                  <button v-if="data.units.length" type="button" class="po-btn-gold" @click="explore">
                     <span class="lucide-building-2 size-4" aria-hidden="true" /> Explore the {{ wings.length > 1 ? 'building' : 'tower' }}
                   </button>
                   <button v-if="onSale.length" type="button" class="po-btn-glass" @click="startFind">
@@ -1508,7 +1597,17 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
               </div>
             </section>
 
-            <div ref="stageEl" class="po-beside grid scroll-mt-4 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
+            <ProjectSetup
+              v-if="!presenting && (settingUp || !data.units.length) && (data.can_manage.project || data.can_manage.unit)"
+              class="mb-5"
+              :data="data"
+              @profile="editingProfile = true"
+              @media="manageMedia"
+              @changed="settingUp = true; reload()"
+              @close="settingUp = false"
+            />
+            <div v-else-if="!data.units.length" class="po-empty mb-5">The homes of this project are not entered yet.</div>
+            <div v-if="data.units.length || data.media.length || data.project.profile || data.timeline?.milestones.length" ref="stageEl" class="po-beside grid scroll-mt-4 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
               <FindHome
                 class="xl:col-span-2"
                 v-if="finding"
@@ -1551,6 +1650,9 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                     </button>
                     <button v-if="!presenting && data.can_manage.profile && (!data.project.profile || ['about', 'amenities', 'specification'].includes(buildingView))" type="button" class="po-btn" @click="editingProfile = true">
                       <span class="lucide-pencil size-4" aria-hidden="true" /> {{ data.project.profile ? 'Edit the texts' : 'Describe the project' }}
+                    </button>
+                    <button v-if="!presenting && (data.can_manage.project || data.can_manage.unit) && data.units.length && !settingUp" type="button" class="po-btn" @click="settingUp = true">
+                      <span class="lucide-list-checks size-4" aria-hidden="true" /> Project set-up
                     </button>
                     <button v-if="!presenting && data.can_manage.project" type="button" class="po-btn" @click="manageMedia('Project', data.project.name)">
                       <span class="lucide-upload size-4" aria-hidden="true" /> Manage media
@@ -1876,6 +1978,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
         @open="openCompared"
         @remove="(n) => pick(pickedUnits.find((u) => u.name === n)!)"
       />
+      <DocForm v-model="newProject" title="Add new project" doctype="Project" :fields="projectFields" :defaults="projectDefaults" submit-label="Add project" @saved="projectAdded" />
       <ProfileEdit v-if="data" v-model="editingProfile" :project="data.project.name" :profile="data.project.profile || null" @saved="(p) => ((data!.project.profile = p), (editingProfile = false))" />
       <HomeQr v-if="showQr && unit && data" :unit="unit" :line="typeLine(unitType)" :can-switch="data.can_manage.unit" :presenting="presenting" :project="data.project.name" @close="showQr = false" />
       <SunSetup v-if="sunSetup && data" :project="data.project.name" :views="viewNames" :sun="data.project.sun || null" @close="sunSetup = false" @saved="(s) => ((data!.project.sun = s), (sunSetup = false))" />

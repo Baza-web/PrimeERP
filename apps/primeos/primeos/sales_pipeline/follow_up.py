@@ -97,6 +97,12 @@ def _day(value):
 	return day
 
 
+def plan(lead, day, what=None):
+	"""A next step agreed outside a meeting, for whoever agreed it."""
+	project = lead.get("prime_project")
+	_add(frappe._dict(lead=lead.name, project=project, salesperson=frappe.session.user), "Next step", day, cstr(what).strip()[:140] or _("Call back"))
+
+
 @frappe.whitelist(methods=["POST"])
 def done(name, how, note=None, next_step=None, next_on=None):
 	"""Write down that it was done and how, with the next step if one was agreed."""

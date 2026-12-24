@@ -47,6 +47,30 @@ watch(activeCompany, (company) => {
 
 const selected = ref<string | null>(null)
 
+// projects put out of sight, for those who may bring them back
+const hidden = createResource({
+  url: 'primeos.property.hidden.listed',
+  makeParams: () => ({ company: activeCompany.value || undefined }),
+  auto: true,
+})
+watch(activeCompany, () => hidden.reload())
+function setHidden(project: string, name: string, hide: boolean) {
+  confirmAct({
+    title: hide ? `Hide ${name}` : `Show ${name} again`,
+    message: hide
+      ? 'The project and its homes leave the Studio, Properties, the search, every list and the totals. Its buyers and papers stay. Nothing is deleted: you can show it again from this page.'
+      : 'The project and its homes come back everywhere.',
+    confirmLabel: hide ? 'Hide project' : 'Show again',
+    done: hide ? `${name} is hidden` : `${name} is shown again`,
+    action: () => call('primeos.property.hidden.set_hidden', { project, hidden: hide ? 1 : 0 }),
+    then: () => {
+      if (hide && selected.value === project) selected.value = null
+      projects.reload()
+      hidden.reload()
+    },
+  })
+}
+
 const detail = createResource({
   url: 'frappe.client.get',
   params: { doctype: 'Project', name: selected.value },
@@ -316,6 +340,9 @@ const statusColor: Record<string, string> = {
             >
               Edit
             </button>
+            <button v-if="can('Project', 'write')" class="po-btn" @click="setHidden(detail.data.name, detail.data.project_name, true)">
+              <span class="lucide-eye-off" aria-hidden="true" />Hide
+            </button>
             <button
               v-for="step in budgetSteps"
               :key="step.to + step.label"
@@ -354,6 +381,16 @@ const statusColor: Record<string, string> = {
         </template>
       </div>
     </div>
+    <details v-if="hidden.data?.length" class="po-card mt-5 p-4">
+      <summary class="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold text-gray-800"><span class="lucide-eye-off size-4" aria-hidden="true" />Hidden projects ({{ hidden.data.length }})</summary>
+      <ul class="mt-2 divide-y divide-gray-100">
+        <li v-for="p in hidden.data" :key="p.name" class="flex flex-wrap items-center justify-between gap-2 py-2">
+          <span class="min-w-0"><strong class="block text-gray-900">{{ p.project_name }}</strong><span class="text-sm text-gray-600">{{ p.company }}</span></span>
+          <button type="button" class="po-btn min-h-11" :aria-label="`Show ${p.project_name} again`" @click="setHidden(p.name, p.project_name, false)">Show again</button>
+        </li>
+      </ul>
+    </details>
+
     <DocForm
       v-model="form.open"
       :title="form.name ? 'Edit project' : 'New project'"

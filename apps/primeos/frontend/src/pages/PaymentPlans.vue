@@ -25,13 +25,7 @@ const CAL = 'Calendar Month from Agreement Date'
 const MILESTONE = 'Construction Milestone'
 
 const plans = createResource({ url: 'primeos.prime_os.payment_plan_builder.list_plans', auto: true })
-const milestones = createListResource({
-  doctype: 'Construction Milestone',
-  fields: ['name', 'milestone_name', 'project'],
-  orderBy: 'sequence asc',
-  pageLength: 1000,
-  auto: true,
-})
+const milestones = createResource({ url: 'primeos.property.hidden.stages', auto: true })
 
 const selected = ref<{ doctype: PlanDoctype; name: string } | null>(null)
 const rows = ref<Row[]>([])

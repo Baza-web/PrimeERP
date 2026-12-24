@@ -6,7 +6,7 @@ import { call, createResource, Dialog, toast } from 'frappe-ui'
 import { errorMessage } from '../docActions'
 import { activeCompany } from '../companyStore'
 
-const props = defineProps<{ modelValue: boolean }>()
+const props = defineProps<{ modelValue: boolean; project?: string }>()
 const emit = defineEmits<{ 'update:modelValue': [open: boolean]; saved: [] }>()
 
 interface Checked {
@@ -19,7 +19,7 @@ interface Checked {
   examples: { home: string; from: number | null; demo: boolean; to: number }[]
 }
 const projects = createResource({ url: 'primeos.property.price_list.projects' })
-const project = ref('')
+const project = ref(props.project || '')
 const chosen = computed(() => ((projects.data || []) as { name: string; project_name: string; homes: number; demo: number; demo_sales: number }[]).find((p) => p.name === project.value) || null)
 const busy = ref<'' | 'get' | 'check' | 'keep' | 'clear'>('')
 const sure = ref(false)
@@ -30,7 +30,7 @@ async function open() {
   error.value = ''
   sent.value = null
   try {
-    const list = await projects.fetch({ company: activeCompany.value || undefined })
+    const list = await projects.fetch({ company: (!props.project && activeCompany.value) || undefined })
     if (!list.some((p: { name: string }) => p.name === project.value)) project.value = list[0]?.name || ''
   } catch (e) {
     error.value = errorMessage(e)
@@ -119,7 +119,7 @@ const money = (v: number) => v.toLocaleString('en-US', { maximumFractionDigits: 
       <p v-if="projects.loading && !projects.data" class="text-sm text-gray-500">Loading…</p>
       <template v-else-if="projects.data?.length">
         <label class="po-label" for="price-project">Project</label>
-        <select id="price-project" v-model="project" class="po-input">
+        <select id="price-project" v-model="project" class="po-input" :disabled="!!props.project">
           <option v-for="p in projects.data" :key="p.name" :value="p.name">{{ p.project_name }} ({{ homes(p.homes) }})</option>
         </select>
         <p v-if="chosen?.demo" class="mt-2 text-sm text-gray-700"><span class="po-demo">Demo price</span> {{ homes(chosen.demo) }} still {{ chosen.demo === 1 ? 'has' : 'have' }} a demo price. The prices you send here take their place.</p>
