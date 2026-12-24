@@ -614,10 +614,16 @@ function lightUp() {
   if (floorKey.value) closeLevel()
   if (buildingView.value !== 'picture' && buildingView.value !== 'stack') buildingView.value = facadePhoto.value && !choseDiagram ? 'picture' : 'stack'
 }
-// what is asked for lights up on the building at once; a home that is open stays open
+// what is asked for lights up on the building at once
 watch(wish, () => {
   if (stage.value === 'building' && data.value && !unit.value && wished.value) lightUp()
 })
+/** From an open home to the finder, on the building's page. */
+async function findAnother() {
+  back('building')
+  await nextTick()
+  finder.value?.focus(!reduceMotion)
+}
 /** To the homes that fit: the building with its list; on a narrow screen the list itself. */
 async function showFound() {
   if (stage.value === 'projects') openProject(wanted.value)
@@ -628,13 +634,6 @@ async function showFound() {
   if (list) list.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
   else explore()
 }
-/** A price in few letters, for the choice of budgets: LKR 150M, and 150M where there is little room. */
-const small = window.matchMedia('(max-width: 639px)').matches
-const shortMoney = (v: number) => {
-  const r = shownRate.value
-  return `${small ? '' : r ? r.currency : baseCurrency.value} ${new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(r ? v / r.rate : v)}`.trim()
-}
-
 // ---- the homes a buyer likes: up to six to send them, two or three of them to compare side by side ----------------------------------------
 const MOST = 6
 const SIDE = 3
@@ -1206,7 +1205,10 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
             Walk a client through a project: the building, a floor, an apartment and its rooms, with live availability.
           </p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <button v-if="unit && onSale.length" type="button" class="po-btn" @click="findAnother">
+            <span class="lucide-search size-4" aria-hidden="true" /> Find my home
+          </button>
           <button type="button" class="po-btn" :aria-pressed="showPrices" @click="showPrices = !showPrices">
             <span :class="showPrices ? 'lucide-eye' : 'lucide-eye-off'" class="size-4" aria-hidden="true" />
             {{ showPrices ? 'Prices shown' : 'Prices hidden' }}
@@ -1217,24 +1219,6 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
           </button>
         </div>
       </div>
-
-      <FindHome
-        v-if="stage === 'projects' ? withHomes.length : onSale.length"
-        ref="finder"
-        v-model="wish"
-        :prices="salePrices"
-        :bedrooms="bedroomChoices"
-        :views="viewChoices"
-        :found="fitting.length"
-        :on-sale="onSale.length"
-        :show-prices="showPrices"
-        :short="shortMoney"
-        :busy="building.loading"
-        :projects="stage === 'projects' ? withHomes : undefined"
-        :project="wanted"
-        @update:project="read"
-        @show="showFound"
-      />
 
       <!-- 1. projects -->
       <template v-if="stage === 'projects'">
@@ -1247,6 +1231,23 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
           <button v-if="can('Project', 'create')" type="button" class="po-btn-primary mt-3" @click="newProject = true"><span class="lucide-plus size-4" aria-hidden="true" /> Add new project</button>
         </div>
         <template v-else>
+        <FindHome
+          v-if="withHomes.length"
+          ref="finder"
+          v-model="wish"
+          :prices="salePrices"
+          :bedrooms="bedroomChoices"
+          :views="viewChoices"
+          :found="fitting.length"
+          :on-sale="onSale.length"
+          :show-prices="showPrices"
+          :money="(v) => money(v)"
+          :busy="building.loading"
+          :projects="withHomes"
+          :project="wanted"
+          @update:project="read"
+          @show="showFound"
+        />
         <div class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
           <button v-for="p in projects.data" :key="p.name" type="button" class="po-project-card group" @click="openProject(p.name)">
             <div class="po-project-cover">
@@ -1637,6 +1638,9 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                   <button v-if="data.units.length" type="button" class="po-btn-gold" @click="explore">
                     <span class="lucide-building-2 size-4" aria-hidden="true" /> Explore the {{ wings.length > 1 ? 'building' : 'tower' }}
                   </button>
+                  <button v-if="onSale.length" type="button" class="po-btn-glass" @click="finder?.focus(!reduceMotion)">
+                    <span class="lucide-search size-4" aria-hidden="true" /> Find my home
+                  </button>
                   <button v-if="welcomePictures.length" type="button" class="po-btn-glass" @click="askName">
                     <span class="lucide-sparkles size-4" aria-hidden="true" /> Welcome a buyer
                   </button>
@@ -1669,7 +1673,20 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
               @close="settingUp = false"
             />
             <div v-else-if="!data.units.length" class="po-empty mb-5">The homes of this project are not entered yet.</div>
-            <div v-if="data.units.length || data.media.length || data.project.profile || data.timeline?.milestones.length" ref="stageEl" class="po-beside grid scroll-mt-32 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
+            <FindHome
+              v-if="onSale.length"
+              ref="finder"
+              v-model="wish"
+              :prices="salePrices"
+              :bedrooms="bedroomChoices"
+              :views="viewChoices"
+              :found="fitting.length"
+              :on-sale="onSale.length"
+              :show-prices="showPrices"
+              :money="(v) => money(v)"
+              @show="showFound"
+            />
+            <div v-if="data.units.length || data.media.length || data.project.profile || data.timeline?.milestones.length" ref="stageEl" class="po-beside grid scroll-mt-4 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
               <div class="min-w-0">
                 <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div class="po-tabs" role="tablist" aria-label="Building views">
@@ -1887,7 +1904,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                 </template>
                 <!-- the homes that fit what the buyer asked for -->
                 <template v-else-if="wished">
-                  <div class="po-fits scroll-mt-32 border-b border-gray-100 px-5 py-4">
+                  <div class="po-fits scroll-mt-4 border-b border-gray-100 px-5 py-4">
                     <div class="text-lg font-bold text-gray-900">{{ fitting.length }} {{ fitting.length === 1 ? 'home fits' : 'homes fit' }}</div>
                     <div class="text-sm text-gray-500">{{ showPrices ? 'Lowest price first. ' : '' }}Choose one to go inside.</div>
                   </div>

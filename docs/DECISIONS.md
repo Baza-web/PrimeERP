@@ -484,9 +484,11 @@ From the user's sales playbook (study: `docs/playbook/PHASE0_SALES_PLAYBOOK.md`;
   `SearchBox.vue`). A phone number is found however it is written.
 - It finds only what the person may read, in their companies (and the one chosen in the top bar), and only what the
   subscription opens. A buyer or a home first shows a card with what is on record, with Call, WhatsApp and Email.
-- **Find my home is always in sight in the Studio**: one bar (project, budget, bedrooms, view) that stays at the top while
-  the page moves, on the first screen, the building, a level, a home and in Present. It has no button to open or close.
-  A choice lights up the building at once; on an open home it only counts, and "Show" goes to the homes that fit.
+- **Find my home is a panel in the page** (24 December, asked for by the owner in place of the thin bar with drop-down
+  lists that stayed on top): a budget slider and buttons for bedrooms and view, always open, on the Studio's first screen
+  and inside each project above the building. A choice lights up the building at once and lists the homes that fit. The
+  project's cover has a **Find my home** button that goes to it, and so has the head of an open home. The slider goes
+  through the homes by price, so a few very dear homes do not take up most of it.
   It also stands first under Sales & Customers in the menu, first among the screens in the search box, and above the
   list in Properties (every project at once).
 
