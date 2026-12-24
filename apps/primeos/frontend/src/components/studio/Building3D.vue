@@ -22,6 +22,8 @@ export interface StackUnit {
   name: string
   unit_code: string
   status: string
+  /** shown as sold or reserved for a demo */
+  status_is_demo?: boolean
   /** Floor area, any unit: along a wing a larger home is drawn wider. */
   size?: number | null
   /** What the home looks out on, when the inventory says. */
@@ -1621,7 +1623,7 @@ function onMove(event: PointerEvent) {
       x: Math.min(Math.max(event.clientX - rect.left, Math.min(150, rect.width / 2)), Math.max(rect.width - 150, rect.width / 2)),
       y: Math.max(event.clientY - rect.top, 64),
       text: unit
-        ? `${unit.unit_code} · ${where}${unit.view ? ' · ' + unit.view : ''} · ${unit.status}${shown ? ' · click to go inside' : ' · click to open the floor'}`
+        ? `${unit.unit_code} · ${where}${unit.view ? ' · ' + unit.view : ''} · ${unit.status}${unit.status_is_demo ? ' (demo)' : ''}${shown ? ' · click to go inside' : ' · click to open the floor'}`
         : `${where} · ${free} of ${f.floor.units.length} available`,
     }
     renderer!.domElement.style.cursor = 'pointer'

@@ -31,6 +31,8 @@ const units = createListResource({
 // A home that has been handed over is still a home that was sold.
 const STATUSES = ['Available', 'Reserved', ['in', ['Sold', 'Handed Over']]] as const
 const totals = ref<Record<string, number | null>>({ total: null, Available: null, Reserved: null, Sold: null })
+/** some homes are only shown as sold or reserved, for a demo */
+const demoSales = ref(false)
 let countSeq = 0
 function count(filters: Record<string, any>) {
   return createResource({ url: 'frappe.client.get_count', params: { doctype: 'Property Unit', filters } }).fetch()
@@ -40,7 +42,9 @@ async function loadTotals() {
   const base = activeCompany.value ? { company: activeCompany.value } : {}
   try {
     const [total, ...each] = await Promise.all([count(base), ...STATUSES.map((status) => count({ ...base, status }))])
+    const demo = await count({ ...base, status_is_demo: 1 })
     if (seq !== countSeq) return
+    demoSales.value = !!demo
     totals.value = { total, Available: each[0], Reserved: each[1], Sold: each[2] }
   } catch {
     if (seq === countSeq) totals.value = { total: null, Available: null, Reserved: null, Sold: null }
@@ -171,11 +175,13 @@ const shown = (n: number | null) => (n === null ? '—' : n.toLocaleString())
         <span class="po-kpi-icon"><span class="lucide-bookmark-check" aria-hidden="true" /></span>
         <div class="po-kpi-label">Reserved</div>
         <div class="po-kpi-value">{{ shown(totals.Reserved) }}</div>
+        <div v-if="demoSales" class="po-kpi-hint">Includes demo sales</div>
       </div>
       <div class="po-kpi po-tone-emerald">
         <span class="po-kpi-icon"><span class="lucide-badge-check" aria-hidden="true" /></span>
         <div class="po-kpi-label">Sold</div>
         <div class="po-kpi-value">{{ shown(totals.Sold) }}</div>
+        <div v-if="demoSales" class="po-kpi-hint">Includes demo sales</div>
       </div>
     </div>
 

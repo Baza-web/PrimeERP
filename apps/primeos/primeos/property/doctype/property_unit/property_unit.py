@@ -120,17 +120,19 @@ class PropertyUnit(Document):
 		the hard database-level guarantee the master spec requires, in Frappe's own idiom rather
 		than a raw SQL unique constraint.
 		"""
-		locked_status = frappe.db.sql(
-			"SELECT status FROM `tabProperty Unit` WHERE name=%s FOR UPDATE",
+		locked_status, demo = frappe.db.sql(
+			"SELECT status, status_is_demo FROM `tabProperty Unit` WHERE name=%s FOR UPDATE",
 			self.name,
-		)[0][0]
-		if locked_status != "Available":
+		)[0]
+		# a home only shown as sold or reserved for a demo is free: the real reservation takes over
+		if locked_status != "Available" and not demo:
 			frappe.throw(_(
 				"{0} is no longer Available (current status: {1}) — it cannot be reserved. "
 				"Someone else may have just reserved or sold it."
 			).format(self.name, locked_status))
 
 		self.db_set("status", "Reserved")
+		self.db_set("status_is_demo", 0)
 		self.db_set("active_reservation", reservation_name)
 
 	def _lock_and_refresh(self):

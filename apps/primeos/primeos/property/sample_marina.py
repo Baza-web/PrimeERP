@@ -285,7 +285,7 @@ def clear_mock_sales(project=None):
 		# a real reservation or sale always holds the home through `active_reservation`; a visit
 		# or a service issue on a mock home must not leave it stuck as sold
 		if _is_mock(unit):
-			frappe.db.set_value("Property Unit", unit.name, "status", "Available", update_modified=False)
+			frappe.db.set_value("Property Unit", unit.name, {"status": "Available", "status_is_demo": 0}, update_modified=False)
 			cleared += 1
 	frappe.db.commit()
 	return {"cleared": cleared}

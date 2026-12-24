@@ -203,13 +203,16 @@ def projects(company=None):
 
 	counts = {}
 	samples = {}
+	demo_sales = set()
 	for row in frappe.db.sql(
-		f"""select project, status, count(*) as n, sum(is_sample_data) as sample from `tabProperty Unit`
+		f"""select project, status, count(*) as n, sum(is_sample_data) as sample, sum(status_is_demo) as demo from `tabProperty Unit`
 			where company not like '_Test%%' {clause} group by project, status""",
 		params, as_dict=True,
 	):
 		counts.setdefault(row.project, {})[row.status] = row.n
 		samples[row.project] = samples.get(row.project, 0) + cint(row.sample)
+		if cint(row.demo):
+			demo_sales.add(row.project)
 	floors = dict(frappe.db.sql(
 		f"""select project, count(distinct concat(ifnull(tower, ''), '|', floor_no)) from `tabProperty Unit`
 			where company not like '_Test%%' and ifnull(floor_no, '') != '' {clause} group by project""",
@@ -249,6 +252,7 @@ def projects(company=None):
 			"cover_ai": bool((covers.get(row.name) or {}).get("ai_generated")),
 			# every unit in the project is sample data, so its numbers are not real inventory
 			"sample": bool(by_status) and samples.get(row.name, 0) == sum(by_status.values()),
+			"demo_sales": row.name in demo_sales,
 			"total": sum(by_status.values()),
 			"available": by_status.get("Available", 0),
 			"reserved": by_status.get("Reserved", 0),
@@ -909,6 +913,9 @@ def _home_for_sale(property_unit):
 	unit = frappe.get_doc("Property Unit", property_unit)
 	unit.check_permission("read")
 	company_scope(unit.company)
+	if unit.status_is_demo:
+		# only shown as sold or reserved for a demo (demo_sales.py): it is for sale
+		unit.status = "Available"
 	return unit
 
 

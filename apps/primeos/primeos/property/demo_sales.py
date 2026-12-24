@@ -4,6 +4,7 @@ as Reserved, so that the Studio, the building and the lists can be seen working.
 They set the home's status only, and mark it `status_is_demo`. No customer, reservation, agreement or
 payment is invented, so Sales, Collections and Finance stay as they are. Every screen that shows one
 says "Demo", and a buyer's own page never does: there such a home is what it really is, available.
+It can be shared, held and quoted like any other; a real reservation takes the demo mark away.
 
 	bench --site <site> execute primeos.property.demo_sales.load --kwargs "{'project': 'PROJ-0002'}"
 
@@ -36,18 +37,31 @@ def load(project, commit=1):
 	record names is touched, so running it again changes nothing."""
 	if not frappe.db.exists("Project", project):
 		frappe.throw(_("There is no project {0} here.").format(project))
-	homes = frappe.get_all("Property Unit", filters={"project": project, "status": "Available"}, fields=["name", "unit_code", "floor_no"])
+	homes = frappe.get_all(
+		"Property Unit", filters={"project": project, "status": "Available", "is_sample_data": 0}, fields=["name", "unit_code", "floor_no"],
+	)
 	taken = _with_records([h.name for h in homes])
 	marked = {"Sold": 0, "Reserved": 0}
 	for home in homes:
 		status = None if home.name in taken else shown_as(home.unit_code, parse_floor(home.floor_no) or 0)
 		if status:
-			# straight to the database: the home's own rules move its status only through a reservation
-			frappe.db.set_value("Property Unit", home.name, {"status": status, "status_is_demo": 1}, update_modified=False)
-			marked[status] += 1
+			marked[status] += _put(home.name, status, 1, "status = 'Available'")
 	if cint(commit):
 		frappe.db.commit()
 	return {"project": project, "sold": marked["Sold"], "reserved": marked["Reserved"]}
+
+
+def _put(name, status, demo, only_if):
+	"""Straight to the database: the home's own rules move its status only through a reservation. A
+	home that somebody really reserved a moment ago is left as it is."""
+	frappe.db.sql(
+		f"""update `tabProperty Unit` set status = %s, status_is_demo = %s
+			where name = %s and {only_if} and coalesce(active_reservation, '') = ''""",
+		(status, demo, name),
+	)
+	done = frappe.db._cursor.rowcount
+	frappe.clear_document_cache("Property Unit", name)
+	return done
 
 
 @frappe.whitelist(methods=["POST"])
@@ -58,7 +72,5 @@ def clear(project):
 	if not company:
 		frappe.throw(_("Choose the project first."))
 	company_scope(company)
-	names = frappe.get_list("Property Unit", filters={"project": project, "company": company, "status_is_demo": 1}, pluck="name", limit_page_length=0)
-	for name in names:
-		frappe.db.set_value("Property Unit", name, {"status": "Available", "status_is_demo": 0})
-	return {"cleared": len(names)}
+	names = frappe.get_list("Property Unit", filters={"project": project, "status_is_demo": 1}, pluck="name", limit_page_length=0)
+	return {"cleared": sum(_put(name, "Available", 0, "status_is_demo = 1") for name in names)}

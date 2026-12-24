@@ -17,6 +17,7 @@ from primeos.prime_os import dashboard
 from primeos.property import buyer_link, demo_prices, demo_sales, price_list, studio
 from primeos.property.test_studio import SALES_A, SALES_B, _user
 from primeos.sales_pipeline.pipeline import agreement_defaults
+from primeos.system_check import invariants
 
 MANAGER = "demo-price-manager@primeerp.test"
 
@@ -121,6 +122,25 @@ class TestDemoPrices(FrappeTestCase):
 		new = frappe.get_doc({"doctype": "Property Unit", "unit_code": f"D{self.tag}-77", "project": self.project, "company": self.company,
 			"unit_type": self.kind, "status": "Available", "status_is_demo": 1}).insert().name
 		self.assertFalse(self.read(new, "status_is_demo"))
+
+	def test_a_demo_sale_never_stands_in_the_way_of_a_real_one(self):
+		before = dashboard.executive_summary(self.company)["unsold_inventory_value"]
+		self.show(self.homes[0], "Sold")
+		self.show(self.homes[1], "Reserved")
+		# nothing was sold: the value of what is left to sell stays
+		self.assertEqual(dashboard.executive_summary(self.company)["unsold_inventory_value"], before)
+		self.assertTrue(next(p for p in studio.projects() if p["name"] == self.project)["demo_sales"])
+		sent = buyer_link.create(self.homes[0], "Real Buyer", more_homes=json.dumps([self.homes[1]]))
+		self.assertTrue(sent)
+		held = studio.sell_home(self.homes[0], hold_days=7, customer=self.customer())
+		self.assertTrue(held)
+		home = frappe.db.get_value("Property Unit", self.homes[0], ["status", "status_is_demo", "active_reservation"], as_dict=True)
+		self.assertEqual((home.status, home.status_is_demo, bool(home.active_reservation)), ("Reserved", 0, True))
+		# clearing the demo leaves the real reservation, even if the mark had stayed on it
+		frappe.db.set_value("Property Unit", self.homes[0], "status_is_demo", 1)
+		self.assertIn(self.homes[0], invariants.demo_home_is_free())
+		self.assertEqual(demo_sales.clear(self.project)["cleared"], 1)
+		self.assertEqual((self.read(self.homes[0], "status"), self.read(self.homes[1], "status")), ("Reserved", "Available"))
 
 	def test_a_home_shown_as_sold_takes_its_real_price_and_a_buyer_sees_it_available(self):
 		self.show(self.homes[0], "Sold")

@@ -33,7 +33,7 @@ def executive_summary(company=None):
 		frappe.db.sql(
 			"""
 			select coalesce(sum(list_price), 0) from `tabProperty Unit`
-			where status in ('Available', 'Reserved') %s
+			where (status in ('Available', 'Reserved') or status_is_demo = 1) %s
 			""" % scope_clause,
 			scope_params,
 		)[0][0]

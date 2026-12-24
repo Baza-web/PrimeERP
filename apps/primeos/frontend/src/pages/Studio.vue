@@ -547,7 +547,7 @@ function pick(u: Unit) {
   else if (picked.value.length < MOST) picked.value = [...picked.value, u.name]
   if (picked.value.length < 2) comparing.value = false
 }
-const shareable = computed(() => pickedUnits.value.filter((u) => !['Sold', 'Handed Over'].includes(u.status)))
+const shareable = computed(() => pickedUnits.value.filter(notSold))
 const compared = computed<Compared[]>(() =>
   !comparing.value
     ? []
@@ -562,7 +562,7 @@ const compared = computed<Compared[]>(() =>
           unit: plate,
           neighbours: u.floor_no == null ? [] : (level?.units || []).map((x) => plateUnit(x as Unit)),
           picture: pic ? { url: pic.url, ai: !!pic.ai_generated } : null,
-          status: statusLabel(u.status),
+          status: statusOf(u),
           price: u.list_price,
           demoPrice: !!u.price_is_demo,
           priceText: money(u.list_price),
@@ -875,6 +875,10 @@ const tile: Record<string, string> = {
   'Handed Over': 'po-unit-sold',
 }
 const statusLabel = (s: string) => (s === 'Handed Over' ? 'Handed over' : s)
+const statusOf = (u: Unit) => statusLabel(u.status) + (u.status_is_demo ? ' (demo)' : '')
+// shown as sold or reserved for a demo, a home is still to sell
+const forSale = (u: Unit) => u.status === 'Available' || !!u.status_is_demo
+const notSold = (u: Unit) => !!u.status_is_demo || !['Sold', 'Handed Over'].includes(u.status)
 const number = (v: number | null | undefined, digits = 0) =>
   v === null || v === undefined ? '—' : new Intl.NumberFormat('en-US', { maximumFractionDigits: digits }).format(v)
 const money = (v: number | null | undefined) => {
@@ -1061,6 +1065,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
               <span class="po-project-badge">{{ p.available }} available</span>
               <span v-if="p.cover_ai" class="po-ai-tag">AI concept visual</span>
               <span v-if="p.sample" class="po-sample-tag absolute bottom-3 left-3">Sample data</span>
+              <span v-else-if="p.demo_sales" class="po-sample-tag absolute bottom-3 left-3">Demo availability</span>
             </div>
             <div class="p-5 text-left">
               <div class="text-lg font-bold text-gray-900">{{ p.project_name }}</div>
@@ -1170,10 +1175,10 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                         :line="[typeLine(unitType), size ? area(size) : ''].filter(Boolean).join(' · ')"
                         :where="journey.where"
                         :view="unit.view"
-                        :status="statusLabel(unit.status)"
+                        :status="statusOf(unit)"
                         :price="showPrices && unit.list_price ? money(unit.list_price) : null"
                         :demo-price="!!unit.price_is_demo"
-                        :can-book="unit.status === 'Available'"
+                        :can-book="forSale(unit)"
                         :building="journey.building"
                         :floor="journey.floor"
                         :cutaway="journey.cutaway"
@@ -1343,19 +1348,19 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                 <button type="button" class="po-btn-primary min-h-11 justify-center" :disabled="!walkTarget" @click="walkInside">
                   <span :class="hasJourney ? 'lucide-clapperboard' : 'lucide-footprints'" class="size-4" aria-hidden="true" /> {{ hasJourney ? 'Play the walkthrough' : 'Walk inside' }}
                 </button>
-                <button v-if="canSell" type="button" class="po-btn-gold justify-center !rounded-[10px]" :disabled="unit.status !== 'Available'" @click="selling = true">
-                  <span class="lucide-lock size-4" aria-hidden="true" /> {{ unit.status === 'Available' ? 'Hold or quote this home' : `This home is ${statusLabel(unit.status).toLowerCase()}` }}
+                <button v-if="canSell" type="button" class="po-btn-gold justify-center !rounded-[10px]" :disabled="!forSale(unit)" @click="selling = true">
+                  <span class="lucide-lock size-4" aria-hidden="true" /> {{ forSale(unit) ? 'Hold or quote this home' : `This home is ${statusLabel(unit.status).toLowerCase()}` }}
                 </button>
-                <button v-if="can('Buyer Link') && !['Sold', 'Handed Over'].includes(unit.status)" type="button" class="po-btn min-h-11 justify-center" @click="sharing = 'home'">
+                <button v-if="can('Buyer Link') && notSold(unit)" type="button" class="po-btn min-h-11 justify-center" @click="sharing = 'home'">
                   <span class="lucide-send size-4" aria-hidden="true" /> Share by WhatsApp or email
                 </button>
-                <button v-if="can('Buyer Link') && !['Sold', 'Handed Over'].includes(unit.status)" type="button" class="po-btn min-h-11 justify-center" @click="showQr = true">
+                <button v-if="can('Buyer Link') && notSold(unit)" type="button" class="po-btn min-h-11 justify-center" @click="showQr = true">
                   <span class="lucide-qr-code size-4" aria-hidden="true" /> Show the QR code
                 </button>
                 <button type="button" class="po-btn min-h-11 justify-center" :aria-pressed="picked.includes(unit.name)" :disabled="!picked.includes(unit.name) && picked.length >= MOST" @click="pick(unit)">
                   <span :class="picked.includes(unit.name) ? 'lucide-check' : 'lucide-columns-3'" class="size-4" aria-hidden="true" /> {{ picked.includes(unit.name) ? 'On the buyer’s list' : picked.length >= MOST ? `The list holds ${MOST} homes` : 'The buyer likes this one' }}
                 </button>
-                <button type="button" :class="canSell ? 'po-btn min-h-11' : 'po-btn-gold !rounded-[10px]'" class="justify-center" :disabled="unit.status !== 'Available'" @click="bookViewing">
+                <button type="button" :class="canSell ? 'po-btn min-h-11' : 'po-btn-gold !rounded-[10px]'" class="justify-center" :disabled="!forSale(unit)" @click="bookViewing">
                   <span class="lucide-calendar-check size-4" aria-hidden="true" /> Book a viewing
                 </button>
               </div>
@@ -1659,7 +1664,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                       <template v-if="hovered">
                         <div class="flex items-center justify-between gap-2">
                           <span class="font-bold">{{ hovered.unit_code }}</span>
-                          <span class="po-pill" :class="tone[hovered.status] || 'bg-gray-100 text-gray-700'">{{ statusLabel(hovered.status) }}{{ hovered.status_is_demo ? ' · demo' : '' }}</span>
+                          <span class="po-pill" :class="tone[hovered.status] || 'bg-gray-100 text-gray-700'">{{ statusOf(hovered) }}</span>
                         </div>
                         <div class="text-sm text-gray-600">
                           {{ typeLine(data.unit_types[hovered.unit_type || '']) }} · {{ area(hovered.size_sqft || data.unit_types[hovered.unit_type || '']?.size_sqft) }}
@@ -1730,7 +1735,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                       <button v-for="u in unplaced" :key="u.name" type="button" class="po-unit" :class="tile[u.status] || ''" @click="openUnit(u)">
                         <span class="text-base font-bold">{{ u.unit_code }}</span>
                         <span class="text-xs">{{ data.unit_types[u.unit_type || '']?.type_name || 'Type not set' }}</span>
-                        <span class="mt-1 text-[11px] font-semibold uppercase tracking-wide">{{ statusLabel(u.status) }}</span>
+                        <span class="mt-1 text-[11px] font-semibold uppercase tracking-wide">{{ statusOf(u) }}</span>
                       </button>
                     </div>
                   </div>

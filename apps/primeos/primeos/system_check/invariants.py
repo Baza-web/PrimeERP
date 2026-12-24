@@ -96,6 +96,15 @@ def signed_home_is_sold():
 		where a.docstatus = 1 and coalesce(u.status, '') not in ('Sold', 'Handed Over')""")
 
 
+@check("Homes", "A home shown as sold or reserved for a demo has no reservation or agreement")
+def demo_home_is_free():
+	return names("""
+		select u.name from `tabProperty Unit` u where u.status_is_demo = 1 and (
+			u.status = 'Available' or coalesce(u.active_reservation, '') != ''
+			or exists (select 1 from `tabReservation` r where r.property_unit = u.name and r.status = 'Active')
+			or exists (select 1 from `tabSales Agreement` a where a.property_unit = u.name and a.docstatus = 1))""")
+
+
 @check("Homes", "A home on sale is held by nobody")
 def available_home_is_free():
 	return names("""

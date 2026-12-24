@@ -14,6 +14,11 @@ MAX_DAYS = 90
 COUNTED = ("opens", "first_opened", "last_opened")
 
 
+def _sold(home):
+	"""Really sold: a home only shown as sold for a demo can still be sent to a buyer."""
+	return bool(home) and home.status in GONE and not home.status_is_demo
+
+
 class BuyerLink(Document):
 	"""One home, shown to one buyer on a private page (property/buyer_link.py)."""
 
@@ -24,7 +29,7 @@ class BuyerLink(Document):
 		if not self.buyer_name:
 			frappe.throw(_("Give the buyer's name."))
 		before = self.get_doc_before_save()
-		if not before and frappe.db.get_value("Property Unit", self.property_unit, "status") in GONE:
+		if not before and _sold(frappe.db.get_value("Property Unit", self.property_unit, ["status", "status_is_demo"], as_dict=True)):
 			frappe.throw(_("This home is sold. Choose another home."))
 		self._homes(before)
 		# only what is new or changed is checked: a link must always be able to be switched off
@@ -61,10 +66,10 @@ class BuyerLink(Document):
 			rows.append(row)
 			if row.property_unit in kept:
 				continue
-			home = frappe.db.get_value("Property Unit", row.property_unit, ["project", "company", "status"], as_dict=True)
+			home = frappe.db.get_value("Property Unit", row.property_unit, ["project", "company", "status", "status_is_demo"], as_dict=True)
 			if not home or home.project != self.project or home.company != self.company:
 				frappe.throw(_("All homes on one page must be of the same project."))
-			if home.status in GONE:
+			if _sold(home):
 				frappe.throw(_("{0} is sold. Choose another home.").format(row.property_unit))
 		if len(seen) > MAX_HOMES:
 			frappe.throw(_("One page can show up to {0} homes.").format(MAX_HOMES))

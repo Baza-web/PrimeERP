@@ -401,4 +401,5 @@ Asked for: "mocked reserved sold details too … I'll update real inventory and 
 - A buyer's own page and QR code never show it: there the home is available, as it really is.
 - A home's real price can be set while it is shown as sold for a demo. A home with a real visit, quotation, reservation
   or agreement is never used.
+- Such a home can still be shared, held and quoted for a real buyer; a real reservation takes the demo mark away.
 - "Clear the demo sales" (Properties → Price list) makes them all available again. Real sales are not touched.
