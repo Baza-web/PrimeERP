@@ -6,6 +6,8 @@ import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, r
 import { useRoute, useRouter } from 'vue-router'
 import { call } from 'frappe-ui'
 import CutawayViewer, { type RoomPin } from '../components/studio/CutawayViewer.vue'
+import StoreyBar from '../components/studio/StoreyBar.vue'
+import { homeStoreys } from '../components/studio/storeys'
 import HomeJourney from '../components/studio/HomeJourney.vue'
 import { journeyOf, levelLabel } from '../components/studio/homeJourney'
 import type { Around } from '../components/studio/around'
@@ -82,6 +84,7 @@ const drawings = computed(() => ofHome('Plan'))
 const cutaways = computed(() => ofHome('Cutaway'))
 const cutawayPick = ref(0)
 const cutaway = computed(() => cutaways.value[cutawayPick.value] || cutaways.value[0] || null)
+const manyFloors = computed(() => homeStoreys(cutaways.value, home.value.floor))
 const outlook = computed(() => home.value.outlook || null)
 const sights = computed(() => home.value.sights || [])
 const hasView = computed(() => !!outlook.value || sights.value.length > 0)
@@ -127,6 +130,8 @@ const shown = ref<string | null>(null)
 const room = computed(() => rooms.value.find((r) => r.row === shown.value) || (cutaway.value ? null : rooms.value[0]) || null)
 function openRoom(row: string | null) {
   if (row === 'outlook') return goTo(sees.value)
+  const floor = cutaways.value.findIndex((c) => c.row === row)
+  if (floor >= 0) return void (cutawayPick.value = floor)   // a floor of the home
   shown.value = row
   goTo(inside.value)
 }
@@ -237,6 +242,7 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
         <section v-if="cutaway || rooms.length" ref="inside" class="scroll-mt-4">
           <h2>{{ several ? `Look inside ${home.code}` : 'Look inside' }}</h2>
           <p v-if="cutaway && !room" class="po-buyer-hint">Tap a room to step into it.</p>
+          <StoreyBar v-if="manyFloors && !room" class="mb-3" :home="manyFloors" :pick="cutawayPick" @pick="cutawayPick = $event" />
           <div class="po-stage po-stage-dark">
             <button v-if="room && cutaway" type="button" class="po-stage-back" @click="shown = null"><span class="lucide-arrow-left size-4" aria-hidden="true" /> The whole home</button>
             <CutawayViewer
@@ -249,6 +255,7 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
               own-sheet
               :view="home.view"
               compact
+              :square="!!manyFloors && cutawayPick === manyFloors.whole"
               @open="openRoom"
             />
             <template v-else-if="room">
@@ -259,7 +266,8 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
             </template>
             <span v-if="(room || cutaway)?.ai_generated" class="po-ai-tag"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> AI concept visual</span>
           </div>
-          <div v-if="cutaways.length > 1 && !room" class="mt-3 flex flex-wrap gap-2" role="group" aria-label="Levels">
+          <p v-if="manyFloors && !room" class="po-storey-line">{{ manyFloors.line }}<template v-if="cutawayPick === manyFloors.whole"> Tap a floor to open it.</template></p>
+          <div v-else-if="cutaways.length > 1 && !room" class="mt-3 flex flex-wrap gap-2" role="group" aria-label="Levels">
             <button v-for="(c, i) in cutaways" :key="c.row" type="button" class="po-chip" :aria-pressed="cutawayPick === i" @click="cutawayPick = i">{{ c.title }}</button>
           </div>
           <p v-if="cutaway && !room && outlook?.note" class="po-buyer-hint mt-3">{{ outlook.note }}</p>

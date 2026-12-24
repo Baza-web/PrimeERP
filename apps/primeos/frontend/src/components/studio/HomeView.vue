@@ -1,21 +1,24 @@
 <script setup lang="ts">
-// The view from a home. First the photographic pictures that fit its side of the building and its height,
-// the brochure's before an AI one; then, to look round in, the picture drawn from where it really stands.
+// The view from a home: the photographic pictures that fit its side of the building and its height, and the
+// picture drawn from where it really stands, to look round in. Which comes first: see photosLead.
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import PanoramaViewer from './PanoramaViewer.vue'
-import type { Outlook, Sight } from './plate'
+import { photosLead, type Outlook, type Sight } from './plate'
 
 const OutlookViewer = defineAsyncComponent(() => import('./OutlookViewer.vue'))
 const props = defineProps<{ sights: Sight[]; outlook?: Outlook | null; label?: string | null }>()
 const emit = defineEmits<{ drawn: [boolean] }>()
 
-const pick = ref(0)
+/** the picture that is open; -1 is the drawn one */
+const first = () => (photosLead(props.sights, props.outlook) ? 0 : -1)
+const pick = ref(first())
 const sight = computed(() => props.sights[pick.value] || (props.outlook ? null : props.sights[0]) || null)
+const drawnFirst = computed(() => !photosLead(props.sights, props.outlook))
 const choices = computed(() => props.sights.length + (props.outlook ? 1 : 0))
 // another home on the same side and at the same height keeps the picture that is open
 watch(
   () => [...props.sights.map((s) => s.src), props.outlook?.day].join(),
-  () => (pick.value = 0),
+  () => (pick.value = first()),
 )
 watch(sight, (s) => emit('drawn', !s), { immediate: true })
 </script>
@@ -30,10 +33,13 @@ watch(sight, (s) => emit('drawn', !s), { immediate: true })
     <div class="po-homeview-bar" :class="{ 'is-drawn': !sight }">
       <p v-if="sight">{{ sight.title }}</p>
       <div v-if="choices > 1" role="group" aria-label="Pictures of the view">
+        <button v-if="outlook && drawnFirst" type="button" class="is-round" :aria-pressed="!sight" @click="pick = -1">
+          <span class="lucide-rotate-3d size-4" aria-hidden="true" /> From the balcony
+        </button>
         <button v-for="(s, i) in sights" :key="s.src" type="button" :aria-pressed="pick === i" :aria-label="s.title" @click="pick = i">
           <img :src="s.src" alt="" loading="lazy" />
         </button>
-        <button v-if="outlook" type="button" class="is-round" :aria-pressed="!sight" @click="pick = sights.length">
+        <button v-if="outlook && !drawnFirst" type="button" class="is-round" :aria-pressed="!sight" @click="pick = -1">
           <span class="lucide-rotate-3d size-4" aria-hidden="true" /> Look round
         </button>
       </div>

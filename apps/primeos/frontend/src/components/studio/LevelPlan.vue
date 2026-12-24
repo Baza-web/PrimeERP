@@ -19,6 +19,8 @@ export interface LevelHome {
   view?: string | null
   /** its floor plan on this level */
   picture?: string | null
+  /** for a home on several floors: which of its floors this is, from 1, and how many it has */
+  storey?: { n: number; of: number } | null
 }
 const props = defineProps<{
   homes: LevelHome[]
@@ -29,6 +31,8 @@ const props = defineProps<{
   selected?: string | null
   from?: string | null
   matches?: Set<string> | null
+  /** the outline of the floors above, where this level has only a home or two: it shows where in the building they are */
+  ghosts?: Point[][] | null
 }>()
 const emit = defineEmits<{ pick: [name: string]; hover: [name: string | null] }>()
 const id = useId()
@@ -41,7 +45,7 @@ const boundsOf = (points: Point[], pad: number): Frame => {
   return { x, y, w: Math.max(...xs) + pad - x, h: Math.max(...ys) + pad - y }
 }
 // the whole level, with room round it for the names of its sides
-const whole = computed(() => boundsOf(props.homes.flatMap((h) => h.shape.at), 6))
+const whole = computed(() => boundsOf([...props.homes.flatMap((h) => h.shape.at), ...(props.ghosts || []).flat()], 6))
 const drawn = computed(() =>
   props.homes.map((h, i) => {
     const plan = h.shape.plan
@@ -76,6 +80,13 @@ const sides = computed(() => {
   })
 })
 const north = computed(() => -props.up)
+// the compass stands in the corner farthest from the names of the sides
+const compass = computed<Point>(() => {
+  const w = whole.value
+  const corners: Point[] = [[w.x + 4, w.y + 4], [w.x + w.w - 4, w.y + 4], [w.x + 4, w.y + w.h - 4], [w.x + w.w - 4, w.y + w.h - 4]]
+  const clear = (c: Point) => Math.min(1e6, ...sides.value.map((s) => Math.hypot(s.x - c[0], (s.y - c[1]) * 2)), ...props.homes.flatMap((h) => h.shape.at.map((p) => Math.hypot(p[0] - c[0], p[1] - c[1]) * 2)))
+  return corners.reduce((best, c) => (clear(c) > clear(best) + 0.5 ? c : best), corners[0])
+})
 
 const diving = ref<string | null>(null)
 const frameOf = (name?: string | null): Frame | null => {
@@ -117,6 +128,7 @@ function enter(name?: string | null) {
     :role="mark ? 'img' : 'group'"
     :aria-label="mark ? 'Where the home is on its floor' : 'Floor plan of this level. Choose a home to see it.'"
   >
+    <polygon v-for="(g, i) in ghosts || []" :key="`g${i}`" :points="line(g)" class="po-level-ghost" />
     <polygon v-for="(s, i) in structure" :key="`s${i}`" :points="line(s.at)" :class="s.kind === 'lifts' ? 'po-level-lifts' : 'po-plan-corridor'" />
     <g
       v-for="h in drawn"
@@ -124,7 +136,7 @@ function enter(name?: string | null) {
       :class="[h.name ? 'po-plate-unit' : '', { 'is-on': !alone && h.name && (selected === h.name || hovered === h.name), 'is-only': h.name && alone === h.name, 'is-unfit': !alone && h.name && matches && !matches.has(h.name) }]"
       :role="h.name ? 'button' : undefined"
       :tabindex="h.name ? 0 : undefined"
-      :aria-label="h.name ? `${h.code}, ${h.label}${h.view ? ', ' + h.view : ''}, ${h.status}` : undefined"
+      :aria-label="h.name ? `${h.code}, ${h.label}${h.storey ? `, floor ${h.storey.n} of its ${h.storey.of}` : ''}${h.view ? ', ' + h.view : ''}, ${h.status}` : undefined"
       @click="pick(h.name)"
       @keydown.enter.prevent="pick(h.name)"
       @keydown.space.prevent="pick(h.name)"
@@ -143,11 +155,12 @@ function enter(name?: string | null) {
       <template v-if="h.name || h.key === mark">
         <rect :x="h.at[0] - (h.mark.length > 2 ? 3 : 1.7)" :y="h.at[1] - 1.45" :width="h.mark.length > 2 ? 6 : 3.4" height="2.9" rx="1.45" :fill="mark ? '#b45309' : FILL[h.status || ''] || '#64748b'" class="po-level-pin" />
         <text :x="h.at[0]" :y="h.at[1] + 0.62" class="po-level-name">{{ h.mark }}</text>
+        <text v-if="h.storey" :x="h.at[0]" :y="h.at[1] + 3.3" class="po-level-storey">Floor {{ h.storey.n }} of {{ h.storey.of }}</text>
       </template>
     </g>
     <g class="po-level-out" :class="{ 'is-gone': alone }">
       <text v-for="s in sides" :key="`${s.view}${s.turn}`" :transform="`translate(${s.x} ${s.y}) rotate(${s.turn})`" class="po-level-side">{{ s.view }}</text>
-      <g :transform="`translate(${whole.x + 4} ${whole.y + 4}) rotate(${north})`">
+      <g :transform="`translate(${compass[0]} ${compass[1]}) rotate(${north})`">
         <path d="M0 -2.6 L1.1 1.4 L0 0.7 L-1.1 1.4 Z" fill="#fbbf24" />
         <text y="-3.1" class="po-level-side" :transform="`rotate(${-north} 0 -3.7)`">N</text>
       </g>

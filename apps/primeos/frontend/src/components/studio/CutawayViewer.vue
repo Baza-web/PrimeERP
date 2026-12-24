@@ -48,6 +48,8 @@ const props = defineProps<{
   // the view of the home shown (or of each home, by pin target), to turn the surroundings to
   view?: string | null
   views?: Record<string, string | null>
+  // a picture as tall as it is wide: a home with its floors standing over each other
+  square?: boolean
 }>()
 const emit = defineEmits<{ open: [target: string]; save: [pins: RoomPin[]]; cancel: [] }>()
 
@@ -184,7 +186,7 @@ function place(event: MouseEvent) {
 </script>
 
 <template>
-  <div class="po-cutaway" :class="{ 'is-standing': stands, 'is-compact': compact, 'is-sheet': ground }" :style="ground ? { background: ground } : undefined">
+  <div class="po-cutaway" :class="{ 'is-standing': stands, 'is-compact': compact, 'is-sheet': ground, 'is-square': square }" :style="ground ? { background: ground } : undefined">
     <AroundView v-if="phase === 'picture' && !ownSheet" class="po-cutaway-around" :around="around || null" :turn="turn" :quiet="editing" :style="{ '--po-dark': night / 100 }" />
     <!-- the fly-in film -->
     <Transition name="po-fade">
@@ -252,7 +254,7 @@ function place(event: MouseEvent) {
     <!-- below the picture: every room as a plain list, and the controls -->
     <div v-if="phase === 'picture'" class="po-cutaway-bar">
       <template v-if="!editing">
-        <div v-if="!compact" class="flex flex-wrap gap-1.5" role="list" :aria-label="listLabel || 'Rooms'">
+        <div v-if="!compact && !square" class="flex flex-wrap gap-1.5" role="list" :aria-label="listLabel || 'Rooms'">
           <button
             v-for="(pin, i) in pins"
             :key="i"

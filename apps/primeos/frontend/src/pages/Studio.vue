@@ -17,11 +17,13 @@ import BuildingPicture from '../components/studio/BuildingPicture.vue'
 import type { FloorArea } from '../components/studio/BuildingPicture.vue'
 import FloorPlate, { type PlateWing } from '../components/studio/FloorPlate.vue'
 import LevelPlan, { type LevelHome } from '../components/studio/LevelPlan.vue'
-import { homeOn, SIGHTS_NOTE, type Plate, type Sight } from '../components/studio/plate'
+import { homeOn, photosLead, SIGHTS_NOTE, windOf, type Plate, type Sight } from '../components/studio/plate'
 import ProjectAbout from '../components/studio/ProjectAbout.vue'
 import ProfileEdit from '../components/studio/ProfileEdit.vue'
 import type { Profile } from '../components/studio/profile'
 import CutawayViewer, { type RoomPin } from '../components/studio/CutawayViewer.vue'
+import StoreyBar from '../components/studio/StoreyBar.vue'
+import { homeStoreys } from '../components/studio/storeys'
 import HomePlan from '../components/studio/HomePlan.vue'
 import AroundView from '../components/studio/AroundView.vue'
 import type { Around } from '../components/studio/around'
@@ -525,6 +527,12 @@ const around = computed<Around | null>(() => {
   return { src: m.url, title: m.title, ai: m.ai_generated, sides: sides as Around['sides'] }
 })
 const levelUnits = computed(() => plateWings.value.flatMap((w) => w.units))
+// A home on several floors is on each of them: the homes that begin lower and rise through a level.
+const through = (f: { tower: string; floor: number }) =>
+  (data.value?.units || []).filter((u) => (u.tower || '') === f.tower && u.floor_no != null && u.floor_no < f.floor && f.floor < u.floor_no + spanOf(u))
+const onLevel = (f: { tower: string; floor: number; units: { name: string; status: string }[] }) => [...f.units, ...through(f)]
+// the levels with every home that is on them, for the words on the picture of the building
+const floorsWhole = computed(() => floors.value.map((f) => ({ ...f, units: onLevel(f) as typeof f.units })))
 // The building's real outline, where it has one: the level is then its real floor plan.
 const plate = computed(() => {
   const p = data.value?.project.plate
@@ -549,8 +557,17 @@ const levelHomes = computed<LevelHome[]>(() => {
     const storey = u.floor_no == null ? -1 : f.floor - u.floor_no
     if ((u.tower || '') !== f.tower || !u.position || storey < 0 || storey >= spanOf(u)) return []
     const shape = homeOn(plate.value!, u.position, f.floor)
-    return shape ? [{ key: u.position, shape, name: u.name, code: u.unit_code, label: typeLine(typeOf(u)), status: u.status, view: u.view, picture: abovePicture(u, storey) }] : []
+    return shape ? [{ key: u.position, shape, name: u.name, code: u.unit_code, label: typeLine(typeOf(u)), status: u.status, view: u.view, picture: abovePicture(u, storey), storey: spanOf(u) > 1 ? { n: storey + 1, of: spanOf(u) } : null }] : []
   })
+})
+// A level with only a home or two (the ground floor): the outline of the nearest full level is drawn faintly round
+// them, so it shows where in the building they are.
+const levelGhosts = computed(() => {
+  const f = floorKey.value
+  if (!plate.value || !f || !levelHomes.value.length || levelHomes.value.length > 3) return null
+  const full = floors.value.filter((x) => x.tower === f.tower && x.units.length >= 8).sort((a, b) => Math.abs(a.floor - f.floor) - Math.abs(b.floor - f.floor))[0]
+  if (!full) return null
+  return full.units.flatMap((u) => { const shape = (u as Unit).position ? homeOn(plate.value!, (u as Unit).position!, full.floor) : null; return shape ? [shape.at] : [] })
 })
 /** The level's real plan, when every home on it has its place there; if not, all are drawn as boxes. */
 const onPlan = computed(() => !!levelHomes.value.length && levelHomes.value.length >= levelUnits.value.length)
@@ -753,10 +770,31 @@ const model = computed(() => of('3D Model')[0] || null)
 const cutaways = computed(() => of('Cutaway'))
 const cutawayPick = ref(0)
 const cutaway = computed(() => cutaways.value[cutawayPick.value] || cutaways.value[0] || null)
+// A home on several floors: the picture of all of them, and each floor's own.
+const manyFloors = computed(() => homeStoreys(cutaways.value, unit.value?.floor_no))
+function pickStorey(index: number) {
+  cutawayPick.value = index
+  const n = manyFloors.value?.storeys.findIndex((s) => s.index === index) ?? -1
+  // the drawing of the same floor, for when they turn to the plan
+  if (n >= 0 && plans.value.length === manyFloors.value!.storeys.length) planPick.value = n
+  if (unitTab.value === 'plan' && n < 0) unitTab.value = 'home'
+}
 // What this home sees, from its own side of the building and near its own floor.
 const outlook = computed(() => (unit.value?.outlook != null && plate.value?.look?.views[unit.value.outlook]) || null)
 const sights = computed(() => (unit.value?.sights || []).map((n) => plate.value?.look?.sights?.[n]).filter((s) => !!s) as Sight[])
 const hasView = computed(() => !!outlook.value || sights.value.length > 0)
+/** the picture of the view that stands under the home, whatever is on the stage */
+const balcony = computed(() => {
+  if (!hasView.value || !unit.value) return null
+  const photo = photosLead(sights.value, outlook.value) ? sights.value[0] : null
+  const level = unit.value.floor_no == null ? '' : levelLabel(unit.value.floor_no, unitSpan.value)
+  return { src: photo?.src || outlook.value!.day, ai: !!photo?.ai, line: [level, outlook.value && `facing ${windOf(outlook.value.faces)}`, unit.value.view].filter(Boolean).join(' · ') }
+})
+function toBalcony() {
+  fromHome.value = true
+  unitTab.value = OUTLOOK
+  showStage()
+}
 /** the marks on the picture of the home; the one for the view only where there is a view */
 const roomPins = computed(() => (cutaway.value?.hotspots || []).filter((p) => p.target !== OUTLOOK || hasView.value))
 const flyIn = computed(() => of('Fly-in')[0] || null)
@@ -889,6 +927,7 @@ function openFromPin(target: string) {
   }
   const m = (unitType.value?.media || []).find((x) => x.row === target)
   if (!m) return
+  if (m.view_type === 'Cutaway') return pickStorey(cutaways.value.indexOf(m))   // a floor of the home
   fromHome.value = true
   if (m.view_type === 'Photo') {
     photoIndex.value = Math.max(0, photos.value.indexOf(m))
@@ -1270,7 +1309,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                   </button>
                 </div>
                 <div class="flex items-center gap-2">
-                  <button v-if="!presenting && unitTab === 'home' && cutaway && data.can_manage.unit_type && pinTargets.length" type="button" class="po-btn" :aria-pressed="pinning" @click="pinning = !pinning">
+                  <button v-if="!presenting && unitTab === 'home' && cutaway && data.can_manage.unit_type && pinTargets.length && !(manyFloors && cutawayPick === manyFloors.whole)" type="button" class="po-btn" :aria-pressed="pinning" @click="pinning = !pinning">
                     {{ pinning ? 'Stop editing pins' : 'Edit room pins' }}
                   </button>
                   <button v-if="!presenting && unitTab === 'tour' && scene && data.can_manage.unit_type && tours.length > 1" type="button" class="po-btn" :aria-pressed="editing" @click="editing = !editing">
@@ -1282,7 +1321,8 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                 </div>
               </div>
 
-              <div ref="homeStage" class="po-stage po-stage-dark">
+              <StoreyBar v-if="manyFloors && (unitTab === 'home' || unitTab === 'plan')" class="mb-3" :home="manyFloors" :pick="unitTab === 'plan' ? (manyFloors.storeys[planPick]?.index ?? -1) : cutawayPick" @pick="pickStorey" />
+              <div ref="homeStage" class="po-stage po-stage-dark" :class="{ 'is-view': unitTab === 'outlook' }">
                 <button v-if="fromHome && unitTab !== 'home' && unitTab !== 'sun' && cutaway" type="button" class="po-stage-back" @click="backToHome">
                   <span class="lucide-arrow-left size-4" aria-hidden="true" /> The whole home
                 </button>
@@ -1294,7 +1334,8 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                         :src="cutaway.url"
                         :title="cutaway.title"
                         :pins="pinning ? cutaway.hotspots || [] : roomPins"
-                        :fly-in="cutaway === cutaways[0] ? flyIn?.url || null : null"
+                        :fly-in="cutaway === cutaways[manyFloors?.whole === 0 ? 1 : 0] ? flyIn?.url || null : null"
+                        :square="!!manyFloors && cutawayPick === manyFloors.whole"
                         :night-src="cutaway.night_url || null"
                         :targets="pinTargets"
                         :editing="pinning"
@@ -1399,17 +1440,18 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
               <SunTimes v-if="unitTab === 'sun' && light.ready" :light="light" class="mt-3">
                 <button v-if="canSetSun" type="button" class="po-link min-h-11" @click="sunSetup = true">Change the directions</button>
               </SunTimes>
-              <div v-if="unitTab === 'home' && cutaways.length > 1" class="mt-3 flex flex-wrap gap-2">
+              <div v-if="unitTab === 'home' && cutaways.length > 1 && !manyFloors" class="mt-3 flex flex-wrap gap-2">
                 <button v-for="(c, i) in cutaways" :key="c.row" type="button" class="po-chip" :aria-pressed="cutawayPick === i" @click="cutawayPick = i">{{ c.title }}</button>
               </div>
+              <p v-if="manyFloors && (unitTab === 'home' || unitTab === 'plan')" class="po-storey-line">{{ manyFloors.line }}<template v-if="unitTab === 'home' && cutawayPick === manyFloors.whole"> Tap a floor to open it.</template></p>
               <p v-if="unitTab === 'outlook' && !drawnView" class="mt-3 text-sm text-gray-600">{{ SIGHTS_NOTE }}</p>
               <p v-else-if="unitTab === 'outlook' && outlook" class="mt-3 text-sm text-gray-600">What this side of the building sees from about {{ levelLabel(outlook.floor).toLowerCase() }}. {{ plate?.look?.note }}</p>
               <p v-else-if="unitTab === 'home' && cutaway && plate?.look?.note && !cutaway.ai_generated" class="mt-3 text-sm text-gray-600">{{ plate.look.note }}</p>
-              <div v-if="unitTab === 'plan' && plans.length > 1" class="mt-3 flex flex-wrap gap-2">
+              <div v-if="unitTab === 'plan' && plans.length > 1 && !(manyFloors && plans.length === manyFloors.storeys.length)" class="mt-3 flex flex-wrap gap-2">
                 <button v-for="(p, i) in plans" :key="p.row" type="button" class="po-chip" :aria-pressed="planPick === i && !(canDraw && showDrawn)" @click="planPick = i; showDrawn = false">{{ p.title }}</button>
               </div>
               <div v-if="unitTab === 'plan' && realShape && levelHomes.length" class="po-where mt-3">
-                <LevelPlan :homes="levelHomes.map((h) => ({ key: h.key, shape: h.shape }))" :structure="levelParts" :up="plate!.up" :mark="unit.position" />
+                <LevelPlan :homes="levelHomes.map((h) => ({ key: h.key, shape: h.shape }))" :structure="levelParts" :ghosts="levelGhosts" :up="plate!.up" :mark="unit.position" />
                 <p><strong>Where it is on its floor</strong><br />Taken from the building's floor plans. Some homes are the mirror of the plan shown.</p>
               </div>
               <div v-if="unitTab === 'plan' && plans[0] && canDraw" class="mt-3 flex flex-wrap gap-2">
@@ -1428,6 +1470,15 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                   <img :src="p.url" alt="" class="size-full object-cover" />
                 </button>
               </div>
+              <button v-if="balcony && unitTab !== 'outlook'" type="button" class="po-balcony" @click="toBalcony">
+                <img :src="balcony.src" alt="" />
+                <span class="po-balcony-text">
+                  <span class="po-balcony-title">The view from {{ unit.unit_code }}</span>
+                  <span>{{ balcony.line }}</span>
+                </span>
+                <span class="po-btn-gold po-balcony-go"><span class="lucide-sunset size-4" aria-hidden="true" /> Step onto the balcony</span>
+                <span class="po-balcony-tag">{{ balcony.ai ? 'AI concept visual' : 'Illustration' }}</span>
+              </button>
             </div>
 
             <aside class="po-card po-unit-card self-start p-6">
@@ -1451,7 +1502,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
               </div>
               <dl class="mt-3 grid grid-cols-2 gap-3">
                 <div class="po-spec"><dt>Size</dt><dd>{{ area(size) }}</dd></div>
-                <div class="po-spec"><dt>Bedrooms</dt><dd>{{ unitType?.bedrooms || '—' }}</dd></div>
+                <div class="po-spec"><dt>Bedrooms</dt><dd>{{ unitType?.bedrooms || '—' }}<small v-if="manyFloors && unitType?.bedrooms" class="block text-xs font-medium text-gray-500">on {{ manyFloors.storeys.length }} floors</small></dd></div>
                 <div v-if="unitType?.bathrooms" class="po-spec"><dt>Bathrooms</dt><dd>{{ unitType.bathrooms }}</dd></div>
                 <div class="po-spec"><dt>{{ unitSpan > 1 ? 'Levels' : 'Level' }}</dt><dd>{{ unit.floor_no == null ? '—' : unitSpan > 1 ? `${unit.floor_no}–${unit.floor_no + unitSpan - 1}` : unit.floor_no || 'Ground' }}</dd></div>
                 <div class="po-spec"><dt>{{ partWord }}</dt><dd>{{ unit.tower || '—' }}</dd></div>
@@ -1664,7 +1715,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                     :src="facadePhoto.url"
                     :title="facadePhoto.title"
                     :areas="facadePhoto.floor_areas || []"
-                    :floors="floors"
+                    :floors="floorsWhole"
                     :selected="floorKey"
                     :ai-generated="facadePhoto.ai_generated"
                     split
@@ -1691,7 +1742,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                       </template>
                       <div v-else class="po-facade-plan">
                         <AroundView :around="around" quiet class="po-facade-plan-around" />
-                        <LevelPlan v-if="plate && onPlan" :homes="levelHomes" :structure="levelParts" :up="plate.up" :selected="hoverUnit" :from="lastUnit" :matches="matches" @pick="openOnPlan" @hover="(n) => (hoverUnit = n)" />
+                        <LevelPlan v-if="plate && onPlan" :homes="levelHomes" :structure="levelParts" :ghosts="levelGhosts" :up="plate.up" :selected="hoverUnit" :from="lastUnit" :matches="matches" @pick="openOnPlan" @hover="(n) => (hoverUnit = n)" />
                         <FloorPlate v-else :wings="plateWings" :selected="hoverUnit" :from="lastUnit" :around="around" :matches="matches" @pick="openOnPlan" @hover="(n) => (hoverUnit = n)" />
                       </div>
                     </template>
@@ -1799,19 +1850,19 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                   <div class="flex items-center justify-between border-b border-gray-100 px-5 py-4">
                     <div>
                       <div class="text-lg font-bold text-gray-900">{{ currentFloor.tower ? currentFloor.tower + ' · ' : '' }}{{ levelLabel(currentFloor.floor, currentFloor.span) }}</div>
-                      <div class="text-sm text-gray-500">{{ count(levelUnits, 'Available') }} of {{ levelUnits.length }} homes available</div>
+                      <div class="text-sm text-gray-500">{{ count(onLevel(currentFloor), 'Available') }} of {{ onLevel(currentFloor).length }} {{ onLevel(currentFloor).length === 1 ? 'home' : 'homes' }} available<template v-if="through(currentFloor).length"> · {{ through(currentFloor).map((u) => u.unit_code).join(', ') }} {{ through(currentFloor).length > 1 ? 'rise' : 'rises' }} through this level from below</template></div>
                     </div>
                     <button type="button" class="po-btn" @click="closeLevel">All levels</button>
                   </div>
                   <div v-if="levelWings.length > 1" class="flex flex-wrap gap-2 border-b border-gray-100 px-5 py-3" role="group" :aria-label="`The same level in another ${partWord.toLowerCase()}`">
                     <button v-for="w in levelWings" :key="w.tower" type="button" class="po-chip" :aria-pressed="w.tower === currentFloor.tower" @click="openLevel(w)">
-                      {{ w.tower }} <span class="opacity-70">· {{ count(w.units, 'Available') }}</span>
+                      {{ w.tower }} <span class="opacity-70">· {{ count(onLevel(w), 'Available') }}</span>
                     </button>
                   </div>
                   <div class="po-plate-wrap p-4">
                     <img v-if="floorPlan && !/\.pdf$/i.test(floorPlan.url)" :src="floorPlan.url" :alt="floorPlan.title" class="mb-4 w-full rounded-xl border border-gray-100 bg-white object-contain" />
                     <a v-else-if="floorPlan" :href="floorPlan.url" target="_blank" rel="noopener" class="po-link mb-4 block">Open the floor plan (PDF)</a>
-                    <LevelPlan v-if="plate && onPlan" :homes="levelHomes" :structure="levelParts" :up="plate.up" :selected="hoverUnit" :from="lastUnit" :matches="matches" @pick="openOnPlan" @hover="(n) => (hoverUnit = n)" />
+                    <LevelPlan v-if="plate && onPlan" :homes="levelHomes" :structure="levelParts" :ghosts="levelGhosts" :up="plate.up" :selected="hoverUnit" :from="lastUnit" :matches="matches" @pick="openOnPlan" @hover="(n) => (hoverUnit = n)" />
                     <FloorPlate v-else :wings="plateWings" :selected="hoverUnit" :from="lastUnit" :around="around" :matches="matches" @pick="openOnPlan" @hover="(n) => (hoverUnit = n)" />
                     <div class="po-plate-card" aria-live="polite">
                       <template v-if="hovered">
@@ -1875,9 +1926,9 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                       <button type="button" class="po-floor-row" @click="openLevel(f)">
                         <span class="font-semibold text-gray-900">{{ f.tower ? f.tower + ' · ' : '' }}{{ levelLabel(f.floor, f.span) }}</span>
                         <span class="flex items-center gap-1" aria-hidden="true">
-                          <i v-for="u in f.units" :key="u.name" class="po-dot" :class="tile[u.status]" />
+                          <i v-for="u in onLevel(f)" :key="u.name" class="po-dot" :class="tile[u.status]" />
                         </span>
-                        <span class="text-sm text-gray-600">{{ count(f.units, 'Available') }} / {{ f.units.length }}</span>
+                        <span class="text-sm text-gray-600">{{ count(onLevel(f), 'Available') }} / {{ onLevel(f).length }}</span>
                       </button>
                     </li>
                     <li v-if="!floorsTopDown.length" class="px-5 py-6 text-sm text-gray-500">No floors yet.</li>

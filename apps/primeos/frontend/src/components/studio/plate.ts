@@ -41,6 +41,12 @@ export interface Sight {
   title: string
   ai: boolean
 }
+/** Whether a home's photographic pictures show its view from the balcony out. The AI ones do. The brochure's alone are
+ *  of a place below it (the pool, the walk), so there the picture drawn from the home's own side leads. */
+export const photosLead = (sights: Sight[], outlook?: unknown) => !outlook || sights.some((s) => s.ai)
+const WINDS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']
+/** A bearing in words: 155 is south-east. */
+export const windOf = (bearing: number) => WINDS[Math.round((((bearing % 360) + 360) % 360) / 45) % 8]
 export const SIGHTS_NOTE =
   'Illustrations of the view from this side of the building at about this height, not taken from this very home. What stands around may change.'
 /** The computer pictures made from the outline and the floor plans (property/project_look.py). */

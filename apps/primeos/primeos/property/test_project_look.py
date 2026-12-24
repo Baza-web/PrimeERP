@@ -137,6 +137,58 @@ class TestProjectLook(Book):
 		project_book.load(self.folder, commit=0)
 		self.assertEqual(len(studio.read_plate(project)["look"]["views"]), 3)
 
+	def test_asked_to_it_puts_the_marks_again(self):
+		self.load()
+		self.dress()
+		row = self.kind().plan_documents[0]
+		studio.save_room_pins(self.kind().name, row.name, [{"x": 5, "y": 5, "label": "Out there", "target": "outlook"}])
+		self.look["types"]["1"]["homes"][0]["rooms"][0]["label"] = "Sitting room"
+		self.dress()
+		self.assertEqual([m["label"] for m in json.loads(self.kind().plan_documents[0].hotspots)], ["Out there"])
+		project_look.load(self.folder, commit=0, marks=1)
+		self.assertEqual([m["label"] for m in json.loads(self.kind().plan_documents[0].hotspots)], ["Sitting room", "Balcony"])
+
+	def test_a_home_on_several_floors_is_shown_whole_first(self):
+		self.load()
+		self.dress()
+		homes = self.look["types"]["1"]["homes"]
+		homes[0]["title"] = "Furnished home, level 1"
+		homes.append({"title": "Furnished home, level 2", "day": "day.png", "night": "night.png", "rooms": [{"x": 30, "y": 30, "label": "Bedroom 2", "shows": ["room"]}]})
+		homes.insert(0, {"title": "The whole home", "whole": 1, "day": "day.png", "night": "night.png", "rooms": [
+			{"x": 50, "y": 80, "label": "First floor", "floor": 0}, {"x": 50, "y": 30, "label": "Second floor", "floor": 1}, {"x": 50, "y": 5, "label": "Roof", "floor": 2}]})
+		self.dress()
+		rows = [r for r in self.kind().plan_documents if r.view_type == "Cutaway"]
+		self.assertEqual([r.title for r in rows], ["The whole home", "Furnished home, level 1", "Furnished home, level 2"])
+		self.assertEqual([r.idx for r in rows], [1, 2, 3])
+		# each floor's mark leads to that floor's own picture; a floor that is not there has no mark
+		self.assertEqual([(m["label"], m["target"]) for m in json.loads(rows[0].hotspots)], [("First floor", rows[1].name), ("Second floor", rows[2].name)])
+		# and nobody can lose them by moving a room mark: the room marks are of a floor's picture
+		self.assertEqual([m["label"] for m in json.loads(rows[2].hotspots)], ["Bedroom 2"])
+
+	def test_photographs_of_rooms_and_of_the_building_come_in_beside_their_own(self):
+		project = self.load()["project"]
+		self.put("room.png", DOT + b"room"); self.put("pool.png", DOT + b"pool")
+		theirs = [r.title for r in self.kind().plan_documents if r.view_type == "Photo"]
+		self.look["types"]["1"]["rooms"] = [
+			{"file": "room.png", "title": "Bathroom with a view", "concept": 1},
+			{"file": "room.png", "title": theirs[0], "concept": 1},
+		]
+		self.look["gallery"] = [{"file": "pool.png", "title": "The pool at night", "chapter": "Pool", "concept": 1}]
+		self.dress()
+		photos = [r for r in self.kind().plan_documents if r.view_type == "Photo"]
+		# theirs first and untouched; ours after, said to be a concept; one of ours with their name is left out
+		self.assertEqual([r.title for r in photos], [*theirs, "Bathroom with a view"])
+		self.assertEqual([r.ai_generated for r in photos], [*[0] * len(theirs), 1])
+		pool = next(r for r in frappe.get_doc("Project", project).plan_documents if r.title == "The pool at night")
+		self.assertEqual((pool.view_type, pool.chapter, pool.ai_generated), ("Photo", "Pool", 1))
+		# again: no second copy; taken out of the look, ours go and theirs stay
+		self.dress()
+		self.assertEqual(len([r for r in self.kind().plan_documents if r.view_type == "Photo"]), len(theirs) + 1)
+		self.look["types"]["1"].pop("rooms"); self.look.pop("gallery")
+		self.dress()
+		self.assertEqual([r.title for r in self.kind().plan_documents if r.view_type == "Photo"], theirs)
+		self.assertFalse([r for r in frappe.get_doc("Project", project).plan_documents if r.title == "The pool at night"])
+
 	def test_a_picture_somebody_put_there_stays(self):
 		self.load()
 		doc = self.kind()

@@ -3,10 +3,14 @@
 Beside project.json (property/project_book.py) a project may have a look.json, which says:
 
 - types: for each type of home, by its key in the book, `homes`: a picture of the furnished home from
+  (a home on several floors may begin with one marked `whole`: all its floors standing over each other,
+  whose marks have `floor`, the floor they lead to, counted from the lowest, in place of `shows`)
   one side, by day and by night, with its rooms marked, one for each of its storeys; and `above`: the
   same home from straight above, in the exact frame of its floor plan, one for each storey. It may have
   `fly_in`, a short film that comes down to the first picture and ends on it, and `walk` (file, title), an
-  AI film walking through a room of its style.
+  AI film walking through a room of its style, and `rooms`: photographs of rooms of its style (file, title,
+  `concept`: whether it is an AI concept visual), shown after the photographs the type already has.
+- gallery: photographs of the building and its grounds (file, title, chapter, `concept`), beside the project's own.
 - opening: (file, title), the AI film the walkthroughs of the project begin with.
 - around: the wide picture of what is round the building, and what its sides are called.
 - setting: a drawing of the ground, water and town round the building, for the Studio's 3D building, and
@@ -18,8 +22,8 @@ Beside project.json (property/project_book.py) a project may have a look.json, w
 
 	bench --site <site> execute primeos.property.project_look.load --kwargs "{'folder': '/path'}"
 
-Run again, it changes the pictures that changed and leaves the rest. A home picture or a film somebody
-uploaded, a room mark somebody moved and a wide picture of the town that is not an AI one are left as they are.
+Run again, it changes the pictures that changed and leaves the rest. A home picture, a photograph or a film
+somebody uploaded, a room mark somebody moved and a wide picture of the town that is not an AI one are left as they are.
 All of it happens, or none of it.
 """
 
@@ -41,6 +45,7 @@ def read(folder):
 	files += [f["file"] for f in [look.get("opening"), *(t.get("walk") for t in look["types"].values())] if f]
 	files += [v[k] for v in look["views"] for k in ("day", "night")]
 	files += [s["file"] for s in look.get("sights") or []]
+	files += [r["file"] for r in [*(look.get("gallery") or []), *(r for t in look["types"].values() for r in t.get("rooms") or [])]]
 	files += [look["around"]["day"]] if look.get("around") else []
 	files += [look[k] for k in ("setting", "sky") if look.get(k)]
 	gone = [f for f in sorted(set(files)) if os.path.basename(f) != f or not os.path.isfile(os.path.join(folder, f))]
@@ -49,7 +54,9 @@ def read(folder):
 	return look
 
 
-def load(folder, commit=1):
+def load(folder, commit=1, marks=0):
+	"""`marks`: put the room marks of the pictures as the look has them now, also on pictures that were
+	there before. Without it a mark somebody moved is left where they put it."""
 	with open(os.path.join(folder, "project.json"), encoding="utf-8") as handle:
 		book = json.load(handle)
 	look = read(folder)
@@ -60,7 +67,7 @@ def load(folder, commit=1):
 	if not plate:
 		frappe.throw(f"{book['project']} has no outline here. Load its book first.")
 	try:
-		done, old = _load(folder, book, look, project, plate)
+		done, old = _load(folder, book, look, project, plate, cint(marks))
 	except Exception:
 		frappe.db.rollback()
 		raise
@@ -71,7 +78,7 @@ def load(folder, commit=1):
 	return done
 
 
-def _load(folder, book, look, project, plate):
+def _load(folder, book, look, project, plate, marks=0):
 	slug = f"{frappe.scrub(book['project']).replace('_', '-')}-look-"
 	mine = {f.file_url: f.name for f in frappe.get_all(
 		"File", filters={"attached_to_doctype": "Project", "attached_to_name": project, "file_name": ["like", f"{slug}%"]}, fields=["name", "file_url"],
@@ -113,6 +120,21 @@ def _load(folder, book, look, project, plate):
 				for n, r in enumerate(doc.plan_documents, 1):
 					r.idx = n
 
+	def put_photos(doc, items):
+		"""Our own photographs beside those already there: put in, changed or taken away. One of theirs with
+		the same name stays, and ours is left out."""
+		ours = {r.title: r for r in doc.plan_documents if r.view_type == "Photo" and is_mine(r.attachment)}
+		theirs = {r.title for r in doc.plan_documents if r.view_type == "Photo" and not is_mine(r.attachment)}
+		for item in items or []:
+			if item["title"] in theirs:
+				continue
+			row = ours.pop(item["title"], None) or doc.append("plan_documents", {"view_type": "Photo", "include_in_client_view": 1})
+			row.update({
+				"title": item["title"], "chapter": item.get("chapter") or "", "attachment": url(item["file"]),
+				"ai_generated": cint(item.get("concept")),
+			})
+		doc.plan_documents = [r for r in doc.plan_documents if r not in ours.values()]
+
 	names = {t["key"]: t["name"] for t in book["types"]}
 	above, changed, left = {}, 0, []
 	for key, spec in look["types"].items():
@@ -126,23 +148,28 @@ def _load(folder, book, look, project, plate):
 			left.append(names[key])
 			continue
 		rows = {r.title: r for r in doc.plan_documents if r.view_type == "Cutaway"}
-		new = []
+		new, placed = [], []
 		for home in spec["homes"]:
 			row = rows.pop(home["title"], None)
 			if not row:
 				row = doc.append("plan_documents", {"title": home["title"], "view_type": "Cutaway", "include_in_client_view": 1})
 				new.append((row, home))
 			row.attachment, row.night_attachment = url(home["day"]), url(home["night"])
+			placed.append((row, home))
 		doc.plan_documents = [r for r in doc.plan_documents if r not in rows.values()]
 		put_film(doc, "Fly-in", spec.get("fly_in") and {"file": spec["fly_in"], "title": "Coming down to the home"}, 0)
 		put_film(doc, "Video", spec.get("walk"), 1)
+		put_photos(doc, spec.get("rooms"))
 		# a home's own shape says more about it than a room of the show home: it comes first
-		doc.plan_documents.sort(key=lambda r: r.view_type != "Cutaway")
+		order = {id(row): n for n, (row, home) in enumerate(placed)}
+		doc.plan_documents.sort(key=lambda r: (r.view_type != "Cutaway", order.get(id(r), 0)))
 		for n, row in enumerate(doc.plan_documents, 1):
 			row.idx = n
 		project_book._save(doc)
-		for row, home in new:
-			row.db_set("hotspots", json.dumps(_marks(doc, home["rooms"])), update_modified=False)
+		# a picture of the whole of a home on several floors has a mark on each floor, which leads to that floor's own picture
+		floors = [row.name for row, home in placed if not home.get("whole")]
+		for row, home in (placed if marks else new):
+			row.db_set("hotspots", json.dumps(_marks(doc, home["rooms"], floors)), update_modified=False)
 		changed += 1
 
 	doc = frappe.get_doc("Project", project)
@@ -155,6 +182,9 @@ def _load(folder, book, look, project, plate):
 				"hotspots": json.dumps(look["around"]["sides"]),
 			})
 	put_film(doc, "Video", look.get("opening"), 1, first=True)
+	put_photos(doc, look.get("gallery"))
+	for n, row in enumerate(doc.plan_documents, 1):
+		row.idx = n
 	plate["look"] = {
 		"note": look.get("note") or "",
 		"setting": url(look["setting"]) if look.get("setting") else None,
@@ -173,14 +203,18 @@ def _load(folder, book, look, project, plate):
 	]
 
 
-def _marks(doc, rooms):
+def _marks(doc, rooms, floors=()):
 	"""The rooms on a picture of the home, each leading to the picture of such a room: the first one with
-	the words asked for, the most fitting words first."""
+	the words asked for, the most fitting words first. A mark with `floor` leads to the picture of that
+	floor of the home, counted from its lowest."""
 	pictures = [(r.title.lower(), r.name) for r in doc.plan_documents if r.view_type == "Photo"]
 	out = []
 	for room in rooms:
-		target = studio.OUTLOOK if studio.OUTLOOK in room["shows"] else next(
-			(name for words in room["shows"] for title, name in pictures if words in title), None)
+		if "floor" in room:
+			target = floors[room["floor"]] if 0 <= room["floor"] < len(floors) else None
+		else:
+			target = studio.OUTLOOK if studio.OUTLOOK in room["shows"] else next(
+				(name for words in room["shows"] for title, name in pictures if words in title), None)
 		if target:
 			out.append({"x": room["x"], "y": room["y"], "label": room["label"], "target": target})
 	return out

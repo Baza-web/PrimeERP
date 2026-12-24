@@ -312,8 +312,8 @@ team; the figures of Port City Colombo; its pictures (and a short silent film we
   TA12A13 is taken as 18 to 22, though a penthouse is drawn close to it on 22.
 - Penthouses 3 and 9 rise through three floors (20 to 22); the others are on one.
 - Numbers such as PM-TA17-12 are the place on the plan and the floor. The brochure gives no numbers of its own.
-- The names of the views ("Pools and waterfront", "Courtyard and pools", "Marina side", "Marina and waterfront",
-  "Waterfront") are ours. The directions come from the north arrow on the floor plans.
+- The names of the views ("Pools and waterfront", "Courtyard and pools", "Courtyard and waterfront", "Marina side",
+  "Marina and waterfront", "Waterfront") are ours. The brochure prints no view for any home. The directions come from the north arrow on the floor plans.
 - The outline of each home was measured from the floor plan pages and fitted to the sizes of the home plans. Neighbouring
   homes are often the mirror of the one drawn; the screens say so.
 - Pictures are named by what they show where the brochure has no caption.
@@ -360,7 +360,9 @@ smoothness of the earlier sample for every home and its walkthrough.
   the furniture is a suggestion.
 - The marina, bridge, canal, towers and coast were drawn from the brochure's aerial pictures. They are an illustration,
   not a survey, and are called that.
-- A home shows the nearest of 59 viewpoints on its own side of the building, near its own floor.
+- A home shows the look-round view of the nearest viewpoint drawn on its own side of the building and near its own
+  floor. A side that has none yet shows the pictures of the view only. (An earlier note here said 59 viewpoints; that
+  was wrong.)
 - A home stands on its own dark blue ground, as in the earlier version. It was tried in front of the sea and sky and
   looked cut out. The surroundings are kept for the building, the opened floor and the view.
 
@@ -511,3 +513,41 @@ From the user's sales playbook (study: `docs/playbook/PHASE0_SALES_PLAYBOOK.md`;
   without dates, until the figures from site are entered.
 - The building, its floors and a sample floor layout draw themselves from the homes. Real drawings, photos and films are
   uploaded in the same place. A photo-real model like Prime Marina's is separate work for each project.
+
+## D51 — A home on several floors is one home
+
+Penthouses 3 and 9 are each one home on three floors (levels 20 to 22). The screens showed one floor's picture beside
+"4 bedrooms", which looked like a mistake. Now:
+
+- **The whole home comes first**: one picture of its three floors standing above each other, joined by the lift and the
+  stairs, with a mark on each floor. Above it stands a row that is always in sight: "Whole home · First floor · Second
+  floor · Third floor", each with its level and its bedrooms. The same on the customer's page.
+- **The bedrooms are counted from the plans**, floor by floor, and said in words ("4 bedrooms: Master bedroom 1 and
+  Bedroom 2 on the first floor (level 20); …"). Maid's rooms are not counted as bedrooms, as in the brochure.
+- **Such a home is on each of its levels.** Levels 21 and 22 count it, draw it and say "rises through this level from
+  below"; on the level plan it carries "Floor 2 of 3".
+- `project_look`: a home entry with `"whole": 1` is the picture of the whole home; a mark with `"floor": n` leads to
+  that floor's picture. `load(..., marks=1)` puts the marks again on pictures already there (it then overwrites marks
+  somebody moved, so it is only for a corrected set of pictures).
+- Corrected against the brochure in the same round: the outlines of TA1, TA2, TB13 and TA17A18 (mirrored), TA15A16,
+  PH6, PH8 and PH11 on the level plans; the corridor of level 23; the compass, which stood on a side name; the ground
+  floor, which now shows the outline of the building round its single home. Facts: the structural engineer, the
+  developer as printed, the land and lagoon sizes, the rooftop amenities, and that the brochure prints a specification
+  for 1, 2 and 3 bedroom homes only.
+- **Left open, for the developer**: PH6 is drawn on level 22 where the table also puts PM-TA12A13-22 (ask before either
+  is sold); the brochure gives two different floor ranges for several types; PH3 is printed as 3,000 and as 2,999.26
+  sq ft and names "Master Bedroom 3" twice; TA14 is 822 and 823 sq ft. We kept what the plan pages show and changed
+  nothing else.
+
+## D52 — The earlier pictures beside the brochure's
+
+The furnished rooms and the evening pictures of the building made for the earlier version are attractive and fit the
+real building. They are AI pictures, not the developer's.
+
+- Each home type shows the brochure's own room pictures first, then six of the earlier ones for its size (the homes on
+  three floors get the ones with the stairs and the double height). The gallery of the building gets nine: from the
+  marina by day and at dusk, at night, the promenade, the pool, the arrival, the gym, the lounge, a rooftop at sunset.
+- Every one of them carries "AI concept visual", on the staff screens and on the customer's page.
+- The earlier aerial picture is left out: its site does not look like the real one.
+- `project_look`: `rooms` on a type and `gallery` on the project. Ours are put in, changed and taken away by the look;
+  a photograph somebody uploaded stays, and one of ours with the same name is left out.

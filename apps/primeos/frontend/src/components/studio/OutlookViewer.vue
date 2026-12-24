@@ -4,7 +4,7 @@
 // where it ends. A slider brings the evening.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as THREE from 'three'
-import type { Outlook } from './plate'
+import { windOf, type Outlook } from './plate'
 
 const props = defineProps<{ view: Outlook; label?: string | null }>()
 
@@ -19,11 +19,7 @@ const evening = ref(0)
 const turned = ref(0)
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-const WINDS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']
-const facing = computed(() => {
-  const b = (((props.view.faces + turned.value) % 360) + 360) % 360
-  return `${WINDS[Math.round(b / 45) % 8]}`
-})
+const facing = computed(() => windOf(props.view.faces + turned.value))
 
 let renderer: THREE.WebGLRenderer | null = null
 let scene: THREE.Scene

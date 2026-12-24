@@ -12,7 +12,7 @@ let lastMode: 'video' | 'pictures' = 'video'
 // It comes in two versions. The pictures are shown one after the other, each held for a moment. The
 // video never stops: the camera goes on through each picture into the next, with the project's own
 // films between them, and has one line of time to move along.
-import type { Sight } from './plate'
+import { photosLead, type Sight } from './plate'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { cutout, sheetOf } from './cutout'
 import { sideFor, type Around } from './around'
@@ -196,7 +196,7 @@ const pictures = computed<Scene[]>(() => {
 // is as wide as a look from one end of the balcony to the other.
 function theView(key: string, seconds: number): Scene[] {
   const o = props.outlook
-  if (props.sights?.length)
+  if (props.sights?.length && photosLead(props.sights, o))
     return props.sights.slice(0, 2).map((s, i) => ({
       key: `${key}-sight-${i}`, kind: 'shot' as const, chapter: 'The view from this side', title: props.view || props.code, sub: `${s.title} · illustration`, src: s.src, ai: s.ai,
       from: { x: i ? 59 : 41, y: 50, zoom: 1.16 }, to: { x: i ? 41 : 59, y: 50, zoom: 1.24 }, seconds: seconds + 1,

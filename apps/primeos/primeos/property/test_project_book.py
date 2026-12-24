@@ -249,4 +249,4 @@ class TestProjectBook(FrappeTestCase):
 		# no place is two homes on one floor
 		for level, places in at.items():
 			self.assertEqual(len(places), len(set(places)), level)
-		self.assertTrue({h["view"] for h in book["homes"]} <= set(book["sun"]["faces"]) | {"Courtyard and pools"})
+		self.assertTrue({h["view"] for h in book["homes"]} <= set(book["sun"]["faces"]) | {"Courtyard and pools", "Courtyard and waterfront"})

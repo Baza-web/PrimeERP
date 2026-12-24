@@ -6,6 +6,7 @@
 // above it lifts, the part below drops, and the level (whatever the parent puts in the slot) shows
 // between the two. It happens slowly: the camera leans in to the level, the rest of the building
 // goes quiet, and then it parts. Closing it brings the whole building back.
+import { levelLabel } from './homeJourney'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { StackFloor } from './Building3D.vue'
 
@@ -95,7 +96,7 @@ const fits = (f: StackFloor) => (props.matches ? f.units.filter((u) => props.mat
 const same = (a: StackFloor, b?: { tower: string; floor: number } | null) => !!b && a.tower === b.tower && a.floor === b.floor
 const label = (f: StackFloor) => {
   const span = Math.max(1, f.span || 1)
-  const level = span > 1 ? `Levels ${f.floor}–${f.floor + span - 1}` : `Level ${f.floor}`
+  const level = levelLabel(f.floor, span)
   const free = f.units.filter((u) => u.status === 'Available').length
   const what = props.matches ? `${fits(f)} of ${f.units.length} fit` : `${free} of ${f.units.length} available`
   return `${f.tower ? f.tower + ' · ' : ''}${level} · ${what}`
