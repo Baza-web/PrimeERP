@@ -438,3 +438,4 @@ Each feature is built as a complete vertical slice: database → backend service
 - [x] The walkthrough as one film for every home: arrival, level, the way down to that home's own plan, living room to
   balcony, the rooms, its own view (`HomeJourney.vue`).
 - [x] Demo prices, labelled everywhere, and a price list to download, fill in and upload (`property/price_list.py`).
+- [x] The view from each home in photographic pictures by side and floor, the brochure's first (`HomeView.vue`, D43).

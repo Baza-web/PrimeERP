@@ -35,6 +35,14 @@ export interface Outlook {
   floor: number
   note?: string
 }
+/** A photographic picture of what is seen from a side of the building at a height: the brochure's or an AI one. */
+export interface Sight {
+  src: string
+  title: string
+  ai: boolean
+}
+export const SIGHTS_NOTE =
+  'Illustrations of the view from this side of the building at about this height, not taken from this very home. What stands around may change.'
 /** The computer pictures made from the outline and the floor plans (property/project_look.py). */
 export interface Look {
   note: string
@@ -45,6 +53,7 @@ export interface Look {
   /** by type of home: the furnished home from straight above, in the frame of its floor plan, for each storey */
   above: Record<string, string[]>
   views: Outlook[]
+  sights?: Sight[]
 }
 export interface Plate {
   look?: Look

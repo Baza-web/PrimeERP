@@ -285,6 +285,7 @@ def building(project):
 		unit.is_sample_data = bool(unit.is_sample_data)
 		unit.price_is_demo = bool(unit.price_is_demo)
 		unit.outlook = outlook_of(plate, unit.position, unit.floor_no)
+		unit.sights = sights_of(plate, unit.position, unit.floor_no)
 
 	types = frappe.get_all(
 		"Unit Type", filters={"project": proj.name},
@@ -376,6 +377,19 @@ def outlook_of(plate, position, floor):
 		for n, v in enumerate(views) if v["faces"] == home.get("faces")
 	]
 	return min(near)[1] if near else None
+
+
+def sights_of(plate, position, floor):
+	"""The photographic pictures of what is seen from this home's side of the building at its height, best
+	first: their numbers in the plate's list. Unlike the views they are not taken from an exact spot."""
+	sights = ((plate or {}).get("look") or {}).get("sights") or []
+	home = plate["homes"].get(position or "") if sights else None
+	if not home or floor is None:
+		return []
+	return [
+		n for n, s in enumerate(sights)
+		if home.get("faces") in s["faces"] and s["floors"][0] <= floor <= s["floors"][1]
+	]
 
 
 def plate_levels(position, floor, storeys):
@@ -863,7 +877,8 @@ def save_room_pins(unit_type, row, pins):
 	pins = _pin_list(pins)
 	if not isinstance(pins, list) or len(pins) > MAX_HOTSPOTS:
 		frappe.throw(_("A cutaway can hold up to {0} room pins.").format(MAX_HOTSPOTS))
-	outlook = ((read_plate(doc.project) or {}).get("look") or {}).get("views")
+	look = (read_plate(doc.project) or {}).get("look") or {}
+	outlook = look.get("views") or look.get("sights")
 	clean = []
 	for pin in pins:
 		if not isinstance(pin, dict):

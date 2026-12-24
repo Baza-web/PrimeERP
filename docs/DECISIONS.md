@@ -374,3 +374,18 @@ smoothness of the earlier sample for every home and its walkthrough.
 - One player for each film, fetched before its turn. Two players of one film make the second wait for the first.
 - The pictures and films are not in git. They travel as a folder and are loaded with `project_look.load`. A picture, film
   or room mark somebody put there themselves is left alone.
+
+## D43 — The view from a home leads with photographic pictures, the brochure's first
+
+The user compared the drawn views (D42) with the earlier version and wanted the earlier look, using the brochure first
+and the earlier pictures where it has none.
+
+- Each picture says which sides of the building and which floors it fits (`sights` in `look.json`). A home shows those
+  for its own side and height, best first: level 2 sees the marina from among the palms, level 15 the skyline, a
+  penthouse the terraces.
+- Brochure pictures are shown as they are; the earlier ones are labelled "AI concept visual". Only earlier pictures with
+  the town on the left and the sea on the right are used on the marina side, as it really is there.
+- A line under them says they are illustrations of the view from that side at about that height, not taken from that home.
+- The drawn view, which does stand in the right place, stays as "Look round".
+- The walkthrough ends on the first two of these pictures.
+- A project may have 1,000 files (it was 200): the pictures of Prime Marina alone pass 200.

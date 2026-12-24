@@ -12,6 +12,7 @@ let lastMode: 'video' | 'pictures' = 'video'
 // It comes in two versions. The pictures are shown one after the other, each held for a moment. The
 // video never stops: the camera goes on through each picture into the next, with the project's own
 // films between them, and has one line of time to move along.
+import type { Sight } from './plate'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { cutout, sheetOf } from './cutout'
 import { sideFor, type Around } from './around'
@@ -53,6 +54,8 @@ const props = defineProps<{
   arrival?: { src: string; title: string; ai?: boolean } | null
   /** what this home sees from its own side, near its own floor, by day and in the evening */
   outlook?: { day: string; night: string; note?: string } | null
+  /** photographic pictures of what is seen from its side and height: they end the way before the drawn view does */
+  sights?: Sight[]
   /** what is around the building, behind the level seen from above */
   around?: Around | null
   /** the home, its price and its status are sample data: say so wherever they are shown */
@@ -193,6 +196,11 @@ const pictures = computed<Scene[]>(() => {
 // is as wide as a look from one end of the balcony to the other.
 function theView(key: string, seconds: number): Scene[] {
   const o = props.outlook
+  if (props.sights?.length)
+    return props.sights.slice(0, 2).map((s, i) => ({
+      key: `${key}-sight-${i}`, kind: 'shot' as const, chapter: 'The view from this side', title: props.view || props.code, sub: s.title, src: s.src, ai: s.ai,
+      from: { x: i ? 72 : 28, y: 50, zoom: 1.04 }, to: { x: i ? 30 : 70, y: 50, zoom: 1.1 }, seconds: seconds + 1,
+    }))
   if (!o) return []
   const turn = { key: `${key}-view`, kind: 'shot' as const, chapter: 'The view from this home', title: props.view || props.code, sub: o.note }
   const mid: Frame = { x: 50, y: 50, zoom: 1.04 }

@@ -12,6 +12,8 @@ Beside project.json (property/project_book.py) a project may have a look.json, w
 - setting: a drawing of the ground, water and town round the building, for the Studio's 3D building, and
   sky: the sky over it, with the front of the building in the middle.
 - views: what is seen from the homes, one picture for each side at some of its floors, day and evening.
+- sights: photographic pictures of what is seen, best first: (file, title, `faces`: the sides of the building
+  they fit, `floors`: from and to, `concept`: whether it is an AI concept visual and not the brochure's).
 - note: what these pictures are, in words a buyer reads.
 
 	bench --site <site> execute primeos.property.project_look.load --kwargs "{'folder': '/path'}"
@@ -38,6 +40,7 @@ def read(folder):
 	files += [t["fly_in"] for t in look["types"].values() if t.get("fly_in")]
 	files += [f["file"] for f in [look.get("opening"), *(t.get("walk") for t in look["types"].values())] if f]
 	files += [v[k] for v in look["views"] for k in ("day", "night")]
+	files += [s["file"] for s in look.get("sights") or []]
 	files += [look["around"]["day"]] if look.get("around") else []
 	files += [look[k] for k in ("setting", "sky") if look.get(k)]
 	gone = [f for f in sorted(set(files)) if os.path.basename(f) != f or not os.path.isfile(os.path.join(folder, f))]
@@ -158,10 +161,14 @@ def _load(folder, book, look, project, plate):
 		"sky": url(look["sky"]) if look.get("sky") else None,
 		"above": above,
 		"views": [v | {"day": url(v["day"]), "night": url(v["night"])} for v in look["views"]],
+		"sights": [
+			{"src": url(s["file"]), "title": s["title"], "ai": bool(s.get("concept")), "faces": s["faces"], "floors": s["floors"]}
+			for s in look.get("sights") or []
+		],
 	}
 	doc.prime_plate = json.dumps(plate, separators=(",", ":"))
 	project_book._save(doc)
-	return {"project": project, "types": changed, "left_as_they_are": left, "views": len(look["views"]), "files": len(used)}, [
+	return {"project": project, "types": changed, "left_as_they_are": left, "views": len(look["views"]), "sights": len(look.get("sights") or []), "files": len(used)}, [
 		name for address, name in mine.items() if address not in used.values()
 	]
 

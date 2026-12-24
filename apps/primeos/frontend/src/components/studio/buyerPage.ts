@@ -3,7 +3,7 @@
 import { computed, type Ref } from 'vue'
 import { levelLabel, type JourneyPicture } from './homeJourney'
 import type { LevelHome } from './LevelPlan.vue'
-import type { Outlook, PlateHome, PlatePart, Point } from './plate'
+import type { Outlook, Sight, PlateHome, PlatePart, Point } from './plate'
 import type { Profile } from './profile'
 import { useSunHome, type SunSite } from './sun'
 
@@ -72,6 +72,8 @@ export interface BuyerPage {
     media: (JourneyPicture & { night_url?: string })[]
     /** what it sees from its own side and near its own floor */
     outlook?: Outlook | null
+    /** photographic pictures for its side and height, best first */
+    sights?: Sight[]
   }
   price: null | { currency: string; amount: number; demo?: boolean; plan: null | { rows: Instalment[] } }
 }

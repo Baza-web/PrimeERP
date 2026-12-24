@@ -9,7 +9,7 @@ import frappe
 
 # ERPNext allows a Project 4 attachments. The Studio keeps a project's photos, floor layouts and
 # model on the Project, so it needs room for a floor plan per level and more.
-PROJECT_MAX_ATTACHMENTS = 200
+PROJECT_MAX_ATTACHMENTS = 1000
 
 
 # Roles PRIME OS gives people. Roles a PRIME OS doctype names in its permissions are made by Frappe

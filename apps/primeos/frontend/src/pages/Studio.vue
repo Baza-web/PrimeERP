@@ -17,7 +17,7 @@ import BuildingPicture from '../components/studio/BuildingPicture.vue'
 import type { FloorArea } from '../components/studio/BuildingPicture.vue'
 import FloorPlate, { type PlateWing } from '../components/studio/FloorPlate.vue'
 import LevelPlan, { type LevelHome } from '../components/studio/LevelPlan.vue'
-import { homeOn, type Plate } from '../components/studio/plate'
+import { homeOn, SIGHTS_NOTE, type Plate, type Sight } from '../components/studio/plate'
 import ProjectAbout from '../components/studio/ProjectAbout.vue'
 import ProfileEdit from '../components/studio/ProfileEdit.vue'
 import type { Profile } from '../components/studio/profile'
@@ -45,7 +45,7 @@ import ProjectTimeline, { type Timeline } from '../components/ProjectTimeline.vu
 const Building3D = defineAsyncComponent(() => import('../components/studio/Building3D.vue'))
 const PanoViewer = defineAsyncComponent(() => import('../components/studio/PanoViewer.vue'))
 const ModelViewer = defineAsyncComponent(() => import('../components/studio/ModelViewer.vue'))
-const OutlookViewer = defineAsyncComponent(() => import('../components/studio/OutlookViewer.vue'))
+const HomeView = defineAsyncComponent(() => import('../components/studio/HomeView.vue'))
 const PanoramaViewer = defineAsyncComponent(() => import('../components/studio/PanoramaViewer.vue'))
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -96,6 +96,7 @@ interface Unit {
   view?: string | null
   /** which of the outline's pictures shows what it sees */
   outlook?: number | null
+  sights?: number[]
   /** its place on the building's outline */
   position?: string | null
   is_sample_data?: boolean
@@ -628,14 +629,16 @@ const cutawayPick = ref(0)
 const cutaway = computed(() => cutaways.value[cutawayPick.value] || cutaways.value[0] || null)
 // What this home sees, from its own side of the building and near its own floor.
 const outlook = computed(() => (unit.value?.outlook != null && plate.value?.look?.views[unit.value.outlook]) || null)
+const sights = computed(() => (unit.value?.sights || []).map((n) => plate.value?.look?.sights?.[n]).filter((s) => !!s) as Sight[])
+const hasView = computed(() => !!outlook.value || sights.value.length > 0)
 /** the marks on the picture of the home; the one for the view only where there is a view */
-const roomPins = computed(() => (cutaway.value?.hotspots || []).filter((p) => p.target !== OUTLOOK || outlook.value))
+const roomPins = computed(() => (cutaway.value?.hotspots || []).filter((p) => p.target !== OUTLOOK || hasView.value))
 const flyIn = computed(() => of('Fly-in')[0] || null)
 // What a room pin may open: a room photo, a view, a 360° view or a film of the same type.
 const pinTargets = computed(() =>
   [
     ...(unitType.value?.media || []).filter((m) => ['Photo', 'Panorama', '360 Tour', 'Video'].includes(m.view_type)),
-    ...(plate.value?.look?.views.length ? [{ row: OUTLOOK, title: 'The view from the home', view_type: 'Panorama' as const }] : []),
+    ...(plate.value?.look?.views.length || plate.value?.look?.sights?.length ? [{ row: OUTLOOK, title: 'The view from the home', view_type: 'Panorama' as const }] : []),
   ],
 )
 
@@ -678,6 +681,7 @@ const light = useSunHome(() => {
 })
 const canSetSun = computed(() => !realShape.value && !!data.value?.can_manage.project && !presenting.value && viewNames.value.length > 0)
 const OUTLOOK = 'outlook'
+const drawnView = ref(false)
 type UnitTab = 'home' | 'outlook' | 'views' | 'film' | 'photos' | 'tour' | 'plan' | 'sun' | 'model'
 const unitTab = ref<UnitTab>('photos')
 const sceneRow = ref<string | null>(null)
@@ -695,8 +699,8 @@ const allUnitTabs = computed(
     [
       { key: 'home', label: 'The home', icon: 'lucide-house', n: cutaway.value ? 1 : 0 },
       { key: 'photos', label: 'Rooms', icon: 'lucide-images', n: photos.value.length },
-      { key: 'outlook', label: 'The view', icon: 'lucide-sunset', n: outlook.value ? 1 : 0 },
-      { key: 'views', label: outlook.value ? 'Room views' : 'The view', icon: 'lucide-sunset', n: views.value.length },
+      { key: 'outlook', label: 'The view', icon: 'lucide-sunset', n: hasView.value ? 1 : 0 },
+      { key: 'views', label: hasView.value ? 'Room views' : 'The view', icon: 'lucide-sunset', n: views.value.length },
       { key: 'film', label: 'Walkthrough', icon: 'lucide-clapperboard', n: hasJourney.value ? 1 : 0 },
       { key: 'tour', label: '360° tour', icon: 'lucide-rotate-3d', n: tours.value.length },
       { key: 'plan', label: 'Floor plan', icon: 'lucide-map', n: plans.value.length || (canDraw.value ? 1 : 0) },
@@ -1144,7 +1148,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                       </div>
                     </template>
                     <template v-else-if="unitTab === 'outlook'">
-                      <OutlookViewer v-if="outlook" :view="outlook" :label="unit.view" />
+                      <HomeView v-if="hasView" :sights="sights" :outlook="outlook" :label="unit.view" @drawn="drawnView = $event" />
                     </template>
                     <template v-else-if="unitTab === 'views'">
                       <PanoramaViewer v-if="views[viewIndex]" :src="views[viewIndex].url" :title="views[viewIndex].title" />
@@ -1169,6 +1173,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                         :media="journey.media"
                         :arrival="arrival"
                         :around="around"
+                        :sights="sights"
                         :outlook="outlook ? { day: outlook.day, night: outlook.night, note: 'From its own side, near its floor · illustration' } : null"
                         :sample="!!unit.is_sample_data"
                         @explore="unitTab = cutaway ? 'home' : 'photos'"
@@ -1228,7 +1233,8 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
               <div v-if="unitTab === 'home' && cutaways.length > 1" class="mt-3 flex flex-wrap gap-2">
                 <button v-for="(c, i) in cutaways" :key="c.row" type="button" class="po-chip" :aria-pressed="cutawayPick === i" @click="cutawayPick = i">{{ c.title }}</button>
               </div>
-              <p v-if="unitTab === 'outlook' && outlook" class="mt-3 text-sm text-gray-600">What this side of the building sees from about {{ levelLabel(outlook.floor).toLowerCase() }}. {{ plate?.look?.note }}</p>
+              <p v-if="unitTab === 'outlook' && !drawnView" class="mt-3 text-sm text-gray-600">{{ SIGHTS_NOTE }}</p>
+              <p v-else-if="unitTab === 'outlook' && outlook" class="mt-3 text-sm text-gray-600">What this side of the building sees from about {{ levelLabel(outlook.floor).toLowerCase() }}. {{ plate?.look?.note }}</p>
               <p v-else-if="unitTab === 'home' && cutaway && plate?.look?.note && !cutaway.ai_generated" class="mt-3 text-sm text-gray-600">{{ plate.look.note }}</p>
               <div v-if="unitTab === 'plan' && plans.length > 1" class="mt-3 flex flex-wrap gap-2">
                 <button v-for="(p, i) in plans" :key="p.row" type="button" class="po-chip" :aria-pressed="planPick === i && !(canDraw && showDrawn)" @click="planPick = i; showDrawn = false">{{ p.title }}</button>

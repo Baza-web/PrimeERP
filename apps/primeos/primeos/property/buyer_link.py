@@ -466,7 +466,7 @@ def home(token=None, n=0):
 	)} if plate else {}
 	level_plan = _on_plate(plate, unit, inventory, spans)
 	seen = studio.outlook_of(plate, unit.position, floor) if plate else None
-	look = plate["look"] if seen is not None else {}
+	look = (plate or {}).get("look") or {}
 	# which way the home looks: its own outline knows, else its view does
 	faces = level_plan["home"].get("faces") if level_plan else None
 	faces = sun["faces"].get(view) if sun and faces is None else faces
@@ -503,7 +503,8 @@ def home(token=None, n=0):
 			"media": home_media,
 			# what it sees, from its own side and near its own floor
 			"outlook": {k: look["views"][seen][k] for k in ("day", "night", "faces", "floor", "span")} | {"note": look.get("note") or ""}
-			if look else None,
+			if seen is not None else None,
+			"sights": [{k: look["sights"][n][k] for k in ("src", "title", "ai")} for n in studio.sights_of(plate, unit.position, floor)],
 		},
 		"price": {
 			"currency": frappe.db.get_value("Company", unit.company, "default_currency"), "amount": price,

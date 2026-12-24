@@ -99,6 +99,26 @@ class TestProjectLook(Book):
 		marks = next(m for m in page["home"]["media"] if m["view_type"] == "Cutaway")["hotspots"]
 		self.assertIn("outlook", [m["target"] for m in marks])
 
+	def test_the_photographic_pictures_go_by_side_and_height(self):
+		self.look["sights"] = [
+			{"file": "low.png", "title": "The garden", "faces": [255], "floors": [0, 1]},
+			{"file": "high.png", "title": "The sea", "faces": [255, 100], "floors": [2, 40], "concept": True},
+			{"file": "town.png", "title": "The town", "faces": [100], "floors": [0, 40]},
+		]
+		project = self.load()["project"]
+		self.assertEqual(self.dress()["sights"], 3)
+		seen = {u["unit_code"].split("-", 1)[1]: u["sights"] for u in studio.building(project)["units"]}
+		self.assertEqual((seen["T1-G"], seen["T1-02"], seen["T2"]), ([0], [1], [2]))
+		plate = studio.read_plate(project)
+		self.assertEqual(studio.sights_of(plate, "T2", 5), [1, 2])
+		self.assertEqual([studio.sights_of(*a) for a in ((plate, "T9", 1), (plate, "T1", None), (None, "T1", 1))], [[], [], []])
+		link = buyer_link.create(self.home("T1-02").name, "Test Buyer")["path"]
+		frappe.set_user("Guest")
+		shown = buyer_link.home(link.rsplit("/", 1)[-1])["home"]["sights"]
+		frappe.set_user("Administrator")
+		self.assertEqual([(s["title"], s["ai"]) for s in shown], [("The sea", True)])
+		self.assertEqual(set(shown[0]), {"src", "title", "ai"})
+
 	def test_again_it_changes_what_changed_and_keeps_what_people_did(self):
 		project = self.load()["project"]
 		self.dress()

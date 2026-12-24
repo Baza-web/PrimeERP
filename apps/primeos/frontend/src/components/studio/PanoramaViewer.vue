@@ -4,7 +4,7 @@
 // It does not claim a compass bearing: the picture carries no orientation, so none is shown.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-const props = defineProps<{ src: string; title: string }>()
+const props = defineProps<{ src: string; title: string; /** an ordinary picture, without the dial that tells how much of a half circle is in view */ plain?: boolean }>()
 
 const host = ref<HTMLDivElement | null>(null)
 const size = ref({ w: 0, h: 0 })
@@ -104,7 +104,7 @@ const needle = computed(() => point(centre.value, 34))
     class="po-pano"
     tabindex="0"
     role="img"
-    :aria-label="`${title}: a 180 degree view. Drag or use the arrow keys to look left and right.`"
+    :aria-label="`${title}${plain ? '' : ': a 180 degree view'}. Drag or use the arrow keys to look left and right.`"
     @pointerdown="down"
     @pointermove="move"
     @pointerup="up"
@@ -120,7 +120,7 @@ const needle = computed(() => point(centre.value, 34))
       :style="{ height: '100%', width: overflow ? imageWidth + 'px' : '100%', transform: `translateX(${shift}px)` }"
       @load="onLoad"
     />
-    <div class="po-pano-dial" aria-hidden="true">
+    <div v-if="!plain" class="po-pano-dial" aria-hidden="true">
       <svg viewBox="0 0 120 70" width="120" height="70">
         <path d="M 16 60 A 44 44 0 0 1 104 60" fill="none" stroke="rgba(255,255,255,0.25)" stroke-width="6" stroke-linecap="round" />
         <path :d="arc" fill="none" stroke="#fbbf24" stroke-width="6" stroke-linecap="round" />

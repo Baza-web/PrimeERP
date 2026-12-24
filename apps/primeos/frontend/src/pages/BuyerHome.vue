@@ -17,7 +17,8 @@ import SunTimes from '../components/studio/SunTimes.vue'
 import AskVisit from '../components/studio/AskVisit.vue'
 import { areaText, day, useBuyerPage, type BuyerPage } from '../components/studio/buyerPage'
 
-const OutlookViewer = defineAsyncComponent(() => import('../components/studio/OutlookViewer.vue'))
+import { SIGHTS_NOTE } from '../components/studio/plate'
+const HomeView = defineAsyncComponent(() => import('../components/studio/HomeView.vue'))
 const PanoramaViewer = defineAsyncComponent(() => import('../components/studio/PanoramaViewer.vue'))
 
 const route = useRoute()
@@ -82,7 +83,10 @@ const cutaways = computed(() => ofHome('Cutaway'))
 const cutawayPick = ref(0)
 const cutaway = computed(() => cutaways.value[cutawayPick.value] || cutaways.value[0] || null)
 const outlook = computed(() => home.value.outlook || null)
-const roomPins = computed(() => ((cutaway.value?.hotspots || []) as RoomPin[]).filter((p) => p.target !== 'outlook' || outlook.value))
+const sights = computed(() => home.value.sights || [])
+const hasView = computed(() => !!outlook.value || sights.value.length > 0)
+const drawnView = ref(false)
+const roomPins = computed(() => ((cutaway.value?.hotspots || []) as RoomPin[]).filter((p) => p.target !== 'outlook' || hasView.value))
 const sees = ref<HTMLElement | null>(null)
 const flyIn = computed(() => ofHome('Fly-in')[0] || null)
 const around = computed<Around | null>(() => {
@@ -220,6 +224,7 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
               :media="journey.media"
               :arrival="arrival"
               :around="around"
+              :sights="sights"
               :outlook="outlook ? { day: outlook.day, night: outlook.night, note: 'From its own side, near its floor · illustration' } : null"
               :sample="home.sample"
               @explore="goTo(inside)"
@@ -265,11 +270,12 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
           </div>
         </section>
 
-        <section v-if="outlook" ref="sees" class="scroll-mt-4">
+        <section v-if="hasView" ref="sees" class="scroll-mt-4">
           <h2>{{ page.qr ? 'The view from this home' : several ? `The view from ${home.code}` : 'The view from your home' }}</h2>
-          <p class="po-buyer-hint">Drag to look round. Slide to see the evening.</p>
-          <div class="po-stage po-stage-dark"><OutlookViewer :view="outlook" :label="home.view" /></div>
-          <p class="po-buyer-hint mt-3">What this side of the building sees from about {{ levelLabel(outlook.floor).toLowerCase() }}. {{ outlook.note }}</p>
+          <p class="po-buyer-hint">{{ drawnView ? 'Drag to look round. Slide to see the evening.' : 'Drag to look from side to side.' }}</p>
+          <div class="po-stage po-stage-dark"><HomeView :sights="sights" :outlook="outlook" :label="home.view" @drawn="drawnView = $event" /></div>
+          <p v-if="!drawnView" class="po-buyer-hint mt-3">{{ SIGHTS_NOTE }}</p>
+          <p v-else-if="outlook" class="po-buyer-hint mt-3">What this side of the building sees from about {{ levelLabel(outlook.floor).toLowerCase() }}. {{ outlook.note }}</p>
         </section>
 
         <section v-if="building.length || inProject('Panorama')">
