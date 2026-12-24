@@ -46,11 +46,11 @@ def projects(company=None):
 	filters = {"company": ["in", scope]} if scope is not None else {}
 	rows = frappe.get_list(
 		"Property Unit", filters={**filters, "project": ["is", "set"]},
-		fields=["project", "count(name) as homes", "sum(price_is_demo) as demo"], group_by="project", limit_page_length=0,
+		fields=["project", "count(name) as homes", "sum(price_is_demo) as demo", "sum(status_is_demo) as demo_sales"], group_by="project", limit_page_length=0,
 	)
 	names = dict(frappe.get_all("Project", filters={"name": ["in", [r.project for r in rows]]}, fields=["name", "project_name"], as_list=True)) if rows else {}
 	return sorted(
-		({"name": r.project, "project_name": names.get(r.project) or r.project, "homes": cint(r.homes), "demo": cint(r.demo)} for r in rows),
+		({"name": r.project, "project_name": names.get(r.project) or r.project, "homes": cint(r.homes), "demo": cint(r.demo), "demo_sales": cint(r.demo_sales)} for r in rows),
 		key=lambda r: r["project_name"].lower(),
 	)
 
@@ -63,7 +63,7 @@ def download(project):
 	company = _company(project)
 	rows = frappe.get_list(
 		"Property Unit", filters={"project": project, "company": company},
-		fields=["unit_code", "tower", "floor_no", "unit_type.type_name as type_name", "size_sqft", "view", "status", "list_price", "price_is_demo"],
+		fields=["unit_code", "tower", "floor_no", "unit_type.type_name as type_name", "size_sqft", "view", "status", "status_is_demo", "list_price", "price_is_demo"],
 		limit_page_length=0,
 	)
 	rows.sort(key=lambda r: _natural(r.unit_code))
@@ -73,7 +73,7 @@ def download(project):
 	for r in rows:
 		price = flt(r.list_price)
 		sheet.writerow([
-			_safe(r.unit_code), _safe(r.tower), _safe(r.floor_no), _safe(r.type_name), f"{flt(r.size_sqft):g}", _safe(r.view), r.status,
+			_safe(r.unit_code), _safe(r.tower), _safe(r.floor_no), _safe(r.type_name), f"{flt(r.size_sqft):g}", _safe(r.view), f"{r.status} (demo)" if r.status_is_demo else r.status,
 			f"{price:.2f}".rstrip("0").rstrip(".") if price else "", "Demo" if r.price_is_demo else "Real" if price else "", "",
 		])
 	name = frappe.db.get_value("Project", project, "project_name") or project

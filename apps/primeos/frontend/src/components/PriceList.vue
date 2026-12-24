@@ -20,8 +20,9 @@ interface Checked {
 }
 const projects = createResource({ url: 'primeos.property.price_list.projects' })
 const project = ref('')
-const chosen = computed(() => ((projects.data || []) as { name: string; project_name: string; homes: number; demo: number }[]).find((p) => p.name === project.value) || null)
-const busy = ref<'' | 'get' | 'check' | 'keep'>('')
+const chosen = computed(() => ((projects.data || []) as { name: string; project_name: string; homes: number; demo: number; demo_sales: number }[]).find((p) => p.name === project.value) || null)
+const busy = ref<'' | 'get' | 'check' | 'keep' | 'clear'>('')
+const sure = ref(false)
 const error = ref('')
 const sent = ref<{ name: string; content: string; seen: Checked } | null>(null)
 
@@ -37,9 +38,26 @@ async function open() {
 }
 watch(() => props.modelValue, (on) => on && open())
 watch(project, () => {
+  sure.value = false
   sent.value = null
   error.value = ''
 })
+
+// The homes shown as sold or reserved for a demo are all available again: the real sales take over.
+async function clearDemo() {
+  busy.value = 'clear'
+  error.value = ''
+  try {
+    const done = await call('primeos.property.demo_sales.clear', { project: project.value })
+    toast.success(`${homes(done.cleared)} available again`)
+    emit('saved')
+    await open()
+  } catch (e) {
+    error.value = errorMessage(e)
+  }
+  sure.value = false
+  busy.value = ''
+}
 
 async function download() {
   busy.value = 'get'
@@ -105,6 +123,14 @@ const money = (v: number) => v.toLocaleString('en-US', { maximumFractionDigits: 
           <option v-for="p in projects.data" :key="p.name" :value="p.name">{{ p.project_name }} ({{ homes(p.homes) }})</option>
         </select>
         <p v-if="chosen?.demo" class="mt-2 text-sm text-gray-700"><span class="po-demo">Demo price</span> {{ homes(chosen.demo) }} still {{ chosen.demo === 1 ? 'has' : 'have' }} a demo price. The prices you send here take their place.</p>
+        <div v-if="chosen?.demo_sales" class="mt-2 text-sm text-gray-700">
+          <span class="po-demo">Demo sales</span> {{ homes(chosen.demo_sales) }} {{ chosen.demo_sales === 1 ? 'is' : 'are' }} shown as sold or reserved, with no sale behind {{ chosen.demo_sales === 1 ? 'it' : 'them' }}.
+          <button v-if="!sure" type="button" class="po-btn mt-2 min-h-11" :disabled="!!busy" @click="sure = true">Clear the demo sales</button>
+          <span v-else class="mt-2 flex flex-wrap gap-2">
+            <button type="button" class="po-btn-primary min-h-11" :disabled="!!busy" @click="clearDemo">{{ busy === 'clear' ? 'Clearing…' : 'Yes, make them available' }}</button>
+            <button type="button" class="po-btn min-h-11" :disabled="!!busy" @click="sure = false">Not yet</button>
+          </span>
+        </div>
 
         <ol class="mt-5 space-y-4 text-sm text-gray-700">
           <li>

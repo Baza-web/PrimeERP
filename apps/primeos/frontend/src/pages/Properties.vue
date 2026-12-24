@@ -20,7 +20,7 @@ function listFilters() {
 
 const units = createListResource({
   doctype: 'Property Unit',
-  fields: ['name', 'unit_code', 'project', 'project.project_name as project_name', 'company', 'unit_type', 'unit_type.type_name as type_name', 'tower', 'floor_no', 'size_sqft', 'status', 'list_price', 'price_is_demo'],
+  fields: ['name', 'unit_code', 'project', 'project.project_name as project_name', 'company', 'unit_type', 'unit_type.type_name as type_name', 'tower', 'floor_no', 'size_sqft', 'status', 'status_is_demo', 'list_price', 'price_is_demo'],
   filters: listFilters(),
   orderBy: 'unit_code asc',
   pageLength: 50,
@@ -231,6 +231,7 @@ const shown = (n: number | null) => (n === null ? '—' : n.toLocaleString())
               :class="statusStyles[row.status] || 'bg-gray-100 text-gray-700'"
               >{{ row.status }}</span
             >
+            <span v-if="row.status_is_demo" class="po-demo ml-1">Demo</span>
           </td>
           <td class="px-4 py-3">
             <div class="flex justify-end">

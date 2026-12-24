@@ -269,7 +269,7 @@ def building(project):
 		filters={"project": proj.name, "company": proj.company},
 		fields=[
 			"name", "unit_code", "tower", "floor_no", "unit_type", "size_sqft", "status", "list_price",
-			"view", "position", "is_sample_data", "price_is_demo",
+			"view", "position", "is_sample_data", "price_is_demo", "status_is_demo",
 		],
 		order_by="unit_code asc",
 		limit_page_length=0,
@@ -284,6 +284,7 @@ def building(project):
 		unit.list_price = flt(unit.list_price) or None
 		unit.is_sample_data = bool(unit.is_sample_data)
 		unit.price_is_demo = bool(unit.price_is_demo)
+		unit.status_is_demo = bool(unit.status_is_demo)
 		unit.outlook = outlook_of(plate, unit.position, unit.floor_no)
 		unit.sights = sights_of(plate, unit.position, unit.floor_no)
 

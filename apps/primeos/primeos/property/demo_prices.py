@@ -46,11 +46,11 @@ def load(folder, commit=1):
 	classes = dict(frappe.get_all("Unit Type", filters={"project": project}, fields=["name", "residence_class"], as_list=True))
 	priced, left = 0, 0
 	for row in frappe.get_all(
-		"Property Unit", filters={"project": project}, fields=["name", "unit_type", "floor_no", "view", "size_sqft", "list_price", "peak_list_price", "price_is_demo", "status"],
+		"Property Unit", filters={"project": project}, fields=["name", "unit_type", "floor_no", "view", "size_sqft", "list_price", "peak_list_price", "price_is_demo", "status", "status_is_demo"],
 	):
 		# one whose real price was cleared had a real price all the same
 		real = not row.price_is_demo and (flt(row.list_price) or flt(row.peak_list_price))
-		if row.status not in OPEN or flt(row.size_sqft) <= 0 or real:
+		if (row.status not in OPEN and not row.status_is_demo) or flt(row.size_sqft) <= 0 or real:
 			left += 1
 			continue
 		dollars = usd(plan, row.size_sqft, parse_floor(row.floor_no) or 0, row.view, classes.get(row.unit_type))
@@ -63,7 +63,8 @@ def load(folder, commit=1):
 
 def remove(project, commit=1):
 	"""Take every demo price of a project away again."""
-	names = frappe.get_all("Property Unit", filters={"project": project, "price_is_demo": 1, "status": ["in", OPEN]}, pluck="name")
+	homes = frappe.get_all("Property Unit", filters={"project": project, "price_is_demo": 1}, fields=["name", "status", "status_is_demo"])
+	names = [h.name for h in homes if h.status in OPEN or h.status_is_demo]
 	for name in names:
 		_set(name, 0)
 	if cint(commit):

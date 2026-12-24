@@ -21,6 +21,7 @@
   "qr_off",
   "qr_key",
   "section_break_1",
+  "status_is_demo",
   "list_price",
   "price_is_demo",
   "peak_list_price",
@@ -132,6 +133,15 @@
   },
   {
    "default": "0",
+   "description": "Shown as sold or reserved for a demo. There is no sale or reservation behind it.",
+   "fieldname": "status_is_demo",
+   "fieldtype": "Check",
+   "label": "Demo Status",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "default": "0",
    "description": "A figure for showing the system, not the developer's price. It goes when somebody enters the real price.",
    "fieldname": "price_is_demo",
    "fieldtype": "Check",
@@ -167,7 +177,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-24 09:00:00.000000",
+ "modified": "2026-12-24 03:30:00.000000",
  "modified_by": "Administrator",
  "module": "Property",
  "name": "Property Unit",

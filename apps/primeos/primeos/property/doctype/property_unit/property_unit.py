@@ -47,9 +47,10 @@ class PropertyUnit(Document):
 		if self.is_new():
 			self.peak_list_price = flt(self.list_price)
 			self.price_is_demo = 1 if self.flags.demo_price and self.peak_list_price else 0
+			self.status_is_demo = 0
 			return
 		old = frappe.db.get_value(
-			"Property Unit", self.name, ["status", "active_reservation", "list_price", "peak_list_price", "price_is_demo"],
+			"Property Unit", self.name, ["status", "active_reservation", "list_price", "peak_list_price", "price_is_demo", "status_is_demo"],
 			as_dict=True,
 		)
 		if old.status in TERMINAL_STATUSES and self.status != old.status:
@@ -67,6 +68,11 @@ class PropertyUnit(Document):
 			))
 		if (self.active_reservation or None) != (old.active_reservation or None):
 			frappe.throw(_("Active Reservation is set by the reservation itself and cannot be edited."))
+		# A home only shown as sold or reserved for a demo (property/demo_sales.py) is really still to
+		# sell: its price follows the rules of an available home. Never taken from the save itself.
+		self.status_is_demo = old.status_is_demo
+		if old.status_is_demo:
+			old.status = "Available"
 		# A demo price was never the developer's. The first real figure replaces it whatever it is,
 		# with no discount to approve, also while the home is only held: no agreement can be drawn up
 		# on a demo price, so nothing rests on it yet. Whether a price is a demo is never taken from

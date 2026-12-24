@@ -57,8 +57,8 @@ def names(query, *args):
 
 # ---- homes ----
 # A home put in as a sample "sold" or "reserved", with no sale behind it, is a picture and not a
-# record of anything (property/sample_marina.py): it is left out.
-MOCK = "(u.is_sample_data = 1 and coalesce(u.active_reservation, '') = '')"
+# record of anything (property/sample_marina.py, property/demo_sales.py): it is left out.
+MOCK = "((u.is_sample_data = 1 or u.status_is_demo = 1) and coalesce(u.active_reservation, '') = '')"
 
 
 @check("Homes", "A home has at most one live reservation")

@@ -14,7 +14,7 @@ from frappe.tests.utils import FrappeTestCase
 from frappe.utils import flt, nowdate
 
 from primeos.prime_os import dashboard
-from primeos.property import buyer_link, demo_prices, price_list, studio
+from primeos.property import buyer_link, demo_prices, demo_sales, price_list, studio
 from primeos.property.test_studio import SALES_A, SALES_B, _user
 from primeos.sales_pipeline.pipeline import agreement_defaults
 
@@ -78,6 +78,70 @@ class TestDemoPrices(FrappeTestCase):
 		self.assertEqual(demo_prices.remove(self.project, commit=0)["removed"], 3)
 		self.assertEqual((flt(self.read(self.homes[0])), self.read(self.homes[0], "price_is_demo")), (0, 0))
 		self.assertEqual(self.read(self.real), 70000000)
+
+	def show(self, name, status):
+		frappe.db.set_value("Property Unit", name, {"status": status, "status_is_demo": 1})
+
+	def test_demo_sales_are_marked_repeat_the_same_and_clear(self):
+		codes = [demo_sales.shown_as(f"PM-{n}", 3) for n in range(1000)]
+		self.assertTrue(360 < codes.count("Sold") < 480 and 90 < codes.count("Reserved") < 190)
+		self.assertLess([demo_sales.shown_as(f"PM-{n}", 22) for n in range(1000)].count("Sold"), 200)
+		more = [self.home(n) for n in range(10, 40)]
+		lead = frappe.get_doc({"doctype": "Lead", "lead_name": f"Visitor {self.tag}", "company": self.company}).insert().name
+		frappe.get_doc({"doctype": "Site Visit", "lead": lead, "project": self.project, "property_unit": more[0], "scheduled_on": f"{nowdate()} 10:00:00", "status": "Scheduled"}).insert()
+		done = demo_sales.load(self.project, commit=0)
+		shown = {n: self.read(n, "status") for n in self.homes + [self.real] + more if self.read(n, "status_is_demo")}
+		self.assertEqual((len(shown), "Available" in shown.values()), (done["sold"] + done["reserved"], False))
+		self.assertTrue(done["sold"] and done["reserved"])
+		self.assertNotIn(more[0], shown)
+		again = demo_sales.load(self.project, commit=0)
+		self.assertEqual((again["sold"], again["reserved"]), (0, 0))
+		self.assertTrue(dashboard.executive_summary(self.company)["demo_sales"])
+		self.assertEqual(sum(u.status_is_demo for u in studio.building(self.project)["units"]), len(shown))
+		# somebody of another company, or who may not change homes, clears nothing
+		frappe.set_user(SALES_B)
+		with self.assertRaises((frappe.PermissionError, frappe.ValidationError)):
+			demo_sales.clear(self.project)
+		frappe.set_user(SALES_A)
+		with self.assertRaises(frappe.PermissionError):
+			demo_sales.clear(self.project)
+		frappe.set_user(MANAGER)
+		self.assertEqual(demo_sales.clear(self.project)["cleared"], len(shown))
+		self.assertEqual({self.read(n, "status") for n in shown}, {"Available"})
+
+	def test_a_real_sale_is_not_cleared_and_a_save_cannot_call_one_a_demo(self):
+		frappe.db.set_value("Property Unit", self.homes[0], "status", "Sold")
+		self.show(self.homes[1], "Reserved")
+		doc = frappe.get_doc("Property Unit", self.homes[0])
+		doc.status_is_demo = 1
+		doc.save()
+		self.assertFalse(self.read(self.homes[0], "status_is_demo"))
+		self.assertEqual(demo_sales.clear(self.project)["cleared"], 1)
+		self.assertEqual((self.read(self.homes[0], "status"), self.read(self.homes[1], "status")), ("Sold", "Available"))
+		new = frappe.get_doc({"doctype": "Property Unit", "unit_code": f"D{self.tag}-77", "project": self.project, "company": self.company,
+			"unit_type": self.kind, "status": "Available", "status_is_demo": 1}).insert().name
+		self.assertFalse(self.read(new, "status_is_demo"))
+
+	def test_a_home_shown_as_sold_takes_its_real_price_and_a_buyer_sees_it_available(self):
+		self.show(self.homes[0], "Sold")
+		self.show(self.real, "Sold")
+		listed = {r[0]: r for r in csv.reader(io.StringIO(price_list.download(self.project)["content"].lstrip("\ufeff")))}
+		self.assertEqual(listed[f"D{self.tag}-1"][6], "Sold (demo)")
+		self.assertEqual(next(p for p in price_list.projects() if p["name"] == self.project)["demo_sales"], 2)
+		sent = price_list.upload(self.project, f"Home,New price\nD{self.tag}-1,65000000\n", apply=1)
+		self.assertEqual((sent["kept"], sent["problems"]), (True, []))
+		self.assertEqual((self.read(self.homes[0]), self.read(self.homes[0], "status")), (65000000, "Sold"))
+		# a real price that was there is still guarded as any other
+		frappe.set_user(MANAGER)
+		doc = frappe.get_doc("Property Unit", self.real)
+		doc.list_price = 100
+		with self.assertRaises(frappe.ValidationError):
+			doc.save()
+		frappe.set_user("Administrator")
+		codes = {h["name"]: h for h in buyer_link.qr_codes(project=self.project)["homes"]}
+		self.assertEqual((codes[self.homes[0]]["gone"], codes[self.homes[0]]["status"]), (False, "Available"))
+		page = buyer_link.home(codes[self.homes[0]]["path"].rsplit("/", 1)[-1])
+		self.assertEqual((page["open"], page["home"]["status"]), (True, "Available"))
 
 	def test_the_first_real_price_needs_no_approval_and_the_next_cut_does(self):
 		frappe.set_user(MANAGER)

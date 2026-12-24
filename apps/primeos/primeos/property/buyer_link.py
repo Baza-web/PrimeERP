@@ -263,9 +263,10 @@ def qr_codes(project=None, property_unit=None, tower=None, floor_from=None, floo
 		frappe.throw(_("Choose a project or a home."))
 	rows = frappe.get_list(
 		"Property Unit", filters=filters,
-		fields=["name", "unit_code", "tower", "floor_no", "status", "qr_off", "qr_key", "unit_type"], limit_page_length=0,
+		fields=["name", "unit_code", "tower", "floor_no", "status", "status_is_demo", "qr_off", "qr_key", "unit_type"], limit_page_length=0,
 	)
 	for row in rows:
+		_as_it_is(row)
 		row.floor = studio.parse_floor(row.pop("floor_no"))
 	if floor_from == NO_LEVEL:
 		rows = [r for r in rows if r.floor is None]
@@ -365,6 +366,12 @@ def _shown(link, unit, token):
 	return project, home
 
 
+def _as_it_is(home):
+	"""A home only shown as sold or reserved for a demo is available, and a buyer is told so."""
+	if home and home.pop("status_is_demo", 0):
+		home.status = "Available"
+
+
 def _unit(link, n=0):
 	"""The n-th home of the link, from 0. A sold home's QR code opens nothing: somebody lives there now,
 	or soon will, and its page is closed to passers-by."""
@@ -372,9 +379,10 @@ def _unit(link, n=0):
 	unit = frappe.db.get_value(
 		"Property Unit", link.homes[n if 0 <= n < len(link.homes) else 0],
 		["name", "unit_code", "project", "company", "tower", "floor_no", "unit_type", "size_sqft", "status", "list_price",
-			"view", "position", "is_sample_data", "price_is_demo"],
+			"view", "position", "is_sample_data", "price_is_demo", "status_is_demo"],
 		as_dict=True,
 	)
+	_as_it_is(unit)
 	return None if unit and link.qr and unit.status in GONE else unit
 
 

@@ -93,6 +93,8 @@ interface Unit {
   list_price: number | null
   /** a price for showing the software, until the real one is set */
   price_is_demo?: boolean
+  /** shown as sold or reserved for a demo, with no sale behind it */
+  status_is_demo?: boolean
   view?: string | null
   /** which of the outline's pictures shows what it sees */
   outlook?: number | null
@@ -383,6 +385,8 @@ watch(buildingView, () => (chapterPick.value = 0))
 const heroFilm = computed(() => projectFilms.value[0] || null)
 const heroCover = computed(() => projectPhotos.value[0] || null)
 const heroAi = computed(() => !!(heroFilm.value?.ai_generated || (!heroFilm.value && heroCover.value?.ai_generated)))
+/** some homes are only shown as sold or reserved, until the real sales are in */
+const demoSales = computed(() => !!data.value?.units.some((u) => u.status_is_demo))
 const allSample = computed(() => !!data.value?.units.length && data.value.units.every((u) => u.is_sample_data))
 /** A level whose homes all rise through two storeys counts both (as in buyer_link._storeys). */
 const storeys = computed(() => Math.max(0, ...floors.value.filter((f) => f.units.length).map((f) => f.floor + Math.min(...f.units.map((u) => u.span || 1)) - 1)))
@@ -395,6 +399,8 @@ const fromPrice = computed(() => {
 })
 const stageEl = ref<HTMLElement | null>(null)
 function explore() {
+  // from a page of texts or photos back to the building itself
+  if (!['stack', 'floor', 'model', 'picture'].includes(buildingView.value)) buildingView.value = 'stack'
   stageEl.value?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
 }
 const film = reactive({ open: false, media: null as Media | null })
@@ -1266,6 +1272,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
             <aside class="po-card po-unit-card self-start p-6">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="po-pill" :class="tone[unit.status] || 'bg-gray-100 text-gray-700'">{{ statusLabel(unit.status) }}</span>
+                <span v-if="unit.status_is_demo" class="po-demo">Demo</span>
                 <span v-if="unit.is_sample_data" class="po-sample-tag">Sample data</span>
               </div>
               <div class="mt-3 text-3xl font-extrabold tracking-tight text-gray-900">{{ unit.unit_code }}</div>
@@ -1382,6 +1389,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
               <div class="po-hero-body">
                 <div class="flex flex-wrap gap-2">
                   <span v-if="allSample" class="po-sample-tag">Sample data</span>
+                  <span v-else-if="demoSales" class="po-sample-tag">Demo availability</span>
                   <span v-if="heroAi" class="po-ai-tag !static"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> AI concept visual</span>
                 </div>
                 <h1 class="po-hero-title">{{ data.project.project_name }}</h1>
@@ -1651,7 +1659,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                       <template v-if="hovered">
                         <div class="flex items-center justify-between gap-2">
                           <span class="font-bold">{{ hovered.unit_code }}</span>
-                          <span class="po-pill" :class="tone[hovered.status] || 'bg-gray-100 text-gray-700'">{{ statusLabel(hovered.status) }}</span>
+                          <span class="po-pill" :class="tone[hovered.status] || 'bg-gray-100 text-gray-700'">{{ statusLabel(hovered.status) }}{{ hovered.status_is_demo ? ' · demo' : '' }}</span>
                         </div>
                         <div class="text-sm text-gray-600">
                           {{ typeLine(data.unit_types[hovered.unit_type || '']) }} · {{ area(hovered.size_sqft || data.unit_types[hovered.unit_type || '']?.size_sqft) }}

@@ -98,11 +98,13 @@ if (!planHas('sales')) shortcuts[1].text = 'Viewings: dates, homes, people'
           <span class="po-kpi-icon"><span class="lucide-bookmark-check" aria-hidden="true" /></span>
           <div class="po-kpi-label">Reserved Units</div>
           <div class="po-kpi-value">{{ summary.data.units_reserved }}</div>
+          <div v-if="summary.data.demo_sales" class="po-kpi-hint">Includes demo sales</div>
         </div>
         <div class="po-kpi po-tone-violet">
           <span class="po-kpi-icon"><span class="lucide-badge-check" aria-hidden="true" /></span>
           <div class="po-kpi-label">Sold Units</div>
           <div class="po-kpi-value">{{ summary.data.units_sold }}</div>
+          <div v-if="summary.data.demo_sales" class="po-kpi-hint">Includes demo sales</div>
         </div>
         <div class="po-kpi po-tone-sky col-span-2 md:col-span-1">
           <span class="po-kpi-icon"><span class="lucide-building-2" aria-hidden="true" /></span>

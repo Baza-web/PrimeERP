@@ -439,3 +439,4 @@ Each feature is built as a complete vertical slice: database → backend service
   balcony, the rooms, its own view (`HomeJourney.vue`).
 - [x] Demo prices, labelled everywhere, and a price list to download, fill in and upload (`property/price_list.py`).
 - [x] The view from each home in photographic pictures by side and floor, the brochure's first (`HomeView.vue`, D43).
+- [x] Demo sales (sold and reserved homes) on a real project, marked and cleared in one step (`property/demo_sales.py`, D44).
