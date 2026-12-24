@@ -144,6 +144,7 @@ def _subscription(doc):
 def _row(doc):
 	return {
 		"subscription": _subscription(doc), "subscription_stamp": _stamp(doc), "suspended_by_end": bool(doc.sub_ended),
+		"suspended_by_list": bool(doc.list_off),
 		"name": doc.name, "business_name": doc.business_name, "site": doc.site,
 		"company_name": doc.company_name, "abbr": doc.abbr, "country": doc.country, "currency": doc.currency, "status": doc.status, "wanted": doc.wanted,
 		"note": doc.note, "users": doc.users, "last_seen": doc.last_seen, "set_up_on": doc.set_up_on,
@@ -268,6 +269,12 @@ def _not_the_platform(doc):
 		frappe.throw("This is the platform's own site. It has platform admins, not owners, and is not suspended from here.")
 
 
+def _follows_a_list():
+	from primeos.saas_platform import client_list
+
+	return client_list.connected()
+
+
 def _save(doc):
 	doc.save(ignore_permissions=True)
 	return _row(doc)
@@ -327,8 +334,14 @@ def set_wanted(tenant, wanted):
 			f"The subscription of {doc.business_name} ended on {formatdate(doc.sub_until)}, and it is set to be "
 			"suspended when that happens. Write down a later date, or turn that setting off, then bring it back."
 		)
+	if wanted == "Live" and doc.list_off and _follows_a_list():
+		frappe.throw(
+			f"{doc.business_name} is switched off in the list of clients in Baza ERP. Switch it on there, and it "
+			"comes back by itself within a few minutes."
+		)
 	changed = doc.wanted != wanted
 	doc.wanted = wanted
+	doc.list_off = 0
 	doc.sub_ended = 0  # from here on it is a person's decision, not the date's
 	out = _save(doc)
 	if changed:

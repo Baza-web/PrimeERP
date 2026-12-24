@@ -19,7 +19,7 @@ import frappe
 from frappe.utils import cint, flt, get_datetime, now_datetime, today
 
 from primeos import plans
-from primeos.saas_platform import api
+from primeos.saas_platform import api, client_list
 from primeos.tenant_setup import PLATFORM_ROLE
 
 
@@ -67,6 +67,10 @@ def pending():
 	except Exception:
 		# e.g. new code on a site not migrated yet: the other businesses' work must still be done
 		frappe.log_error("Subscriptions could not be looked at")
+	try:
+		client_list.follow()
+	except Exception:
+		frappe.log_error("The list of clients could not be looked at")
 	jobs = []
 	for name in frappe.get_all("Tenant", pluck="name", order_by="creation"):
 		doc = frappe.get_doc("Tenant", name)

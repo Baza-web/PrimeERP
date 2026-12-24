@@ -5,7 +5,7 @@ from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, add_to_date, now_datetime, today
 
 from primeos import tenant_setup
-from primeos.saas_platform import api, checks, jobs
+from primeos.saas_platform import api, checks, client_list, jobs
 
 ADMIN = "platform.admin.test@example.com"
 STAFF = "platform.staff.test@example.com"
@@ -469,6 +469,102 @@ class TestPlatform(FrappeTestCase):
 		jobs.report(site, status="Suspended", note="")
 		self.assertEqual(api.set_subscription(site, "Tower", None, add_days(today(), 30), 1)["wanted"], "Suspended")
 		self.assertEqual(self._kinds(site), [])
+
+	def _listed(self, site, allowed, status=200, now=None):
+		"""One look at the owner's list of clients, which gives this answer about `site` and says
+		yes to everybody else. Returns what was asked about `site`."""
+		asked = []
+
+		class Answer:
+			status_code = status
+
+			def __init__(self, about):
+				self.about = about
+
+			def json(self):
+				return {"allowed": allowed if self.about == site else True}
+
+		def post(url, json=None, **kw):
+			if json["account"] == site:
+				asked.append((url, json, kw))
+			return Answer(json["account"])
+
+		frappe.conf.primeos_access_url, frappe.conf.primeos_access_key = "https://erp.example.test/", "made-up"
+		self.addCleanup(frappe.conf.pop, "primeos_access_url", None)
+		self.addCleanup(frappe.conf.pop, "primeos_access_key", None)
+		self.addCleanup(frappe.cache.delete_value, "primeos_client_list_looked")
+		if now is None:
+			frappe.cache.delete_value("primeos_client_list_looked")
+		with patch.object(client_list.requests, "post", side_effect=post):
+			client_list.follow(now)
+		return asked
+
+	def test_the_list_of_clients_suspends_and_brings_back(self):
+		site = self._live("chi")
+		(url, body, kw), = self._listed(site, True)
+		self.assertEqual((url, body), ("https://erp.example.test/api/platform/access", {"account": site, "name": "Acme Homes"}))
+		self.assertEqual((kw["headers"]["Authorization"], kw["allow_redirects"]), ("Bearer made-up", False))
+		self.assertEqual(self._seen(site)["wanted"], "Live")
+
+		self._listed(site, False)
+		self.assertTrue(self._seen(site)["suspended_by_list"])
+		self._listed(site, False)
+		said = [h["action"] for h in api.history(site)]
+		self.assertEqual(said.count("Suspended by itself: switched off in the list of clients"), 1)
+		with patch.object(client_list, "follow"):
+			self.assertEqual(self._moves(site), ["suspend"])
+		jobs.report(site, status="Suspended", note="")
+		# bringing it back here would only suspend it again: said where to do it
+		self.assertRaises(frappe.ValidationError, api.set_wanted, site, "Live")
+
+		self._listed(site, True)
+		seen = self._seen(site)
+		self.assertEqual((seen["wanted"], seen["suspended_by_list"]), ("Live", False))
+		self.assertIn("Brought back: switched on in the list of clients", [h["action"] for h in api.history(site)])
+
+	def test_the_list_of_clients_leaves_other_suspensions_alone(self):
+		site = self._live("psi")
+		api.set_wanted(site, "Suspended")
+		jobs.report(site, status="Suspended", note="")
+		self._listed(site, False)
+		self._listed(site, True)
+		self.assertEqual(self._seen(site)["wanted"], "Suspended")  # a person decided that
+		api.set_wanted(site, "Live")
+		jobs.report(site, status="Live", note="")
+
+		# switched off by the list, and its paid time runs out meanwhile
+		api.set_subscription(site, "Tower", None, today(), 1)
+		self._listed(site, False)
+		frappe.db.set_value("Tenant", site, "sub_until", add_days(today(), -1))
+		self._listed(site, True)
+		seen = self._seen(site)
+		self.assertEqual((seen["wanted"], seen["suspended_by_list"], seen["suspended_by_end"]), ("Suspended", False, True))
+		self.assertEqual(api.set_subscription(site, "Tower", None, add_days(today(), 30), 1)["wanted"], "Live")
+
+	def test_a_list_of_clients_that_does_not_answer_changes_nothing(self):
+		site = self._live("omega")
+		self._listed(site, False, status=500)
+		self._listed(site, False, status=401)
+		self._listed(site, "no")
+		self.assertEqual(self._seen(site)["wanted"], "Live")
+		self._listed(site, False)
+		self._listed(site, True, status=500)
+		self.assertEqual(self._seen(site)["wanted"], "Suspended")
+
+		# looked at once in five minutes, though the server asks every minute
+		self.assertEqual(len(self._listed(site, True)), 1)
+		looked = float(frappe.cache.get_value("primeos_client_list_looked"))
+		self.assertEqual(self._listed(site, False, now=looked + 60), [])
+		self.assertEqual(len(self._listed(site, False, now=looked + 301)), 1)
+
+		# nothing is asked where the two settings are not both there, nor about the platform itself
+		frappe.conf.pop("primeos_access_key")
+		frappe.cache.delete_value("primeos_client_list_looked")
+		with patch.object(client_list.requests, "post") as post:
+			client_list.follow()
+		post.assert_not_called()
+		with patch.object(api, "this_site", return_value=site):
+			self.assertEqual(self._listed(site, False), [])
 
 	def test_a_subscription_that_makes_no_sense_is_refused(self):
 		site = self._live("phi")

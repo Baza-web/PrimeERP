@@ -48,6 +48,8 @@ interface Tenant {
   name: string
   subscription: Subscription | null
   suspended_by_end: boolean
+  // switched off in the owner's list of clients (Baza ERP): it comes back from there
+  suspended_by_list: boolean
   // what the subscription says now, in short: sent back so a form left open cannot undo a renewal
   subscription_stamp: string
   business_name: string
@@ -608,7 +610,7 @@ const shown = computed(() => {
             {{ t.note || 'The setting up failed.' }}
           </p>
           <p v-else-if="t.status === 'Suspended'" class="px-4 pb-3 text-[13px] text-gray-600">
-            {{ t.suspended_by_end ? 'The subscription ended. ' : '' }}Nobody can sign in. The data is kept.
+            {{ t.suspended_by_list ? 'Switched off in your list of clients in Baza ERP. Switch it on there to bring it back. ' : t.suspended_by_end ? 'The subscription ended. ' : '' }}Nobody can sign in. The data is kept.
           </p>
 
           <dl v-if="t.status === 'Live' || t.status === 'Suspended'" class="grid grid-cols-3 gap-2 border-t px-4 py-3 text-[13px]" style="border-color: var(--po-line)">
@@ -726,7 +728,7 @@ const shown = computed(() => {
               Suspend
             </button>
             <button
-              v-if="t.status === 'Suspended' && t.wanted === 'Suspended' && t.suspended_by_end"
+              v-if="t.status === 'Suspended' && t.wanted === 'Suspended' && t.suspended_by_end && !t.suspended_by_list"
               type="button"
               class="po-btn-success"
               :aria-label="`Renew ${t.business_name}`"
@@ -735,7 +737,7 @@ const shown = computed(() => {
               Renew
             </button>
             <button
-              v-else-if="t.status === 'Suspended' && t.wanted === 'Suspended'"
+              v-else-if="t.status === 'Suspended' && t.wanted === 'Suspended' && !t.suspended_by_list"
               type="button"
               class="po-btn-success"
               :aria-label="`Bring back ${t.business_name}`"
