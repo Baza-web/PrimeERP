@@ -564,7 +564,7 @@ had other towers painted on it. A buyer from Colombo sees at once that this is n
   tower and its two residence towers, the two ITC Ratnadipa towers with their bridge, the Lotus Tower, Altair, the
   World Trade Center, the Bank of Ceylon, Cinnamon Life, Galle Face Hotel and the Green, with the water between Port
   City and Galle Face. Map positions come from Wikimedia Commons; the order from the marina was compared with
-  photographs taken there at night. The buildings round them are only filling.
+  photographs taken there at night. The buildings round them were only filling at first; D55 put the real ones in.
 - **How far to trust it**: the bearings follow the map, and the place of the building in Port City is worked out from
   the brochure, not surveyed. Shapes and heights are simplified. It stays "Illustration". Only photographs from a
   drone at the height of each floor would settle it.
@@ -645,6 +645,10 @@ and nearest its floor, in the Studio, in the walkthrough and on the buyer's page
   Crescat, Monarch and Grand Hyatt were added; Shangri-La and One Galle Face were moved to their own places. Rule from now
   on: no building goes into a view unless it is on the map at that place. Map data © OpenStreetMap contributors (ODbL).
 - Known limits: the facades of the added towers are drawn, so their outline, place and height are right but not every
-  window; heights the map does not give are estimated. The balcony views themselves still have the earlier skyline. The
+  window; heights the map does not give are estimated. The
   reflections on the floor and in mirrors are those of the first picture; the short AI films that walk through a room still
   show the outside they were made with.
+- **The balcony views of the marina side (155) have the same corrected skyline** (all five day views and three evening
+  views, levels 3 to 22). The names moved with the buildings, Cinnamon Life and Grand Hyatt got one, and the view opens a
+  little further to the right, on the middle of the skyline. The round tower behind the wing on the garden side is not on
+  the map because it is not built: it is the neighbour that page 28 of the brochure shows across the road.
