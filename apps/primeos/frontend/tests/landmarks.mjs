@@ -18,11 +18,11 @@ assert.equal(opensAcross({ faces: 155, span: 170, opens: 104 }), 20)
 assert.deepEqual(rowsOf([{ x: 100, width: 80 }, { x: 140, width: 80 }, { x: 260, width: 80 }]), [0, 1, 0])
 assert.deepEqual(rowsOf([{ x: 260, width: 80 }, { x: 140, width: 80 }, { x: 100, width: 80 }]), [0, 1, 0])
 assert.deepEqual(rowsOf([]), [])
-// the drawn view leads where it has the real skyline in it; elsewhere an AI picture still does
+// a picture that looks like a photograph leads wherever there is one
 const ai = [{ ai: true }]
 assert.equal(photosLead(ai, null), true)
 assert.equal(photosLead(ai, { day: '', marks: [] }), true)
-assert.equal(photosLead(ai, { marks: [{ label: 'Lotus Tower', bearing: 93, top: 8 }] }), false)
-assert.equal(photosLead([{ ai: false }], { day: '' }), false)
+assert.equal(photosLead([{ ai: false }], { day: '', marks: [{ label: 'Lotus Tower', bearing: 93, top: 8 }] }), true)
+assert.equal(photosLead([], { day: '' }), false)
 await vite.close()
 console.log('landmarks: the way a view opens, the names over the skyline and which picture leads')

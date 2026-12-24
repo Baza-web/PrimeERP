@@ -571,14 +571,18 @@ had other towers painted on it. A buyer from Colombo sees at once that this is n
 - Which homes have it: **only the marina side (155)** looks over the skyline. On the side towards the bridge (175) the
   building's own wing covers it, and the sides over the pools, the canal and the sea (245, 255) and the garden (335) do
   not have it. Only side 155 carries the names of the buildings.
-- A view with the skyline in it **comes before the AI pictures** of that side, whose city is invented; it opens facing
-  the skyline and carries the names of the buildings (the "Names" button hides them). The names lie on the water
-  under the skyline, with a line up to each building, and the controls stay at the foot, so that no tower is covered. A building that another one hides
-  from the home gets no name.
-- **Eight AI pictures of the view are taken out** (the ones from level 9 up on the marina side): their city is an invented
-  one, without the towers a buyer knows, and their titles named Galle Face and the Lotus Tower. The four of the marina
-  from the lower floors, which show no city, and the brochure's own pictures stay. They can come back as AI pictures
-  made over our drawn views, with the real skyline, once the owner approves the credits.
+- **The pictures that look like photographs open first** (24 December: the owner does not want buyers to meet a picture
+  that looks like a computer model). The brochure's picture that fits the side and the height of the home leads
+  everywhere, also in the walkthrough; the drawn view stands behind "Look round", because only it is made for that very
+  side and floor. The pools and the bridge from a balcony are shown to the homes over the pools (255) too, with the
+  words "from the next wing", since those homes see the same place from another side.
+- The drawn view opens facing the skyline and carries the names of the buildings (the "Names" button hides them). The
+  names lie on the water under the skyline, with a line up to each building, and the controls stay at the foot, so that
+  no tower is covered. A building that another one hides from the home gets no name.
+- **All twelve AI pictures of the view on the marina side are taken out**: the eight from level 9 up show an invented city,
+  the four from the lower floors an invented marina with no city behind it. The brochure's picture from a balcony, which
+  has the real skyline, stands for levels G to 19. They can come back as AI pictures made over our drawn views, with the
+  real skyline, once the owner approves the credits.
 - After dark each known building has its own light, taken from photographs from the marina: Shangri-La warm with its
   gold sign, the office tower dark with cool bands and a red line, the residences with few warm windows, the ITC towers
   with their slanted lines of light and the blue bridge, the Lotus Tower blue over a cyan shaft.
