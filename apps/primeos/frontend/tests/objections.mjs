@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { createServer } from 'vite'
 
 const vite = await createServer({ root: new URL('..', import.meta.url).pathname, configFile: false, appType: 'custom', logLevel: 'error', server: { middlewareMode: true, ws: false, watch: null }, optimizeDeps: { noDiscovery: true } })
-const { match, listener } = await vite.ssrLoadModule('/src/components/studio/objections.ts')
+const { match, listener, news } = await vite.ssrLoadModule('/src/components/studio/objections.ts')
 const { CONCERNS } = await vite.ssrLoadModule('/src/components/studio/meeting.ts')
 const { answers } = JSON.parse(readFileSync(new URL('../../primeos/sales_pipeline/objections.json', import.meta.url)))
 
@@ -55,7 +55,7 @@ const said = {
   'let me think about it and get back to you': 'Needs time',
 }
 for (const [text, topic] of Object.entries(said)) assert.ok(match(text, answers).some((a) => a.topic === topic), `${text} -> ${match(text, answers).map((a) => a.topic)}`)
-for (const text of ['', 'good morning nice to meet you', 'we came by taxi from the hotel', 'my daughter loves the pool', 'I work for the government as a doctor', 'we would like two bedrooms on a high floor', 'I love this location', 'the coffee is lovely thank you', 'we are planning to travel next year', 'I live in Dubai with my family'])
+for (const text of ['', 'good morning nice to meet you', 'we came by taxi from the hotel', 'my daughter loves the pool', 'I work for the government as a doctor', 'we would like two bedrooms on a high floor', 'I love this location', 'the coffee is lovely thank you', 'we are planning to travel next year', 'I live in Dubai with my family', 'which residence do you like', 'I trust you'])
   assert.deepEqual(match(text, answers).map((a) => a.topic), [], text)
 // a manager's own words, and words that mean nothing to a pattern
 assert.equal(match('can I bring my dog', [{ words: ['', '+', 'dog + (', 'dog'] }]).length, 1)
@@ -81,5 +81,27 @@ assert.deepEqual([heard.length, all.length, stops, all[1].gone], [1, 2, [''], tr
 await ear.start()
 all[2].onerror({ error: 'not-allowed' })
 assert.match(stops[1], /microphone is blocked/)
+// the same words are news once, and again when they come back later
+const fresh = news(15000)
+assert.deepEqual(fresh('1.0', ['Price'], 0), ['Price'])
+assert.deepEqual(fresh('1.0', ['Price', 'Leasehold'], 60000), ['Leasehold']) // one long sentence, still in sight
+assert.deepEqual(fresh('1.1', ['Price'], 61000), []) // the same words in a new piece
+assert.deepEqual(fresh('1.0', [], 62000), [])
+assert.deepEqual(fresh('1.0', ['Price'], 90000), ['Price'])
+// a kind of English the browser does not know, and a phone that sounds at every start
+all.length = 0
+Object.defineProperty(globalThis, 'navigator', { value: { language: 'en-LK', userAgent: 'Android' }, configurable: true })
+const other = listener({ words() {}, stopped: (p) => stops.push(p) })
+await other.start()
+all[0].onerror({ error: 'language-not-supported' })
+assert.deepEqual(all.map((r) => r.lang), ['en-LK', 'en-GB'])
+all[1].onend()
+assert.deepEqual([all.length, stops.at(-1)], [2, ''])
+// stopped and begun again while the browser is still being asked: one listens, not two
+all.length = 0
+window.SpeechRecognition.available = () => new Promise((r) => setTimeout(() => r('available'), 20))
+const twice = [other.start(), other.stop(), other.start()]
+await Promise.all(twice)
+assert.deepEqual([all.length, all[0].processLocally], [1, true])
 await vite.close()
 console.log('objections: ok')

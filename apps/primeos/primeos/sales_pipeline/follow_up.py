@@ -42,17 +42,23 @@ def after_meeting(meeting):
 	if frappe.db.exists(DOCTYPE, {"meeting": meeting.name}):
 		return
 	today = getdate(nowdate())
+	tomorrow = getdate(add_days(today, 1))
+	questions = cstr(meeting.open_questions).strip()
+	agreed = getdate(meeting.next_step_on) if meeting.next_step_on else None
+	if questions:
+		# promised within a day, or sooner; the questions themselves are what has to be done
+		sending = agreed if agreed and meeting.next_step == ANSWERS else None
+		_add(meeting, "Written answers", max(today, min(sending, tomorrow)) if sending else tomorrow, questions)
+	# an old meeting finished late: the plan made at the newer one stands
+	if frappe.db.exists("Client Meeting", {"lead": meeting.lead, "project": meeting.project, "finished": 1, "left_off": 0, "held_on": [">", meeting.held_on]}):
+		return
 	quiet = frappe.db.get_value("Lead", meeting.lead, "status") in CLOSED
 	# this meeting is what an earlier one led to
-	for name, kind in frappe.get_all(DOCTYPE, filters={"lead": meeting.lead, "project": meeting.project, "status": "Open"}, fields=["name", "kind"], as_list=True):
+	for name, kind in frappe.get_all(DOCTYPE, filters={"lead": meeting.lead, "project": meeting.project, "status": "Open", "meeting": ["!=", meeting.name]}, fields=["name", "kind"], as_list=True):
 		if kind != "Written answers":
 			_close(name, "Not Needed", note=_("They met again."))
-	agreed = getdate(meeting.next_step_on) if meeting.next_step_on else None
-	if agreed:
+	if agreed and not (questions and meeting.next_step == ANSWERS):
 		_add(meeting, "Next step", max(agreed, today), meeting.next_step or _("Call back"))
-	questions = cstr(meeting.open_questions).strip()
-	if questions and not (agreed and meeting.next_step == ANSWERS):
-		_add(meeting, "Written answers", add_days(today, 1), questions)
 	# one who asked not to be contacted hears only what they asked for today
 	if quiet:
 		return
@@ -138,7 +144,17 @@ def to_do(company=None, everyone=0):
 		order_by="due_on asc, creation asc", limit_page_length=MOST,
 	)
 	_describe(rows)
-	return {"rows": rows, "manager": manager, "more": len(rows) >= MOST, "today": nowdate()}
+	begun = {"finished": 0, "left_off": 0, "held_on": ["<", nowdate()], **{k: v for k, v in filters.items() if k != "status"}}
+	unfinished = frappe.get_list(
+		"Client Meeting", filters=begun, fields=["name", "buyer_name", "project", "salesperson", "held_on", "stage"], order_by="held_on desc", limit_page_length=50,
+	)
+	names = dict(frappe.get_all("Project", filters={"name": ["in", list({m.project for m in unfinished if m.project})]}, fields=["name", "project_name"], as_list=True)) if unfinished else {}
+	for m in unfinished:
+		m.update({"project_name": names.get(m.project) or "", "person": frappe.utils.get_fullname(m.salesperson), "mine": m.salesperson == frappe.session.user})
+	team = 0
+	if manager and not cint(everyone):
+		team = len(frappe.get_list(DOCTYPE, filters={**filters, "salesperson": ["!=", frappe.session.user]}, pluck="name", limit_page_length=MOST))
+	return {"rows": rows, "unfinished": unfinished, "manager": manager, "team": team, "more": len(rows) >= MOST, "today": nowdate()}
 
 
 def _describe(rows):

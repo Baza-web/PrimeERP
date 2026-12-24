@@ -648,6 +648,8 @@ const selling = ref(false)
 // a private page of this home for one buyer, or the list of those sent for the project
 const sharing = ref<'' | 'home' | 'picked' | 'project'>('')
 const showQr = ref(false)
+// something lies over the meeting guide: it must not listen where nobody can see it
+const covered = computed(() => !!(selling.value || sharing.value || showQr.value || comparing.value || greet.asking || greet.on))
 const canSell = computed(() => can('Reservation') || can('Property Quotation'))
 const priceNote = computed(() =>
   shownRate.value ? `Shown in ${shownRate.value.currency} at the recorded rate of ${shownRate.value.date}; the sale is in ${baseCurrency.value}.` : null,
@@ -1823,7 +1825,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
         :bedrooms="bedroomChoices"
         :picked="picked"
         :most="MOST"
-        :shown="meetingShown"
+        :shown="meetingShown && !covered"
         :show-prices="showPrices"
         :demo-prices="(data.units || []).some((u) => u.price_is_demo)"
         :demo-sales="(data.units || []).some((u) => u.status_is_demo)"

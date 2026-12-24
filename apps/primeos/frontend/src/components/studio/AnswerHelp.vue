@@ -2,10 +2,10 @@
 // Help with an objection while the buyer is still speaking (DECISIONS D46): listen, or type a word or
 // two, and the answer is there to say. Every line said at once needs no facts; facts are shown only
 // once a sales manager confirmed them. The listening is the browser's; nothing said is sent to us or kept.
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { call } from 'frappe-ui'
 import { errorMessage } from '../../docActions'
-import { canListen, listener, match, type Answer } from './objections'
+import { canListen, listener, match, news, plain, type Answer } from './objections'
 
 const props = defineProps<{
   project: string
@@ -19,7 +19,9 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ promise: [question: string, topic: string]; heard: [topic: string]; listening: [on: boolean]; edit: [answer: Answer | null] }>()
 
+const root = ref<HTMLElement | null>(null)
 const list = ref<Answer[]>([])
+const projectName = ref('')
 const manager = ref(false)
 const loading = ref(true)
 const error = ref('')
@@ -32,6 +34,7 @@ async function load() {
     const got = await call('primeos.sales_pipeline.answers.list_for', { project: props.project })
     if (mine !== asked) return
     list.value = got.answers
+    projectName.value = got.project_name || ''
     manager.value = got.manager
   } catch (e) {
     if (mine === asked) error.value = errorMessage(e)
@@ -52,6 +55,14 @@ const show = (topic: string) => {
   onTop.value = [topic, ...onTop.value.filter((t) => t !== topic)].slice(0, 6)
   open.value = topic
 }
+/** opened by hand: the card comes into sight, and the keyboard goes with it */
+async function pick(topic: string) {
+  show(topic)
+  await nextTick()
+  const card = root.value?.querySelector<HTMLElement>('.po-help-card[data-open]')
+  card?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true })
+  card?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+}
 const byTopic = (topics: string[]) => topics.map((t) => list.value.find((a) => a.topic === t)).filter((a): a is Answer => !!a)
 
 // ---- listening
@@ -61,32 +72,34 @@ const agreed = ref(false)
 const on = ref(false)
 const problem = ref('')
 const said = ref('')
-const seen = new Map<string, Set<string>>()
+let isNews = news()
+// the project's own name says nothing about a worry ("Marina Residences")
+const withoutName = (text: string) => plain(text).replaceAll(plain(projectName.value).trim() || '\n', ' ')
 const ear = able
   ? listener({
       words(text, segment) {
         said.value = text.split(' ').slice(-14).join(' ')
-        const told = seen.get(segment) || new Set<string>()
-        seen.set(segment, told)
         // only the last words of a long speech: what was said a minute ago has had its answer
-        const fresh = match(text.split(' ').slice(-24).join(' '), list.value).filter((a) => !told.has(a.topic))
-        for (const a of fresh.reverse()) {
-          told.add(a.topic)
-          show(a.topic)
-          emit('heard', a.topic)
+        const topics = match(withoutName(text.split(' ').slice(-24).join(' ')), list.value).map((a) => a.topic)
+        for (const topic of isNews(segment, topics, Date.now()).reverse()) {
+          show(topic)
+          emit('heard', topic)
         }
       },
       stopped(why) {
         on.value = false
         problem.value = why
-        seen.clear()
+        isNews = news()
         emit('listening', false)
       },
     })
   : null
 function listen() {
   problem.value = ''
-  if (!agreed.value) return (asking.value = true)
+  if (!agreed.value) {
+    asking.value = true
+    return toFocus('.po-help-ear .po-btn-gold')
+  }
   asking.value = false
   on.value = true
   said.value = ''
@@ -96,7 +109,13 @@ function listen() {
 function theyAgreed() {
   agreed.value = true
   listen()
+  toFocus('.po-help-mic')
 }
+function notNow() {
+  asking.value = false
+  toFocus('.po-help-mic')
+}
+const toFocus = (what: string) => void nextTick(() => root.value?.querySelector<HTMLElement>(what)?.focus({ preventScroll: true }))
 const stop = () => ear?.stop()
 const away = () => document.visibilityState === 'hidden' && stop()
 watch(() => props.shown, (now) => now || stop())
@@ -124,7 +143,7 @@ defineExpose({ stop, show, load })
 </script>
 
 <template>
-  <div class="po-help">
+  <div ref="root" class="po-help">
     <div class="po-help-ear" :data-on="on || undefined">
       <template v-if="asking">
         <p class="font-bold">Ask them first</p>
@@ -132,7 +151,7 @@ defineExpose({ stop, show, load })
         <p class="text-xs text-white/75">Nothing is recorded or kept. The browser turns the speech into words, and some browsers send the sound to their maker, such as Google or Apple, to do it.</p>
         <div class="mt-3 flex flex-wrap gap-2">
           <button type="button" class="po-btn-gold" @click="theyAgreed">They said yes: listen</button>
-          <button type="button" class="po-btn-glass" @click="asking = false">Not now</button>
+          <button type="button" class="po-btn-glass" @click="notNow">Not now</button>
         </div>
       </template>
       <div v-else class="flex items-center gap-3">
@@ -142,7 +161,7 @@ defineExpose({ stop, show, load })
         <span v-else class="lucide-keyboard size-6 flex-none" aria-hidden="true" />
         <div class="min-w-0">
           <div class="font-bold">{{ on ? 'Listening…' : able ? 'Listen to the buyer' : 'Type what they said' }}</div>
-          <p class="po-help-said">{{ on ? (said ? `“${said}”` : 'Waiting for a concern. It hears you too.') : able ? 'The answer comes up when they raise a concern.' : 'This browser cannot listen. Chrome, Edge and Safari can.' }}</p>
+          <p class="po-help-said">{{ on ? (said ? `“${said}”` : 'Waiting for a concern. It hears you too.') : able ? (said ? 'Tap when they speak again.' : 'The answer comes up when they raise a concern.') : 'This browser cannot listen. Chrome, Edge and Safari can.' }}</p>
         </div>
       </div>
       <p v-if="problem" class="mt-3 rounded-lg bg-white/15 px-3 py-2 text-sm" role="alert">{{ problem }}</p>
@@ -187,7 +206,7 @@ defineExpose({ stop, show, load })
     <section v-if="rest.length && typed.trim().length < 2">
       <h3 class="po-meet-q">{{ cards.length ? 'Other concerns' : 'What are they worried about?' }}</h3>
       <div class="po-meet-chips">
-        <button v-for="a in rest" :key="a.topic" type="button" class="po-chip" @click="show(a.topic)">{{ a.topic }}<span v-if="editable && manager && a.needs" class="ml-1 size-2 rounded-full bg-amber-500" title="No confirmed answer yet"><span class="sr-only">, no confirmed answer yet</span></span></button>
+        <button v-for="a in rest" :key="a.topic" type="button" class="po-chip" @click="pick(a.topic)">{{ a.topic }}<span v-if="editable && manager && a.needs" class="ml-1 size-2 rounded-full bg-amber-500" title="No confirmed answer yet"><span class="sr-only">, no confirmed answer yet</span></span></button>
       </div>
     </section>
     <button v-if="editable && manager" type="button" class="po-btn min-h-11" @click="emit('edit', null)"><span class="lucide-plus size-4" aria-hidden="true" /> Add an answer</button>

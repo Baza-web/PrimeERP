@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // A sales manager writes what the team says to one objection of a project, and confirms its facts.
-import { nextTick, onMounted, reactive, ref } from 'vue'
+import { nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { call } from 'frappe-ui'
 import { act } from '../docActions'
 import { confirmAct } from '../confirm'
@@ -10,6 +10,8 @@ const props = defineProps<{ project: string; projectName: string; answer: Answer
 const emit = defineEmits<{ close: []; saved: [topic: string] }>()
 const a = props.answer
 const form = reactive({ topic: a?.topic || '', heard: a?.heard || '', say: a?.say || '', ask: a?.ask || '', words: (a?.words || []).join('\n'), fact: a?.draft || '', confirmed: !!a?.confirmed })
+// facts that are taken away are not confirmed any more
+watch(() => form.fact.trim(), (fact) => fact || (form.confirmed = false))
 const busy = ref(false)
 const panel = ref<HTMLElement | null>(null)
 let from: HTMLElement | null = null
@@ -34,7 +36,7 @@ function keys(e: KeyboardEvent) {
 async function save() {
   if (busy.value) return
   busy.value = true
-  const ok = await act('Answer saved', () => call('primeos.sales_pipeline.answers.save', { project: props.project, ...form, topic: form.topic.trim(), confirmed: form.confirmed ? 1 : 0 }))
+  const ok = await act('Answer saved', () => call('primeos.sales_pipeline.answers.save', { project: props.project, ...form, topic: form.topic.trim(), confirmed: form.confirmed ? 1 : 0, is_new: a ? 0 : 1 }))
   busy.value = false
   if (ok) {
     emit('saved', form.topic.trim())

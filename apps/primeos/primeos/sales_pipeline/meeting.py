@@ -96,8 +96,8 @@ def unfinished(project):
 	"""This person's own meetings that were not finished, newest first."""
 	_project(project)
 	return frappe.get_list(
-		DOCTYPE, filters={"project": project, "finished": 0, "salesperson": frappe.session.user},
-		fields=["name", "buyer_name", "stage", "held_on"], order_by="modified desc", limit_page_length=5,
+		DOCTYPE, filters={"project": project, "finished": 0, "left_off": 0, "salesperson": frappe.session.user},
+		fields=["name", "buyer_name", "stage", "held_on"], order_by="modified desc", limit_page_length=30,
 	)
 
 
@@ -139,10 +139,23 @@ def save(meeting, sheet, finished=0):
 			doc.set(field, cstr(given[field] or "") or None)
 	if cint(finished):
 		doc.finished = 1
+		doc.left_off = 0
 	doc.save()
 	if cint(finished):
 		follow_up.after_meeting(doc)
 	return {"name": doc.name, "finished": cint(doc.finished)}
+
+
+@frappe.whitelist(methods=["POST"])
+def leave_off(meeting):
+	"""A meeting that will not go on, or was begun by mistake: it is put away without follow-ups."""
+	doc = _meeting(meeting, "read")
+	if doc.salesperson != frappe.session.user and not follow_up.is_manager():
+		frappe.throw(_("This is for {0} to do.").format(frappe.utils.get_fullname(doc.salesperson)), frappe.PermissionError)
+	if cint(doc.finished):
+		frappe.throw(_("This meeting is finished already."))
+	frappe.db.set_value(DOCTYPE, doc.name, "left_off", 1)
+	return {"name": doc.name}
 
 
 @frappe.whitelist()

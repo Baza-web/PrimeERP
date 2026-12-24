@@ -140,11 +140,11 @@ RULES = [
 		"who": [("user", "salesperson")], "roles": SALES, "managers": SALES,
 	},
 	{
-		"key": "open_meetings", "dept": "sales", "route": "studio", "doctype": "Client Meeting",
+		"key": "open_meetings", "dept": "sales", "route": "meetings", "doctype": "Client Meeting",
 		"title": "Meetings not finished",
 		"what": "Meetings begun with the meeting guide and never finished. Follow-ups are only made when a meeting is finished.",
 		"missed": "A meeting was not finished in the guide",
-		"filters": {"finished": 0}, "fields": ["buyer_name", "project", "salesperson", "held_on"],
+		"filters": {"finished": 0, "left_off": 0}, "fields": ["buyer_name", "project", "salesperson", "held_on"],
 		"links": {"project": PROJECT}, "date": "held_on", "kind": "since", "days": 1,
 		"label": lambda r: (r.buyer_name, r.project_label), "who": [("user", "salesperson")], "roles": SALES, "managers": SALES,
 	},

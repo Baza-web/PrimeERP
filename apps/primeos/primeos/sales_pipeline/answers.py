@@ -104,7 +104,7 @@ def unconfirmed(project):
 
 
 @frappe.whitelist(methods=["POST"])
-def save(project, topic, heard, say, ask=None, words=None, fact=None, confirmed=0):
+def save(project, topic, heard, say, ask=None, words=None, fact=None, confirmed=0, is_new=0):
 	"""A sales manager's own wording and facts for one objection of a project."""
 	frappe.has_permission(DOCTYPE, "write", throw=True)
 	project = _project(project)
@@ -112,7 +112,12 @@ def save(project, topic, heard, say, ask=None, words=None, fact=None, confirmed=
 	heard, say = cstr(heard).strip()[:300], cstr(say).strip()[:1000]
 	if not topic or not heard or not say:
 		frappe.throw(_("Give it a name, what the buyer says, and what to say back."))
-	name = frappe.db.get_value(DOCTYPE, {"project": project.name, "topic": topic})
+	# the spelling that is there already stays: "leasehold" is Leasehold
+	stored = frappe.get_all(DOCTYPE, filters={"project": project.name}, fields=["name", "topic"])
+	topic = next((t for t in (*(s["topic"] for s in starters()), *(r.topic for r in stored)) if t.casefold() == topic.casefold()), topic)
+	name = next((r.name for r in stored if r.topic == topic), None)
+	if cint(is_new) and (name or any(s["topic"] == topic for s in starters())):
+		frappe.throw(_("There is an answer called {0} already. Change that one, or choose another name.").format(topic))
 	doc = frappe.get_doc(DOCTYPE, name) if name else frappe.new_doc(DOCTYPE)
 	doc.update({
 		"project": project.name, "topic": topic, "heard": heard, "say": say, "ask": cstr(ask).strip()[:500],

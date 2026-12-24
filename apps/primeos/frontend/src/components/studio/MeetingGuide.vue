@@ -244,7 +244,8 @@ function toHelp() {
   body.value?.scrollTo({ top: 0 })
 }
 function heardOne(topic: string) {
-  if (helpOpen.value) body.value?.scrollTo({ top: 0, behavior: 'smooth' })
+  // somebody who is writing is not moved away from it
+  if (helpOpen.value) document.activeElement?.matches('input:not([type=checkbox]), textarea') || body.value?.scrollTo({ top: 0, behavior: 'smooth' })
   else justHeard.value = topic
 }
 function promise(question: string, topic: string) {
@@ -254,8 +255,9 @@ function promise(question: string, topic: string) {
 }
 // what will be made when the meeting is finished (primeos/sales_pipeline/follow_up.py)
 const promises = computed(() => {
-  const agreed = answers.next_step_on ? `${answers.next_step || 'Call back'}: ${sayDay(answers.next_step_on)}` : ''
-  const writing = more.open_questions.trim() && !(agreed && answers.next_step === 'Send written answers') ? 'Written answers: tomorrow' : ''
+  let agreed = answers.next_step_on ? `${answers.next_step || 'Call back'}: ${sayDay(answers.next_step_on)}` : ''
+  const writing = more.open_questions.trim() ? 'Written answers: tomorrow at the latest' : ''
+  if (writing && answers.next_step === 'Send written answers') agreed = ''
   return meeting.value?.not_to_contact ? [agreed, writing].filter(Boolean) : ['Thank-you: today', writing, 'Call: in 3 days', 'One useful update every week', agreed].filter(Boolean)
 })
 
@@ -475,7 +477,7 @@ const sayDay = (v: string) => new Date(v.replace(' ', 'T')).toLocaleDateString('
           <button type="button" class="po-btn-primary min-h-11 w-full justify-center" :disabled="saving === 'busy'" @click="finish"><span class="lucide-check size-4" aria-hidden="true" /> Finish and save the client sheet</button>
         </template>
       </div>
-      <button v-if="justHeard" type="button" class="po-meet-heard" role="status" @click="toHelp"><span class="lucide-mic size-5 flex-none" aria-hidden="true" /><span class="min-w-0 flex-1">They raised: <strong>{{ justHeard }}</strong></span><strong class="flex-none underline">Show the answer</strong></button>
+      <div role="status"><button v-if="justHeard" type="button" class="po-meet-heard" @click="toHelp"><span class="lucide-mic size-5 flex-none" aria-hidden="true" /><span class="min-w-0 flex-1">They raised: <strong>{{ justHeard }}</strong></span><strong class="flex-none underline">Show the answer</strong></button></div>
       <footer class="po-meet-foot">
         <button type="button" class="po-btn min-h-11" :disabled="stage === 1" @click="go(stage - 1)">Back</button>
         <button v-if="stage < STAGES.length" type="button" class="po-btn-primary min-h-11" @click="go(stage + 1)">Next: {{ STAGES[stage].name }}</button>

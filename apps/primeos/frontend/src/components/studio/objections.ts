@@ -52,6 +52,21 @@ export function match<T extends Pick<Answer, 'words'>>(text: string, answers: T[
 }
 
 // ---- listening -------------------------------------------------------------------------------------
+/**
+ * Whether a topic heard now is news. A browser repeats what it heard while a sentence goes on, in the
+ * same piece of speech or in a new one, so one topic comes up once; said again later, it comes up again.
+ */
+export function news(quiet = 15000) {
+  let before = { segment: '', topics: [] as string[] }
+  const last = new Map<string, number>()
+  return (segment: string, topics: string[], now: number) => {
+    const fresh = topics.filter((t) => !(before.segment === segment && before.topics.includes(t)) && now - (last.get(t) ?? -Infinity) > quiet)
+    for (const t of topics) last.set(t, now)
+    before = { segment, topics }
+    return fresh
+  }
+}
+
 const maker = () => (typeof window === 'undefined' ? undefined : (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition)
 export const canListen = () => !!maker()
 const PROBLEMS: Record<string, string> = {
@@ -66,31 +81,50 @@ const PROBLEMS: Record<string, string> = {
 export function listener(on: { words: (text: string, segment: string) => void; stopped: (problem: string) => void }) {
   const Recognition = maker()
   const own = typeof navigator === 'undefined' ? '' : navigator.language
-  const lang = own.startsWith('en') ? own : 'en-GB'
+  // "en-LK" may be unknown to the browser: then one it surely knows
+  const langs = [...new Set([...(own.startsWith('en') ? [own] : []), 'en-GB', 'en-US'])]
+  // Android makes a sound at every start, so there it is one tap for each time the buyer speaks
+  const oneGo = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent || '')
   let rec: any = null
   let wanted = false
   let round = 0
   let quick = 0
   let begun = 0
+  let turn = 0
+  let worked = false
 
   function begin() {
     round++
+    try {
+      rec?.abort()
+    } catch {
+      // it had ended already
+    }
     begun = Date.now()
     const mine = round
     rec = new Recognition()
-    rec.lang = lang
+    rec.lang = langs[0]
     rec.continuous = true
     rec.interimResults = true
     if (local) rec.processLocally = true
     rec.onresult = (e: any) => {
       if (mine !== round || !wanted) return
+      worked = true
       for (let i = e.resultIndex; i < e.results.length; i++) on.words(e.results[i][0].transcript.trim(), `${mine}.${i}`)
     }
     rec.onerror = (e: any) => {
-      if (mine === round && wanted && PROBLEMS[e.error]) stop(PROBLEMS[e.error])
+      if (mine !== round || !wanted) return
+      if (e.error === 'language-not-supported' && langs.length > 1) {
+        langs.shift()
+        return begin()
+      }
+      // refused only when beginning again by itself: a tap begins it
+      if (worked && e.error !== 'network' && PROBLEMS[e.error]) return stop('Listening stopped. Tap to listen again.')
+      if (PROBLEMS[e.error]) stop(PROBLEMS[e.error])
     }
     rec.onend = () => {
       if (mine !== round || !wanted) return
+      if (oneGo) return stop()
       // one that ends at once, again and again, is not going to work
       quick = Date.now() - begun < 1000 ? quick + 1 : 0
       if (quick > 4) return stop('Listening stopped. Try again, or type what they said.')
@@ -107,13 +141,15 @@ export function listener(on: { words: (text: string, segment: string) => void; s
     if (wanted || !Recognition) return
     wanted = true
     quick = 0
+    worked = false
+    const mine = ++turn
     try {
       // where the browser can do it by itself, the sound does not leave the device
-      local = (await Recognition.available?.({ langs: [lang], processLocally: true })) === 'available'
+      local = (await Recognition.available?.({ langs: [langs[0]], processLocally: true })) === 'available'
     } catch {
       local = false
     }
-    if (wanted) begin()
+    if (wanted && mine === turn) begin()
   }
   function stop(problem = '') {
     if (!wanted) return

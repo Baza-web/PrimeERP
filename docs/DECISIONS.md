@@ -444,6 +444,10 @@ From the user's sales playbook (study: `docs/playbook/PHASE0_SALES_PLAYBOOK.md`;
   within a day, a call on day 3, a weekly update, and the next step agreed. Meeting again takes the place of what was
   planned before, but written answers stay owed. Marking a lead "Do Not Contact" or lost closes them. The sales roles
   cannot write the record itself: only the owner of a follow-up or a sales manager closes it, through the app.
+- An old meeting finished late does not touch the plan made at a newer one. A meeting that will not go on is "put away"
+  (`left_off`) by its salesperson or a sales manager: no follow-ups, and no more reminders.
+- On Android the browser makes a sound at every start of listening, so there it is one tap for each time the buyer speaks.
+  Listening was tested with a stand-in for the browser's recogniser, not yet on a real phone.
 - Messages open in the salesperson's own WhatsApp or mail, already written; nothing is sent by the server.
 - The Management Panel has two new checks (follow-ups, meetings not finished), and no longer calls a lead "not followed
   up" once somebody has met them.

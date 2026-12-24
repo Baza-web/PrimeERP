@@ -4704,6 +4704,12 @@ i.po-unit-sold {
   }
 }
 
+/* a question asked from a side panel (z-index 60) */
+.po-confirming .dialog-overlay,
+.po-confirming .dialog-scroll-container {
+  z-index: 80;
+}
+
 /* the meetings page */
 .po-todo-icon {
   display: grid;

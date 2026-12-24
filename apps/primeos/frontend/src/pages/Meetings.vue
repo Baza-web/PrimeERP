@@ -11,6 +11,7 @@ import { STAGE_NAMES } from '../components/studio/meeting'
 import type { Answer } from '../components/studio/objections'
 import { activeCompany } from '../companyStore'
 import { act, errorMessage } from '../docActions'
+import { confirmAct } from '../confirm'
 import { session } from '../session'
 
 type Tab = 'todo' | 'answers' | 'overview'
@@ -59,6 +60,8 @@ watch(tab, (t) => router.replace({ query: t === 'todo' ? {} : { tab: t } }))
 const tasks = ref<Task[]>([])
 const everyone = ref(false)
 const more = ref(false)
+const team = ref(0)
+const begun = ref<{ name: string; buyer_name: string; project_name: string; person: string; held_on: string; stage: number; mine: boolean }[]>([])
 const loading = ref(true)
 const error = ref('')
 let asked = 0
@@ -71,6 +74,8 @@ async function load() {
     if (mine !== asked) return
     tasks.value = got.rows
     more.value = got.more
+    team.value = got.team
+    begun.value = got.unfinished
     manager.value = got.manager
   } catch (e) {
     if (mine === asked) error.value = errorMessage(e)
@@ -129,6 +134,15 @@ async function run(label: string, method: string, args: Record<string, any>) {
   }
   doing.busy = false
 }
+const putAway = (name: string) =>
+  confirmAct({
+    title: 'Put this meeting away?',
+    message: 'Nobody is reminded of it any more, and no follow-ups are made. The answers written down stay with the buyer.',
+    confirmLabel: 'Put it away',
+    done: 'Put away',
+    action: () => call('primeos.sales_pipeline.meeting.leave_off', { meeting: name }),
+    then: load,
+  })
 const saveDone = (t: Task) => run('Written down', 'done', { name: t.name, how: doing.how, note: doing.note, next_step: doing.on ? doing.next : undefined, next_on: doing.on || undefined })
 
 // ---- answers -----------------------------------------------------------------------------------------
@@ -220,11 +234,11 @@ const toneOf = (t: string) => TEMPERATURES.find((x) => x.key === t)?.tone || ''
     <!-- follow-ups -->
     <template v-if="tab === 'todo'">
       <div v-if="manager" class="mb-4 flex min-h-11 items-center">
-        <label class="flex min-h-11 items-center gap-2 text-sm font-semibold text-gray-800"><input v-model="everyone" type="checkbox" class="size-5" /> Show everyone’s</label>
+        <label class="flex min-h-11 items-center gap-2 text-sm font-semibold text-gray-800"><input v-model="everyone" type="checkbox" class="size-5" /> Show everyone’s<span v-if="team" class="font-normal text-gray-600">({{ team }} more for your team)</span></label>
       </div>
       <div v-if="error" class="po-alert" role="alert">{{ error }} <button type="button" class="po-link min-h-11" @click="load">Try again</button></div>
       <p v-else-if="loading && !tasks.length" class="text-sm text-gray-500">Loading…</p>
-      <div v-else-if="!tasks.length" class="po-empty">Nothing to follow up. When you finish a meeting in the guide, what to do next appears here.</div>
+      <div v-else-if="!tasks.length" class="po-empty">{{ everyone ? 'Nobody has anything' : 'You have nothing' }} to follow up. When you finish a meeting in the guide, what to do next appears here.</div>
       <section v-for="g in groups" :key="g.key" class="mb-6">
         <h2 class="po-section-title">{{ g.name }} <span class="text-gray-500">{{ g.rows.length }}</span></h2>
         <ul class="po-card divide-y divide-gray-100">
@@ -270,6 +284,16 @@ const toneOf = (t: string) => TEMPERATURES.find((x) => x.key === t)?.tone || ''
                 </form>
               </div>
             </div>
+          </li>
+        </ul>
+      </section>
+      <section v-if="begun.length" class="mb-6">
+        <h2 class="po-section-title">Meetings not finished <span class="text-gray-500">{{ begun.length }}</span></h2>
+        <p class="mb-2 text-sm text-gray-600">Finish one in the Studio, from Meeting guide, to get its follow-ups. Put it away if nothing will come of it.</p>
+        <ul class="po-card divide-y divide-gray-100">
+          <li v-for="m in begun" :key="m.name" class="flex flex-wrap items-center justify-between gap-3 p-4">
+            <p class="min-w-0 text-sm text-gray-700"><strong>{{ m.buyer_name }}</strong><template v-if="m.project_name"> · {{ m.project_name }}</template><template v-if="!m.mine"> · {{ m.person }}</template><span class="block text-gray-600">{{ day(m.held_on) }}, stopped at {{ STAGE_NAMES[m.stage - 1] || 'the start' }}</span></p>
+            <button type="button" class="po-btn min-h-11" @click="putAway(m.name)">Put away</button>
           </li>
         </ul>
       </section>

@@ -57,7 +57,49 @@ class TestFollowUp(FrappeTestCase):
 		found = self.open(self.meet(next_step="Call back", next_step_on=cstr(add_days(self.today, 3)))["lead"])
 		self.assertEqual(set(found), {"Thank-you", "Next step", "Weekly update"})
 		found = self.open(self.meet(open_questions="Tax?", next_step="Send written answers", next_step_on=cstr(add_days(self.today, 1)))["lead"])
-		self.assertNotIn("Written answers", found)
+		self.assertNotIn("Next step", found)
+		self.assertEqual((found["Written answers"].about, getdate(found["Written answers"].due_on)), ("Tax?", getdate(add_days(self.today, 1))))
+		found = self.open(self.meet(open_questions="Tax?", next_step="Send written answers", next_step_on=cstr(add_days(self.today, 9)))["lead"])
+		self.assertEqual(getdate(found["Written answers"].due_on), getdate(add_days(self.today, 1)))  # not later than promised
+		self.assertIn("Next step", self.open(self.meet(next_step="Send written answers", next_step_on=cstr(self.today))["lead"]))
+
+	def test_an_old_meeting_finished_late_leaves_the_newer_plan(self):
+		old = meeting.start(self.project, name=f"Buyer {self.tag}")
+		frappe.db.set_value("Client Meeting", old["name"], "held_on", add_days(self.today, -2))
+		self.meet(lead=old["lead"], next_step="Reserve the home", next_step_on=cstr(add_days(self.today, 2)))
+		before = self.open(old["lead"])
+		meeting.save(old["name"], json.dumps({"open_questions": "Lease?"}), finished=1)
+		after = self.open(old["lead"])
+		self.assertEqual({k: after[k].name for k in before}, {k: r.name for k, r in before.items()})
+		self.assertEqual(set(after) - set(before), {"Written answers"})
+
+	def test_a_meeting_begun_by_mistake_is_put_away(self):
+		made = meeting.start(self.project, name=f"Buyer {self.tag}")
+		frappe.db.set_value("Client Meeting", made["name"], "held_on", add_days(self.today, -3))
+		listed = lambda **how: [m.name for m in follow_up.to_do(**how)["unfinished"]]  # noqa: E731
+		self.assertIn(made["name"], listed())
+		frappe.set_user(SALES_B)
+		self.assertNotIn(made["name"], listed(everyone=1))
+		self.assertRaises(frappe.PermissionError, meeting.leave_off, made["name"])
+		frappe.set_user(MANAGER)
+		self.assertNotIn(made["name"], listed())
+		self.assertIn(made["name"], listed(everyone=1))
+		meeting.leave_off(made["name"])
+		self.assertNotIn(made["name"], listed(everyone=1))
+		self.assertFalse(self.open(made["lead"]))
+		frappe.set_user(SALES_A)
+		self.assertNotIn(made["name"], [m.name for m in meeting.unfinished(self.project)])
+		self.assertRaises(frappe.ValidationError, meeting.leave_off, self.meet()["name"])
+
+	def test_a_new_answer_never_takes_the_place_of_another(self):
+		frappe.set_user(MANAGER)
+		give = {"project": self.project, "heard": "Lease?", "say": "Here it is", "fact": "So many years.", "confirmed": 1}
+		self.assertRaises(frappe.ValidationError, answers.save, topic="leasehold", is_new=1, **give)
+		answers.save(topic="leasehold", **give)
+		answers.save(topic="Pets", is_new=1, **give)
+		self.assertRaises(frappe.ValidationError, answers.save, topic="PETS", is_new=1, **give)
+		found = [a["topic"] for a in answers.list_for(self.project)["answers"]]
+		self.assertEqual((found.count("Leasehold"), found.count("leasehold"), found.count("Pets")), (1, 0, 1))
 
 	def test_one_not_to_be_contacted_gets_only_what_they_asked_for(self):
 		lead = meeting.start(self.project, name=f"Buyer {self.tag}")["lead"]

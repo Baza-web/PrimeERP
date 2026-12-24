@@ -90,8 +90,8 @@
   {
    "topic": "Trust in the developer",
    "heard": "How do I know you will finish it?",
-   "say": "You should never buy without knowing who is building. Let me show you who the developer is and what they have built before.",
-   "ask": "Would it help to visit one of their finished projects?",
+   "say": "You should never buy without knowing who is building. Let me show you who the developer is, and send you in writing what they have finished before.",
+   "ask": "What would you need to see to feel safe?",
    "confirm": "Finished projects that may be shown, who holds the buyers’ money, and which approvals are in place",
    "words": [
     "finish it",
@@ -100,7 +100,6 @@
     "never finish",
     "complete the project",
     "who is the developer",
-    "trust",
     "guarantee",
     "scam",
     "fraud",
@@ -109,7 +108,14 @@
     "go bankrupt",
     "abandon",
     "stops halfway",
-    "escrow"
+    "escrow",
+    "trust the",
+    "trust them",
+    "trust this",
+    "can i trust",
+    "can we trust",
+    "dont trust",
+    "do not trust"
    ]
   },
   {
@@ -206,17 +212,18 @@
     "taxes",
     "visa",
     "residency",
-    "residence",
     "stamp duty",
     "vat",
     "citizenship",
-    "legal fees"
+    "legal fees",
+    "residence permit",
+    "residence visa"
    ]
   },
   {
    "topic": "Currency",
    "heard": "Why is it in dollars?",
-   "say": "Many buyers ask this. Let me show you the price in both currencies, and which one each payment is made in.",
+   "say": "It is right to think about this before you sign. I will show you in writing which currency each payment is made in.",
    "ask": "Which currency is your income in?",
    "confirm": "The currency of the agreement and of each payment, and the exchange rate used",
    "words": [
@@ -232,7 +239,7 @@
   {
    "topic": "Payment plan",
    "heard": "The instalments are too much for me.",
-   "say": "Then let us change the plan, not your dream. There is more than one way to pay, and I can work out the monthly amount with you now.",
+   "say": "Then let us look at the plan, not only the price. Tell me what is comfortable for you, and I will check which plan comes closest.",
    "ask": "How much each month would feel comfortable?",
    "confirm": "",
    "words": [
@@ -258,7 +265,7 @@
   {
    "topic": "Bank loan",
    "heard": "Can I get a bank loan for this?",
-   "say": "Many buyers use one. The bank decides, not us, so it is best to speak to them early. I can give you the papers they ask for.",
+   "say": "The bank decides, not us, so it is best to speak to them early. I will find out which papers they need from our side.",
    "ask": "Have you spoken to a bank already?",
    "confirm": "Which banks lend for this project, and how much of the price",
    "words": [
@@ -358,7 +365,7 @@
   {
    "topic": "Size",
    "heard": "It’s smaller than I wanted.",
-   "say": "Let us stand in the plan together. Often it is the layout that decides how big a home feels. If it is still small, I have larger ones to show you.",
+   "say": "Let us stand in the plan together. Often it is the layout that decides how big a home feels. If it is still small, let us see which larger homes are open today.",
    "ask": "Which room matters most to you?",
    "confirm": "",
    "words": [
@@ -396,7 +403,7 @@
   {
    "topic": "Quality",
    "heard": "Will it really look like the pictures?",
-   "say": "The pictures are made by computer, and they show the idea. What counts is the list of finishes in your agreement. Let us go through that list together.",
+   "say": "A picture shows the idea. What counts is the list of finishes in your agreement. Let us go through that list together.",
    "ask": "Which finishes matter most to you?",
    "confirm": "The final list of finishes and brands, and the defects period after handover",
    "words": [
@@ -450,7 +457,7 @@
   {
    "topic": "Living abroad",
    "heard": "I live abroad. How would it work?",
-   "say": "Many steps can be done from where you are. I will write down each one, with who does it and when.",
+   "say": "Let us go through it step by step. I will write down what you can do from where you are, and what needs you here.",
    "ask": "Who would look after the home while you are away?",
    "confirm": "How to sign and pay from abroad, and who can manage the home",
    "words": [

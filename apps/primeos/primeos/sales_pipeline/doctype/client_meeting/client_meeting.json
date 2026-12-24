@@ -14,6 +14,7 @@
   "salesperson",
   "stage",
   "finished",
+  "left_off",
   "section_break_1",
   "nationality",
   "profession",
@@ -108,6 +109,12 @@
    "default": "0"
   },
   {
+   "fieldname": "left_off",
+   "fieldtype": "Check",
+   "label": "Put away without follow-ups",
+   "default": "0"
+  },
+  {
    "fieldname": "section_break_1",
    "fieldtype": "Section Break",
    "label": "Client Sheet"
@@ -133,7 +140,7 @@
    "fieldname": "purpose",
    "fieldtype": "Select",
    "label": "Purpose",
-   "options": "\nA home to live in\nHoliday home\nRental income\nLong-term investment\nFor the family\u2019s future"
+   "options": "\nA home to live in\nHoliday home\nRental income\nLong-term investment\nFor the family’s future"
   },
   {
    "fieldname": "bedrooms",

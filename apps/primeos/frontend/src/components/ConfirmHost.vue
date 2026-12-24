@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { Dialog } from 'frappe-ui'
 import DialogActions from './DialogActions.vue'
+import { watch } from 'vue'
 import { confirmState } from '../confirm'
+
+// it can be asked from a panel that lies over the page: the question lies over that
+watch(() => confirmState.open, (open) => document.documentElement.classList.toggle('po-confirming', open))
 
 async function confirm() {
   const run = confirmState.run
