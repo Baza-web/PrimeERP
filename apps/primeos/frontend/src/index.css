@@ -6819,6 +6819,7 @@ button.po-buyer-bar {
   top: 0;
   left: 0;
   width: 0;
+  visibility: hidden; /* until it has its place */
 }
 .po-outlook-name b {
   position: absolute;

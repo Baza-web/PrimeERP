@@ -77,15 +77,20 @@ function name() {
   const seen = landmarks.value.map((m, i) => {
     const foot = onStage(m.bearing, Math.min(0, m.top))
     const width = widths[i] || 90
-    return { i, x: foot.x, foot: foot.y, y: onStage(m.bearing, shore).y, width, in: foot.ahead && foot.x > width / 2 && foot.x < el.clientWidth - width / 2 }
+    return { i, x: foot.x, foot: foot.y, y: onStage(m.bearing, shore).y, width, ahead: foot.ahead, in: foot.x > width / 2 && foot.x < el.clientWidth - width / 2 }
   })
-  const shown = seen.filter((s) => s.in)
-  const rows = rowsOf(shown)
-  for (const s of seen) tags.value[s.i]?.toggleAttribute('hidden', !s.in)
-  shown.forEach((s, n) => {
+  // the rows are worked out with the names just outside the stage too, so that none jumps when one leaves it
+  const ahead = seen.filter((s) => s.ahead)
+  const rows = rowsOf(ahead)
+  // the pictures and the buttons keep the foot of the stage
+  const last = el.clientHeight - (el.clientWidth <= 640 ? 158 : 112) - 24
+  for (const s of seen) if (!s.ahead && tags.value[s.i]) tags.value[s.i].style.visibility = 'hidden'
+  ahead.forEach((s, n) => {
     const y = s.y + rows[n] * 30
     const tag = tags.value[s.i]
     if (!tag) return
+    tag.style.visibility = s.in && y <= last ? 'visible' : 'hidden'
+    tag.style.zIndex = String(20 - rows[n]) // a line passes under the names above it
     tag.style.transform = `translate(${s.x.toFixed(1)}px, ${y.toFixed(1)}px)`
     tag.style.setProperty('--rise', `${Math.max(0, y - s.foot).toFixed(1)}px`)
   })
@@ -245,6 +250,11 @@ watch(
   () => [props.view.day, props.view.night],
   () => {
     lon = opensAt(props.view)
+    lat = -5
+    if (camera) {
+      camera.fov = widest
+      camera.updateProjectionMatrix()
+    }
     if (asked) load()
   },
 )
@@ -282,7 +292,7 @@ onBeforeUnmount(() => {
     <div v-else-if="state === 'failed'" class="po-outlook-note" role="alert">The view could not be opened. Check the connection and try again.</div>
     <template v-else>
       <div v-if="landmarks.length && named" class="po-outlook-names" aria-hidden="true">
-        <span v-for="m in landmarks" :key="m.label" ref="tags" class="po-outlook-name" hidden><b>{{ m.label }}</b></span>
+        <span v-for="m in landmarks" :key="m.label" ref="tags" class="po-outlook-name"><b>{{ m.label }}</b></span>
       </div>
       <p v-if="landmarks.length" class="sr-only">In this view: {{ landmarks.map((m) => `${m.label}, ${windOf(m.bearing)}`).join('; ') }}.</p>
       <div class="po-outlook-foot">

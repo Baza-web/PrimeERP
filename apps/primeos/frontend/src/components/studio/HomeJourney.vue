@@ -206,7 +206,7 @@ function theView(key: string, seconds: number): Scene[] {
   const turn = { key: `${key}-view`, kind: 'shot' as const, chapter: 'The view from this home', title: props.view || props.code, sub: o.note }
   const mid: Frame = { x: 50, y: 50, zoom: 1.04 }
   // a view with a skyline in it shows that by day, and comes back to it when its lights are on
-  const best = o.x == null || o.x === 50 ? null : { x: Math.max(22, Math.min(78, o.x)), y: 44, zoom: 1.5 }
+  const best = o.x == null || o.x === 50 ? null : { x: o.x, y: 44, zoom: 1.5 }
   return [
     { ...turn, src: o.day, from: best || { x: 30, y: 50, zoom: 1.04 }, to: mid, seconds },
     { ...turn, key: `${key}-evening`, src: o.night, from: mid, to: best || { x: 66, y: 50, zoom: 1.04 }, seconds },
