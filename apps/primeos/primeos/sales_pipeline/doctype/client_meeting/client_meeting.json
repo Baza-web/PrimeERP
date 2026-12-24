@@ -1,0 +1,329 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-24 09:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "lead",
+  "buyer_name",
+  "project",
+  "company",
+  "column_break_1",
+  "held_on",
+  "salesperson",
+  "stage",
+  "finished",
+  "section_break_1",
+  "nationality",
+  "profession",
+  "deciders",
+  "purpose",
+  "bedrooms",
+  "view",
+  "floors",
+  "priorities",
+  "column_break_2",
+  "budget_from",
+  "budget_to",
+  "payment_plan",
+  "payment_method",
+  "funding",
+  "timeline",
+  "concerns",
+  "section_break_2",
+  "homes",
+  "first_choice",
+  "second_choice",
+  "column_break_3",
+  "temperature",
+  "temperature_by_hand",
+  "next_step",
+  "next_step_on",
+  "section_break_3",
+  "open_questions",
+  "notes"
+ ],
+ "fields": [
+  {
+   "fieldname": "lead",
+   "fieldtype": "Link",
+   "label": "Lead",
+   "options": "Lead",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "buyer_name",
+   "fieldtype": "Data",
+   "label": "Buyer",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "project",
+   "fieldtype": "Link",
+   "label": "Project",
+   "options": "Project",
+   "reqd": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "held_on",
+   "fieldtype": "Datetime",
+   "label": "Held On",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "salesperson",
+   "fieldtype": "Link",
+   "label": "Salesperson",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "stage",
+   "fieldtype": "Int",
+   "label": "Stage Reached",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "finished",
+   "fieldtype": "Check",
+   "label": "Finished",
+   "default": "0"
+  },
+  {
+   "fieldname": "section_break_1",
+   "fieldtype": "Section Break",
+   "label": "Client Sheet"
+  },
+  {
+   "fieldname": "nationality",
+   "fieldtype": "Link",
+   "label": "Nationality",
+   "options": "Country"
+  },
+  {
+   "fieldname": "profession",
+   "fieldtype": "Data",
+   "label": "Profession"
+  },
+  {
+   "fieldname": "deciders",
+   "fieldtype": "Select",
+   "label": "Who Decides",
+   "options": "\nThe buyer alone\nWith their spouse\nWith the family\nWith an adviser"
+  },
+  {
+   "fieldname": "purpose",
+   "fieldtype": "Select",
+   "label": "Purpose",
+   "options": "\nA home to live in\nHoliday home\nRental income\nLong-term investment\nFor the family\u2019s future"
+  },
+  {
+   "fieldname": "bedrooms",
+   "fieldtype": "Int",
+   "label": "Bedrooms",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "view",
+   "fieldtype": "Data",
+   "label": "View"
+  },
+  {
+   "fieldname": "floors",
+   "fieldtype": "Select",
+   "label": "Floors",
+   "options": "\nLower floors\nMiddle floors\nHigher floors"
+  },
+  {
+   "fieldname": "priorities",
+   "fieldtype": "Small Text",
+   "label": "What Matters Most"
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "budget_from",
+   "fieldtype": "Currency",
+   "label": "Budget From"
+  },
+  {
+   "fieldname": "budget_to",
+   "fieldtype": "Currency",
+   "label": "Budget To"
+  },
+  {
+   "fieldname": "payment_plan",
+   "fieldtype": "Select",
+   "label": "Payment Plan",
+   "options": "\nFull payment\nLarge first payment\nMonthly instalments\nBy construction stage"
+  },
+  {
+   "fieldname": "payment_method",
+   "fieldtype": "Select",
+   "label": "Payment Method",
+   "options": "\nBank transfer\nFunds from overseas\nCash\nNot decided"
+  },
+  {
+   "fieldname": "funding",
+   "fieldtype": "Select",
+   "label": "Funding",
+   "options": "\nOwn funds\nBank loan\nA mix of both\nNot sure yet"
+  },
+  {
+   "fieldname": "timeline",
+   "fieldtype": "Select",
+   "label": "Time to Decide",
+   "options": "\nWithin a month\n1 to 3 months\n3 to 6 months\nLater\nNot sure yet"
+  },
+  {
+   "fieldname": "concerns",
+   "fieldtype": "Small Text",
+   "label": "Concerns"
+  },
+  {
+   "fieldname": "section_break_2",
+   "fieldtype": "Section Break",
+   "label": "Homes and Next Step"
+  },
+  {
+   "fieldname": "homes",
+   "fieldtype": "Table",
+   "label": "Homes They Liked",
+   "options": "Buyer Link Home"
+  },
+  {
+   "fieldname": "first_choice",
+   "fieldtype": "Link",
+   "label": "First Choice",
+   "options": "Property Unit"
+  },
+  {
+   "fieldname": "second_choice",
+   "fieldtype": "Link",
+   "label": "Second Choice",
+   "options": "Property Unit"
+  },
+  {
+   "fieldname": "column_break_3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "temperature",
+   "fieldtype": "Select",
+   "label": "Temperature",
+   "options": "\nHot\nWarm\nCold",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "temperature_by_hand",
+   "fieldtype": "Check",
+   "label": "Temperature Set by Hand",
+   "default": "0"
+  },
+  {
+   "fieldname": "next_step",
+   "fieldtype": "Data",
+   "label": "Next Step"
+  },
+  {
+   "fieldname": "next_step_on",
+   "fieldtype": "Date",
+   "label": "Next Step On",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "section_break_3",
+   "fieldtype": "Section Break",
+   "label": "Notes"
+  },
+  {
+   "fieldname": "open_questions",
+   "fieldtype": "Small Text",
+   "label": "Questions to Answer in Writing"
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "label": "Notes"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-24 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Pipeline",
+ "name": "Client Meeting",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Sales Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Sales Executive",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Team Leader",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "buyer_name",
+ "track_changes": 0
+}

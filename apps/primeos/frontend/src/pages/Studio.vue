@@ -29,6 +29,8 @@ import type { PlateUnit } from '../components/studio/homePlan'
 import HomeJourney from '../components/studio/HomeJourney.vue'
 import { journeyOf, levelLabel, partName, type JourneyPicture } from '../components/studio/homeJourney'
 import FindHome, { type Wish } from '../components/studio/FindHome.vue'
+import MeetingGuide from '../components/studio/MeetingGuide.vue'
+import type { Home as MeetingHome } from '../components/studio/meeting'
 import SellHome from '../components/studio/SellHome.vue'
 import HomeQr from '../components/studio/HomeQr.vue'
 import ShareHome from '../components/studio/ShareHome.vue'
@@ -105,7 +107,7 @@ interface Unit {
 }
 
 const router = useRouter()
-loadPermissions(['Property Quotation', 'Reservation', 'Customer', 'Buyer Link'])
+loadPermissions(['Property Quotation', 'Reservation', 'Customer', 'Buyer Link', 'Client Meeting'])
 const projects = createResource({
   url: 'primeos.property.studio.projects',
   makeParams: () => ({ company: activeCompany.value || undefined }),
@@ -159,6 +161,7 @@ function openProject(name: string) {
   choseDiagram = false
   clearFind()
   buyer.value = ''
+  meeting.on = false
   picked.value = []
   comparing.value = false
   selling.value = false
@@ -173,6 +176,7 @@ const toBar = () =>
 function back(to: 'projects' | 'building' | 'floor') {
   if (to === 'projects') {
     stage.value = 'projects'
+    meeting.on = false
     picked.value = []
     comparing.value = false
   }
@@ -602,6 +606,32 @@ function endWelcome() {
   greet.on = false
   explore()
 }
+// the sales playbook beside the Studio: for the salesperson, so never on screen while presenting
+const meeting = reactive({ on: false, open: false })
+const meetingShown = computed(() => meeting.on && meeting.open && !presenting.value)
+const meetingHomes = computed<MeetingHome[]>(() =>
+  !meeting.on
+    ? []
+    : onSale.value.map((u) => ({
+        name: u.name, code: u.unit_code, type: typeOf(u)?.type_name || '', bedrooms: typeOf(u)?.bedrooms || 0,
+        size: u.size_sqft || typeOf(u)?.size_sqft || null, price: u.list_price || null, floor: u.floor_no, view: u.view || '',
+      })),
+)
+const narrow = () => window.matchMedia('(max-width: 1023px)').matches
+function showFromMeeting(name: string) {
+  // on a phone the guide covers the home it opens
+  if (narrow()) meeting.open = false
+  openUnitByName(name)
+}
+function pickByName(name: string) {
+  const u = (data.value?.units || []).find((x) => x.name === name)
+  if (u) pick(u)
+}
+async function sellFromMeeting(name: string) {
+  showFromMeeting(name)
+  await nextTick()
+  selling.value = true
+}
 const selling = ref(false)
 // a private page of this home for one buyer, or the list of those sent for the project
 const sharing = ref<'' | 'home' | 'picked' | 'project'>('')
@@ -1006,7 +1036,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
 
 <template>
   <AppShell>
-    <div ref="root" class="po-studio" :class="{ 'po-studio-present': presenting }">
+    <div ref="root" class="po-studio" :class="{ 'po-studio-present': presenting, 'has-meeting': meetingShown }">
       <!-- header: where you are, and the presenting controls -->
       <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0">
@@ -1096,7 +1126,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
         </div>
         <template v-else-if="data">
           <!-- 2a. the apartment -->
-          <div v-if="unit" class="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+          <div v-if="unit" class="po-beside grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
             <div class="min-w-0">
               <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div class="po-tabs" role="tablist" aria-label="Apartment views">
@@ -1435,6 +1465,9 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                   <button v-if="welcomePictures.length" type="button" class="po-btn-glass" @click="askName">
                     <span class="lucide-sparkles size-4" aria-hidden="true" /> Welcome a buyer
                   </button>
+                  <button v-if="!presenting && can('Client Meeting')" type="button" class="po-btn-glass" @click="Object.assign(meeting, { on: true, open: true })">
+                    <span class="lucide-notebook-pen size-4" aria-hidden="true" /> Meeting guide
+                  </button>
                   <button v-if="!presenting && can('Buyer Link', 'read')" type="button" class="po-btn-glass" @click="sharing = 'project'">
                     <span class="lucide-send size-4" aria-hidden="true" /> Links sent to buyers
                   </button>
@@ -1451,7 +1484,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
               </div>
             </section>
 
-            <div ref="stageEl" class="grid scroll-mt-4 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
+            <div ref="stageEl" class="po-beside grid scroll-mt-4 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
               <FindHome
                 class="xl:col-span-2"
                 v-if="finding"
@@ -1759,6 +1792,31 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
           </div>
         </form>
       </div>
+      <MeetingGuide
+        v-if="meeting.on && data"
+        v-show="meetingShown"
+        :project="data.project"
+        :homes="meetingHomes"
+        :views="viewChoices"
+        :bedrooms="bedroomChoices"
+        :picked="picked"
+        :most="MOST"
+        :show-prices="showPrices"
+        :demo-prices="(data.units || []).some((u) => u.price_is_demo)"
+        :demo-sales="(data.units || []).some((u) => u.status_is_demo)"
+        :can-sell="canSell"
+        :money="(v) => money(v)"
+        @close="meeting.on = false"
+        @hide="meeting.open = false"
+        @buyer="(n) => (buyer = n)"
+        @open="showFromMeeting"
+        @pick="pickByName"
+        @sell="sellFromMeeting"
+        @share="sharing = 'picked'"
+      />
+      <button v-if="meeting.on && !meeting.open && !presenting" type="button" class="po-meet-tab" @click="meeting.open = true">
+        <span class="lucide-notebook-pen size-4" aria-hidden="true" /> Meeting guide
+      </button>
       <WelcomeShow v-if="greet.on && data" :name="buyer" :project="data.project.project_name" :pictures="welcomePictures" @done="endWelcome" />
       <SellHome
         v-if="selling && unit"

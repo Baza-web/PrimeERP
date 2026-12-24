@@ -570,24 +570,30 @@ def _visit_of(name):
 	)
 
 
-def _lead(name, phone, email, unit, owner, sample):
-	"""(the lead with that number or email in this company or a new one, whether it is new).
-	The guest is never told which."""
+def known_lead(phone, email, company):
+	"""The lead of this company with that number (digits, as read_number gives them) or email."""
 	tail = f"%{phone[-9:]}"
 	digits = "regexp_replace(ifnull({0}, ''), '[^0-9]', '') like %s"
 	known = frappe.db.sql(
 		f"""select name from `tabLead` where company = %s and status != 'Do Not Contact'
 		and ({digits.format('mobile_no')} or {digits.format('phone')} or {digits.format('whatsapp_no')})
 		order by modified desc limit 1""",
-		(unit.company, tail, tail, tail),
+		(company, tail, tail, tail),
 	)
 	if not known and email:
 		known = frappe.db.sql(
 			"select name from `tabLead` where company = %s and status != 'Do Not Contact' and email_id = %s order by modified desc limit 1",
-			(unit.company, email),
+			(company, email),
 		)
+	return known[0][0] if known else None
+
+
+def _lead(name, phone, email, unit, owner, sample):
+	"""(the lead with that number or email in this company or a new one, whether it is new).
+	The guest is never told which."""
+	known = known_lead(phone, email, unit.company)
 	if known:
-		return known[0][0], False
+		return known, False
 	# ERPNext keeps an email address to one lead on the whole site: a second lead goes without it
 	if email and frappe.db.exists("Lead", {"email_id": email}):
 		email = None

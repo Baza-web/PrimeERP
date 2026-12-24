@@ -213,11 +213,14 @@ def projects(company=None):
 		samples[row.project] = samples.get(row.project, 0) + cint(row.sample)
 		if cint(row.demo):
 			demo_sales.add(row.project)
-	floors = dict(frappe.db.sql(
-		f"""select project, count(distinct concat(ifnull(tower, ''), '|', floor_no)) from `tabProperty Unit`
-			where company not like '_Test%%' and ifnull(floor_no, '') != '' {clause} group by project""",
+	# two towers of 23 floors are a building of 23 floors: the tallest tower counts
+	floors = {}
+	for name, count in frappe.db.sql(
+		f"""select project, count(distinct floor_no) from `tabProperty Unit`
+			where company not like '_Test%%' and ifnull(floor_no, '') != '' {clause} group by project, ifnull(tower, '')""",
 		params,
-	))
+	):
+		floors[name] = max(floors.get(name, 0), count)
 
 	names = set(counts)
 	if frappe.has_permission("Project", "read"):

@@ -16,6 +16,8 @@ class PropertyUnit(Document):
 		frappe.db.delete("Buyer Link", {"name": ["in", links]})
 		frappe.db.delete("Buyer Link Home", {"parent": ["in", links]})
 		frappe.db.delete("Buyer Link Home", {"property_unit": self.name})
+		for field in ("first_choice", "second_choice"):
+			frappe.db.set_value("Client Meeting", {field: self.name}, field, None, update_modified=False)
 
 	def validate(self):
 		self.validate_status_is_not_reversed()

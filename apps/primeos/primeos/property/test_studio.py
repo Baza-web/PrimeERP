@@ -130,7 +130,7 @@ class TestStudio(FrappeTestCase):
 		self.assertFalse(frappe.has_permission("Project", "read", user=SALES_A))
 		row = self.mine(self.as_user(SALES_A, studio.projects))
 		self.assertEqual(
-			(row["total"], row["available"], row["reserved"], row["sold"], row["floors"]), (5, 4, 0, 1, 3)
+			(row["total"], row["available"], row["reserved"], row["sold"], row["floors"]), (5, 4, 0, 1, 2)
 		)
 		self.assertEqual(row["project_name"], self.project.project_name)
 

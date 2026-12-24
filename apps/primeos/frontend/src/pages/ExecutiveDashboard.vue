@@ -21,6 +21,8 @@ function money(value: number | string | undefined) {
   return n.toLocaleString(undefined, { maximumFractionDigits: 0 })
 }
 
+const notForMe = computed(() => (summary.error as any)?.exc_type === 'PermissionError')
+
 const greeting = computed(() => {
   const hour = new Date().getHours()
   const part = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
@@ -78,7 +80,9 @@ if (!planHas('sales')) shortcuts[1].text = 'Viewings: dates, homes, people'
     </section>
 
     <div v-if="summary.loading && !summary.data" class="text-sm text-gray-500">Loading…</div>
-    <div v-else-if="summary.error" class="po-alert">
+    <!-- a salesperson's own work is below: the group's figures are for those who may see every project -->
+    <p v-else-if="notForMe" class="mb-6 text-sm text-gray-500">The group's figures are shown to managers. Choose where to go.</p>
+    <div v-else-if="summary.error" class="po-alert mb-6">
       Could not load dashboard: {{ (summary.error as any)?.messages?.[0] || (summary.error as any)?.message }}
     </div>
     <template v-else-if="summary.data">
@@ -169,6 +173,9 @@ if (!planHas('sales')) shortcuts[1].text = 'Viewings: dates, homes, people'
         </div>
       </div>
 
+    </template>
+
+    <template v-if="summary.data || summary.error">
       <div class="po-section-title">Go to</div>
       <div class="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
         <router-link

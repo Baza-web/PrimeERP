@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { call, createResource, Dialog } from 'frappe-ui'
+import ClientSheet from '../components/ClientSheet.vue'
 import AppShell from '../components/AppShell.vue'
 import DialogActions from '../components/DialogActions.vue'
 import FilesDialog from '../components/FilesDialog.vue'
@@ -9,7 +10,7 @@ import LinkField from '../components/LinkField.vue'
 import { act } from '../docActions'
 import { can, loadPermissions } from '../permissions'
 
-loadPermissions(['Lead', 'Customer'])
+loadPermissions(['Lead', 'Customer', 'Client Meeting'])
 
 const activeTab = ref<'leads' | 'customers'>('leads')
 
@@ -294,6 +295,7 @@ const stageColor: Record<string, string> = {
                     Convert to Customer
                   </button>
                 </div>
+                <ClientSheet v-if="can('Client Meeting', 'read')" :lead="row.name" />
               </div>
             </template>
           </template>

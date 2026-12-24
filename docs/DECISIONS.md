@@ -403,3 +403,22 @@ Asked for: "mocked reserved sold details too … I'll update real inventory and 
   or agreement is never used.
 - Such a home can still be shared, held and quoted for a real buyer; a real reservation takes the demo mark away.
 - "Clear the demo sales" (Properties → Price list) makes them all available again. Real sales are not touched.
+
+## D45 — The meeting guide and the client sheet
+
+From the user's sales playbook (study: `docs/playbook/PHASE0_SALES_PLAYBOOK.md`; parts 1 to 3 built).
+
+- The Studio has a "Meeting guide": a side panel for the salesperson with the playbook's eight steps. It hides while
+  presenting, and nothing of it is on a buyer's page.
+- The answers are one record, "Client Meeting", saved as they are given. A meeting that was interrupted can be opened
+  again. The CRM shows the latest one on the lead as the "Client sheet".
+- A new buyer becomes a lead of the project's company with the salesperson as its owner. A phone number the company
+  already knows is that lead, so nobody is entered twice.
+- "Homes that fit" and Hot/Warm/Cold are plain rules (`studio/meeting.ts`), not AI, and the screen says why. The
+  salesperson can change the temperature. The price ranges come from the project's own price list.
+- Nationality is kept for the paperwork. It never changes the homes, the price or the temperature.
+- While demo sales are shown, the guide tells the salesperson not to say how many homes are left. It gives no rental
+  or yield figures.
+- The guide comes with the AI Studio plan. The record is open to the sales roles, for their own companies. It is
+  deleted with its lead, and it is the salesperson's own note: only the sheet's fields are taken from the screen.
+- Not built, to be asked first: ready answers to objections, follow-up tasks, a manager's view.

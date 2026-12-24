@@ -246,6 +246,7 @@ doc_events = {
 	},
 	"Lead": {
 		"validate": "primeos.prime_os.crm_report.validate_lead",
+		"on_trash": "primeos.sales_pipeline.meeting.forget_lead",
 	},
 }
 
@@ -291,7 +292,8 @@ scheduler_events = {
 # -----------------------------------------------------------
 
 # a payment plan may be deleted though a private link once showed it; the page then shows the price alone
-ignore_links_on_delete = ["Buyer Link"]
+# a client sheet goes with its lead, and lets go of a home that is deleted
+ignore_links_on_delete = ["Buyer Link", "Client Meeting"]
 
 # Request Events
 # ----------------
