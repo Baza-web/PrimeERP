@@ -568,6 +568,7 @@ had other towers painted on it. A buyer from Colombo sees at once that this is n
 - Which homes have it: the marina side (155) looks over the skyline; the pool side towards the bridge (175) has it at
   its left; the sides over the pools, the canal and the sea (245, 255) and the garden (335) do not, and we do not say so.
 - A view with the skyline in it **comes before the AI pictures** of that side, whose city is invented; it opens facing
-  the skyline and carries the names of the buildings (the "Names" button hides them). A building that another one hides
+  the skyline and carries the names of the buildings (the "Names" button hides them). The names lie on the water
+  under the skyline, with a line up to each building, and the controls stay at the foot, so that no tower is covered. A building that another one hides
   from the home gets no name.
 - `project_look`: a view may have `opens` (a compass direction) and `marks` (label, bearing, top).

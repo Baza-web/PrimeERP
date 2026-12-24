@@ -6788,10 +6788,14 @@ button.po-buyer-bar {
   color: #fff;
   pointer-events: none;
 }
-.po-outlook-where {
+.po-outlook-foot {
   position: absolute;
   left: 12px;
   bottom: 12px;
+  display: flex;
+  gap: 8px;
+}
+.po-outlook-where {
   display: inline-flex;
   min-height: 40px;
   align-items: center;
@@ -6818,7 +6822,7 @@ button.po-buyer-bar {
 }
 .po-outlook-name b {
   position: absolute;
-  bottom: 0;
+  top: 0;
   transform: translateX(-50%);
   white-space: nowrap;
   border-radius: 999px;
@@ -6831,19 +6835,16 @@ button.po-buyer-bar {
 }
 .po-outlook-name::after {
   position: absolute;
-  top: 0;
+  bottom: 0;
   left: 0;
   width: 1px;
-  height: var(--drop, 0);
-  background: linear-gradient(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.25));
+  height: var(--rise, 0);
+  background: rgb(255 255 255 / 0.85);
   content: '';
 }
 .po-outlook-toggle {
-  position: absolute;
-  top: 12px;
-  left: 12px;
   display: inline-flex;
-  min-height: 44px;
+  min-height: 40px;
   align-items: center;
   gap: 6px;
   border-radius: 999px;
@@ -6862,7 +6863,7 @@ button.po-buyer-bar {
 }
 @media (max-width: 640px) {
   .po-outlook-day input { width: 92px; }
-  .po-outlook-where { bottom: 64px; }
+  .po-outlook-foot { bottom: 60px; }
 }
 .po-stage.is-view { height: clamp(380px, 72vh, 860px); }
 /* the view, always in sight under the home, and the way out to it */
@@ -6926,14 +6927,15 @@ button.po-buyer-bar {
 .po-homeview-bar button[aria-pressed='true'] { border-color: #fbbf24; }
 .po-homeview-bar button:focus-visible { outline: 3px solid #fbbf24; outline-offset: 2px; }
 .po-homeview-bar .is-round { display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; background: rgba(11, 16, 48, 0.72); font-size: 13px; font-weight: 600; }
-/* while looking round, the direction and the evening keep the foot of the stage */
-.po-homeview-bar.is-drawn { inset: 0 0 auto auto; padding: 12px; background: none; }
+/* while looking round, the direction and the evening keep the foot of the stage, and the sky and what stands in it stay free */
+.po-homeview-bar.is-drawn { inset: auto 0 56px; padding: 8px 12px; background: none; }
 @media (max-width: 640px) {
   .po-homeview-bar { padding: 36px 12px 12px; }
   .po-homeview-bar button { min-width: 60px; height: 44px; }
   .po-homeview-bar button img { width: 60px; }
-  /* below the way back to the home, and the direction and the evening at the foot */
-  .po-homeview-bar.is-drawn { inset: 52px 0 auto auto; }
+  .po-homeview-bar.is-drawn { bottom: 102px; }
+  .po-homeview-bar.is-drawn > div { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .po-homeview-bar.is-drawn button { flex: none; }
 }
 /* a pin whose name goes on its left, or waits until it is pointed at */
 .po-pin .po-pin-label { flex: none; }

@@ -57,32 +57,37 @@ function sheet(span: number) {
   }
   return shape
 }
-// the names stand over their buildings as the head turns
+// the names lie on the water under the skyline, each with a line up to its building, so that none covers one
 const point = new THREE.Vector3()
+/** a direction and a height, in degrees, as a place on the stage */
+function onStage(bearing: number, up: number) {
+  const a = THREE.MathUtils.degToRad(between(props.view.faces, bearing))
+  const b = THREE.MathUtils.degToRad(up)
+  point.set(Math.sin(a) * Math.cos(b), Math.sin(b), -Math.cos(a) * Math.cos(b)).multiplyScalar(R)
+  const ahead = point.clone().applyMatrix4(camera.matrixWorldInverse).z < 0
+  point.project(camera)
+  return { x: ((point.x + 1) / 2) * host.value!.clientWidth, y: ((1 - point.y) / 2) * host.value!.clientHeight, ahead }
+}
 let widths: number[] = []
 function name() {
   const el = host.value
   if (!el || !tags.value.length) return
-  const [w, h] = [el.clientWidth, el.clientHeight]
+  // the shore lies lower the higher the home is
+  const shore = -2.5 - props.view.floor * 0.34
   const seen = landmarks.value.map((m, i) => {
-    const a = THREE.MathUtils.degToRad(between(props.view.faces, m.bearing))
-    const b = THREE.MathUtils.degToRad(m.top)
-    point.set(Math.sin(a) * Math.cos(b), Math.sin(b), -Math.cos(a) * Math.cos(b)).multiplyScalar(R)
-    const ahead = point.clone().applyMatrix4(camera.matrixWorldInverse).z < 0
-    point.project(camera)
-    return { i, x: ((point.x + 1) / 2) * w, y: ((1 - point.y) / 2) * h, width: widths[i] || 90, in: ahead && Math.abs(point.x) < 0.98 && Math.abs(point.y) < 1 }
+    const foot = onStage(m.bearing, Math.min(0, m.top))
+    const width = widths[i] || 90
+    return { i, x: foot.x, foot: foot.y, y: onStage(m.bearing, shore).y, width, in: foot.ahead && foot.x > width / 2 && foot.x < el.clientWidth - width / 2 }
   })
   const shown = seen.filter((s) => s.in)
   const rows = rowsOf(shown)
-  // one line of names over the tallest of them, so that no name covers a building
-  const base = Math.min(...shown.map((s) => s.y)) - 14
   for (const s of seen) tags.value[s.i]?.toggleAttribute('hidden', !s.in)
   shown.forEach((s, n) => {
+    const y = s.y + rows[n] * 30
     const tag = tags.value[s.i]
     if (!tag) return
-    const y = Math.max(28, base - rows[n] * 28)
     tag.style.transform = `translate(${s.x.toFixed(1)}px, ${y.toFixed(1)}px)`
-    tag.style.setProperty('--drop', `${Math.max(0, s.y - y).toFixed(1)}px`)
+    tag.style.setProperty('--rise', `${Math.max(0, y - s.foot).toFixed(1)}px`)
   })
 }
 const measure = () => nextTick(() => (widths = tags.value.map((t) => (t.firstElementChild as HTMLElement).offsetWidth)))
@@ -280,10 +285,12 @@ onBeforeUnmount(() => {
         <span v-for="m in landmarks" :key="m.label" ref="tags" class="po-outlook-name" hidden><b>{{ m.label }}</b></span>
       </div>
       <p v-if="landmarks.length" class="sr-only">In this view: {{ landmarks.map((m) => `${m.label}, ${windOf(m.bearing)}`).join('; ') }}.</p>
-      <div class="po-outlook-where"><span class="lucide-compass size-4" aria-hidden="true" /> Looking {{ facing }}</div>
-      <button v-if="landmarks.length" type="button" class="po-outlook-toggle" :aria-pressed="named" @click="named = !named">
-        <span class="lucide-map-pin size-4" aria-hidden="true" /> Names
-      </button>
+      <div class="po-outlook-foot">
+        <div class="po-outlook-where"><span class="lucide-compass size-4" aria-hidden="true" /> Looking {{ facing }}</div>
+        <button v-if="landmarks.length" type="button" class="po-outlook-toggle" :aria-pressed="named" aria-label="Names of the buildings" @click="named = !named">
+          <span class="lucide-map-pin size-4" aria-hidden="true" /> Names
+        </button>
+      </div>
       <div class="po-daynight po-outlook-day">
         <span class="lucide-sun size-4" aria-hidden="true" />
         <label for="po-outlook-evening" class="sr-only">Day to evening</label>
