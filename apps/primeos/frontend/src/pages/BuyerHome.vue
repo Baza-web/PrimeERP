@@ -85,7 +85,9 @@ const cutaway = computed(() => cutaways.value[cutawayPick.value] || cutaways.val
 const outlook = computed(() => home.value.outlook || null)
 const sights = computed(() => home.value.sights || [])
 const hasView = computed(() => !!outlook.value || sights.value.length > 0)
-const drawnView = ref(false)
+const drawnPick = ref(false)
+/** the drawn view is open, not one of the photographic pictures */
+const drawnView = computed(() => drawnPick.value || !sights.value.length)
 const roomPins = computed(() => ((cutaway.value?.hotspots || []) as RoomPin[]).filter((p) => p.target !== 'outlook' || hasView.value))
 const sees = ref<HTMLElement | null>(null)
 const flyIn = computed(() => ofHome('Fly-in')[0] || null)
@@ -272,8 +274,8 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
 
         <section v-if="hasView" ref="sees" class="scroll-mt-4">
           <h2>{{ page.qr ? 'The view from this home' : several ? `The view from ${home.code}` : 'The view from your home' }}</h2>
-          <p class="po-buyer-hint">{{ drawnView ? 'Drag to look round. Slide to see the evening.' : 'Drag to look from side to side.' }}</p>
-          <div class="po-stage po-stage-dark"><HomeView :sights="sights" :outlook="outlook" :label="home.view" @drawn="drawnView = $event" /></div>
+          <p v-if="drawnView" class="po-buyer-hint">Drag to look round. Slide to see the evening.</p>
+          <div class="po-stage po-stage-dark"><HomeView :sights="sights" :outlook="outlook" :label="home.view" @drawn="drawnPick = $event" /></div>
           <p v-if="!drawnView" class="po-buyer-hint mt-3">{{ SIGHTS_NOTE }}</p>
           <p v-else-if="outlook" class="po-buyer-hint mt-3">What this side of the building sees from about {{ levelLabel(outlook.floor).toLowerCase() }}. {{ outlook.note }}</p>
         </section>

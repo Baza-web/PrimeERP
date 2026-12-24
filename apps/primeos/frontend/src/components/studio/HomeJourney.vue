@@ -198,8 +198,8 @@ function theView(key: string, seconds: number): Scene[] {
   const o = props.outlook
   if (props.sights?.length)
     return props.sights.slice(0, 2).map((s, i) => ({
-      key: `${key}-sight-${i}`, kind: 'shot' as const, chapter: 'The view from this side', title: props.view || props.code, sub: s.title, src: s.src, ai: s.ai,
-      from: { x: i ? 72 : 28, y: 50, zoom: 1.04 }, to: { x: i ? 30 : 70, y: 50, zoom: 1.1 }, seconds: seconds + 1,
+      key: `${key}-sight-${i}`, kind: 'shot' as const, chapter: 'The view from this side', title: props.view || props.code, sub: `${s.title} · illustration`, src: s.src, ai: s.ai,
+      from: { x: i ? 59 : 41, y: 50, zoom: 1.16 }, to: { x: i ? 41 : 59, y: 50, zoom: 1.24 }, seconds: seconds + 1,
     }))
   if (!o) return []
   const turn = { key: `${key}-view`, kind: 'shot' as const, chapter: 'The view from this home', title: props.view || props.code, sub: o.note }

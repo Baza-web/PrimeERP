@@ -6093,6 +6093,8 @@ button.po-buyer-bar {
   .po-homeview-bar { padding: 36px 12px 12px; }
   .po-homeview-bar button { min-width: 60px; height: 44px; }
   .po-homeview-bar button img { width: 60px; }
+  /* below the way back to the home, and the direction and the evening at the foot */
+  .po-homeview-bar.is-drawn { inset: 52px 0 auto auto; }
 }
 /* a pin whose name goes on its left, or waits until it is pointed at */
 .po-pin .po-pin-label { flex: none; }

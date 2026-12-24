@@ -53,10 +53,12 @@ function move(e: PointerEvent) {
   offset.value = clamp(dragFrom.offset - (e.clientX - dragFrom.x) / overflow.value)
 }
 const up = () => (dragFrom = null)
+// The page scrolls on under the mouse; a sideways move of the wheel or the trackpad looks round.
 function wheel(e: WheelEvent) {
-  if (!overflow.value) return
+  if (!overflow.value || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return
+  e.preventDefault()
   touched.value = true
-  offset.value = clamp(offset.value + (e.deltaX || e.deltaY) / overflow.value)
+  offset.value = clamp(offset.value + e.deltaX / overflow.value)
 }
 function key(e: KeyboardEvent) {
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
@@ -104,17 +106,18 @@ const needle = computed(() => point(centre.value, 34))
     class="po-pano"
     tabindex="0"
     role="img"
-    :aria-label="`${title}${plain ? '' : ': a 180 degree view'}. Drag or use the arrow keys to look left and right.`"
+    :aria-label="`${title}${plain ? '' : ': a 180 degree view'}.${overflow ? ' Drag or use the arrow keys to look left and right.' : ''}`"
     @pointerdown="down"
     @pointermove="move"
     @pointerup="up"
     @pointercancel="up"
-    @wheel.prevent="wheel"
+    @wheel="wheel"
     @keydown="key"
   >
     <img
       :src="src"
       alt=""
+      :loading="plain ? 'lazy' : undefined"
       draggable="false"
       class="po-pano-img"
       :style="{ height: '100%', width: overflow ? imageWidth + 'px' : '100%', transform: `translateX(${shift}px)` }"

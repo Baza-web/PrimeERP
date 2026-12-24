@@ -681,7 +681,9 @@ const light = useSunHome(() => {
 })
 const canSetSun = computed(() => !realShape.value && !!data.value?.can_manage.project && !presenting.value && viewNames.value.length > 0)
 const OUTLOOK = 'outlook'
-const drawnView = ref(false)
+const drawnPick = ref(false)
+/** the drawn view is open, not one of the photographic pictures */
+const drawnView = computed(() => drawnPick.value || !sights.value.length)
 type UnitTab = 'home' | 'outlook' | 'views' | 'film' | 'photos' | 'tour' | 'plan' | 'sun' | 'model'
 const unitTab = ref<UnitTab>('photos')
 const sceneRow = ref<string | null>(null)
@@ -1148,7 +1150,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                       </div>
                     </template>
                     <template v-else-if="unitTab === 'outlook'">
-                      <HomeView v-if="hasView" :sights="sights" :outlook="outlook" :label="unit.view" @drawn="drawnView = $event" />
+                      <HomeView v-if="hasView" :sights="sights" :outlook="outlook" :label="unit.view" @drawn="drawnPick = $event" />
                     </template>
                     <template v-else-if="unitTab === 'views'">
                       <PanoramaViewer v-if="views[viewIndex]" :src="views[viewIndex].url" :title="views[viewIndex].title" />
