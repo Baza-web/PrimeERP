@@ -130,7 +130,9 @@ const presenting = ref(false)
 const filled = ref(false)
 const root = ref<HTMLElement | null>(null)
 
-const data = computed(() => building.data as null | {
+/** the project that is asked for: an answer about another one that comes in late is not shown */
+const wanted = ref('')
+const data = computed(() => (building.data?.project.name === wanted.value ? building.data : null) as null | {
   project: {
     name: string
     project_name: string
@@ -148,6 +150,12 @@ const data = computed(() => building.data as null | {
   unit_types: Record<string, UnitType>
   units: Unit[]
 })
+watch(
+  () => building.data,
+  (got) => {
+    if (got && wanted.value && got.project.name !== wanted.value) building.submit({ project: wanted.value })
+  },
+)
 const built = computed(() => {
   const t = data.value?.timeline
   return t && t.milestones.length && t.percent_complete !== null ? Math.floor(t.percent_complete) : null
@@ -168,51 +176,46 @@ function projectAdded(doc: { name?: string }) {
   if (doc?.name) openProject(doc.name)
 }
 
-// Find my home from the first screen, and from the search: the project is chosen first when there are several.
-const choosing = ref(false)
-const findNext = ref(false)
+// Find my home stands on the first screen too: the homes of one project are read for it there.
+const finder = ref<InstanceType<typeof FindHome> | null>(null)
 let handled: unknown = null
 const homeNext = ref('')
 const withHomes = computed(() => ((projects.data || []) as { name: string; project_name: string; available: number }[]).filter((p) => p.available))
-function findIn(name: string) {
-  openProject(name)
-  findNext.value = true
+function read(name: string) {
+  if (wanted.value === name && (data.value || building.loading)) return
+  wanted.value = name
+  wish.value = noWish()
+  building.submit({ project: name })
 }
-function findHome() {
-  if (withHomes.value.length === 1) findIn(withHomes.value[0].name)
-  else choosing.value = !choosing.value
-}
-// ?find=1 opens it, ?project=…&home=… goes to one home
+watch([withHomes, stage], ([list, at]) => {
+  if (at !== 'projects' || !list.length || list.some((p) => p.name === wanted.value)) return
+  read([...list].sort((a, b) => b.available - a.available)[0].name)
+})
+// ?find=1 puts the person in the finder, ?project=…&home=… goes to one home
 watch(
   [() => route.query, () => projects.data],
-  ([query, list]) => {
+  async ([query, list]) => {
     if (!list || handled === query) return
     handled = query
     const project = String(query.project || '')
     if (project && list.some((p: any) => p.name === project)) {
       openProject(project)
       homeNext.value = String(query.home || '')
-      findNext.value = !!query.find
     } else if (query.find) {
-      if (stage.value === 'building' && data.value) startFind()
-      else if (withHomes.value.length === 1) findIn(withHomes.value[0].name)
-      else choosing.value = true
+      await nextTick()
+      finder.value?.focus()
     }
   },
 )
 watch(data, async (now) => {
-  if (!now || !(homeNext.value || findNext.value)) return
+  if (!now || !homeNext.value) return
   await nextTick()
-  if (homeNext.value) openUnitByName(homeNext.value)
-  else if (findNext.value && onSale.value.length) startFind()
+  openUnitByName(homeNext.value)
   homeNext.value = ''
-  findNext.value = false
 })
 
 function openProject(name: string) {
   settingUp.value = false
-  choosing.value = false
-  findNext.value = false
   homeNext.value = ''
   pinningHomes.value = false
   window.clearTimeout(closeTimer)
@@ -221,17 +224,17 @@ function openProject(name: string) {
   floorKey.value = null
   unitName.value = null
   band.value = null
-  buildingView.value = 'stack'
   choseDiagram = false
-  clearFind()
   buyer.value = ''
   meeting.on = false
   picked.value = []
   comparing.value = false
   selling.value = false
   stage.value = 'building'
-  // not the last project's building while this one loads
-  building.reset()
+  if (wanted.value !== name) wish.value = noWish()
+  wanted.value = name
+  // the building already read for the finder is shown at once, and read again for what has changed since
+  buildingView.value = facadePhoto.value ? 'picture' : 'stack'
   building.submit({ project: name })
 }
 /** The keyboard goes on from the bar when what it was on has gone. */
@@ -567,22 +570,14 @@ const totals = computed(() => {
 })
 
 // ---- find my home: what the buyer wants, and the homes on sale that fit ------------------------
-const finding = ref(false)
 const noWish = (): Wish => ({ budget: null, bedrooms: 0, view: '' })
 const wish = ref<Wish>(noWish())
-function clearFind() {
-  finding.value = false
-  wish.value = noWish()
-}
 const typeOf = (u: Unit) => data.value?.unit_types[u.unit_type || ''] || null
 const onSale = computed(() => (data.value?.units || []).filter((u) => u.status === 'Available'))
-const salePrices = computed(() => {
-  const prices = onSale.value.map((u) => u.list_price || 0).filter(Boolean)
-  return prices.length ? { low: Math.min(...prices), high: Math.max(...prices) } : null
-})
+const salePrices = computed(() => onSale.value.map((u) => u.list_price || 0).filter(Boolean))
 const bedroomChoices = computed(() => [...new Set(onSale.value.map((u) => typeOf(u)?.bedrooms || 0).filter(Boolean))].sort((a, b) => a - b))
 const viewChoices = computed(() => [...new Set(onSale.value.map((u) => u.view || '').filter(Boolean))].sort())
-const wished = computed(() => finding.value && (wish.value.budget !== null || !!wish.value.bedrooms || !!wish.value.view))
+const wished = computed(() => (showPrices.value && wish.value.budget !== null) || !!wish.value.bedrooms || !!wish.value.view)
 const fitting = computed(() =>
   !wished.value
     ? []
@@ -597,12 +592,29 @@ const fitting = computed(() =>
         .sort((a, b) => (a.list_price || Infinity) - (b.list_price || Infinity) || a.unit_code.localeCompare(b.unit_code, undefined, { numeric: true })),
 )
 const matches = computed(() => (wished.value ? new Set(fitting.value.map((u) => u.name)) : null))
-function startFind() {
-  unitName.value = null
-  finding.value = true
+function lightUp() {
   if (floorKey.value) closeLevel()
   if (buildingView.value !== 'picture' && buildingView.value !== 'stack') buildingView.value = facadePhoto.value && !choseDiagram ? 'picture' : 'stack'
-  explore()
+}
+// what is asked for lights up on the building at once; a home that is open stays open
+watch(wish, () => {
+  if (stage.value === 'building' && data.value && !unit.value && wished.value) lightUp()
+})
+/** To the homes that fit: the building with its list; on a narrow screen the list itself. */
+async function showFound() {
+  if (stage.value === 'projects') openProject(wanted.value)
+  unitName.value = null
+  lightUp()
+  await nextTick()
+  const list = narrow() ? root.value?.querySelector('.po-fits') : null
+  if (list) list.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
+  else explore()
+}
+/** A price in few letters, for the choice of budgets: LKR 150M, and 150M where there is little room. */
+const small = window.matchMedia('(max-width: 639px)').matches
+const shortMoney = (v: number) => {
+  const r = shownRate.value
+  return `${small ? '' : r ? r.currency : baseCurrency.value} ${new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(r ? v / r.rate : v)}`.trim()
 }
 
 // ---- the homes a buyer likes: up to six to send them, two or three of them to compare side by side ----------------------------------------
@@ -1166,6 +1178,24 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
         </div>
       </div>
 
+      <FindHome
+        v-if="stage === 'projects' ? withHomes.length : onSale.length"
+        ref="finder"
+        v-model="wish"
+        :prices="salePrices"
+        :bedrooms="bedroomChoices"
+        :views="viewChoices"
+        :found="fitting.length"
+        :on-sale="onSale.length"
+        :show-prices="showPrices"
+        :short="shortMoney"
+        :busy="building.loading"
+        :projects="stage === 'projects' ? withHomes : undefined"
+        :project="wanted"
+        @update:project="read"
+        @show="showFound"
+      />
+
       <!-- 1. projects -->
       <template v-if="stage === 'projects'">
         <div v-if="projects.loading && !projects.data" class="text-sm text-gray-500">Loading…</div>
@@ -1177,23 +1207,6 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
           <button v-if="can('Project', 'create')" type="button" class="po-btn-primary mt-3" @click="newProject = true"><span class="lucide-plus size-4" aria-hidden="true" /> Add new project</button>
         </div>
         <template v-else>
-        <section v-if="withHomes.length" class="po-find mb-5" aria-label="Find my home">
-          <div class="po-find-head items-center">
-            <div>
-              <div class="po-find-title">Find my home</div>
-              <div class="po-find-count">By budget, bedrooms and view. The homes that fit light up on the building.</div>
-            </div>
-            <button type="button" class="po-btn-gold flex-none" :aria-expanded="withHomes.length > 1 ? choosing : undefined" @click="findHome">
-              <span class="lucide-search size-4" aria-hidden="true" /> Find<span class="hidden sm:inline">&nbsp;a home</span>
-            </button>
-          </div>
-          <div v-if="choosing" class="mt-4">
-            <span class="po-find-label">In which project?</span>
-            <div class="flex flex-wrap gap-2">
-              <button v-for="p in withHomes" :key="p.name" type="button" class="po-find-chip" @click="findIn(p.name)">{{ p.project_name }} · {{ p.available }}</button>
-            </div>
-          </div>
-        </section>
         <div class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
           <button v-for="p in projects.data" :key="p.name" type="button" class="po-project-card group" @click="openProject(p.name)">
             <div class="po-project-cover">
@@ -1572,9 +1585,6 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                   <button v-if="data.units.length" type="button" class="po-btn-gold" @click="explore">
                     <span class="lucide-building-2 size-4" aria-hidden="true" /> Explore the {{ wings.length > 1 ? 'building' : 'tower' }}
                   </button>
-                  <button v-if="onSale.length" type="button" class="po-btn-glass" @click="startFind">
-                    <span class="lucide-search size-4" aria-hidden="true" /> Find my home
-                  </button>
                   <button v-if="welcomePictures.length" type="button" class="po-btn-glass" @click="askName">
                     <span class="lucide-sparkles size-4" aria-hidden="true" /> Welcome a buyer
                   </button>
@@ -1607,20 +1617,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
               @close="settingUp = false"
             />
             <div v-else-if="!data.units.length" class="po-empty mb-5">The homes of this project are not entered yet.</div>
-            <div v-if="data.units.length || data.media.length || data.project.profile || data.timeline?.milestones.length" ref="stageEl" class="po-beside grid scroll-mt-4 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
-              <FindHome
-                class="xl:col-span-2"
-                v-if="finding"
-                v-model="wish"
-                :prices="salePrices"
-                :bedrooms="bedroomChoices"
-                :views="viewChoices"
-                :found="fitting.length"
-                :on-sale="onSale.length"
-                :show-prices="showPrices"
-                :money="(v) => money(v)"
-                @close="clearFind"
-              />
+            <div v-if="data.units.length || data.media.length || data.project.profile || data.timeline?.milestones.length" ref="stageEl" class="po-beside grid scroll-mt-32 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
               <div class="min-w-0">
                 <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div class="po-tabs" role="tablist" aria-label="Building views">
@@ -1642,9 +1639,6 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                     <button v-if="projectModel" type="button" role="tab" class="po-tab" :class="buildingView === 'model' ? 'po-tab-active' : ''" :aria-selected="buildingView === 'model'" @click="buildingView = 'model'">Architect's model</button>
                   </div>
                   <div class="flex flex-wrap gap-2">
-                    <button v-if="!finding && onSale.length" type="button" class="po-btn" @click="startFind">
-                      <span class="lucide-search size-4" aria-hidden="true" /> Find my home
-                    </button>
                     <button v-if="!presenting && buildingView === 'floor' && floorCutaway && data.can_manage.project && homeSlots.length" type="button" class="po-btn" :aria-pressed="pinningHomes" @click="pinningHomes = !pinningHomes">
                       <span class="lucide-map-pin size-4" aria-hidden="true" /> {{ pinningHomes ? 'Placing home pins' : 'Place home pins' }}
                     </button>
@@ -1841,7 +1835,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                 </template>
                 <!-- the homes that fit what the buyer asked for -->
                 <template v-else-if="wished">
-                  <div class="border-b border-gray-100 px-5 py-4">
+                  <div class="po-fits scroll-mt-32 border-b border-gray-100 px-5 py-4">
                     <div class="text-lg font-bold text-gray-900">{{ fitting.length }} {{ fitting.length === 1 ? 'home fits' : 'homes fit' }}</div>
                     <div class="text-sm text-gray-500">{{ showPrices ? 'Lowest price first. ' : '' }}Choose one to go inside.</div>
                   </div>

@@ -3616,82 +3616,113 @@ i.po-unit-sold {
 
 /* ---- Studio: find my home, the welcome, and holding a home from the picture ---- */
 .po-find {
-  border-radius: 18px;
+  position: sticky;
+  /* the page's own space above is not left open over it */
+  top: -14px;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 20px;
+  border-radius: 16px;
   background: linear-gradient(135deg, #1e1b4b 0%, #3730a3 60%, #5b21b6 100%);
-  padding: 16px 18px;
+  box-shadow: 0 10px 28px rgba(30, 27, 75, 0.28);
+  padding: 10px 14px;
   color: #ffffff;
 }
 .po-find-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+  flex: none;
 }
 .po-find-title {
-  font-size: 1.2rem;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 1.05rem;
   font-weight: 800;
 }
 .po-find-count {
-  font-size: 14px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
   color: #e0e7ff;
 }
 .po-find-count strong {
-  font-size: 1.15rem;
   color: #fcd34d;
 }
 .po-find-fields {
   display: flex;
-  flex-wrap: wrap;
-  gap: 14px 30px;
-  margin-top: 14px;
-}
-.po-find-field {
   min-width: 0;
+  flex: 1 1 320px;
+  gap: 8px;
 }
-.po-find-field:has(input) {
-  flex: 1 1 240px;
-}
-.po-find-field label,
-.po-find-label {
-  display: block;
-  margin-bottom: 6px;
-  font-size: 13px;
-  font-weight: 700;
-  color: #e0e7ff;
-}
-.po-find-value {
-  margin-left: 6px;
-  font-variant-numeric: tabular-nums;
-  color: #fcd34d;
-}
-.po-find-field input[type='range'] {
+.po-find-pick {
   height: 44px;
-  width: 100%;
+  min-width: 0;
+  flex: 1 1 0;
   cursor: pointer;
-  accent-color: #fbbf24;
-}
-.po-find-chip {
-  min-height: 44px;
-  min-width: 44px;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  border-radius: 999px;
-  padding: 0 16px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 12px;
+  background-color: rgba(255, 255, 255, 0.12);
+  padding: 0 28px 0 12px;
   font-size: 14px;
   font-weight: 700;
-  cursor: pointer;
-  transition: background 0.2s ease;
+  color: #ffffff;
+  text-overflow: ellipsis;
 }
-.po-find-chip:hover {
-  background: rgba(255, 255, 255, 0.14);
+.po-find-pick option {
+  color: #1f2340;
 }
-.po-find-chip[aria-pressed='true'] {
-  border-color: transparent;
-  background: linear-gradient(135deg, #fcd34d 0%, #f59e0b 100%);
-  color: #3b2300;
+.po-find-pick:disabled {
+  cursor: default;
+  opacity: 0.7;
 }
-.po-find-chip:focus-visible {
+.po-find-pick:focus-visible {
   outline: 2px solid #ffffff;
   outline-offset: 2px;
+}
+.po-find-pick.po-find-set {
+  border-color: #fcd34d;
+  background-color: #fcd34d;
+  color: #3b2300;
+}
+.po-find-do {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+@media (max-width: 639px) {
+  .po-find {
+    gap: 8px;
+    padding: 8px 10px 10px;
+  }
+  .po-find-head {
+    flex: 1 1 auto;
+  }
+  .po-find-title {
+    font-size: 15px;
+  }
+  .po-find-title > span {
+    display: none;
+  }
+  .po-find-fields {
+    order: 3;
+    display: grid;
+    flex: 1 0 100%;
+    grid-template-columns: 1.15fr 1.25fr 1fr;
+    gap: 6px;
+  }
+  .po-find-fields:has(> :nth-child(2):last-child),
+  .po-find-fields:has(> :nth-child(4)) {
+    grid-template-columns: 1fr 1fr;
+  }
+  .po-find-pick {
+    background-position: right 3px center;
+    padding: 0 18px 0 8px;
+    font-size: 14px !important;
+  }
+  .po-find-do button {
+    padding: 0 12px;
+  }
 }
 .po-facade-dim {
   fill: rgba(6, 9, 32, 0.66);

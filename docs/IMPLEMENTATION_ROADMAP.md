@@ -444,6 +444,6 @@ Each feature is built as a complete vertical slice: database → backend service
 - [x] Answers to 26 objections with a listening help panel, follow-ups after each meeting, and a sales manager's overview, on the new Meetings screen (D46).
 - [x] My Workspace: whom to contact today and why, the message begun, contacts written down, the morning summary and one notice each morning (D47).
 - [x] One search box for every record and screen, with a card for buyers and homes (D48).
-- [x] Find my home on the Studio's first screen, in Properties and in the search box (D48).
+- [x] Find my home always in sight in the Studio, and in Properties, the menu and the search box (D48).
 - [x] Hide a project and bring it back; nothing is deleted (D49).
 - [x] Add a new project in the Studio, step by step, with its homes entered floor by floor in one go (D50).

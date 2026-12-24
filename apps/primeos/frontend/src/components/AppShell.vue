@@ -107,12 +107,16 @@ const businessGroups: { title: string; items: NavItem[] }[] = [
 // the person was given access (accounts_desk/access.py decides).
 const accountsGroup = { title: 'Accounts', items: [{ label: 'Accounts', to: '/prime-os/accounts', icon: 'lucide-calculator' }] }
 if (!onPlatform.value) loadAccounts()
+const findPlaces = ['/prime-os/studio', '/prime-os/properties']
 const navGroups = computed(() => {
   if (onPlatform.value) return []
   // only what the subscription opens; a group with nothing left in it goes too
   const open = businessGroups
     .map((g) => ({ ...g, items: g.items.filter((i) => planOpens(i.to)) }))
     .filter((g) => g.items.length)
+  // finding a home by budget, bedrooms and view: on the building where there is a Studio, in the list of homes else
+  const sales = open.find((g) => g.items.some((i) => findPlaces.includes(i.to)))
+  if (sales) sales.items.unshift({ label: 'Find my home', to: `${findPlaces.find((to) => sales.items.some((i) => i.to === to))}?find=1`, icon: 'lucide-search' })
   if (!accounts.on) return open
   const at = open.findIndex((g) => g.title === 'Group Operations')
   return [...open.slice(0, at), accountsGroup, ...open.slice(at)]
@@ -121,9 +125,8 @@ const navGroups = computed(() => {
 /** every screen of the menu, for the search */
 const allScreens = computed(() => {
   const menu = [...navTop.value, ...navGroups.value.flatMap((g) => g.items)]
-  // finding a home by budget, bedrooms and view: on the building where there is a Studio, in the list of homes else
-  const place = ['/prime-os/studio', '/prime-os/properties'].find((to) => menu.some((s) => s.to === to))
-  return place ? [{ label: 'Find my home', text: 'By budget, bedrooms and view', to: `${place}?find=1`, icon: 'lucide-house', first: true }, ...menu] : menu
+  const find = menu.find((s) => s.label === 'Find my home')
+  return find ? [{ ...find, text: 'By budget, bedrooms and view', first: true }, ...menu.filter((s) => s !== find)] : menu
 })
 
 const initials = computed(() => {
@@ -255,7 +258,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
               :key="item.to"
               :to="item.to"
               class="po-nav-item"
-              active-class="po-nav-active"
+              :active-class="item.label === 'Find my home' ? '' : 'po-nav-active'"
+              :exact-active-class="item.label === 'Find my home' ? '' : 'po-nav-active'"
               @click="drawerOpen = false"
             >
               <span :class="item.icon" aria-hidden="true" />
