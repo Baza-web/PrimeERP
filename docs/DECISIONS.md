@@ -590,3 +590,7 @@ had other towers painted on it. A buyer from Colombo sees at once that this is n
   red-roofed hotels by the Green, and the Grand Hyatt further south (229.5 m, CTBUH). The day sky is bluer for the same
   reason. The photographs were used to look at only and none is shown in the product. They are marked free to use
   (CC0), but were uploaded by someone other than the photographer, so ask the photographer before showing one.
+- **The light of the views** (the owner asked for a "wow" look): by day a late, warm sun from the sea side, a deep blue
+  sky and clear air that grows paler with distance; after dark the blue hour with a warm band where the sun went down,
+  windows of different brightness, lit yachts and restaurant, and a glow round the lights. This is the finish of the
+  picture only. What stands where, and how high, is not touched by it.
