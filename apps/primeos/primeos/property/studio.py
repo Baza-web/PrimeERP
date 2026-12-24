@@ -264,6 +264,7 @@ def projects(company=None):
 			"sold": by_status.get("Sold", 0) + by_status.get("Handed Over", 0),
 			"floors": cint(floors.get(row.name)),
 			"built": progress[row.name]["percent_complete"],
+			"built_is_sample": progress[row.name]["is_sample_data"],
 		})
 	return out
 

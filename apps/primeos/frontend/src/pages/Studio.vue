@@ -1215,8 +1215,8 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
               </div>
               <div class="mt-4 flex items-center justify-between text-sm">
                 <span class="text-gray-500">{{ p.floors ? `${p.floors} floor${p.floors > 1 ? 's' : ''}` : 'Floors not set' }}</span>
-                <span v-if="p.built !== null && p.built !== undefined" class="po-mini-progress mx-3 flex-1 text-gray-700" :aria-label="`${Math.floor(p.built)}% built`">
-                  <span aria-hidden="true"><span :style="{ width: `${p.built}%` }" /></span>{{ Math.floor(p.built) }}% built
+                <span v-if="p.built !== null && p.built !== undefined" class="po-mini-progress mx-3 flex-1 text-gray-700" :aria-label="`${Math.floor(p.built)}% built${p.built_is_sample ? ', sample figure' : ''}`">
+                  <span aria-hidden="true"><span :style="{ width: `${p.built}%` }" /></span>{{ Math.floor(p.built) }}% built{{ p.built_is_sample ? ' (sample)' : '' }}
                 </span>
                 <span class="font-semibold text-indigo-700">Open <span class="lucide-arrow-right inline-block size-4 align-[-3px]" aria-hidden="true" /></span>
               </div>
@@ -1552,7 +1552,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                   <div><dt>Sold</dt><dd class="text-indigo-200">{{ totals.sold }}</dd></div>
                   <div v-if="showPrices && fromPrice"><dt>From</dt><dd>{{ money(fromPrice) }}</dd></div>
                   <div v-if="built !== null">
-                    <dt>Built</dt>
+                    <dt>Built{{ data.timeline?.is_sample_data ? ' (sample)' : '' }}</dt>
                     <dd class="text-emerald-300">{{ built }}%</dd>
                   </div>
                 </dl>

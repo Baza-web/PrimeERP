@@ -504,5 +504,7 @@ From the user's sales playbook (study: `docs/playbook/PHASE0_SALES_PLAYBOOK.md`;
   what is done, and opens later under "Project set-up".
 - **Homes are added in one go** (`property/add_homes.py`): what stands on a floor, and from which floor to which. The
   number and the codes are shown first; then all are entered, or none. At most 1000 at a time.
+- The percentage built says "(sample)" while any stage is sample data. Prime Marina's seven stages (18% in all) are sample,
+  without dates, until the figures from site are entered.
 - The building, its floors and a sample floor layout draw themselves from the homes. Real drawings, photos and films are
   uploaded in the same place. A photo-real model like Prime Marina's is separate work for each project.
