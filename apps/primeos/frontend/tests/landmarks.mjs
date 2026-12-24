@@ -18,11 +18,16 @@ assert.equal(opensAcross({ faces: 155, span: 170, opens: 104 }), 20)
 assert.deepEqual(rowsOf([{ x: 100, width: 80 }, { x: 140, width: 80 }, { x: 260, width: 80 }]), [0, 1, 0])
 assert.deepEqual(rowsOf([{ x: 260, width: 80 }, { x: 140, width: 80 }, { x: 100, width: 80 }]), [0, 1, 0])
 assert.deepEqual(rowsOf([]), [])
-// a picture that looks like a photograph leads wherever there is one
+// a picture that looks like a photograph leads wherever there is one: the home's own view when it is one
 const ai = [{ ai: true }]
 assert.equal(photosLead(ai, null), true)
 assert.equal(photosLead(ai, { day: '', marks: [] }), true)
 assert.equal(photosLead([{ ai: false }], { day: '', marks: [{ label: 'Lotus Tower', bearing: 93, top: 8 }] }), true)
 assert.equal(photosLead([], { day: '' }), false)
+assert.equal(photosLead([{ ai: false }], { day: '', concept: true }), false)
+assert.equal(photosLead([], { day: '', concept: true }), false)
+const { outlookLine } = await vite.ssrLoadModule('/src/components/studio/homeJourney.ts')
+assert.equal(outlookLine({ floor: 11, night_floor: 7, concept: true }, 'Drawn.'), 'What this side of the building sees from about level 11. The evening picture is from about level 7. An AI concept visual made from the plans of the building, not a photograph. What stands around may change.')
+assert.equal(outlookLine({ floor: 0 }, 'Drawn.'), 'What this side of the building sees from about ground floor. Drawn.')
 await vite.close()
 console.log('landmarks: the way a view opens, the names over the skyline and which picture leads')

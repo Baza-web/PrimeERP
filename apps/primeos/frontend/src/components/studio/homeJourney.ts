@@ -28,6 +28,15 @@ export interface JourneyHome {
 /** What a project calls its parts, from their own names. */
 export const partName = (names: string[]) => (names.some((n) => /^tower\b/i.test(n)) ? 'Tower' : 'Wing')
 export const levelLabel = (floor: number, span = 1) => (span > 1 ? `Levels ${floor || 'G'}–${floor + span - 1}` : floor ? `Level ${floor}` : 'Ground floor')
+/** What a home's own view is, in words under it: how high it was made, and what kind of picture it is. */
+export const outlookLine = (view: { floor: number; night_floor?: number | null; concept?: boolean | null }, note = '') =>
+  [
+    `What this side of the building sees from about ${levelLabel(view.floor).toLowerCase()}.`,
+    view.night_floor == null ? '' : `The evening picture is from about ${levelLabel(view.night_floor).toLowerCase()}.`,
+    view.concept ? 'An AI concept visual made from the plans of the building, not a photograph. What stands around may change.' : note,
+  ]
+    .filter(Boolean)
+    .join(' ')
 
 export function journeyOf(
   home: JourneyHome,

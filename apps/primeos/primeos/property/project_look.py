@@ -17,7 +17,8 @@ Beside project.json (property/project_book.py) a project may have a look.json, w
   sky: the sky over it, with the front of the building in the middle.
 - views: what is seen from the homes, one picture for each side at some of its floors, day and evening.
   `opens` is the compass direction it opens towards, `marks` the known buildings in it (label, bearing, top:
-  degrees above level).
+  degrees above level), `concept` that it was finished by AI to look like a photograph (an AI concept visual),
+  `night_floor` the floor the evening picture was made for, when that is another one.
 - sights: photographic pictures of what is seen, best first: (file, title, `faces`: the sides of the building
   they fit, `floors`: from and to, `concept`: whether it is an AI concept visual and not the brochure's).
 - note: what these pictures are, in words a buyer reads.

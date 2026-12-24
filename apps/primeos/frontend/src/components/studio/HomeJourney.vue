@@ -54,7 +54,7 @@ const props = defineProps<{
   arrival?: { src: string; title: string; ai?: boolean } | null
   /** what this home sees from its own side, near its own floor, by day and in the evening */
   /** `x`: where across the picture the view is at its best */
-  outlook?: { day: string; night: string; note?: string; marks?: Landmark[] | null; x?: number } | null
+  outlook?: { day: string; night: string; note?: string; concept?: boolean | null; marks?: Landmark[] | null; x?: number } | null
   /** photographic pictures of what is seen from its side and height: they end the way before the drawn view does */
   sights?: Sight[]
   /** what is around the building, behind the level seen from above */
@@ -203,7 +203,7 @@ function theView(key: string, seconds: number): Scene[] {
       from: { x: i ? 59 : 41, y: 50, zoom: 1.16 }, to: { x: i ? 41 : 59, y: 50, zoom: 1.24 }, seconds: seconds + 1,
     }))
   if (!o) return []
-  const turn = { key: `${key}-view`, kind: 'shot' as const, chapter: 'The view from this home', title: props.view || props.code, sub: o.note }
+  const turn = { key: `${key}-view`, kind: 'shot' as const, chapter: 'The view from this home', title: props.view || props.code, sub: o.note, ai: !!o.concept }
   const mid: Frame = { x: 50, y: 50, zoom: 1.04 }
   // a view with a skyline in it shows that by day, and comes back to it when its lights are on
   const best = o.x == null || o.x === 50 ? null : { x: o.x, y: 44, zoom: 1.5 }

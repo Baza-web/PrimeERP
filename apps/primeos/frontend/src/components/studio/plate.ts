@@ -24,7 +24,7 @@ export interface PlateThing {
   height?: number
   at: Point[]
 }
-/** What a home sees: a computer picture taken from its side of the building, near its own floor. */
+/** What a home sees: a picture made from its own side of the building, near its own floor. */
 export interface Outlook {
   day: string
   night: string
@@ -34,6 +34,10 @@ export interface Outlook {
   /** the floor it was taken on */
   floor: number
   note?: string
+  /** finished by AI to look like a photograph (an AI concept visual), where the others are plain computer pictures */
+  concept?: boolean | null
+  /** the floor the evening picture was made for, when that is another one */
+  night_floor?: number | null
   /** the compass direction it opens towards, when that is not the middle */
   opens?: number | null
   /** the known buildings in it: their names, directions and how high their tops stand, in degrees from level */
@@ -50,14 +54,16 @@ export interface Sight {
   title: string
   ai: boolean
 }
-/** Whether the pictures that look like photographs open first. They do wherever there is one: the picture drawn by
- *  computer from the home's own side is there to look round in. */
-export const photosLead = (sights: Sight[], outlook?: { day: string } | null) => sights.length > 0 || !outlook
+/** Whether the pictures of this side of the building open before the home's own view. A picture that looks like a
+ *  photograph opens first: the home's own view when it is finished like one, or else the brochure's. A view drawn
+ *  plainly by computer never leads where there is a photographic picture. */
+export const photosLead = (sights: Sight[], outlook?: { day: string; concept?: boolean | null } | null) =>
+  !outlook || (sights.length > 0 && !outlook.concept)
 const WINDS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']
 /** A bearing in words: 155 is south-east. */
 export const windOf = (bearing: number) => WINDS[Math.round((((bearing % 360) + 360) % 360) / 45) % 8]
 export const SIGHTS_NOTE =
-  'Illustrations of what lies on this side of the building, not taken from this very home. What stands around may change. “Look round” shows the direction and the height of this home.'
+  'Illustrations of what lies on this side of the building, not taken from this very home. What stands around may change. The picture to look round in shows the direction and the height of this home.'
 /** The computer pictures made from the outline and the floor plans (property/project_look.py). */
 export interface Look {
   note: string

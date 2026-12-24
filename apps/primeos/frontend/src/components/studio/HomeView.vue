@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The view from a home: the photographic pictures that fit its side of the building and its height, and the
-// picture drawn from where it really stands, to look round in. Which comes first: see photosLead.
+// picture made from where it really stands, to look round in. Which comes first: see photosLead.
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import PanoramaViewer from './PanoramaViewer.vue'
 import { photosLead, type Outlook, type Sight } from './plate'
@@ -29,7 +29,7 @@ watch(sight, (s) => emit('drawn', !s), { immediate: true })
       <PanoramaViewer v-if="sight" :key="sight.src" class="po-homeview-picture" :src="sight.src" :title="sight.title" plain />
       <OutlookViewer v-else-if="outlook" :view="outlook" :label="label" />
     </Transition>
-    <span v-if="sight?.ai" class="po-ai-tag"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> AI concept visual</span>
+    <span v-if="sight ? sight.ai : outlook?.concept" class="po-ai-tag"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> AI concept visual</span>
     <div class="po-homeview-bar" :class="{ 'is-drawn': !sight }">
       <p v-if="sight">{{ sight.title }}</p>
       <div v-if="choices > 1" role="group" aria-label="Pictures of the view">

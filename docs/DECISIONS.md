@@ -576,6 +576,15 @@ had other towers painted on it. A buyer from Colombo sees at once that this is n
   everywhere, also in the walkthrough; the drawn view stands behind "Look round", because only it is made for that very
   side and floor. The pools and the bridge from a balcony are shown to the homes over the pools (255) too, with the
   words "from the next wing", since those homes see the same place from another side.
+- **The home's own view now looks like a photograph too, and leads** (the owner approved the credits, 24 December). All 15 day
+  views and 10 evening views were finished by an AI over our own computer pictures: every building, floor, boat and tree
+  keeps its place, only the materials and the light change. Each was laid over the picture it was made from and compared.
+  A view with `concept` in look.json opens first and carries "AI concept visual"; the brochure's pictures follow it.
+  A plain computer view still stands behind the brochure's pictures.
+- Five day views have no evening picture of their own and borrow the one from another floor of the same side
+  (`night_floor`; the line under the picture says so).
+- Known differences from our own pictures: on the marina side the two ITC towers are a little squarer by day from levels 7, 11 and 16,
+  and from level 13 on the side of the bridge (175) the recess between two wings came out as a plain wall by day.
 - The drawn view opens facing the skyline and carries the names of the buildings (the "Names" button hides them). The
   names lie on the water under the skyline, with a line up to each building, and the controls stay at the foot, so that
   no tower is covered. A building that another one hides from the home gets no name.

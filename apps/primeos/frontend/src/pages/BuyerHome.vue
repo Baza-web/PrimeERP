@@ -10,7 +10,7 @@ import StoreyBar from '../components/studio/StoreyBar.vue'
 import { homeStoreys } from '../components/studio/storeys'
 import { opensAcross } from '../components/studio/landmarks'
 import HomeJourney from '../components/studio/HomeJourney.vue'
-import { journeyOf, levelLabel } from '../components/studio/homeJourney'
+import { journeyOf, outlookLine } from '../components/studio/homeJourney'
 import type { Around } from '../components/studio/around'
 import LevelPlan from '../components/studio/LevelPlan.vue'
 import ProjectAbout from '../components/studio/ProjectAbout.vue'
@@ -233,7 +233,7 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
               :arrival="arrival"
               :around="around"
               :sights="sights"
-              :outlook="outlook ? { day: outlook.day, night: outlook.night, marks: outlook.marks, x: opensAcross(outlook), note: 'From its own side, near its floor · illustration' } : null"
+              :outlook="outlook ? { day: outlook.day, night: outlook.night, concept: outlook.concept, marks: outlook.marks, x: opensAcross(outlook), note: 'From its own side, near its floor · illustration' } : null"
               :sample="home.sample"
               @explore="goTo(inside)"
             />
@@ -286,7 +286,7 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
           <p v-if="drawnView" class="po-buyer-hint">Drag to look round. Slide to see the evening.</p>
           <div class="po-stage po-stage-dark"><HomeView :sights="sights" :outlook="outlook" :label="home.view" @drawn="drawnPick = $event" /></div>
           <p v-if="!drawnView" class="po-buyer-hint mt-3">{{ SIGHTS_NOTE }}</p>
-          <p v-else-if="outlook" class="po-buyer-hint mt-3">What this side of the building sees from about {{ levelLabel(outlook.floor).toLowerCase() }}. {{ outlook.note }}</p>
+          <p v-else-if="outlook" class="po-buyer-hint mt-3">{{ outlookLine(outlook, outlook.note) }}</p>
         </section>
 
         <section v-if="building.length || inProject('Panorama')">

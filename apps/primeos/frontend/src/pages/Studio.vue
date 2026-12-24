@@ -30,7 +30,7 @@ import AroundView from '../components/studio/AroundView.vue'
 import type { Around } from '../components/studio/around'
 import type { PlateUnit } from '../components/studio/homePlan'
 import HomeJourney from '../components/studio/HomeJourney.vue'
-import { journeyOf, levelLabel, partName, type JourneyPicture } from '../components/studio/homeJourney'
+import { journeyOf, levelLabel, outlookLine, partName, type JourneyPicture } from '../components/studio/homeJourney'
 import DocForm, { type FieldDef } from '../components/DocForm.vue'
 import ProjectSetup from '../components/studio/ProjectSetup.vue'
 import FindHome, { type Wish } from '../components/studio/FindHome.vue'
@@ -788,7 +788,7 @@ const balcony = computed(() => {
   if (!hasView.value || !unit.value) return null
   const photo = photosLead(sights.value, outlook.value) ? sights.value[0] : null
   const level = unit.value.floor_no == null ? '' : levelLabel(unit.value.floor_no, unitSpan.value)
-  return { src: photo?.src || outlook.value!.day, at: photo ? 50 : opensAcross(outlook.value!), ai: !!photo?.ai, line: [level, outlook.value && `facing ${windOf(outlook.value.faces)}`, unit.value.view].filter(Boolean).join(' · ') }
+  return { src: photo?.src || outlook.value!.day, at: photo ? 50 : opensAcross(outlook.value!), ai: photo ? photo.ai : !!outlook.value!.concept, line: [level, outlook.value && `facing ${windOf(outlook.value.faces)}`, unit.value.view].filter(Boolean).join(' · ') }
 })
 function toBalcony() {
   fromHome.value = true
@@ -1386,7 +1386,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                         :arrival="arrival"
                         :around="around"
                         :sights="sights"
-                        :outlook="outlook ? { day: outlook.day, night: outlook.night, marks: outlook.marks, x: opensAcross(outlook), note: 'From its own side, near its floor · illustration' } : null"
+                        :outlook="outlook ? { day: outlook.day, night: outlook.night, concept: outlook.concept, marks: outlook.marks, x: opensAcross(outlook), note: 'From its own side, near its floor · illustration' } : null"
                         :sample="!!unit.is_sample_data"
                         @explore="unitTab = cutaway ? 'home' : 'photos'"
                         @book="bookViewing"
@@ -1447,7 +1447,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
               </div>
               <p v-if="manyFloors && (unitTab === 'home' || unitTab === 'plan')" class="po-storey-line">{{ manyFloors.line }}<template v-if="unitTab === 'home' && cutawayPick === manyFloors.whole"> Tap a floor to open it.</template></p>
               <p v-if="unitTab === 'outlook' && !drawnView" class="mt-3 text-sm text-gray-600">{{ SIGHTS_NOTE }}</p>
-              <p v-else-if="unitTab === 'outlook' && outlook" class="mt-3 text-sm text-gray-600">What this side of the building sees from about {{ levelLabel(outlook.floor).toLowerCase() }}. {{ plate?.look?.note }}</p>
+              <p v-else-if="unitTab === 'outlook' && outlook" class="mt-3 text-sm text-gray-600">{{ outlookLine(outlook, plate?.look?.note) }}</p>
               <p v-else-if="unitTab === 'home' && cutaway && plate?.look?.note && !cutaway.ai_generated" class="mt-3 text-sm text-gray-600">{{ plate.look.note }}</p>
               <div v-if="unitTab === 'plan' && plans.length > 1 && !(manyFloors && plans.length === manyFloors.storeys.length)" class="mt-3 flex flex-wrap gap-2">
                 <button v-for="(p, i) in plans" :key="p.row" type="button" class="po-chip" :aria-pressed="planPick === i && !(canDraw && showDrawn)" @click="planPick = i; showDrawn = false">{{ p.title }}</button>
