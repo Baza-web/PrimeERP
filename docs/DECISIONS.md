@@ -565,8 +565,9 @@ had other towers painted on it. A buyer from Colombo sees at once that this is n
 - **How far to trust it**: the bearings follow the map, and the place of the building in Port City is worked out from
   the brochure, not surveyed. Shapes and heights are simplified. It stays "Illustration". Only photographs from a
   drone at the height of each floor would settle it.
-- Which homes have it: the marina side (155) looks over the skyline; the pool side towards the bridge (175) has it at
-  its left; the sides over the pools, the canal and the sea (245, 255) and the garden (335) do not, and we do not say so.
+- Which homes have it: **only the marina side (155)** looks over the skyline. On the side towards the bridge (175) the
+  building's own wing covers it, and the sides over the pools, the canal and the sea (245, 255) and the garden (335) do
+  not have it. Only side 155 carries the names of the buildings.
 - A view with the skyline in it **comes before the AI pictures** of that side, whose city is invented; it opens facing
   the skyline and carries the names of the buildings (the "Names" button hides them). The names lie on the water
   under the skyline, with a line up to each building, and the controls stay at the foot, so that no tower is covered. A building that another one hides
@@ -579,3 +580,12 @@ had other towers painted on it. A buyer from Colombo sees at once that this is n
   gold sign, the office tower dark with cool bands and a red line, the residences with few warm windows, the ITC towers
   with their slanted lines of light and the blue bridge, the Lotus Tower blue over a cyan shaft.
 - `project_look`: a view may have `opens` (a compass direction) and `marks` (label, bearing, top).
+- **Checked against published figures and recent photographs** (the owner asked for the look of the real skyline; their
+  own two night photographs were the first reference). Heights follow the CTBUH Skyscraper Center: Shangri-La hotel
+  134 m, the One Galle Face office tower 165 m, the two residence towers 194 m each; the ITC towers 224 m and 140 m with
+  the bridge at about 100 m (Wikipedia, Ada Derana). Colours and shapes by day follow a photograph taken from Port City
+  ("Colombo skyline 2024", Wikimedia Commons): blue glass in light frames, a light-coloured Lotus Tower shaft with a
+  magenta bud, the ITC towers with their floors as light bands (their lines of light show only after dark), the low
+  red-roofed hotels by the Green, and the Grand Hyatt further south (229.5 m, CTBUH). The day sky is bluer for the same
+  reason. The photographs were used to look at only and none is shown in the product. They are marked free to use
+  (CC0), but were uploaded by someone other than the photographer, so ask the photographer before showing one.
