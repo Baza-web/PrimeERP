@@ -971,6 +971,11 @@ i.po-unit-sold {
   height: 100%;
   object-fit: cover;
 }
+/* over a playing film a phone would have to blur every frame again under each button */
+@media (max-width: 760px) {
+  .po-cine .po-btn-glass,
+  .po-cine .po-hero-currency { backdrop-filter: none; background: rgba(15, 23, 42, 0.52); }
+}
 .po-hero-shade {
   position: absolute;
   inset: 0;
@@ -1113,6 +1118,7 @@ i.po-unit-sold {
 }
 .po-kenburns {
   animation: po-kenburns 18s ease-in-out infinite alternate;
+  will-change: transform;
 }
 .po-daylight {
   position: absolute;
