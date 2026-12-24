@@ -6804,6 +6804,57 @@ button.po-buyer-bar {
   color: #fff;
   pointer-events: none;
 }
+.po-outlook-names {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.po-outlook-name {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+}
+.po-outlook-name b {
+  position: absolute;
+  bottom: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  border-radius: 999px;
+  background: rgb(15 23 42 / 0.78);
+  padding: 3px 10px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.po-outlook-name::after {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: var(--drop, 0);
+  background: linear-gradient(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.25));
+  content: '';
+}
+.po-outlook-toggle {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  background: rgb(15 23 42 / 0.72);
+  padding: 0 14px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.po-outlook-toggle[aria-pressed='true'] { background: #fff; color: #0f172a; }
+.po-outlook-toggle:focus-visible { outline: 3px solid #fbbf24; outline-offset: 2px; }
 .po-outlook-day {
   position: absolute;
   right: 12px;

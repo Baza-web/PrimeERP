@@ -34,6 +34,15 @@ export interface Outlook {
   /** the floor it was taken on */
   floor: number
   note?: string
+  /** the compass direction it opens towards, when that is not the middle */
+  opens?: number | null
+  /** the known buildings in it: their names, directions and how high their tops stand, in degrees from level */
+  marks?: Landmark[] | null
+}
+export interface Landmark {
+  label: string
+  bearing: number
+  top: number
 }
 /** A photographic picture of what is seen from a side of the building at a height: the brochure's or an AI one. */
 export interface Sight {
@@ -43,7 +52,7 @@ export interface Sight {
 }
 /** Whether a home's photographic pictures show its view from the balcony out. The AI ones do. The brochure's alone are
  *  of a place below it (the pool, the walk), so there the picture drawn from the home's own side leads. */
-export const photosLead = (sights: Sight[], outlook?: unknown) => !outlook || sights.some((s) => s.ai)
+export const photosLead = (sights: Sight[], outlook?: { day: string; marks?: Landmark[] | null } | null) => !outlook || (!outlook.marks?.length && sights.some((s) => s.ai))
 const WINDS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']
 /** A bearing in words: 155 is south-east. */
 export const windOf = (bearing: number) => WINDS[Math.round((((bearing % 360) + 360) % 360) / 45) % 8]

@@ -1,9 +1,11 @@
 <script setup lang="ts">
 // What a home sees from its own side and near its own floor: stand on the balcony and look round.
 // The picture covers what is in front of the balcony, not a full circle, so the head stops turning
-// where it ends. A slider brings the evening.
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+// where it ends. It opens towards what the view is known for, and the known buildings carry their names.
+// A slider brings the evening.
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as THREE from 'three'
+import { between, opensAt, rowsOf } from './landmarks'
 import { windOf, type Outlook } from './plate'
 
 const props = defineProps<{ view: Outlook; label?: string | null }>()
@@ -17,6 +19,9 @@ const host = ref<HTMLDivElement | null>(null)
 const state = ref<'loading' | 'ready' | 'failed'>('loading')
 const evening = ref(0)
 const turned = ref(0)
+const named = ref(true)
+const tags = ref<HTMLElement[]>([])
+const landmarks = computed(() => props.view.marks || [])
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const facing = computed(() => windOf(props.view.faces + turned.value))
@@ -31,7 +36,7 @@ let sight: IntersectionObserver | null = null
 let near = false
 let raf = 0
 let last = 0
-let lon = 0
+let lon = opensAt(props.view)
 let lat = -5
 let widest = 54
 let drift = reduceMotion ? 0 : 1
@@ -52,6 +57,36 @@ function sheet(span: number) {
   }
   return shape
 }
+// the names stand over their buildings as the head turns
+const point = new THREE.Vector3()
+let widths: number[] = []
+function name() {
+  const el = host.value
+  if (!el || !tags.value.length) return
+  const [w, h] = [el.clientWidth, el.clientHeight]
+  const seen = landmarks.value.map((m, i) => {
+    const a = THREE.MathUtils.degToRad(between(props.view.faces, m.bearing))
+    const b = THREE.MathUtils.degToRad(m.top)
+    point.set(Math.sin(a) * Math.cos(b), Math.sin(b), -Math.cos(a) * Math.cos(b)).multiplyScalar(R)
+    const ahead = point.clone().applyMatrix4(camera.matrixWorldInverse).z < 0
+    point.project(camera)
+    return { i, x: ((point.x + 1) / 2) * w, y: ((1 - point.y) / 2) * h, width: widths[i] || 90, in: ahead && Math.abs(point.x) < 0.98 && Math.abs(point.y) < 1 }
+  })
+  const shown = seen.filter((s) => s.in)
+  const rows = rowsOf(shown)
+  // one line of names over the tallest of them, so that no name covers a building
+  const base = Math.min(...shown.map((s) => s.y)) - 14
+  for (const s of seen) tags.value[s.i]?.toggleAttribute('hidden', !s.in)
+  shown.forEach((s, n) => {
+    const tag = tags.value[s.i]
+    if (!tag) return
+    const y = Math.max(28, base - rows[n] * 28)
+    tag.style.transform = `translate(${s.x.toFixed(1)}px, ${y.toFixed(1)}px)`
+    tag.style.setProperty('--drop', `${Math.max(0, s.y - y).toFixed(1)}px`)
+  })
+}
+const measure = () => nextTick(() => (widths = tags.value.map((t) => (t.firstElementChild as HTMLElement).offsetWidth)))
+watch([state, named, landmarks], measure)
 let asked = 0
 function clear() {
   for (const m of [day, dusk]) {
@@ -197,13 +232,14 @@ onMounted(() => {
     camera.lookAt(Math.sin(a) * Math.cos(b), Math.sin(b), -Math.cos(a) * Math.cos(b))
     if (Math.round(lon) !== turned.value) turned.value = Math.round(lon)
     renderer!.render(scene, camera)
+    if (named.value) name()
   }
   raf = requestAnimationFrame(tick)
 })
 watch(
   () => [props.view.day, props.view.night],
   () => {
-    lon = 0
+    lon = opensAt(props.view)
     if (asked) load()
   },
 )
@@ -240,7 +276,14 @@ onBeforeUnmount(() => {
     <div v-if="state === 'loading'" class="po-outlook-note" role="status">Opening the view…</div>
     <div v-else-if="state === 'failed'" class="po-outlook-note" role="alert">The view could not be opened. Check the connection and try again.</div>
     <template v-else>
+      <div v-if="landmarks.length && named" class="po-outlook-names" aria-hidden="true">
+        <span v-for="m in landmarks" :key="m.label" ref="tags" class="po-outlook-name" hidden><b>{{ m.label }}</b></span>
+      </div>
+      <p v-if="landmarks.length" class="sr-only">In this view: {{ landmarks.map((m) => `${m.label}, ${windOf(m.bearing)}`).join('; ') }}.</p>
       <div class="po-outlook-where"><span class="lucide-compass size-4" aria-hidden="true" /> Looking {{ facing }}</div>
+      <button v-if="landmarks.length" type="button" class="po-outlook-toggle" :aria-pressed="named" @click="named = !named">
+        <span class="lucide-map-pin size-4" aria-hidden="true" /> Names
+      </button>
       <div class="po-daynight po-outlook-day">
         <span class="lucide-sun size-4" aria-hidden="true" />
         <label for="po-outlook-evening" class="sr-only">Day to evening</label>

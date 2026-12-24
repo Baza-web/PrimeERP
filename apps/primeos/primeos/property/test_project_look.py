@@ -32,7 +32,8 @@ class TestProjectLook(Book):
 			"views": [
 				{"position": "T1", "floor": 0, "faces": 255, "span": 170, "at": [4, 1], "day": "low.png", "night": "low-e.png"},
 				{"position": "T1", "floor": 9, "faces": 255, "span": 170, "at": [4, 1], "day": "high.png", "night": "high-e.png"},
-				{"position": "T2", "floor": 1, "faces": 100, "span": 170, "at": [24, 1], "day": "town.png", "night": "town-e.png"},
+				{"position": "T2", "floor": 1, "faces": 100, "span": 170, "at": [24, 1], "day": "town.png", "night": "town-e.png",
+					"opens": 60, "marks": [{"label": "Lotus Tower", "bearing": 60, "top": 8}]},
 			],
 		}
 		self.files = ["above.png", "day.png", "night.png", "around.png", "sky.png", "low.png", "low-e.png", "high.png", "high-e.png", "town.png", "town-e.png"]
@@ -95,6 +96,9 @@ class TestProjectLook(Book):
 		page = buyer_link.home(path.rsplit("/", 1)[-1])
 		self.assertIn("-town-", page["home"]["outlook"]["day"])
 		self.assertEqual(page["home"]["outlook"]["note"], "Made on a computer.")
+		# a buyer's view opens towards the skyline too, with its known buildings named
+		self.assertEqual(page["home"]["outlook"]["opens"], 60)
+		self.assertEqual([m["label"] for m in page["home"]["outlook"]["marks"]], ["Lotus Tower"])
 		self.assertNotIn("-low-", json.dumps(page, default=str))
 		marks = next(m for m in page["home"]["media"] if m["view_type"] == "Cutaway")["hotspots"]
 		self.assertIn("outlook", [m["target"] for m in marks])

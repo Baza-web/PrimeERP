@@ -8,6 +8,7 @@ import { call } from 'frappe-ui'
 import CutawayViewer, { type RoomPin } from '../components/studio/CutawayViewer.vue'
 import StoreyBar from '../components/studio/StoreyBar.vue'
 import { homeStoreys } from '../components/studio/storeys'
+import { opensAcross } from '../components/studio/landmarks'
 import HomeJourney from '../components/studio/HomeJourney.vue'
 import { journeyOf, levelLabel } from '../components/studio/homeJourney'
 import type { Around } from '../components/studio/around'
@@ -232,7 +233,7 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
               :arrival="arrival"
               :around="around"
               :sights="sights"
-              :outlook="outlook ? { day: outlook.day, night: outlook.night, note: 'From its own side, near its floor · illustration' } : null"
+              :outlook="outlook ? { day: outlook.day, night: outlook.night, marks: outlook.marks, x: opensAcross(outlook), note: 'From its own side, near its floor · illustration' } : null"
               :sample="home.sample"
               @explore="goTo(inside)"
             />

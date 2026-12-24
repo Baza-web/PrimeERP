@@ -510,7 +510,7 @@ def home(token=None, n=0):
 			"place": level.index(unit.name) + 1 if unit.name in level else 0, "homes_on_level": len(level),
 			"media": home_media,
 			# what it sees, from its own side and near its own floor
-			"outlook": {k: look["views"][seen][k] for k in ("day", "night", "faces", "floor", "span")} | {"note": look.get("note") or ""}
+			"outlook": {k: look["views"][seen].get(k) for k in ("day", "night", "faces", "floor", "span", "opens", "marks")} | {"note": look.get("note") or ""}
 			if seen is not None else None,
 			"sights": [{k: look["sights"][n][k] for k in ("src", "title", "ai")} for n in studio.sights_of(plate, unit.position, floor)],
 		},

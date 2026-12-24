@@ -551,3 +551,23 @@ real building. They are AI pictures, not the developer's.
 - The earlier aerial picture is left out: its site does not look like the real one.
 - `project_look`: `rooms` on a type and `gallery` on the project. Ours are put in, changed and taken away by the look;
   a photograph somebody uploaded stays, and one of ours with the same name is left out.
+
+## D53 — The real skyline in the views from the homes
+
+The drawn views had city blocks of no particular shape where Colombo's skyline stands, and the sky picture behind them
+had other towers painted on it. A buyer from Colombo sees at once that this is not the city.
+
+- The known buildings are now built one by one and stand at their places on the map: Shangri-La, the One Galle Face
+  tower and its two residence towers, the two ITC Ratnadipa towers with their bridge, the Lotus Tower, Altair, the
+  World Trade Center, the Bank of Ceylon, Cinnamon Life, Galle Face Hotel and the Green, with the water between Port
+  City and Galle Face. Map positions come from Wikimedia Commons; the order from the marina was compared with
+  photographs taken there at night. The buildings round them are only filling.
+- **How far to trust it**: the bearings follow the map, and the place of the building in Port City is worked out from
+  the brochure, not surveyed. Shapes and heights are simplified. It stays "Illustration". Only photographs from a
+  drone at the height of each floor would settle it.
+- Which homes have it: the marina side (155) looks over the skyline; the pool side towards the bridge (175) has it at
+  its left; the sides over the pools, the canal and the sea (245, 255) and the garden (335) do not, and we do not say so.
+- A view with the skyline in it **comes before the AI pictures** of that side, whose city is invented; it opens facing
+  the skyline and carries the names of the buildings (the "Names" button hides them). A building that another one hides
+  from the home gets no name.
+- `project_look`: a view may have `opens` (a compass direction) and `marks` (label, bearing, top).

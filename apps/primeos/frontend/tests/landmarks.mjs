@@ -1,0 +1,28 @@
+// The names over the skyline, and the way a view opens.
+import assert from 'node:assert/strict'
+import { createServer } from 'vite'
+
+const vite = await createServer({ root: new URL('..', import.meta.url).pathname, configFile: false, appType: 'custom', logLevel: 'error', server: { middlewareMode: true, ws: false, watch: null }, optimizeDeps: { noDiscovery: true } })
+const { between, opensAcross, opensAt, rowsOf } = await vite.ssrLoadModule('/src/components/studio/landmarks.ts')
+const { photosLead } = await vite.ssrLoadModule('/src/components/studio/plate.ts')
+
+assert.equal(between(155, 100), -55)
+assert.equal(between(350, 10), 20)
+assert.equal(between(10, 350), -20)
+assert.equal(opensAt({ faces: 155 }), 0)
+assert.equal(opensAt({ faces: 155, opens: 103 }), -52)
+assert.equal(opensAt({ faces: 335, opens: 48 }), 73)
+assert.equal(opensAcross({ faces: 155, span: 170 }), 50)
+assert.equal(opensAcross({ faces: 155, span: 170, opens: 104 }), 20)
+// two names that would touch stand in two rows; one further on is low again, whatever order they come in
+assert.deepEqual(rowsOf([{ x: 100, width: 80 }, { x: 140, width: 80 }, { x: 260, width: 80 }]), [0, 1, 0])
+assert.deepEqual(rowsOf([{ x: 260, width: 80 }, { x: 140, width: 80 }, { x: 100, width: 80 }]), [0, 1, 0])
+assert.deepEqual(rowsOf([]), [])
+// the drawn view leads where it has the real skyline in it; elsewhere an AI picture still does
+const ai = [{ ai: true }]
+assert.equal(photosLead(ai, null), true)
+assert.equal(photosLead(ai, { day: '', marks: [] }), true)
+assert.equal(photosLead(ai, { marks: [{ label: 'Lotus Tower', bearing: 93, top: 8 }] }), false)
+assert.equal(photosLead([{ ai: false }], { day: '' }), false)
+await vite.close()
+console.log('landmarks: the way a view opens, the names over the skyline and which picture leads')

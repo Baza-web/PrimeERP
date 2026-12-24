@@ -24,6 +24,7 @@ import type { Profile } from '../components/studio/profile'
 import CutawayViewer, { type RoomPin } from '../components/studio/CutawayViewer.vue'
 import StoreyBar from '../components/studio/StoreyBar.vue'
 import { homeStoreys } from '../components/studio/storeys'
+import { opensAcross } from '../components/studio/landmarks'
 import HomePlan from '../components/studio/HomePlan.vue'
 import AroundView from '../components/studio/AroundView.vue'
 import type { Around } from '../components/studio/around'
@@ -788,7 +789,7 @@ const balcony = computed(() => {
   if (!hasView.value || !unit.value) return null
   const photo = photosLead(sights.value, outlook.value) ? sights.value[0] : null
   const level = unit.value.floor_no == null ? '' : levelLabel(unit.value.floor_no, unitSpan.value)
-  return { src: photo?.src || outlook.value!.day, ai: !!photo?.ai, line: [level, outlook.value && `facing ${windOf(outlook.value.faces)}`, unit.value.view].filter(Boolean).join(' · ') }
+  return { src: photo?.src || outlook.value!.day, at: photo ? 50 : opensAcross(outlook.value!), ai: !!photo?.ai, line: [level, outlook.value && `facing ${windOf(outlook.value.faces)}`, unit.value.view].filter(Boolean).join(' · ') }
 })
 function toBalcony() {
   fromHome.value = true
@@ -1384,7 +1385,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                         :arrival="arrival"
                         :around="around"
                         :sights="sights"
-                        :outlook="outlook ? { day: outlook.day, night: outlook.night, note: 'From its own side, near its floor · illustration' } : null"
+                        :outlook="outlook ? { day: outlook.day, night: outlook.night, marks: outlook.marks, x: opensAcross(outlook), note: 'From its own side, near its floor · illustration' } : null"
                         :sample="!!unit.is_sample_data"
                         @explore="unitTab = cutaway ? 'home' : 'photos'"
                         @book="bookViewing"
@@ -1471,7 +1472,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                 </button>
               </div>
               <button v-if="balcony && unitTab !== 'outlook'" type="button" class="po-balcony" @click="toBalcony">
-                <img :src="balcony.src" alt="" />
+                <img :src="balcony.src" alt="" :style="{ objectPosition: `${balcony.at}% 38%` }" />
                 <span class="po-balcony-text">
                   <span class="po-balcony-title">The view from {{ unit.unit_code }}</span>
                   <span>{{ balcony.line }}</span>
