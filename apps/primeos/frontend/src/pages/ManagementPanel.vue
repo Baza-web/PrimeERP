@@ -124,7 +124,7 @@ const dayTime = (v: string) => {
   return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} at ${clock(v)}`
 }
 const SCREEN: Record<string, string> = {
-  'sales-pipeline': 'Sales Pipeline', crm: 'CRM', collections: 'Collections', construction: 'Construction', procurement: 'Procurement',
+  'sales-pipeline': 'Sales Pipeline', meetings: 'Meetings', studio: 'the Studio', crm: 'CRM', collections: 'Collections', construction: 'Construction', procurement: 'Procurement',
   accounts: 'Accounts', finance: 'Finance', legal: 'Legal', 'customer-service': 'Customer Service', handover: 'Property Handover', hr: 'HR',
 }
 

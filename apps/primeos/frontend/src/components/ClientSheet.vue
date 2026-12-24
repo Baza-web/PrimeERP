@@ -29,6 +29,7 @@ const rows = computed(() => {
     ['Next step', [a.next_step, a.next_step_on ? day(a.next_step_on) : ''].filter(Boolean).join(', ')],
   ].filter((r) => r[1]) as [string, string][]
 })
+const after = computed(() => (sheet.data?.follow_ups || []) as { name: string; kind: string; about: string; due_on: string; status: string; done_on: string; how: string; note: string }[])
 const tone: Record<string, string> = { Hot: 'bg-red-100 text-red-700', Warm: 'bg-amber-100 text-amber-800', Cold: 'bg-sky-100 text-sky-800' }
 </script>
 
@@ -58,6 +59,15 @@ const tone: Record<string, string> = { Hot: 'bg-red-100 text-red-700', Warm: 'bg
       <template v-if="s.notes">
         <h4 class="mt-3 text-xs font-bold text-gray-700">Notes</h4>
         <p class="whitespace-pre-line text-sm text-gray-900">{{ s.notes }}</p>
+      </template>
+      <template v-if="after.length">
+        <h4 class="mt-3 text-xs font-bold text-gray-700">After the meeting</h4>
+        <ul class="mt-1 space-y-2 text-sm">
+          <li v-for="f in after" :key="f.name" class="flex gap-2">
+            <span :class="f.status === 'Done' ? 'lucide-check text-emerald-700' : 'lucide-clock text-gray-500'" class="mt-0.5 size-4 flex-none" aria-hidden="true" />
+            <span class="min-w-0"><span class="text-gray-900">{{ f.kind === 'Next step' ? f.about : f.kind }}</span><span class="text-gray-500">, {{ f.status === 'Done' ? `${day(f.done_on)}, ${f.how}` : `to do by ${day(f.due_on)}` }}</span><span v-if="f.note" class="block whitespace-pre-line text-gray-600">{{ f.note }}</span></span>
+          </li>
+        </ul>
       </template>
     </template>
   </section>

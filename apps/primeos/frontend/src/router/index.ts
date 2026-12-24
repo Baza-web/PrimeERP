@@ -73,6 +73,11 @@ const routes = [
   },
   // Sales & Customers
   {
+    path: '/prime-os/meetings',
+    name: 'Meetings',
+    component: () => import('../pages/Meetings.vue'),
+  },
+  {
     path: '/prime-os/crm',
     name: 'CRM',
     component: () => import('../pages/CRM.vue'),

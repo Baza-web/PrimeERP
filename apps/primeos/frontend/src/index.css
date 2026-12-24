@@ -4704,6 +4704,192 @@ i.po-unit-sold {
   }
 }
 
+/* the meetings page */
+.po-todo-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--po-brand-soft);
+  color: var(--po-brand);
+}
+.po-todo-icon[data-late] {
+  background: #fff1f2;
+  color: #be123c;
+}
+.po-todo-form {
+  margin-top: 14px;
+  display: grid;
+  gap: 14px;
+  border-radius: 12px;
+  background: #f8f8fe;
+  padding: 14px;
+}
+.po-bar-row {
+  display: grid;
+  grid-template-columns: minmax(0, 190px) 1fr 28px;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--po-ink);
+}
+.po-bar-row strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.po-bar {
+  height: 14px;
+  border-left: 1px solid var(--po-line);
+}
+.po-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: #6d28d9;
+}
+@media (max-width: 640px) {
+  .po-bar-row {
+    grid-template-columns: minmax(0, 1fr) 28px;
+  }
+  .po-bar-row .po-bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+/* help with an objection */
+.po-help > * + * {
+  margin-top: 14px;
+}
+.po-help-ear {
+  border-radius: 16px;
+  background: linear-gradient(120deg, #141a52, #4a2bb0);
+  padding: 14px 16px;
+  color: #ffffff;
+}
+.po-help-ear[data-on] {
+  background: linear-gradient(120deg, #7f1d4d, #6d28d9);
+}
+.po-help-quote {
+  margin: 6px 0 8px;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.po-help-mic {
+  display: grid;
+  width: 56px;
+  height: 56px;
+  flex: none;
+  place-items: center;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ffd76a, #f5a100);
+  color: #1b1440;
+}
+.po-help-mic:disabled {
+  opacity: 0.5;
+}
+.po-help-mic:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+}
+.po-help-mic[aria-pressed='true'] {
+  background: #ffffff;
+  color: #be123c;
+  animation: po-help-pulse 1.6s ease-out infinite;
+}
+@keyframes po-help-pulse {
+  from {
+    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.5);
+  }
+  to {
+    box-shadow: 0 0 0 16px rgba(255, 255, 255, 0);
+  }
+}
+.po-help-said {
+  font-size: 13px;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.85);
+  overflow-wrap: anywhere;
+}
+.po-help-card {
+  border: 1px solid var(--po-line);
+  border-radius: 14px;
+  background: var(--po-card);
+  padding: 4px 14px;
+}
+.po-help-card[data-open] {
+  border-color: #a78bfa;
+  padding-bottom: 14px;
+  box-shadow: 0 8px 24px rgba(76, 29, 149, 0.12);
+}
+.po-help-q {
+  display: flex;
+  min-height: 52px;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 700;
+  color: #111827;
+}
+.po-help-topic {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: #6d28d9;
+}
+.po-help-label {
+  margin-top: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--po-muted);
+}
+.po-help-say {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: #111827;
+}
+.po-help-ask {
+  font-size: 16px;
+  line-height: 1.45;
+  color: #374151;
+}
+.po-help-fact {
+  margin-top: 12px;
+  border-radius: 10px;
+  background: #ecfdf5;
+  padding: 10px 12px;
+  font-size: 14px;
+  color: #064e3b;
+}
+.po-help-fact[data-open-point] {
+  background: #fffbeb;
+  color: #78350f;
+}
+.po-meet-heard {
+  display: flex;
+  min-height: 52px;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid var(--po-line);
+  background: #f5f3ff;
+  padding: 8px 18px;
+  text-align: left;
+  font-size: 14px;
+  color: #4c1d95;
+}
+@media (prefers-reduced-motion: reduce) {
+  .po-help-mic[aria-pressed='true'] {
+    animation: none;
+  }
+}
+
 /* the buyer's brochure: A4 sheets, the same on the screen and on paper */
 .po-bro {
   min-height: 100vh;

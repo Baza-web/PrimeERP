@@ -22,7 +22,7 @@ LEDGERS = ("GL Entry", "Payment Ledger Entry", "Stock Ledger Entry", "Repost Ite
 # followed by the record they hang on, or a person's note about it: gone with the record
 GO_ALONG = registry.SIDE_EFFECTS | {
 	"ToDo", "DocShare", "Document Follow", "Communication", "Communication Link", "Tag Link", "File",
-	"Notification Settings", "Buyer Link", "Client Meeting",
+	"Notification Settings", "Buyer Link", "Client Meeting", "Meeting Follow-up", "Sales Answer",
 }
 CHUNK = 500
 

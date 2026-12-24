@@ -1823,6 +1823,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
         :bedrooms="bedroomChoices"
         :picked="picked"
         :most="MOST"
+        :shown="meetingShown"
         :show-prices="showPrices"
         :demo-prices="(data.units || []).some((u) => u.price_is_demo)"
         :demo-sales="(data.units || []).some((u) => u.status_is_demo)"

@@ -123,10 +123,30 @@ RULES = [
 		"title": "New enquiries to follow up",
 		"what": "Enquiries that are still new: nobody has moved them on since they came in.",
 		"missed": "A new enquiry has had no follow-up",
-		"filters": {"status": ["in", ["Lead", "Open"]]}, "fields": ["lead_name", "lead_owner", "prime_project"],
+		"filters": {"status": ["in", ["Lead", "Open"]]}, "drop": "_met_leads", "fields": ["lead_name", "lead_owner", "prime_project"],
 		"links": {"prime_project": PROJECT}, "date": "creation", "kind": "since", "days": 2,
 		"label": lambda r: (r.lead_name, r.prime_project_label),
 		"who": [("user", "lead_owner")], "roles": SALES, "managers": SALES,
+	},
+	{
+		"key": "follow_ups", "dept": "sales", "route": "meetings", "doctype": "Meeting Follow-up",
+		"title": "Follow-ups after a meeting",
+		"what": "Thank-yous, written answers, calls and next steps promised to buyers after a meeting.",
+		"missed": "A follow-up after a meeting was missed",
+		"filters": {"status": "Open"}, "fields": ["lead", "buyer_name", "kind", "about", "salesperson", "due_on"],
+		# on its day it is for doing, not only coming up
+		"links": {}, "date": "due_on", "kind": "due", "ahead": 1, "days": 0, "on_the_day": WAITING,
+		"label": lambda r: (r.buyer_name, r.about if r.kind == "Next step" else _(r.kind)),
+		"who": [("user", "salesperson")], "roles": SALES, "managers": SALES,
+	},
+	{
+		"key": "open_meetings", "dept": "sales", "route": "studio", "doctype": "Client Meeting",
+		"title": "Meetings not finished",
+		"what": "Meetings begun with the meeting guide and never finished. Follow-ups are only made when a meeting is finished.",
+		"missed": "A meeting was not finished in the guide",
+		"filters": {"finished": 0}, "fields": ["buyer_name", "project", "salesperson", "held_on"],
+		"links": {"project": PROJECT}, "date": "held_on", "kind": "since", "days": 1,
+		"label": lambda r: (r.buyer_name, r.project_label), "who": [("user", "salesperson")], "roles": SALES, "managers": SALES,
 	},
 	{
 		"key": "discounts", "dept": "sales", "route": "sales-pipeline", "doctype": "Property Quotation",
@@ -372,6 +392,11 @@ def _sold_quotations(names):
 	)) if names else set()
 
 
+def _met_leads(names):
+	"""Leads somebody has sat down with: what follows a meeting has its own check."""
+	return set(frappe.get_all("Client Meeting", filters={"lead": ["in", names], "finished": 1}, pluck="lead")) if names else set()
+
+
 def _labels(rule, rows):
 	"""The names people know records by: a home's code, a customer's name."""
 	for field, (doctype, shown) in rule["links"].items():
@@ -409,6 +434,8 @@ def _found(rule, scope, fetch, settings, today=None, most=MOST):
 		row.state, row.late = state(rule["kind"], row.get(rule["date"]), days, rule.get("ahead", 0), today)
 		if row.state == WAITING and rule.get("late") and rule["late"](row, now):
 			row.state = MISSED
+		if row.state == SOON and not row.late and rule.get("on_the_day"):
+			row.state = rule["on_the_day"]
 		if row.state:
 			kept.append(row)
 	_labels(rule, kept)

@@ -425,4 +425,26 @@ From the user's sales playbook (study: `docs/playbook/PHASE0_SALES_PLAYBOOK.md`;
   with none. Closing with unsaved answers says so first.
 - A lead marked "Do Not Contact" who comes in is still that lead, and the guide says how they are marked.
 - Present also works where the browser gives a page no full screen (an iPhone): the Studio fills the window.
-- Not built, to be asked first: ready answers to objections, follow-up tasks, a manager's view.
+- Parts 4 to 6 of the study are in D46.
+
+## D46 — Answers to objections, follow-ups and the manager's view
+
+- **Answers.** `sales_pipeline/objections.json` holds 26 objections: the playbook's eight and 18 more. Each has words to
+  say at once, a question to ask back, and what has to be confirmed first. The words said at once hold no facts and no
+  figures. A sales manager writes the facts for a project and confirms them ("Sales Answer"); until then the sales team
+  sees "No confirmed answer yet" and promises it in writing. Changed facts are confirmed again, by whoever changed them.
+- **Listening** is the browser's own speech recognition, and the words are matched with phrases on the screen
+  (`studio/objections.ts`). It costs nothing, it is not AI, and the screen does not call it so. What is said is not
+  recorded, kept or sent to our server. Some browsers send the sound to their maker to turn it into words, so the
+  salesperson is told that, and asks the buyer first. It stops when the guide is hidden, while presenting, or when the
+  page is left. Where the browser can do it on the device, that is used. English only for now; typing always works.
+- **An AI that writes its own answers** to what is said is not built: it costs money for each meeting, and needs the
+  owner's approval of the price.
+- **Follow-ups** ("Meeting Follow-up") are made once, when a meeting is finished: thank-you the same day, written answers
+  within a day, a call on day 3, a weekly update, and the next step agreed. Meeting again takes the place of what was
+  planned before, but written answers stay owed. Marking a lead "Do Not Contact" or lost closes them. The sales roles
+  cannot write the record itself: only the owner of a follow-up or a sales manager closes it, through the app.
+- Messages open in the salesperson's own WhatsApp or mail, already written; nothing is sent by the server.
+- The Management Panel has two new checks (follow-ups, meetings not finished), and no longer calls a lead "not followed
+  up" once somebody has met them.
+- **Overview** is for sales managers (System Manager, Sales Manager). It counts what was written down in meetings.

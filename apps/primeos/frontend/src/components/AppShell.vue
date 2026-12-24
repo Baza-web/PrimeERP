@@ -50,6 +50,7 @@ const businessGroups: { title: string; items: NavItem[] }[] = [
     title: 'Sales & Customers',
     items: [
       { label: 'Studio', to: '/prime-os/studio', icon: 'lucide-sparkles' },
+      { label: 'Meetings', to: '/prime-os/meetings', icon: 'lucide-messages-square' },
       { label: 'CRM', to: '/prime-os/crm', icon: 'lucide-users' },
       {
         label: 'Sales Pipeline',

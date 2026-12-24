@@ -5,6 +5,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { call } from 'frappe-ui'
 import LinkField from '../LinkField.vue'
+import AnswerHelp from './AnswerHelp.vue'
 import { errorMessage } from '../../docActions'
 import {
   CONCERNS, DECIDERS, FLOORS, FUNDINGS, METHODS, PLANS, PRIORITIES, PURPOSES, TEMPERATURES, TIMELINES,
@@ -31,6 +32,8 @@ const props = defineProps<{
   bedrooms: number[]
   picked: string[]
   most: number
+  /** the salesperson can see the guide now */
+  shown: boolean
   showPrices: boolean
   demoPrices: boolean
   /** some homes are only shown as sold: no number of open homes is true then */
@@ -48,7 +51,7 @@ const STAGES = [
   { name: 'Understand', aim: 'Ask, listen, take notes. Do not pitch yet.' },
   { name: 'Budget', aim: 'Find out what suits them, without asking how much money they have.' },
   { name: 'Present', aim: 'Show only what matters to this buyer, in 15 to 20 minutes.' },
-  { name: 'Questions', aim: 'Answer briefly, then check: “Does that answer it?” Never argue.' },
+  { name: 'Questions', aim: 'Ask “What questions do you have so far?” Answer briefly, then check: “Does that answer it?”' },
   { name: 'Close', aim: 'Say back what they want, recommend one home, and ask for the decision.' },
   { name: 'Follow up', aim: 'Agree the next step and its date before they leave.' },
 ]
@@ -225,9 +228,41 @@ const words = computed(() => inTheirWords(answers, range.value))
 const answered = computed(() => [answers.purpose, answers.bedrooms, answers.view || answers.floors, answers.budget_to, answers.payment_plan, answers.payment_method, answers.timeline, answers.deciders, answers.concerns.length, answers.next_step_on, temperature.value].filter(Boolean).length)
 watch([answers, more, byHand, stage, first, second, () => props.picked], later, { deep: true })
 
+// ---- help with an objection: over any stage, and part of Questions --------------------------------
+const helping = ref(false)
+// kept once it was opened, so that it goes on listening while the stages change
+const helped = ref(false)
+const hearing = ref(false)
+const justHeard = ref('')
+const helpOpen = computed(() => helping.value || stage.value === 6)
+watch(helpOpen, (now) => {
+  if (now) helped.value = true
+  justHeard.value = ''
+})
+function toHelp() {
+  helping.value = !helping.value
+  body.value?.scrollTo({ top: 0 })
+}
+function heardOne(topic: string) {
+  if (helpOpen.value) body.value?.scrollTo({ top: 0, behavior: 'smooth' })
+  else justHeard.value = topic
+}
+function promise(question: string, topic: string) {
+  const lines = more.open_questions.split('\n').filter((l) => l.trim())
+  if (!lines.includes(question) && [...lines, question].join('\n').length <= 1000) more.open_questions = [...lines, question].join('\n')
+  if (!answers.concerns.includes(topic)) answers.concerns = [...answers.concerns, topic]
+}
+// what will be made when the meeting is finished (primeos/sales_pipeline/follow_up.py)
+const promises = computed(() => {
+  const agreed = answers.next_step_on ? `${answers.next_step || 'Call back'}: ${sayDay(answers.next_step_on)}` : ''
+  const writing = more.open_questions.trim() && !(agreed && answers.next_step === 'Send written answers') ? 'Written answers: tomorrow' : ''
+  return meeting.value?.not_to_contact ? [agreed, writing].filter(Boolean) : ['Thank-you: today', writing, 'Call: in 3 days', 'One useful update every week', agreed].filter(Boolean)
+})
+
 const body = ref<HTMLElement | null>(null)
 function go(to: number) {
   stage.value = Math.min(STAGES.length, Math.max(1, to))
+  helping.value = false
   body.value?.scrollTo({ top: 0 })
 }
 const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)
@@ -250,6 +285,7 @@ const sayDay = (v: string) => new Date(v.replace(' ', 'T')).toLocaleDateString('
         </div>
       </div>
       <div class="flex flex-none gap-2">
+        <button v-if="meeting && !finished" type="button" class="po-btn-glass !px-3" :aria-pressed="helpOpen" :aria-label="hearing ? 'Help with an objection, listening' : 'Help with an objection'" title="Help with an objection" @click="toHelp"><span :class="hearing ? 'lucide-mic text-amber-300' : 'lucide-message-circle-question-mark'" class="size-5" aria-hidden="true" /></button>
         <button v-if="meeting && !finished" type="button" class="po-btn-glass !px-3" aria-label="Hide the meeting guide" @click="emit('hide')"><span class="lucide-panel-right-close size-5" aria-hidden="true" /></button>
         <button type="button" class="po-btn-glass !px-3" aria-label="Close the meeting guide" @click="leave()"><span class="lucide-x size-5" aria-hidden="true" /></button>
       </div>
@@ -287,6 +323,7 @@ const sayDay = (v: string) => new Date(v.replace(' ', 'T')).toLocaleDateString('
         <p class="mt-1 text-sm text-gray-600">It is on {{ meeting.buyer_name }}’s lead in the CRM.<template v-if="answers.next_step_on"> Next: {{ (answers.next_step || 'call back').toLowerCase() }}, {{ sayDay(answers.next_step_on) }}.</template></p>
       </div>
       <button v-if="canShare" type="button" class="po-btn-gold w-full justify-center" @click="emit('share')"><span class="lucide-send size-4" aria-hidden="true" /> Send them the homes they liked</button>
+      <router-link to="/prime-os/meetings" class="po-btn min-h-11 w-full justify-center"><span class="lucide-list-checks size-4" aria-hidden="true" /> See your follow-ups</router-link>
       <button type="button" class="po-btn min-h-11 w-full justify-center" @click="emit('close')">Done</button>
     </div>
 
@@ -296,13 +333,20 @@ const sayDay = (v: string) => new Date(v.replace(' ', 'T')).toLocaleDateString('
       </nav>
       <div v-if="saving === 'failed'" class="po-alert mx-5 mt-3 flex-none" role="alert">{{ saveError }} <button type="button" class="po-link min-h-11" @click="save()">Try again</button><button v-if="leaving" type="button" class="po-link ml-3 min-h-11" @click="leave(true)">Close without saving</button></div>
       <div ref="body" class="po-meet-body">
-        <div>
+        <div v-if="helping && stage !== 6" class="flex items-center justify-between gap-3">
+          <h2 class="text-lg font-extrabold text-gray-900">Help with an objection</h2>
+          <button type="button" class="po-link min-h-11" @click="helping = false">Back to {{ STAGES[stage - 1].name }}</button>
+        </div>
+        <div v-else>
           <h2 class="text-lg font-extrabold text-gray-900">{{ stage }}. {{ STAGES[stage - 1].name }}</h2>
           <p class="text-sm text-gray-600">{{ STAGES[stage - 1].aim }}</p>
         </div>
-        <p v-if="meeting.not_to_contact" class="rounded-lg bg-amber-50 p-3 text-sm font-medium text-amber-800">This lead is marked “Do Not Contact”. Do not call or message them afterwards unless they ask for it today.</p>
+        <AnswerHelp v-if="helped" v-show="helpOpen" :project="project.name" :raised="answers.concerns" :promised="more.open_questions" :shown="shown" @promise="promise" @heard="heardOne" @listening="(v) => (hearing = v)" />
+        <p v-if="meeting.not_to_contact && !helping" class="rounded-lg bg-amber-50 p-3 text-sm font-medium text-amber-800">This lead is marked “Do Not Contact”. Do not call or message them afterwards unless they ask for it today.</p>
 
-        <template v-if="stage === 1">
+        <template v-if="helping && stage !== 6" />
+
+        <template v-else-if="stage === 1">
           <section>
             <label v-for="p in PREPARE" :key="p" class="po-meet-check"><input v-model="ready" type="checkbox" :value="p" /> <span>{{ p }}</span></label>
           </section>
@@ -391,11 +435,6 @@ const sayDay = (v: string) => new Date(v.replace(' ', 'T')).toLocaleDateString('
         </template>
 
         <template v-else-if="stage === 6">
-          <p class="po-meet-say">“What questions do you have so far?”</p>
-          <section v-if="answers.concerns.length">
-            <h3 class="po-meet-q">They were unsure about</h3>
-            <div class="flex flex-wrap gap-2"><span v-for="c in answers.concerns" :key="c" class="po-pill bg-amber-100 text-amber-800">{{ c }}</span></div>
-          </section>
           <section>
             <label for="po-meet-open" class="po-meet-q block">Questions to answer in writing</label>
             <textarea id="po-meet-open" v-model="more.open_questions" class="po-input min-h-24" rows="3" maxlength="1000" placeholder="One on each line" />
@@ -430,9 +469,13 @@ const sayDay = (v: string) => new Date(v.replace(' ', 'T')).toLocaleDateString('
             <p class="mt-1 text-xs text-gray-500">{{ byHand ? 'Set by you.' : worked ? `Worked out: ${worked.why.join(', ')}. Tap to change it.` : 'Worked out once they say how soon they will decide.' }}</p></section>
           <section><label for="po-meet-notes" class="po-meet-q block">Notes</label>
             <textarea id="po-meet-notes" v-model="more.notes" class="po-input min-h-24" rows="4" maxlength="2000" /></section>
+          <section><h3 class="po-meet-q">You will be reminded</h3>
+            <ul class="space-y-1 text-sm text-gray-700"><li v-for="w in promises" :key="w" class="flex gap-2"><span class="lucide-bell mt-0.5 size-4 flex-none text-violet-700" aria-hidden="true" />{{ w }}</li></ul>
+            <p v-if="!promises.length" class="text-sm text-gray-600">Nothing to follow up. Agree a next step if they want one.</p></section>
           <button type="button" class="po-btn-primary min-h-11 w-full justify-center" :disabled="saving === 'busy'" @click="finish"><span class="lucide-check size-4" aria-hidden="true" /> Finish and save the client sheet</button>
         </template>
       </div>
+      <button v-if="justHeard" type="button" class="po-meet-heard" role="status" @click="toHelp"><span class="lucide-mic size-5 flex-none" aria-hidden="true" /><span class="min-w-0 flex-1">They raised: <strong>{{ justHeard }}</strong></span><strong class="flex-none underline">Show the answer</strong></button>
       <footer class="po-meet-foot">
         <button type="button" class="po-btn min-h-11" :disabled="stage === 1" @click="go(stage - 1)">Back</button>
         <button v-if="stage < STAGES.length" type="button" class="po-btn-primary min-h-11" @click="go(stage + 1)">Next: {{ STAGES[stage].name }}</button>

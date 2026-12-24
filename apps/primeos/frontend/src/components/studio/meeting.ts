@@ -11,6 +11,8 @@ export const FLOORS = ['Lower floors', 'Middle floors', 'Higher floors'] as cons
 export const PRIORITIES = ['The view', 'A high floor', 'Space', 'Privacy', 'Price', 'Facilities', 'Return'] as const
 export const CONCERNS = ['Price', 'Leasehold', 'The country', 'Completion date', 'Selling later', 'Short-stay rental rules', 'Tax or visa', 'Needs time'] as const
 export const TEMPERATURES = ['Hot', 'Warm', 'Cold'] as const
+/** the eight stages, by the number kept with a meeting */
+export const STAGE_NAMES = ['Prepare', 'Greet', 'Understand', 'Budget', 'Present', 'Questions', 'Close', 'Follow up'] as const
 export type Temperature = (typeof TEMPERATURES)[number]
 
 export interface Answers {

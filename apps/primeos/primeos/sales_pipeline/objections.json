@@ -1,0 +1,545 @@
+{
+ "note": "What a sales team starts with for each objection (DECISIONS D46). `say` must be true without any fact from the developer; what needs one is named in `confirm`, and a sales manager writes and confirms it for each project. {project} is the project's name. `words`: heard anywhere in a sentence, each as the beginning of a word; + means both.",
+ "answers": [
+  {
+   "topic": "Price",
+   "heard": "It’s too expensive.",
+   "say": "I understand. It is a big decision, and the price should feel right to you. Let’s look at what is behind this price, and then at a smaller home or an easier payment plan.",
+   "ask": "What price range felt right to you?",
+   "confirm": "",
+   "words": [
+    "expensive",
+    "price + high",
+    "price + too much",
+    "cost + too much",
+    "costs + too much",
+    "costly",
+    "over + budget",
+    "above + budget",
+    "out of + budget",
+    "cannot afford",
+    "cant afford",
+    "not afford",
+    "lot of money",
+    "that much money",
+    "overpriced",
+    "cheaper"
+   ]
+  },
+  {
+   "topic": "Discount",
+   "heard": "Can you give me a better price?",
+   "say": "Thank you for asking me directly. Any special price is decided by my manager, so I will not promise one now. The payment plan you choose is the best place to start.",
+   "ask": "If the price worked for you, would you be ready to reserve?",
+   "confirm": "Which discounts are allowed, and for which payment plan",
+   "words": [
+    "discount",
+    "better price",
+    "best price",
+    "last price",
+    "final price",
+    "lower + price",
+    "reduce + price",
+    "reduce the",
+    "special offer",
+    "any offer",
+    "negotiate",
+    "come down",
+    "your best"
+   ]
+  },
+  {
+   "topic": "Leasehold",
+   "heard": "It’s leasehold, not freehold.",
+   "say": "That is an important question, and you are right to ask it. I would like you to have the exact lease terms in writing, so that you and your lawyer can read them calmly.",
+   "ask": "Have you owned a leasehold property before?",
+   "confirm": "The length of the lease, when it began, what happens at its end, and any ground rent",
+   "words": [
+    "lease",
+    "freehold",
+    "free hold",
+    "own the land",
+    "years + land",
+    "land + belong",
+    "99 year",
+    "ninety nine",
+    "deed"
+   ]
+  },
+  {
+   "topic": "The country",
+   "heard": "Is Sri Lanka stable?",
+   "say": "It is fair to ask. You should look at the country as carefully as at the home. I can tell you what I know, and send you what is officially published.",
+   "ask": "What would you need to see to feel comfortable?",
+   "confirm": "What may be said about the economy and the rules of the area, with its source",
+   "words": [
+    "stable",
+    "stability",
+    "economy",
+    "economic",
+    "crisis",
+    "political",
+    "politics",
+    "country + risk",
+    "country + safe",
+    "safe to invest",
+    "bankrupt",
+    "inflation"
+   ]
+  },
+  {
+   "topic": "Trust in the developer",
+   "heard": "How do I know you will finish it?",
+   "say": "You should never buy without knowing who is building. Let me show you who the developer is and what they have built before.",
+   "ask": "Would it help to visit one of their finished projects?",
+   "confirm": "Finished projects that may be shown, who holds the buyers’ money, and which approvals are in place",
+   "words": [
+    "finish it",
+    "finish the",
+    "not finish",
+    "never finish",
+    "complete the project",
+    "who is the developer",
+    "trust",
+    "guarantee",
+    "scam",
+    "fraud",
+    "track record",
+    "built before",
+    "go bankrupt",
+    "abandon",
+    "stops halfway",
+    "escrow"
+   ]
+  },
+  {
+   "topic": "Completion date",
+   "heard": "When will it be ready?",
+   "say": "I do not want to give you a date from memory. Let me show you the stage the building is at, and give you the official timeline.",
+   "ask": "When would you like to have the keys?",
+   "confirm": "The official handover date, and what the agreement says if it is late",
+   "words": [
+    "when + ready",
+    "when + finish",
+    "when + complete",
+    "when + completed",
+    "when + hand over",
+    "when + handover",
+    "when + move in",
+    "when + keys",
+    "delay",
+    "how long + build",
+    "completion",
+    "late + building"
+   ]
+  },
+  {
+   "topic": "Selling later",
+   "heard": "How do I resell it later?",
+   "say": "It is wise to think about the way out before you buy. I cannot promise you a future price, and nobody honestly can. I can explain how a sale works.",
+   "ask": "Do you see yourself selling in a few years, or keeping it for the family?",
+   "confirm": "When a buyer may sell, the fee for a transfer, and whether the developer helps with resale",
+   "words": [
+    "resell",
+    "resale",
+    "re sell",
+    "sell it",
+    "sell later",
+    "sell + later",
+    "exit",
+    "sell + after",
+    "who will buy",
+    "want to sell"
+   ]
+  },
+  {
+   "topic": "Rental return",
+   "heard": "What rent will I get?",
+   "say": "I would rather give you a figure you can rely on than a nice number. Let us note your question, and I will send you what the developer has approved.",
+   "ask": "Do you plan to rent by the month or for short stays?",
+   "confirm": "Approved figures for rent and occupancy, with their source and date",
+   "words": [
+    "rental income",
+    "rental return",
+    "how much rent",
+    "what rent",
+    "rent + get",
+    "rent + earn",
+    "rent it out",
+    "roi",
+    "r o i",
+    "return on",
+    "yield",
+    "occupancy",
+    "tenant",
+    "profit"
+   ]
+  },
+  {
+   "topic": "Short-stay rental rules",
+   "heard": "Can I rent it on Airbnb?",
+   "say": "Good question. The rules for short stays must be right before you decide, so I will confirm them for you in writing.",
+   "ask": "How many weeks a year would you use it yourself?",
+   "confirm": "Whether short stays are allowed, who manages them, and any licence needed",
+   "words": [
+    "airbnb",
+    "air b n b",
+    "air bnb",
+    "booking.com",
+    "short stay",
+    "short term",
+    "short let",
+    "holiday rental",
+    "daily rental",
+    "rent + nightly",
+    "rent + tourists"
+   ]
+  },
+  {
+   "topic": "Tax or visa",
+   "heard": "What about tax, visa or residency?",
+   "say": "I am not a tax or visa adviser, so I will not guess. I will send you the official information in writing.",
+   "ask": "Would you be buying as a resident here, or from another country?",
+   "confirm": "Taxes and fees at purchase and each year, and any visa or residency rule, from the official source",
+   "words": [
+    "tax",
+    "taxes",
+    "visa",
+    "residency",
+    "residence",
+    "stamp duty",
+    "vat",
+    "citizenship",
+    "legal fees"
+   ]
+  },
+  {
+   "topic": "Currency",
+   "heard": "Why is it in dollars?",
+   "say": "Many buyers ask this. Let me show you the price in both currencies, and which one each payment is made in.",
+   "ask": "Which currency is your income in?",
+   "confirm": "The currency of the agreement and of each payment, and the exchange rate used",
+   "words": [
+    "dollar",
+    "rupee",
+    "exchange rate",
+    "currency",
+    "devaluation",
+    "depreciat",
+    "in lkr"
+   ]
+  },
+  {
+   "topic": "Payment plan",
+   "heard": "The instalments are too much for me.",
+   "say": "Then let us change the plan, not your dream. There is more than one way to pay, and I can work out the monthly amount with you now.",
+   "ask": "How much each month would feel comfortable?",
+   "confirm": "",
+   "words": [
+    "instalment + high",
+    "instalments + high",
+    "installment + high",
+    "installments + high",
+    "monthly + high",
+    "monthly + too",
+    "payment + high",
+    "payments + high",
+    "down payment",
+    "first payment",
+    "longer to pay",
+    "more time to pay",
+    "payment plan",
+    "instalment + too",
+    "installment + too",
+    "instalments + too",
+    "installments + too"
+   ]
+  },
+  {
+   "topic": "Bank loan",
+   "heard": "Can I get a bank loan for this?",
+   "say": "Many buyers use one. The bank decides, not us, so it is best to speak to them early. I can give you the papers they ask for.",
+   "ask": "Have you spoken to a bank already?",
+   "confirm": "Which banks lend for this project, and how much of the price",
+   "words": [
+    "bank loan",
+    "loan",
+    "mortgage",
+    "finance it",
+    "financing",
+    "bank + lend",
+    "borrow"
+   ]
+  },
+  {
+   "topic": "Service charge",
+   "heard": "How much is the monthly maintenance?",
+   "say": "You are right to look at the cost after buying too. I will give you the figure in writing, with what it includes.",
+   "ask": "Which facilities would you really use?",
+   "confirm": "The service charge for each square foot, the sinking fund, and what they include",
+   "words": [
+    "maintenance",
+    "service charge",
+    "management fee",
+    "monthly fee",
+    "sinking fund",
+    "running cost",
+    "upkeep"
+   ]
+  },
+  {
+   "topic": "Deposit and refund",
+   "heard": "What if I change my mind?",
+   "say": "I am glad you ask before paying. Please read the refund terms before you sign. I will show you exactly where they are.",
+   "ask": "What might make you change your mind? Let us look at it now.",
+   "confirm": "The refund terms for the reservation deposit and for later payments",
+   "words": [
+    "refund",
+    "change my mind",
+    "money back",
+    "get + deposit back",
+    "cancel",
+    "lose my deposit",
+    "lose the deposit",
+    "back out",
+    "if i leave"
+   ]
+  },
+  {
+   "topic": "The location",
+   "heard": "There is nothing around it yet.",
+   "say": "That is true of every new area at the start. Let me show you what is open today and what is only planned, so you can judge for yourself.",
+   "ask": "How often would you be here in a normal month?",
+   "confirm": "What is open nearby now, and what is officially planned with its date",
+   "words": [
+    "empty",
+    "nothing around",
+    "nothing there",
+    "no shops",
+    "no school",
+    "no schools",
+    "no hospital",
+    "too far",
+    "far from",
+    "traffic",
+    "deserted",
+    "nothing here",
+    "not a good location",
+    "bad location",
+    "middle of nowhere"
+   ]
+  },
+  {
+   "topic": "Another project",
+   "heard": "I’m looking at another project.",
+   "say": "You should compare. A good decision needs that. Let us put both side by side: size, floor, view, what is included and how you pay.",
+   "ask": "What do you like most about the other one?",
+   "confirm": "",
+   "words": [
+    "another project",
+    "other project",
+    "other projects",
+    "other apartment",
+    "other apartments",
+    "another apartment",
+    "other developer",
+    "another developer",
+    "compare",
+    "comparing",
+    "competitor",
+    "better deal",
+    "somewhere else",
+    "dubai + better",
+    "dubai + cheaper",
+    "in dubai i",
+    "singapore + better"
+   ]
+  },
+  {
+   "topic": "Size",
+   "heard": "It’s smaller than I wanted.",
+   "say": "Let us stand in the plan together. Often it is the layout that decides how big a home feels. If it is still small, I have larger ones to show you.",
+   "ask": "Which room matters most to you?",
+   "confirm": "",
+   "words": [
+    "too small",
+    "smaller than",
+    "very small",
+    "not enough space",
+    "small room",
+    "small rooms",
+    "tiny",
+    "bigger",
+    "larger",
+    "cramped"
+   ]
+  },
+  {
+   "topic": "The view",
+   "heard": "Will something be built in front of it?",
+   "say": "Nobody should promise a view without checking the plans of the area. I will find out what may be built next door and tell you in writing.",
+   "ask": "Is the view the main reason you like this home?",
+   "confirm": "What may be built on the plots next to the building",
+   "words": [
+    "block the view",
+    "block my view",
+    "block + view",
+    "built in front",
+    "build in front",
+    "building in front",
+    "lose the view",
+    "view + blocked",
+    "next door plot",
+    "view + future"
+   ]
+  },
+  {
+   "topic": "Quality",
+   "heard": "Will it really look like the pictures?",
+   "say": "The pictures are made by computer, and they show the idea. What counts is the list of finishes in your agreement. Let us go through that list together.",
+   "ask": "Which finishes matter most to you?",
+   "confirm": "The final list of finishes and brands, and the defects period after handover",
+   "words": [
+    "look like the pictures",
+    "look like + picture",
+    "look like this",
+    "quality",
+    "finishes",
+    "materials",
+    "real photo",
+    "real photos",
+    "show apartment",
+    "defects",
+    "cheap materials"
+   ]
+  },
+  {
+   "topic": "Sea and flooding",
+   "heard": "Is it safe so close to the sea?",
+   "say": "It is a good question for any home by the water. I will ask the engineers for the answer in writing instead of giving you my opinion.",
+   "ask": "Is it the ground, the waves or the salt air that worries you?",
+   "confirm": "The engineers’ notes on the ground, sea defence and drainage",
+   "words": [
+    "flood",
+    "tsunami",
+    "sea level",
+    "reclaimed",
+    "sinking into",
+    "erosion",
+    "corrosion",
+    "salt air",
+    "close to the sea",
+    "near the sea"
+   ]
+  },
+  {
+   "topic": "Parking",
+   "heard": "How many parking spaces do I get?",
+   "say": "Let me check that for this very home, not in general. It should be written in your agreement.",
+   "ask": "How many cars do you use?",
+   "confirm": "Parking spaces for each type of home, the price of an extra one, and visitors’ parking",
+   "words": [
+    "parking",
+    "car park",
+    "my car",
+    "my cars",
+    "two cars",
+    "garage"
+   ]
+  },
+  {
+   "topic": "Living abroad",
+   "heard": "I live abroad. How would it work?",
+   "say": "Many steps can be done from where you are. I will write down each one, with who does it and when.",
+   "ask": "Who would look after the home while you are away?",
+   "confirm": "How to sign and pay from abroad, and who can manage the home",
+   "words": [
+    "live abroad",
+    "living abroad",
+    "live overseas",
+    "living overseas",
+    "live in another country",
+    "not in sri lanka",
+    "power of attorney",
+    "look after it",
+    "manage it for me",
+    "from overseas",
+    "sign from"
+   ]
+  },
+  {
+   "topic": "Ask the family",
+   "heard": "I have to ask my family first.",
+   "say": "Of course, this should be a decision for all of you. Let us make it easy for them to see what you have seen today.",
+   "ask": "Shall we do a short video call with them, or would they like to visit?",
+   "confirm": "",
+   "words": [
+    "ask my wife",
+    "ask my husband",
+    "ask my family",
+    "ask my father",
+    "ask my mother",
+    "ask my parents",
+    "ask my partner",
+    "talk to my wife",
+    "talk to my husband",
+    "talk to my family",
+    "speak to my wife",
+    "speak to my husband",
+    "speak to my family",
+    "discuss with",
+    "my wife + decide",
+    "my husband + decide",
+    "consult my",
+    "ask + wife",
+    "ask + husband",
+    "ask + family",
+    "ask + parents",
+    "ask + father",
+    "ask + mother"
+   ]
+  },
+  {
+   "topic": "Waiting for later",
+   "heard": "I’ll wait until it is built, or until prices fall.",
+   "say": "Waiting is a real choice too, and I will not push you. Let us write down what you gain and what you may lose by waiting. Then you decide.",
+   "ask": "What would have to happen for you to feel ready?",
+   "confirm": "",
+   "words": [
+    "i will wait",
+    "ill wait",
+    "wait until",
+    "wait and see",
+    "wait till",
+    "prices + fall",
+    "prices + drop",
+    "prices + go down",
+    "not the right time",
+    "too early",
+    "maybe next year",
+    "wait + next year"
+   ]
+  },
+  {
+   "topic": "Needs time",
+   "heard": "I need to think about it.",
+   "say": "Of course. It is right to think about it.",
+   "ask": "What would you like to think over? Maybe I can help with that now.",
+   "confirm": "",
+   "words": [
+    "think about it",
+    "think it over",
+    "need time",
+    "need some time",
+    "let me think",
+    "get back to you",
+    "come back to you",
+    "call you later",
+    "not ready",
+    "not sure yet",
+    "im not sure if i",
+    "not sure about this"
+   ]
+  }
+ ]
+}

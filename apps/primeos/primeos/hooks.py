@@ -243,11 +243,15 @@ doc_events = {
 			"primeos.land.doctype.land_parcel.land_parcel.check_project_parcel",
 		],
 		"on_update": "primeos.land.doctype.land_parcel.land_parcel.link_project_parcel",
-		"on_trash": "primeos.sales_pipeline.meeting.let_go_of_project",
+		"on_trash": ["primeos.sales_pipeline.meeting.let_go_of_project", "primeos.sales_pipeline.answers.forget_project"],
 	},
 	"Lead": {
 		"validate": "primeos.prime_os.crm_report.validate_lead",
+		"on_update": "primeos.sales_pipeline.follow_up.lead_changed",
 		"on_trash": "primeos.sales_pipeline.meeting.forget_lead",
+	},
+	"Client Meeting": {
+		"on_trash": "primeos.sales_pipeline.follow_up.forget_meeting",
 	},
 }
 
@@ -294,7 +298,7 @@ scheduler_events = {
 
 # a payment plan may be deleted though a private link once showed it; the page then shows the price alone
 # a client sheet goes with its lead, and lets go of a home or a project that is deleted
-ignore_links_on_delete = ["Buyer Link", "Client Meeting"]
+ignore_links_on_delete = ["Buyer Link", "Client Meeting", "Meeting Follow-up", "Sales Answer"]
 
 # Request Events
 # ----------------

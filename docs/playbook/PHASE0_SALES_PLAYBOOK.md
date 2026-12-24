@@ -1,6 +1,6 @@
 # Phase 0: the sales playbook inside the AI Studio
 
-Source: "Prime Marina sales pitch playbook", 10 December 2026, 6 pages. This is a study only: nothing here is built yet.
+Source: "Prime Marina sales pitch playbook", 10 December 2026, 6 pages. This was the study. All six parts are now built (DECISIONS D45 and D46).
 
 ## Answer
 

@@ -13,6 +13,7 @@ from frappe.utils import cint, cstr, flt, getdate, now_datetime
 
 from primeos.prime_os.access import company_scope
 from primeos.property.buyer_link import known_lead, read_number
+from primeos.sales_pipeline import follow_up
 
 DOCTYPE = "Client Meeting"
 CHOICES = ("purpose", "floors", "timeline", "deciders", "payment_plan", "payment_method", "funding", "temperature")
@@ -139,6 +140,8 @@ def save(meeting, sheet, finished=0):
 	if cint(finished):
 		doc.finished = 1
 	doc.save()
+	if cint(finished):
+		follow_up.after_meeting(doc)
 	return {"name": doc.name, "finished": cint(doc.finished)}
 
 
@@ -149,7 +152,7 @@ def of_lead(lead):
 	doc.check_permission("read")
 	company_scope(doc.company)
 	if not frappe.has_permission(DOCTYPE, "read"):
-		return {"count": 0, "latest": None}
+		return {"count": 0, "latest": None, "follow_ups": []}
 	names = frappe.get_list(DOCTYPE, filters={"lead": doc.name}, pluck="name", order_by="held_on desc, creation desc", limit_page_length=100)
 	latest = _shown(frappe.get_doc(DOCTYPE, names[0])) if names else None
 	if latest:
@@ -160,7 +163,7 @@ def of_lead(lead):
 		latest["homes"] = [codes.get(h, h) for h in latest["homes"]]
 		latest["first_choice"] = codes.get(latest["first_choice"])
 		latest["second_choice"] = codes.get(latest["second_choice"])
-	return {"count": len(names), "latest": latest}
+	return {"count": len(names), "latest": latest, "follow_ups": follow_up.of_lead(doc.name)}
 
 
 def let_go_of_project(doc, method=None):
@@ -171,6 +174,7 @@ def let_go_of_project(doc, method=None):
 def forget_lead(doc, method=None):
 	"""A lead that is deleted takes its client sheets with it: they are about that person."""
 	names = frappe.get_all(DOCTYPE, filters={"lead": doc.name}, pluck="name")
+	frappe.db.delete(follow_up.DOCTYPE, {"lead": doc.name})
 	if names:
 		frappe.db.delete("Buyer Link Home", {"parenttype": DOCTYPE, "parent": ["in", names]})
 		frappe.db.delete(DOCTYPE, {"name": ["in", names]})
