@@ -400,7 +400,7 @@ const fromPrice = computed(() => {
 const stageEl = ref<HTMLElement | null>(null)
 function explore() {
   // from a page of texts or photos back to the building itself
-  if (!['stack', 'floor', 'model', 'picture'].includes(buildingView.value)) buildingView.value = 'stack'
+  if (!['stack', 'floor', 'model', 'picture'].includes(buildingView.value)) buildingView.value = facadePhoto.value && !choseDiagram ? 'picture' : 'stack'
   stageEl.value?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
 }
 const film = reactive({ open: false, media: null as Media | null })
