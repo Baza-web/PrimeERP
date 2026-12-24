@@ -59,6 +59,9 @@ const shot = (file, alt, { first = false, sizes: s = '(min-width: 900px) 60vw, 1
   return `<img src="${asset(`shots/${file}.webp`)}" srcset="${asset(`shots/${file}-s.webp`)} ${sw}w, ${asset(`shots/${file}.webp`)} ${w}w" sizes="${s}" alt="${esc(alt)}" width="${w}" height="${h}" ${first ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`
 }
 const screen = (file, alt, o) => `<figure class="screen${file.startsWith('studio') ? ' whole' : ''}">${shot(file, alt, o)}<figcaption>Real screen, sample data</figcaption></figure>`
+// a corner of the real screen (style.css says which one for the shots that need it), for a link that already says in words where it goes
+const peek = (f) => { const [w, h] = sizeOf(`shots/${f.shot}-s.webp`); return `<span class="peek at-${f.shot}"><img src="${asset(`shots/${f.shot}-s.webp`)}" alt="" width="${w}" height="${h}" loading="lazy" decoding="async"></span>` }
+const near = (slugs) => `<ul class="near pics">${slugs.map(feature).map((r) => `<li><a href="/features/${r.slug}/">${peek(r)}<b>${esc(r.name)}</b><span>${esc(r.headline)}</span></a></li>`).join('')}</ul><p class="legend">Real screens, sample data</p>`
 const mark = '<svg viewBox="0 0 26 30" aria-hidden="true"><path fill="currentColor" d="M0 30V11L13 0l13 11v19z"/><path fill="#e0a94a" d="M5 14h6v6H5zM15 14h6v6h-6z"/><path fill="#e8788f" d="M15 23h6v7h-6z"/><path fill="#5f86b8" d="M5 23h6v4H5z"/></svg>'
 const brand = `<a class="brand" href="/">${mark}RealtyOS</a>`
 // four windows, one for each plan: lit where the plan has it
@@ -75,8 +78,8 @@ const talk = (plan = '') => `<section id="talk" class="night talk"><div class="g
 <div><label for="f-email">Email</label><input id="f-email" name="email" type="email" autocomplete="email" maxlength="140" required></div>
 <div><label for="f-business">Business <span>(optional)</span></label><input id="f-business" name="business_name" autocomplete="organization" maxlength="120"></div>
 <div><label for="f-phone">Phone <span>(optional)</span></label><input id="f-phone" name="phone" type="tel" autocomplete="tel" maxlength="40"></div>
-<div><label for="f-plan">Closest plan</label><select id="f-plan" name="plan"><option value="">Not sure yet</option>${plans.map((p) => `<option value="${esc(p.key)}"${p.key === plan ? ' selected' : ''}>${esc(p.key)}: ${esc(p.for)}</option>`).join('')}</select></div>
-<div><label for="f-size">Homes you handle</label><select id="f-size" name="size"><option value="">Choose</option>${sizes.map((s) => `<option>${esc(s)}</option>`).join('')}</select></div>
+<div class="full"><label for="f-plan">Closest plan</label><select id="f-plan" name="plan"><option value="">Not sure yet</option>${plans.map((p) => `<option value="${esc(p.key)}"${p.key === plan ? ' selected' : ''}>${esc(p.key)}: ${esc(p.for)}</option>`).join('')}</select></div>
+<div class="full"><label for="f-size">Homes you handle</label><select id="f-size" name="size"><option value="">Choose</option>${sizes.map((s) => `<option>${esc(s)}</option>`).join('')}</select></div>
 <div class="full"><label for="f-message">What would you like to fix first? <span>(optional)</span></label><textarea id="f-message" name="message" maxlength="1500"></textarea></div>
 <div class="trap" aria-hidden="true"><label for="f-website">Leave this empty</label><input id="f-website" name="website" tabindex="-1" autocomplete="off"></div>
 <div class="full"><button class="btn" type="submit">Send</button></div>
@@ -153,7 +156,8 @@ const step = (s, i) => {
   return `<div class="step${i ? '' : ' on'}">${i ? `<p class="who">${esc(k.name)}</p>` : ''}<h${i ? 2 : 1}>${esc(s.head)}</h${i ? 2 : 1}><p>${esc(s.text)}</p><div class="acts">${i ? `<a class="btn" href="/for/${k.slug}/">A day with ${esc(k.plan)}</a>` : '<a class="btn" href="#plans">See the prices</a><a class="btn line" href="#journey">How it works</a>'}</div></div>`
 }
 const news = (u) => `<li><time datetime="${esc(u.date)}">${day(u.date)}</time><h3>${esc(u.title)}</h3><p>${esc(u.text)}</p></li>`
-const index = (h) => GROUPS.map(([g, says]) => `<section class="group"><${h}>${g}<small>${says}</small></${h}><ul>${features.filter((f) => f.group === g).map((f) => `<li><a href="/features/${f.slug}/"><b>${esc(f.name)}</b><span>${esc(f.headline)}</span>${lit(from(f))}<span class="sr">${inPlans(from(f))}</span></a></li>`).join('')}</ul></section>`).join('\n')
+const index = GROUPS.map(([g, says]) => `<section class="group"><h3>${g}<small>${says}</small></h3><ul>${features.filter((f) => f.group === g).map((f) => `<li><a href="/features/${f.slug}/"><b>${esc(f.name)}</b><span>${esc(f.headline)}</span>${lit(from(f))}<span class="sr">${inPlans(from(f))}</span></a></li>`).join('')}</ul></section>`).join('\n')
+const gallery = GROUPS.map(([g, says]) => `<section class="wall"><h2>${g}<small>${says}</small></h2><ul class="pics">${features.filter((f) => f.group === g).map((f) => `<li><a href="/features/${f.slug}/">${peek(f)}<b>${esc(f.name)}</b><span>${esc(f.headline)}</span>${lit(from(f))}<span class="sr">${inPlans(from(f))}</span></a></li>`).join('')}</ul></section>`).join('\n')
 const legend = `<p class="legend">${lit(1)}<span>Lit windows show the plans that have it: ${list(plans.map((p) => p.key))}.</span></p>`
 const kindRows = `<ul class="kinds">${kinds.map((k, i) => `<li><a href="/for/${k.slug}/"><span class="tall" aria-hidden="true">${'<i></i>'.repeat([2, 6, 12, 20][i] || 6)}</span><b>${esc(k.name)}</b><span>${esc(k.headline)}</span><em>${esc(k.plan)}</em></a></li>`).join('')}</ul>`
 const studio = feature('ai-studio')
@@ -185,7 +189,7 @@ ${STEPS.map(step).join('\n')}
 <section class="night present"><div class="glow" aria-hidden="true"></div><div class="in"><div><h2>${esc(studio.name)}. ${esc(studio.headline)}</h2><p>${esc(studio.lead)}</p><p class="only">${inPlans(from(studio))}.</p><a class="btn" href="/features/ai-studio/">Look inside AI Studio</a></div>${screen(studio.shot, studio.alt)}</div></section>
 
 <section id="inside" class="day"><div class="in"><header class="say"><h2>Everything a property business does, joined up.</h2><p>What happens in one place shows in the others. Sign a sale and the home is marked sold, the commission is recorded and the agent’s results move.</p></header>
-<div class="index">${index('h3')}</div>${legend}</div></section>
+<div class="index">${index}</div>${legend}</div></section>
 
 <section id="who" class="day tint"><div class="in"><header class="say"><h2>Start at the size you are.</h2><p>Four plans for four kinds of business. Move from one to the next and your data stays where it is.</p></header>${kindRows}</div></section>
 
@@ -210,7 +214,7 @@ page('/features/', {
   description: `All ${features.length} parts of RealtyOS: CRM, visits, quotations, reservations, agreements, payments, construction, land, finance and more, with the plans that include each.`,
   share: 'Everything in RealtyOS',
   body: `${hero(`<h1>Everything a property business does.</h1><p class="lead">Each part has a page: the trouble it saves you, how it works, and a picture of the real screen.</p>`, { power: 0.5 })}
-<section class="day"><div class="in"><div class="index">${index('h2')}</div>${legend}</div></section>`,
+<section class="day"><div class="in">${gallery}${legend}<p class="legend">Real screens, sample data</p></div></section>`,
 })
 features.forEach((f, n) => {
   const min = from(f)
@@ -229,7 +233,7 @@ ${f.table ? `<section class="day"><div class="in cols"><div><h2>${esc(f.table.he
 ${f.phone ? `<section class="day"><div class="in hand"><div><h2>${esc(f.phone.head)}</h2><p>${esc(f.phone.text)}</p></div><figure class="screen phone">${shot(f.phone.shot, f.phone.alt, { sizes: '300px' })}<figcaption>Real screen, sample data</figcaption></figure></div></section>` : ''}
 <section class="day"><div class="in cols"><div><h2>Which plans have it</h2></div><div class="which"><p>${lit(min)}<b>${inPlans(min)}.</b></p>${f.next ? `<p class="soon">${esc(f.next)}</p>` : ''}<p>${plans[min].price ? `<span class="tag"><b>${figure(`${plans[min].key} month`)}</b> a month</span> for the whole business on ${plans[min].key}, with ${plans[min].users} people included. Taxes are added where they apply.` : `Ask us for the price of ${plans[min].key}.`}</p><p class="more"><a href="/#plans">See all the prices</a><a href="/for/${plans[min].page}/">${esc(kinds.find((k) => k.slug === plans[min].page).name)}</a></p></div></div></section>
 ${f.faq?.length ? `<section class="day"><div class="in cols"><h2>Fair questions</h2><div class="asks">${f.faq.map(ask).join('')}</div></div></section>` : ''}
-<section class="day onward"><div class="in"><h2 class="sec">It works with</h2><ul class="near">${f.related.map(feature).map((r) => `<li><a href="/features/${r.slug}/"><b>${esc(r.name)}</b><span>${esc(r.headline)}</span></a></li>`).join('')}</ul><p class="more"><a href="/features/${next.slug}/">Next: ${esc(next.name)}</a><a href="/features/">All features</a></p></div></section>`,
+<section class="day onward"><div class="in"><h2 class="sec">It works with</h2>${near(f.related)}<p class="more"><a href="/features/${next.slug}/">Next: ${esc(next.name)}</a><a href="/features/">All features</a></p></div></section>`,
   })
 })
 
@@ -279,7 +283,7 @@ if (guides.length) {
       data: [{ '@type': 'Article', headline: g.headline, description: g.description, datePublished: g.date, inLanguage: 'en-GB', author: { '@type': 'Organization', name: 'RealtyOS' }, publisher: { '@type': 'Organization', name: 'RealtyOS' }, mainEntityOfPage: `${SITE}guides/${g.slug}/` }],
       body: `${hero(`${crumbs('/guides/', 'Guides')}<h1>${esc(g.headline)}</h1><p class="lead">${esc(g.lead)}</p><p class="in-plans"><time datetime="${g.date}">${day(g.date)}</time></p>`, { power: 0.45 })}
 <section class="day"><article class="in prose">${g.sections.map((s) => `<h2>${esc(s.head)}</h2>${s.text.map((t) => `<p>${esc(t)}</p>`).join('')}${s.list ? `<ul>${s.list.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}`).join('\n')}</article></section>
-<section class="day onward"><div class="in"><h2 class="sec">In RealtyOS</h2><ul class="near">${g.related.map(feature).map((r) => `<li><a href="/features/${r.slug}/"><b>${esc(r.name)}</b><span>${esc(r.headline)}</span></a></li>`).join('')}</ul></div></section>`,
+<section class="day onward"><div class="in"><h2 class="sec">In RealtyOS</h2>${near(g.related)}</div></section>`,
     }),
   )
 }
