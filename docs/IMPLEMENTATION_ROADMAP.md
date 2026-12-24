@@ -294,7 +294,7 @@ Until this stage every PRIME OS screen was read-only: records were entered in th
 - **Customer Service**: New ticket (customer, home, priority, type) and Update (status, how it was settled).
 - **Handover**: New handover from a signed sales agreement (the home, customer and company come from it) and Update: inspection, snag list as lines, keys, certificate. The server refuses "Handed Over" while a defect is open or the keys are not issued, and the form shows why.
 - Checked in the browser on a desktop and a 390px phone: each form created and updated its record; the refusals show their reason.
-- Still without "New" buttons (as of this round; Legal and HR were added on 2026-12-22, see below): Finance; stock receipts and issues in Inventory.
+- Still without "New" buttons (as of this round; Legal and HR were added on 2026-12-22, see below; deliveries and material used on 2026-12-24): Finance.
 
 - Second review (2026-12-22) and its fixes:
   - Every role was checked, with a user holding only that role, against the records its forms ask it to pick. Missing access was added (DECISIONS O2): Sales Executive could not see leads or customers; Project Manager could not pick the agreement for a handover; Customer Service Officer could not pick a customer or home for a ticket.
@@ -447,3 +447,4 @@ Each feature is built as a complete vertical slice: database → backend service
 - [x] Find my home always in sight in the Studio, and in Properties, the menu and the search box (D48).
 - [x] Hide a project and bring it back; nothing is deleted (D49).
 - [x] Add a new project in the Studio, step by step, with its homes entered floor by floor in one go (D50).
+- [x] Deliveries recorded against their purchase order, material used on site, and what each store holds now (D54).

@@ -4,12 +4,13 @@ import { createListResource, createResource } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
 import { projectName } from '../projectNames'
 import DocForm, { type FieldDef } from '../components/DocForm.vue'
+import ReceiveDelivery from '../components/ReceiveDelivery.vue'
 import { submitDoc } from '../docActions'
 import { confirmAct } from '../confirm'
 import { can, loadPermissions } from '../permissions'
 import { activeCompany } from '../companyStore'
 
-loadPermissions(['Purchase Order', 'Supplier'])
+loadPermissions(['Purchase Order', 'Supplier', 'Purchase Receipt'])
 
 const orders = createListResource({
   doctype: 'Purchase Order',
@@ -170,6 +171,10 @@ function placeOrder() {
   })
 }
 
+// the order whose delivery is being recorded
+const receiving = ref<string | null>(null)
+const toCome = computed(() => ['To Receive and Bill', 'To Receive'].includes(detail.data?.status))
+
 const statusColor: Record<string, string> = {
   Draft: 'bg-gray-100 text-gray-700',
   'To Receive and Bill': 'bg-amber-100 text-amber-700',
@@ -287,13 +292,21 @@ const statusColor: Record<string, string> = {
           <div v-if="detail.data.docstatus === 0 && can('Purchase Order', 'submit')" class="po-panel-actions">
             <button class="po-btn-primary" @click="placeOrder">Submit order</button>
           </div>
+          <div v-else-if="toCome && can('Purchase Receipt', 'submit')" class="po-panel-actions">
+            <button class="po-btn-primary" @click="receiving = detail.data.name">
+              <span class="lucide-truck" aria-hidden="true" />Record a delivery
+            </button>
+          </div>
           <div v-else class="mb-3" />
           <div class="po-section-title">Items</div>
           <table class="w-full text-sm">
             <tbody class="divide-y divide-gray-100">
               <tr v-for="item in detail.data.items" :key="item.name">
                 <td class="py-1 pr-2 text-gray-900">{{ item.item_name || item.item_code }}</td>
-                <td class="py-1 pr-2 text-gray-500">{{ item.qty }} {{ item.uom || '' }}</td>
+                <td class="py-1 pr-2 text-gray-500">
+                  {{ item.qty }} {{ item.uom || '' }}
+                  <span v-if="detail.data.docstatus === 1 && item.received_qty" class="block text-xs text-emerald-700">{{ item.received_qty }} received</span>
+                </td>
                 <td class="py-1 text-right text-gray-700">{{ money(item.amount) }}</td>
               </tr>
               <tr v-if="!detail.data.items || detail.data.items.length === 0">
@@ -314,6 +327,7 @@ const statusColor: Record<string, string> = {
       submit-label="Save draft"
       @saved="saved"
     />
+    <ReceiveDelivery :order="receiving" @close="receiving = null" @saved="reload" />
     <DocForm
       v-model="supplierForm"
       title="New supplier"

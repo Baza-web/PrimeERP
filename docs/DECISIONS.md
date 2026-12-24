@@ -594,3 +594,18 @@ had other towers painted on it. A buyer from Colombo sees at once that this is n
   sky and clear air that grows paler with distance; after dark the blue hour with a warm band where the sun went down,
   windows of different brightness, lit yachts and restaurant, and a glow round the lights. This is the finish of the
   picture only. What stands where, and how high, is not touched by it.
+
+## D54 — Goods in and out of the stores
+
+An order could be placed on the screens, but its delivery and the use of the material had to be entered in ERPNext's own
+desk. Now "Record delivery" (Inventory and Procurement) and "Use material" (Inventory) do it (`prime_os/stores.py`).
+
+- The records are ERPNext's own Purchase Receipt and Stock Entry, made and submitted as the signed-in user, so stock,
+  its value and the books follow by themselves. Nothing of our own is stored beside them.
+- **Never more than is still to come, never more than is in store.** The order (or the store's balance) is held while it
+  is checked, so two people recording the same delivery cannot count it twice. ERPNext's own allowance for receiving
+  more than was ordered is not offered: change the order instead. Dates in the future, or before the order, are refused.
+- **Who**: Inventory Controller and Procurement Officer record deliveries; only the Inventory Controller records use.
+  Project Managers may read both. None of them can cancel one: a Stock Manager does that in ERPNext, where the books are
+  put right with it.
+- The storekeeper can now read purchase orders, prices included, because a delivery is checked against its order.

@@ -16,7 +16,7 @@
     { "key": "projects", "from": "Tower", "name": "Projects and budgets", "text": "Budgets approved before they are spent", "routes": ["projects"] },
     { "key": "construction", "from": "Tower", "name": "Construction stages and site reports", "text": "Payments can follow a finished stage", "routes": ["construction"], "doctypes": ["Construction Milestone", "Site Progress Report"] },
     { "key": "engineering", "from": "Tower", "name": "Bills of quantities", "text": "Items, rates and totals by project", "routes": ["engineering"], "doctypes": ["BOQ"] },
-    { "key": "stores", "from": "Tower", "name": "Purchasing and site stores", "text": "Orders and stock for each project", "routes": ["procurement", "inventory"], "doctypes": ["Purchase Order", "Stock Entry"] },
+    { "key": "stores", "from": "Tower", "name": "Purchasing and site stores", "text": "Orders and stock for each project", "routes": ["procurement", "inventory"], "doctypes": ["Purchase Order", "Purchase Receipt", "Stock Entry"] },
     { "key": "studio", "from": "Skyline", "name": "AI Studio", "text": "Open the building at a floor and show a buyer the plan", "routes": ["studio", "meetings"], "doctypes": ["Buyer Link", "Client Meeting", "Meeting Follow-up", "Sales Answer"] },
     { "key": "land", "from": "Skyline", "name": "Land bank", "text": "From first look to title transfer", "routes": ["land-parcels"], "doctypes": ["Land Parcel", "Landowner"] },
     { "key": "companies", "from": "Skyline", "name": "Several companies", "text": "Together or one at a time, with access for each person", "routes": [] },

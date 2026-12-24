@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { createListResource } from 'frappe-ui'
+import { createListResource, createResource } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
 import { projectName } from '../projectNames'
 import DocForm, { type FieldDef } from '../components/DocForm.vue'
+import ReceiveDelivery from '../components/ReceiveDelivery.vue'
+import UseMaterial, { type Held } from '../components/UseMaterial.vue'
 import { can, loadPermissions } from '../permissions'
 import { activeCompany } from '../companyStore'
+import { localToday } from '../salesMessages'
 
-loadPermissions(['Item', 'Warehouse'])
+loadPermissions(['Item', 'Warehouse', 'Purchase Receipt', 'Stock Entry'])
 
 // The items that can be ordered and stocked. Shared by every company on this site.
 const items = createListResource({
@@ -72,19 +75,64 @@ const stockEntries = createListResource({
     'to_warehouse',
     'project',
     'total_outgoing_value',
+    'total_incoming_value',
   ],
-  filters: { company: ['not like', '_Test%'] },
+  filters: { docstatus: 1, company: ['not like', '_Test%'] },
   orderBy: 'posting_date desc',
   pageLength: 50,
   auto: true,
 })
+
+const inStore = createResource({ url: 'primeos.prime_os.stores.in_store', auto: true })
+const held = computed<Held[]>(() => inStore.data || [])
+
+// orders with goods still to come, the soonest first
+const coming = createListResource({
+  doctype: 'Purchase Order',
+  fields: ['name', 'supplier_name', 'project', 'schedule_date', 'per_received'],
+  filters: { docstatus: 1, status: ['in', ['To Receive and Bill', 'To Receive']], company: ['not like', '_Test%'] },
+  orderBy: 'schedule_date asc',
+  pageLength: 50,
+  auto: true,
+})
+const deliveries = createListResource({
+  doctype: 'Purchase Receipt',
+  fields: ['name', 'supplier_name', 'posting_date', 'project', 'supplier_delivery_note', 'set_warehouse', 'base_net_total'],
+  filters: { docstatus: 1, is_return: 0, company: ['not like', '_Test%'] },
+  orderBy: 'posting_date desc',
+  pageLength: 50,
+  auto: true,
+})
+const receiving = ref<string | null>(null)
+const using = ref(false)
+function moved() {
+  inStore.reload()
+  coming.reload()
+  deliveries.reload()
+  stockEntries.reload()
+}
+const late = (day?: string) => !!day && day < localToday()
+
+// deliveries and use in one list, the newest first
+const movements = computed(() =>
+  [
+    ...(deliveries.data || []).map((r: any) => ({
+      key: r.name, what: 'Delivery', day: r.posting_date, from: r.supplier_name, to: r.set_warehouse, project: r.project, value: r.base_net_total, note: r.supplier_delivery_note,
+    })),
+    ...(stockEntries.data || []).map((r: any) => ({
+      key: r.name, what: r.stock_entry_type === 'Material Issue' ? 'Used on site' : r.stock_entry_type, day: r.posting_date, from: r.from_warehouse, to: r.to_warehouse, project: r.project,
+      value: r.total_outgoing_value || r.total_incoming_value, note: '',
+    })),
+  ].sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0)),
+)
 
 const totals = computed(() => {
   const rows = warehouses.data || []
   return {
     count: rows.length,
     projectStores: rows.filter((w: any) => w.project).length,
-    movements: (stockEntries.data || []).length,
+    movements: movements.value.length,
+    coming: (coming.data || []).length,
   }
 })
 
@@ -105,13 +153,16 @@ function money(value: number | string | undefined) {
         <button v-if="can('Warehouse', 'create')" class="po-btn" @click="storeForm = true">
           <span class="lucide-warehouse" aria-hidden="true" />New store
         </button>
-        <button v-if="can('Item', 'create')" class="po-btn-primary" @click="itemForm = true">
+        <button v-if="can('Item', 'create')" class="po-btn" @click="itemForm = true">
           <span class="lucide-plus" aria-hidden="true" />New item
+        </button>
+        <button v-if="can('Stock Entry', 'submit') && held.some((h) => h.qty > 0)" class="po-btn-primary" @click="using = true">
+          <span class="lucide-hard-hat" aria-hidden="true" />Use material
         </button>
       </div>
     </div>
 
-    <div class="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+    <div class="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <div class="po-kpi po-tone-teal">
         <span class="po-kpi-icon"><span class="lucide-package" aria-hidden="true" /></span>
         <div class="po-kpi-label">Warehouses</div>
@@ -122,11 +173,75 @@ function money(value: number | string | undefined) {
         <div class="po-kpi-label">Project Site Stores</div>
         <div class="po-kpi-value">{{ totals.projectStores }}</div>
       </div>
+      <div class="po-kpi po-tone-sky">
+        <span class="po-kpi-icon"><span class="lucide-truck" aria-hidden="true" /></span>
+        <div class="po-kpi-label">Deliveries to come</div>
+        <div class="po-kpi-value">{{ totals.coming }}</div>
+      </div>
       <div class="po-kpi po-tone-teal">
         <span class="po-kpi-icon"><span class="lucide-package" aria-hidden="true" /></span>
         <div class="po-kpi-label">Stock Movements</div>
         <div class="po-kpi-value">{{ totals.movements }}</div>
       </div>
+    </div>
+
+    <template v-if="coming.data?.length">
+      <div class="po-section-title">Deliveries to come</div>
+      <div class="mb-4 po-card">
+        <table class="w-full text-sm">
+          <thead class="po-thead">
+            <tr>
+              <th class="px-4 py-2 font-medium">Supplier</th>
+              <th class="px-4 py-2 font-medium">Project</th>
+              <th class="px-4 py-2 font-medium">Due</th>
+              <th class="px-4 py-2 font-medium">Received</th>
+              <th v-if="can('Purchase Receipt', 'submit')" class="px-4 py-2 font-medium"><span class="sr-only">Record</span></th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100">
+            <tr v-for="row in coming.data" :key="row.name">
+              <td class="px-4 py-2 text-gray-900">{{ row.supplier_name }} <span class="text-xs text-gray-500">{{ row.name }}</span></td>
+              <td class="px-4 py-2 text-gray-500">{{ projectName(row.project) || '—' }}</td>
+              <td class="whitespace-nowrap px-4 py-2 text-gray-500">
+                {{ row.schedule_date || '—' }} <span v-if="late(row.schedule_date)" class="po-pill bg-red-100 text-red-700">Late</span>
+              </td>
+              <td class="px-4 py-2 text-gray-500">{{ Math.round(row.per_received || 0) }}%</td>
+              <td v-if="can('Purchase Receipt', 'submit')" class="px-4 py-2 text-right">
+                <button class="po-btn" :aria-label="`Record a delivery from ${row.supplier_name}, order ${row.name}`" @click="receiving = row.name">Record delivery</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </template>
+
+    <div class="po-section-title">In store now</div>
+    <div v-if="inStore.error" class="po-alert">
+      Could not load what is in store: {{ (inStore.error as any).messages?.[0] || (inStore.error as any).message }}
+    </div>
+    <div v-else-if="inStore.loading && !inStore.data" class="mb-4 text-sm text-gray-500">Loading…</div>
+    <div v-else-if="!held.length" class="po-empty mb-4">Nothing in store yet. A recorded delivery shows here.</div>
+    <div v-else class="mb-4 po-card">
+      <table class="w-full text-sm">
+        <thead class="po-thead">
+          <tr>
+            <th class="px-4 py-2 font-medium">Item</th>
+            <th class="px-4 py-2 font-medium">Store</th>
+            <th class="px-4 py-2 font-medium">Project</th>
+            <th class="px-4 py-2 font-medium">Quantity</th>
+            <th class="px-4 py-2 font-medium">Value</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100">
+          <tr v-for="row in held" :key="row.item + row.store">
+            <td class="px-4 py-2 text-gray-900">{{ row.item_name }}</td>
+            <td class="px-4 py-2 text-gray-500">{{ row.store }}</td>
+            <td class="px-4 py-2 text-gray-500">{{ projectName(row.project) || '—' }}</td>
+            <td class="whitespace-nowrap px-4 py-2" :class="row.qty < 0 ? 'text-red-700' : 'text-gray-900'">{{ row.qty.toLocaleString() }} {{ row.unit }}</td>
+            <td class="px-4 py-2 text-gray-900">{{ money(row.value) }}</td>
+          </tr>
+        </tbody>
+      </table>
     </div>
 
     <div class="po-section-title">Warehouses</div>
@@ -207,10 +322,10 @@ function money(value: number | string | undefined) {
 
     <div class="po-section-title">Recent Stock Movements</div>
     <div
-      v-if="!stockEntries.data || stockEntries.data.length === 0"
+      v-if="!movements.length"
       class="po-empty"
     >
-      No stock movements yet. Receipts and issues at a site store will show here.
+      No stock movements yet. Deliveries and material used on site will show here.
     </div>
     <div v-else class="po-card">
       <table class="w-full text-sm">
@@ -225,13 +340,13 @@ function money(value: number | string | undefined) {
           </tr>
         </thead>
         <tbody class="divide-y divide-gray-100">
-          <tr v-for="row in stockEntries.data" :key="row.name">
-            <td class="px-4 py-2 text-gray-900">{{ row.stock_entry_type }}</td>
-            <td class="px-4 py-2 text-gray-500">{{ row.posting_date }}</td>
-            <td class="px-4 py-2 text-gray-500">{{ row.from_warehouse || '—' }}</td>
-            <td class="px-4 py-2 text-gray-500">{{ row.to_warehouse || '—' }}</td>
+          <tr v-for="row in movements" :key="row.key">
+            <td class="px-4 py-2 text-gray-900">{{ row.what }} <span v-if="row.note" class="text-xs text-gray-500">note {{ row.note }}</span></td>
+            <td class="whitespace-nowrap px-4 py-2 text-gray-500">{{ row.day }}</td>
+            <td class="px-4 py-2 text-gray-500">{{ row.from || '—' }}</td>
+            <td class="px-4 py-2 text-gray-500">{{ row.to || '—' }}</td>
             <td class="px-4 py-2 text-gray-500">{{ projectName(row.project) || '—' }}</td>
-            <td class="px-4 py-2 text-gray-900">{{ money(row.total_outgoing_value) }}</td>
+            <td class="px-4 py-2 text-gray-900">{{ money(row.value) }}</td>
           </tr>
         </tbody>
       </table>
@@ -252,5 +367,7 @@ function money(value: number | string | undefined) {
       :defaults="storeDefaults"
       @saved="warehouses.reload()"
     />
+    <ReceiveDelivery :order="receiving" @close="receiving = null" @saved="moved" />
+    <UseMaterial :open="using" :held="held" @close="using = false" @saved="moved" />
   </AppShell>
 </template>
