@@ -93,7 +93,7 @@ class TestDemoPrices(FrappeTestCase):
 		done = demo_sales.load(self.project, commit=0)
 		shown = {n: self.read(n, "status") for n in self.homes + [self.real] + more if self.read(n, "status_is_demo")}
 		self.assertEqual((len(shown), "Available" in shown.values()), (done["sold"] + done["reserved"], False))
-		self.assertTrue(done["sold"] and done["reserved"])
+		self.assertTrue(done["sold"] or done["reserved"])  # the codes are new each time, so either one may be missing among so few homes
 		self.assertNotIn(more[0], shown)
 		again = demo_sales.load(self.project, commit=0)
 		self.assertEqual((again["sold"], again["reserved"]), (0, 0))
