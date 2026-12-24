@@ -107,7 +107,7 @@ interface Unit {
 }
 
 const router = useRouter()
-loadPermissions(['Property Quotation', 'Reservation', 'Customer', 'Buyer Link', 'Client Meeting'])
+loadPermissions(['Property Quotation', 'Reservation', 'Customer', 'Buyer Link', 'Client Meeting', 'Lead'])
 const projects = createResource({
   url: 'primeos.property.studio.projects',
   makeParams: () => ({ company: activeCompany.value || undefined }),
@@ -124,6 +124,7 @@ const floorKey = ref<{ tower: string; floor: number } | null>(null)
 const unitName = ref<string | null>(null)
 const showPrices = ref(true)
 const presenting = ref(false)
+const filled = ref(false)
 const root = ref<HTMLElement | null>(null)
 
 const data = computed(() => building.data as null | {
@@ -618,6 +619,17 @@ const meetingHomes = computed<MeetingHome[]>(() =>
       })),
 )
 const narrow = () => window.matchMedia('(max-width: 1023px)').matches
+// the homes liked are kept with the buyer's meeting; the next buyer starts with none
+function endMeeting() {
+  meeting.on = false
+  picked.value = []
+  comparing.value = false
+}
+// the keyboard follows the guide in and out
+watch(meetingShown, async (shown) => {
+  await nextTick()
+  root.value?.querySelector<HTMLElement>(shown ? '.po-meet' : '.po-meet-tab')?.focus({ preventScroll: true })
+})
 function showFromMeeting(name: string) {
   // on a phone the guide covers the home it opens
   if (narrow()) meeting.open = false
@@ -921,8 +933,18 @@ const typeLine = (t: UnitType | null | undefined) =>
 
 // ---- presenting to a client -----------------------------------------------------------
 async function togglePresent() {
-  if (document.fullscreenElement) await document.exitFullscreen()
-  else await root.value?.requestFullscreen?.().catch(() => {})
+  if (document.fullscreenElement) return document.exitFullscreen()
+  if (filled.value) {
+    filled.value = presenting.value = false
+    return
+  }
+  try {
+    if (!root.value?.requestFullscreen) throw new Error('no full screen')
+    await root.value.requestFullscreen()
+  } catch {
+    // an iPhone gives a page no full screen: the Studio fills the window instead
+    filled.value = presenting.value = true
+  }
 }
 const onFullscreen = () => (presenting.value = !!document.fullscreenElement)
 onMounted(() => document.addEventListener('fullscreenchange', onFullscreen))
@@ -1036,7 +1058,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
 
 <template>
   <AppShell>
-    <div ref="root" class="po-studio" :class="{ 'po-studio-present': presenting, 'has-meeting': meetingShown }">
+    <div ref="root" class="po-studio" :class="{ 'po-studio-present': presenting, 'po-studio-filled': filled, 'has-meeting': meetingShown }">
       <!-- header: where you are, and the presenting controls -->
       <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0">
@@ -1465,7 +1487,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                   <button v-if="welcomePictures.length" type="button" class="po-btn-glass" @click="askName">
                     <span class="lucide-sparkles size-4" aria-hidden="true" /> Welcome a buyer
                   </button>
-                  <button v-if="!presenting && can('Client Meeting')" type="button" class="po-btn-glass" @click="Object.assign(meeting, { on: true, open: true })">
+                  <button v-if="!presenting && can('Client Meeting') && can('Lead')" type="button" class="po-btn-glass" @click="Object.assign(meeting, { on: true, open: true })">
                     <span class="lucide-notebook-pen size-4" aria-hidden="true" /> Meeting guide
                   </button>
                   <button v-if="!presenting && can('Buyer Link', 'read')" type="button" class="po-btn-glass" @click="sharing = 'project'">
@@ -1806,7 +1828,10 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
         :demo-sales="(data.units || []).some((u) => u.status_is_demo)"
         :can-sell="canSell"
         :money="(v) => money(v)"
-        @close="meeting.on = false"
+        :can-share="can('Buyer Link') && shareable.length > 0"
+        :code-of="(n) => (data!.units || []).find((u) => u.name === n)?.unit_code || n"
+        @close="endMeeting"
+        @liked="(names) => (picked = names)"
         @hide="meeting.open = false"
         @buyer="(n) => (buyer = n)"
         @open="showFromMeeting"

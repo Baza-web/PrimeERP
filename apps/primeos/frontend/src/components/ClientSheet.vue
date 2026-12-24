@@ -7,7 +7,7 @@ const props = defineProps<{ lead: string }>()
 const sheet = createResource({ url: 'primeos.sales_pipeline.meeting.of_lead', params: { lead: props.lead }, auto: true })
 const m = computed(() => sheet.data?.latest || null)
 const s = computed(() => m.value?.sheet || {})
-const day = (v: string) => new Date(v).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+const day = (v: string) => new Date(v.replace(' ', 'T')).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 const amount = (v: number) => v.toLocaleString('en-US', { maximumFractionDigits: 0 })
 const rows = computed(() => {
   const a = s.value
@@ -24,7 +24,7 @@ const rows = computed(() => {
     ['Pays by', [a.payment_method, a.funding].filter(Boolean).join(', ')],
     ['Will decide', a.timeline],
     ['Concerns', (a.concerns || []).join(', ')],
-    ['First choice', [m.value?.first_choice, m.value?.second_choice ? `then ${m.value.second_choice}` : ''].filter(Boolean).join(', ')],
+    ['Home recommended', [m.value?.first_choice, m.value?.second_choice ? `then ${m.value.second_choice}` : ''].filter(Boolean).join(', ')],
     ['Homes they liked', (m.value?.homes || []).join(', ')],
     ['Next step', [a.next_step, a.next_step_on ? day(a.next_step_on) : ''].filter(Boolean).join(', ')],
   ].filter((r) => r[1]) as [string, string][]
@@ -43,7 +43,7 @@ const tone: Record<string, string> = { Hot: 'bg-red-100 text-red-700', Warm: 'bg
     <p v-else-if="!m" class="text-sm text-gray-500">No meeting yet. Open the project in the Studio and choose Meeting guide.</p>
     <template v-else>
       <p class="mb-3 text-xs text-gray-500">
-        {{ m.project_name }}, {{ day(m.held_on) }}{{ m.finished ? '' : ', not finished' }}<template v-if="sheet.data.count > 1"> · {{ sheet.data.count }} meetings</template>
+        {{ m.project_name || 'A project since removed' }}, {{ day(m.held_on) }}{{ m.finished ? '' : ', not finished' }}<template v-if="sheet.data.count > 1"> · {{ sheet.data.count }} meetings</template>
       </p>
       <dl class="space-y-1.5 text-sm">
         <div v-for="[label, value] in rows" :key="label" class="flex justify-between gap-4">

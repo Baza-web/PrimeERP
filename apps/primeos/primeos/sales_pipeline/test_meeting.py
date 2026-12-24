@@ -67,7 +67,9 @@ class TestMeeting(FrappeTestCase):
 
 	def test_a_meeting_is_picked_up_where_it_stopped(self):
 		made = self.begin()
-		self.save(made["name"], stage=4)
+		self.save(made["name"], stage=4, homes=self.homes, first_choice=self.homes[1])
+		again = meeting.resume(made["name"])
+		self.assertEqual((again["homes"], again["first_choice"]), (self.homes, self.homes[1]))
 		self.assertIn(made["name"], [m["name"] for m in meeting.unfinished(self.project)])
 		self.assertEqual((meeting.resume(made["name"])["stage"], meeting.resume(made["name"])["sheet"]["purpose"]), (4, "Rental income"))
 		self.save(made["name"], finished=1)
@@ -82,9 +84,14 @@ class TestMeeting(FrappeTestCase):
 		two = self.begin(name="Another spelling", phone="+94 77 123 4567")
 		self.assertEqual(one["lead"], two["lead"])
 		self.assertRaises(frappe.ValidationError, self.begin, phone="12")
+		# one who asked not to be contacted and walks in is that lead too, and it is said
+		self.assertFalse(two["not_to_contact"])
+		frappe.db.set_value("Lead", one["lead"], "status", "Do Not Contact")
+		three = self.begin(phone="0771234567")
+		self.assertEqual((three["lead"], three["not_to_contact"]), (one["lead"], True))
 		self.assertRaises(frappe.ValidationError, self.begin, name=" ")
 		self.save(two["name"], purpose="Holiday home")
-		self.assertEqual(meeting.of_lead(one["lead"])["count"], 2)
+		self.assertEqual(meeting.of_lead(one["lead"])["count"], 3)
 
 	def test_another_company_neither_sees_nor_changes_it(self):
 		made = self.begin()
@@ -97,6 +104,21 @@ class TestMeeting(FrappeTestCase):
 				self.assertRaises(frappe.PermissionError, call)
 		frappe.set_user(SALES_B)
 		self.assertRaises(frappe.PermissionError, meeting.unfinished, self.project)
+
+	def test_without_leads_a_known_and_an_unknown_number_get_the_same_answer(self):
+		self.begin(phone="0771234567")
+		frappe.set_user("Administrator")
+		_user(NO_ROLE, ["Team Leader"], self.company)
+		if frappe.has_permission("Lead", "create", user=NO_ROLE):
+			self.skipTest("This site gives a Team Leader leads.")
+		frappe.set_user(NO_ROLE)
+		said = []
+		for number in ("0771234567", "0779999999"):
+			frappe.clear_messages()
+			with self.assertRaises(frappe.PermissionError) as refused:
+				self.begin(phone=number)
+			said.append(str(refused.exception))
+		self.assertEqual(said[0], said[1])
 
 	def test_a_lead_or_home_of_somewhere_else_is_refused(self):
 		made = self.begin()
@@ -126,6 +148,14 @@ class TestMeeting(FrappeTestCase):
 		frappe.delete_doc("Property Unit", self.homes[0])
 		kept = meeting.resume(made["name"])
 		self.assertEqual((kept["homes"], kept["first_choice"]), ([self.homes[1]], None))
+		self.assertEqual(meeting.of_lead(made["lead"])["latest"]["currency"], frappe.db.get_value("Company", self.company, "default_currency"))
+		frappe.delete_doc("Property Unit", self.homes[1])
+		# a lead keeps its project from being deleted; one that was only met about it does not
+		self.assertRaises(frappe.LinkExistsError, frappe.delete_doc, "Project", self.project)
+		frappe.db.set_value("Lead", made["lead"], "prime_project", None)
+		frappe.delete_doc("Project", self.project)
+		left = meeting.of_lead(made["lead"])["latest"]
+		self.assertEqual((left["project"], left["finished"], left["sheet"]["purpose"]), (None, 1, "Rental income"))
 		frappe.delete_doc("Lead", made["lead"])
 		self.assertFalse(frappe.db.exists("Client Meeting", made["name"]))
 		self.assertFalse(frappe.db.exists("Buyer Link Home", {"parent": made["name"]}))

@@ -421,4 +421,8 @@ From the user's sales playbook (study: `docs/playbook/PHASE0_SALES_PLAYBOOK.md`;
   or yield figures.
 - The guide comes with the AI Studio plan. The record is open to the sales roles, for their own companies. It is
   deleted with its lead, and it is the salesperson's own note: only the sheet's fields are taken from the screen.
+- The homes a buyer likes belong to their meeting: closing it empties the list on the screen, so the next buyer starts
+  with none. Closing with unsaved answers says so first.
+- A lead marked "Do Not Contact" who comes in is still that lead, and the guide says how they are marked.
+- Present also works where the browser gives a page no full screen (an iPhone): the Studio fills the window.
 - Not built, to be asked first: ready answers to objections, follow-up tasks, a manager's view.

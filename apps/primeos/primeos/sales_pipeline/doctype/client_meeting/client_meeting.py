@@ -16,6 +16,7 @@ class ClientMeeting(Document):
 
 	def validate(self):
 		set_derived_company(self, "project", "Project")
+		self.currency = frappe.get_cached_value("Company", self.company, "default_currency")
 		lead = frappe.db.get_value("Lead", self.lead, ["lead_name", "company"], as_dict=True)
 		if not lead or lead.company != self.company:
 			frappe.throw(_("The lead and the project must be of the same company."))

@@ -24,6 +24,7 @@
   "floors",
   "priorities",
   "column_break_2",
+  "currency",
   "budget_from",
   "budget_to",
   "payment_plan",
@@ -161,14 +162,23 @@
    "fieldtype": "Column Break"
   },
   {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "options": "Currency",
+   "read_only": 1
+  },
+  {
    "fieldname": "budget_from",
    "fieldtype": "Currency",
-   "label": "Budget From"
+   "label": "Budget From",
+   "options": "currency"
   },
   {
    "fieldname": "budget_to",
    "fieldtype": "Currency",
-   "label": "Budget To"
+   "label": "Budget To",
+   "options": "currency"
   },
   {
    "fieldname": "payment_plan",
@@ -268,7 +278,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-24 09:00:00.000000",
+ "modified": "2026-12-24 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Pipeline",
  "name": "Client Meeting",

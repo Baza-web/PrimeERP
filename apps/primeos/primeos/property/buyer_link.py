@@ -570,19 +570,21 @@ def _visit_of(name):
 	)
 
 
-def known_lead(phone, email, company):
-	"""The lead of this company with that number (digits, as read_number gives them) or email."""
+def known_lead(phone, email, company, every=False):
+	"""The lead of this company with that number (digits, as read_number gives them) or email.
+	`every` also finds one marked Do Not Contact."""
+	open_ones = "" if every else "and status != 'Do Not Contact'"
 	tail = f"%{phone[-9:]}"
 	digits = "regexp_replace(ifnull({0}, ''), '[^0-9]', '') like %s"
 	known = frappe.db.sql(
-		f"""select name from `tabLead` where company = %s and status != 'Do Not Contact'
+		f"""select name from `tabLead` where company = %s {open_ones}
 		and ({digits.format('mobile_no')} or {digits.format('phone')} or {digits.format('whatsapp_no')})
 		order by modified desc limit 1""",
 		(company, tail, tail, tail),
 	)
 	if not known and email:
 		known = frappe.db.sql(
-			"select name from `tabLead` where company = %s and status != 'Do Not Contact' and email_id = %s order by modified desc limit 1",
+			f"select name from `tabLead` where company = %s {open_ones} and email_id = %s order by modified desc limit 1",
 			(company, email),
 		)
 	return known[0][0] if known else None

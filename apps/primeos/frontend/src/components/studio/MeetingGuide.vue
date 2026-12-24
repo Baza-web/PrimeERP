@@ -21,6 +21,7 @@ interface Kept {
   first_choice?: string | null
   second_choice?: string | null
   held_on: string
+  not_to_contact?: boolean
 }
 
 const props = defineProps<{
@@ -35,9 +36,11 @@ const props = defineProps<{
   /** some homes are only shown as sold: no number of open homes is true then */
   demoSales: boolean
   canSell: boolean
+  canShare: boolean
+  codeOf: (name: string) => string
   money: (value: number) => string
 }>()
-const emit = defineEmits<{ close: []; hide: []; buyer: [name: string]; open: [name: string]; pick: [name: string]; sell: [name: string]; share: [] }>()
+const emit = defineEmits<{ close: []; hide: []; buyer: [name: string]; liked: [names: string[]]; open: [name: string]; pick: [name: string]; sell: [name: string]; share: [] }>()
 
 const STAGES = [
   { name: 'Prepare', aim: 'Know the buyer and today’s homes before they arrive.' },
@@ -68,16 +71,18 @@ const ready = ref<string[]>([])
 const first = ref<string | null>(null)
 const second = ref<string | null>(null)
 
-function take(kept: Kept) {
-  meeting.value = kept
-  stage.value = kept.stage || 1
-  const s = kept.sheet
+function take(found: Kept) {
+  meeting.value = found
+  stage.value = found.stage || 1
+  const s = found.sheet
   Object.assign(answers, noAnswers(), Object.fromEntries(Object.entries(s).filter(([k, v]) => k in answers && v !== null && v !== undefined)))
   Object.assign(more, { nationality: s.nationality || '', profession: s.profession || '', notes: s.notes || '', open_questions: s.open_questions || '' })
   byHand.value = s.temperature_by_hand ? ((s.temperature || '') as Temperature) : ''
-  first.value = kept.first_choice || null
-  second.value = kept.second_choice || null
-  emit('buyer', kept.buyer_name)
+  first.value = found.first_choice || null
+  second.value = found.second_choice || null
+  // the list on the screen becomes this buyer's: another buyer's homes never reach their sheet
+  emit('liked', found.homes)
+  emit('buyer', found.buyer_name)
 }
 async function begin(existing?: string) {
   if (start.busy) return
@@ -105,52 +110,76 @@ onMounted(async () => {
 // ---- keeping what is said ------------------------------------------------------------------------
 const saving = ref<'' | 'waiting' | 'busy' | 'saved' | 'failed'>('')
 const saveError = ref('')
+const finished = ref(false)
+const leaving = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
-let again = false
+// what has been said, and how much of it is kept: the difference is still to be saved
+let said = 0
+let kept = 0
+let sending: Promise<boolean> | null = null
+const unsaved = () => !!meeting.value && !finished.value && said > kept
 const sheet = () => ({
   ...answers, ...more, stage: stage.value, temperature: temperature.value || '', temperature_by_hand: byHand.value ? 1 : 0,
-  homes: props.picked, first_choice: first.value, second_choice: second.value,
+  // the home recommended in Close counts as the first choice, chosen by a tap or not
+  homes: props.picked, first_choice: first.value || (stage.value >= 7 && firstHome.value?.name) || null,
+  second_choice: second.value || (stage.value >= 7 && secondHome.value?.name) || null,
 })
-async function save(finished = false): Promise<boolean> {
-  clearTimeout(timer)
-  if (!meeting.value) return false
-  if (saving.value === 'busy') {
-    again = true
-    return false
-  }
+async function send(done: boolean): Promise<boolean> {
+  const upTo = said
   saving.value = 'busy'
   try {
-    await call('primeos.sales_pipeline.meeting.save', { meeting: meeting.value.name, sheet: JSON.stringify(sheet()), finished: finished ? 1 : 0 })
-    saving.value = 'saved'
+    await call('primeos.sales_pipeline.meeting.save', { meeting: meeting.value!.name, sheet: JSON.stringify(sheet()), finished: done ? 1 : 0 })
+    kept = upTo
     saveError.value = ''
+    saving.value = said > kept ? 'waiting' : 'saved'
+    return true
   } catch (e) {
     saving.value = 'failed'
-    saveError.value = errorMessage(e)
+    // a request that never arrived has only the browser's own words for it
+    saveError.value = e instanceof TypeError ? 'There is no connection, so the last answers are not saved.' : errorMessage(e)
+    return false
   }
-  if (again) {
-    again = false
-    return save(finished)
-  }
-  return saving.value === 'saved'
+}
+/** Keep it now, after the one on its way. */
+async function save(done = false): Promise<boolean> {
+  clearTimeout(timer)
+  if (!meeting.value) return true
+  while (sending) await sending
+  sending = send(done)
+  const ok = await sending
+  sending = null
+  return ok
 }
 function later() {
   if (!meeting.value || finished.value) return
+  said++
+  leaving.value = false
+  if (saving.value !== 'busy') saving.value = 'waiting'
   clearTimeout(timer)
-  if (saving.value === 'busy') again = true
-  else saving.value = 'waiting'
   timer = setTimeout(() => save(), 900)
 }
-const finished = ref(false)
 async function finish() {
-  if (saving.value === 'busy') await new Promise((r) => setTimeout(r, 600))
-  if (await save(true)) finished.value = true
+  if (await save(true)) {
+    clearTimeout(timer)
+    finished.value = true
+  }
 }
-function leave() {
-  if (meeting.value && !finished.value && saving.value !== 'saved' && saving.value !== '') save()
+async function leave(anyway = false) {
+  // closing never loses an answer without saying so
+  if (unsaved() && !anyway && !(await save())) {
+    leaving.value = true
+    return
+  }
+  kept = said
   emit('close')
 }
+const warn = (e: BeforeUnloadEvent) => {
+  if (unsaved()) e.preventDefault()
+}
+onMounted(() => window.addEventListener('beforeunload', warn))
 onBeforeUnmount(() => {
-  if (meeting.value && !finished.value && saving.value === 'waiting') save()
+  window.removeEventListener('beforeunload', warn)
+  if (unsaved()) save()
   clearTimeout(timer)
 })
 
@@ -169,12 +198,20 @@ const fits = computed(() => homesFor(props.homes, answers, props.showPrices))
 const offered = computed(() => [...fits.value.best, ...(fits.value.backup ? [fits.value.backup] : [])])
 const homeOf = (name: string | null) => props.homes.find((h) => h.name === name) || null
 // the first choice starts as what the buyer liked, or else the best fit; the salesperson can change it
-const firstHome = computed(() => homeOf(first.value) || homeOf(props.picked[0] || null) || fits.value.best[0]?.home || null)
-const secondHome = computed(() => homeOf(second.value) || homeOf(props.picked.find((n) => n !== firstHome.value?.name) || null) || offered.value.find((f) => f.home.name !== firstHome.value?.name)?.home || null)
+const liked = computed(() => props.picked.map((n) => homeOf(n)).filter((h): h is Home => !!h))
+// one that was chosen and is no longer open is not quietly replaced by another
+const gone = computed(() => (first.value && !homeOf(first.value) ? props.codeOf(first.value) : ''))
+const firstHome = computed(() => (first.value ? homeOf(first.value) : liked.value[0] || fits.value.best[0]?.home || null))
+const secondHome = computed(() => homeOf(second.value) || liked.value.find((h) => h.name !== firstHome.value?.name) || offered.value.find((f) => f.home.name !== firstHome.value?.name)?.home || null)
 const closers = computed(() => {
   const names = new Set([...props.picked, ...offered.value.map((f) => f.home.name), first.value || '', second.value || ''])
   return [...names].map((n) => homeOf(n)).filter((h): h is Home => !!h)
 })
+function sellFirst() {
+  if (!firstHome.value) return
+  first.value = firstHome.value.name
+  emit('sell', firstHome.value.name)
+}
 function setFirst(name: string) {
   first.value = name
   if (second.value === name) second.value = null
@@ -195,11 +232,11 @@ function go(to: number) {
 }
 const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)
 const line = (h: Home) => [h.type, h.floor === null ? '' : h.floor ? `Level ${h.floor}` : 'Ground', h.view].filter(Boolean).join(' · ')
-const sayDay = (v: string) => new Date(v).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+const sayDay = (v: string) => new Date(v.replace(' ', 'T')).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 </script>
 
 <template>
-  <aside class="po-meet" aria-label="Meeting guide" @keydown.esc.stop="emit('hide')">
+  <aside class="po-meet" tabindex="-1" aria-label="Meeting guide" @keydown.esc.stop="emit('hide')">
     <header class="po-meet-head">
       <div class="min-w-0">
         <div class="truncate text-lg font-extrabold">{{ meeting ? meeting.buyer_name : 'Meeting guide' }}</div>
@@ -214,7 +251,7 @@ const sayDay = (v: string) => new Date(v).toLocaleDateString('en-GB', { day: 'nu
       </div>
       <div class="flex flex-none gap-2">
         <button v-if="meeting && !finished" type="button" class="po-btn-glass !px-3" aria-label="Hide the meeting guide" @click="emit('hide')"><span class="lucide-panel-right-close size-5" aria-hidden="true" /></button>
-        <button type="button" class="po-btn-glass !px-3" aria-label="Close the meeting guide" @click="leave"><span class="lucide-x size-5" aria-hidden="true" /></button>
+        <button type="button" class="po-btn-glass !px-3" aria-label="Close the meeting guide" @click="leave()"><span class="lucide-x size-5" aria-hidden="true" /></button>
       </div>
     </header>
 
@@ -249,7 +286,7 @@ const sayDay = (v: string) => new Date(v).toLocaleDateString('en-GB', { day: 'nu
         <div class="mt-4 text-xl font-extrabold text-gray-900">The client sheet is saved</div>
         <p class="mt-1 text-sm text-gray-600">It is on {{ meeting.buyer_name }}’s lead in the CRM.<template v-if="answers.next_step_on"> Next: {{ (answers.next_step || 'call back').toLowerCase() }}, {{ sayDay(answers.next_step_on) }}.</template></p>
       </div>
-      <button v-if="picked.length" type="button" class="po-btn-gold w-full justify-center" @click="emit('share')"><span class="lucide-send size-4" aria-hidden="true" /> Send them the homes they liked</button>
+      <button v-if="canShare" type="button" class="po-btn-gold w-full justify-center" @click="emit('share')"><span class="lucide-send size-4" aria-hidden="true" /> Send them the homes they liked</button>
       <button type="button" class="po-btn min-h-11 w-full justify-center" @click="emit('close')">Done</button>
     </div>
 
@@ -257,12 +294,13 @@ const sayDay = (v: string) => new Date(v).toLocaleDateString('en-GB', { day: 'nu
       <nav class="po-meet-steps" aria-label="Stages of the meeting">
         <button v-for="(s, i) in STAGES" :key="s.name" type="button" :aria-current="stage === i + 1 ? 'step' : undefined" :class="{ 'is-past': stage > i + 1 }" :aria-label="`${i + 1}. ${s.name}`" @click="go(i + 1)">{{ i + 1 }}</button>
       </nav>
+      <div v-if="saving === 'failed'" class="po-alert mx-5 mt-3 flex-none" role="alert">{{ saveError }} <button type="button" class="po-link min-h-11" @click="save()">Try again</button><button v-if="leaving" type="button" class="po-link ml-3 min-h-11" @click="leave(true)">Close without saving</button></div>
       <div ref="body" class="po-meet-body">
         <div>
           <h2 class="text-lg font-extrabold text-gray-900">{{ stage }}. {{ STAGES[stage - 1].name }}</h2>
           <p class="text-sm text-gray-600">{{ STAGES[stage - 1].aim }}</p>
         </div>
-        <div v-if="saving === 'failed'" class="po-alert" role="alert">{{ saveError }} <button type="button" class="po-link min-h-11" @click="save()">Try again</button></div>
+        <p v-if="meeting.not_to_contact" class="rounded-lg bg-amber-50 p-3 text-sm font-medium text-amber-800">This lead is marked “Do Not Contact”. Do not call or message them afterwards unless they ask for it today.</p>
 
         <template v-if="stage === 1">
           <section>
@@ -309,7 +347,7 @@ const sayDay = (v: string) => new Date(v).toLocaleDateString('en-GB', { day: 'nu
         <template v-else-if="stage === 4">
           <section v-if="showPrices && bands.length"><h3 class="po-meet-q">“Which of these feels closest to what you had in mind?”</h3>
             <button v-for="b in bands" :key="b.label" type="button" class="po-meet-row" :aria-pressed="isBand(b)" @click="chooseBand(b)">
-              <span class="min-w-0"><span class="block font-bold tabular-nums text-gray-900">{{ money(b.from) }} to {{ money(b.to) }}</span><span class="text-xs text-gray-500">{{ [b.bedrooms, `${b.homes} open`].filter(Boolean).join(' · ') }}</span></span>
+              <span class="min-w-0"><span class="block font-bold tabular-nums text-gray-900">{{ money(b.from) }} to {{ money(b.to) }}</span><span class="text-xs text-gray-500">{{ [b.bedrooms, demoSales ? '' : `${b.homes} open`].filter(Boolean).join(' · ') }}</span></span>
               <span v-if="isBand(b)" class="lucide-check size-5 flex-none text-violet-700" aria-hidden="true" />
             </button>
             <p v-if="demoPrices" class="mt-1 text-xs text-gray-500">From the demo prices. The ranges follow the real price list once it is in.</p></section>
@@ -334,7 +372,7 @@ const sayDay = (v: string) => new Date(v).toLocaleDateString('en-GB', { day: 'nu
                     <div class="font-extrabold text-gray-900">{{ f.home.code }} <span class="text-xs font-semibold text-violet-700">{{ i === fits.best.length ? 'Backup' : i === 0 ? 'Best fit' : '' }}</span></div>
                     <div class="text-xs text-gray-600">{{ line(f.home) }}</div>
                   </div>
-                  <div v-if="showPrices && f.home.price" class="flex-none text-sm font-bold tabular-nums text-gray-900">{{ money(f.home.price) }}</div>
+                  <div v-if="showPrices && f.home.price" class="flex-none text-right text-sm font-bold tabular-nums text-gray-900">{{ money(f.home.price) }}<span v-if="demoPrices" class="block text-xs font-medium text-amber-800">Demo price</span></div>
                 </div>
                 <ul class="mt-2 space-y-0.5 text-sm">
                   <li v-for="w in f.why" :key="w" class="flex gap-2 text-gray-700"><span class="lucide-check mt-0.5 size-4 flex-none text-emerald-700" aria-hidden="true" />{{ w.charAt(0).toUpperCase() + w.slice(1) }}</li>
@@ -367,17 +405,18 @@ const sayDay = (v: string) => new Date(v).toLocaleDateString('en-GB', { day: 'nu
 
         <template v-else-if="stage === 7">
           <section><h3 class="po-meet-q">Say it back to them</h3><p class="po-meet-say">“{{ words }}”</p></section>
-          <section v-if="firstHome">
+          <p v-if="gone" class="rounded-lg bg-amber-50 p-3 text-sm font-medium text-amber-800">{{ gone }} is no longer open. If it is held for this buyer, go on to Follow up. If not, recommend another.</p>
+          <section v-if="closers.length">
             <h3 class="po-meet-q">Recommend one</h3>
-            <div class="po-meet-chips" role="group" aria-label="First choice"><button v-for="h in closers" :key="h.name" type="button" class="po-chip" :aria-pressed="firstHome.name === h.name" @click="setFirst(h.name)">{{ h.code }}</button></div>
-            <template v-if="closers.length > 1">
+            <div class="po-meet-chips" role="group" aria-label="First choice"><button v-for="h in closers" :key="h.name" type="button" class="po-chip" :aria-pressed="firstHome?.name === h.name" @click="setFirst(h.name)">{{ h.code }}</button></div>
+            <template v-if="firstHome && closers.length > 1">
               <h3 class="po-meet-q mt-4">With one behind it</h3>
               <div class="po-meet-chips" role="group" aria-label="Second choice"><button v-for="h in closers.filter((x) => x.name !== firstHome!.name)" :key="h.name" type="button" class="po-chip" :aria-pressed="secondHome?.name === h.name" @click="second = h.name">{{ h.code }}</button></div>
             </template>
-            <p class="mt-3 text-sm text-gray-600">{{ firstHome.code }}: {{ line(firstHome) }}<template v-if="showPrices && firstHome.price">, {{ money(firstHome.price) }}</template>. <template v-if="demoSales">Some homes are shown as sold for a demo, so do not say how many are left.</template><template v-else>{{ alike === 1 ? 'It is the only open home of this kind with this view.' : `${alike} open homes are of this kind with this view.` }}</template></p>
+            <p v-if="firstHome" class="mt-3 text-sm text-gray-600">{{ firstHome.code }}: {{ line(firstHome) }}<template v-if="showPrices && firstHome.price">, {{ money(firstHome.price) }}<template v-if="demoPrices"> (demo price)</template></template>. <template v-if="demoSales">Some homes are shown as sold for a demo, so do not say how many are left.</template><template v-else>{{ alike === 1 ? 'It is the only open home of this kind with this view.' : `${alike} open homes are of this kind with this view.` }}</template></p>
           </section>
-          <p class="po-meet-say">“Shall we reserve this home for you today?”</p>
-          <button v-if="firstHome && canSell" type="button" class="po-btn-gold w-full justify-center" @click="emit('sell', firstHome.name)"><span class="lucide-lock size-4" aria-hidden="true" /> Hold or quote {{ firstHome.code }}</button>
+          <p v-if="firstHome" class="po-meet-say">“Shall we reserve this home for you today?”</p>
+          <button v-if="firstHome && canSell" type="button" class="po-btn-gold w-full justify-center" @click="sellFirst"><span class="lucide-lock size-4" aria-hidden="true" /> Hold or quote {{ firstHome.code }}</button>
           <p class="text-xs text-gray-500">When they reserve: take the deposit and collect their identity documents.</p>
         </template>
 

@@ -45,7 +45,7 @@ def _shown(doc):
 	})
 	return {
 		"name": doc.name, "lead": doc.lead, "buyer_name": doc.buyer_name, "project": doc.project, "stage": doc.stage, "finished": cint(doc.finished),
-		"held_on": doc.held_on, "sheet": sheet, "homes": [row.property_unit for row in doc.homes],
+		"held_on": doc.held_on, "not_to_contact": frappe.db.get_value("Lead", doc.lead, "status") == "Do Not Contact", "sheet": sheet, "homes": [row.property_unit for row in doc.homes],
 		"first_choice": doc.first_choice, "second_choice": doc.second_choice,
 	}
 
@@ -56,6 +56,8 @@ def start(project, lead=None, name=None, phone=None):
 	company is that lead, so nobody is entered twice."""
 	company = _project(project)
 	frappe.has_permission(DOCTYPE, "create", throw=True)
+	# asked before the number is looked up, so the answer never says whether it is known
+	frappe.has_permission("Lead", "create", throw=True)
 	if lead:
 		found = frappe.get_doc("Lead", cstr(lead))
 		found.check_permission("read")
@@ -68,10 +70,11 @@ def start(project, lead=None, name=None, phone=None):
 			number = read_number(cstr(phone)[:30], company)
 			if not number:
 				frappe.throw(_("Give a phone number like 077 123 4567."))
-		known = known_lead(number, None, company) if number else None
+		known = known_lead(number, None, company, every=True) if number else None
 		if known:
 			found = frappe.get_doc("Lead", known)
-			found.check_permission("read")
+			if not found.has_permission("read"):
+				frappe.throw(_("The meeting could not be started with this number. Ask your sales manager."), frappe.PermissionError)
 		else:
 			found = frappe.get_doc({
 				"doctype": "Lead", "first_name": name, "mobile_no": f"+{number}" if number else None, "company": company,
@@ -151,13 +154,18 @@ def of_lead(lead):
 	latest = _shown(frappe.get_doc(DOCTYPE, names[0])) if names else None
 	if latest:
 		latest["project_name"] = frappe.db.get_value("Project", latest["project"], "project_name")
-		latest["currency"] = frappe.get_cached_value("Company", doc.company, "default_currency")
+		latest["currency"] = frappe.db.get_value(DOCTYPE, latest["name"], "currency")
 		homes = {*latest["homes"], latest["first_choice"], latest["second_choice"]} - {None, ""}
 		codes = dict(frappe.get_all("Property Unit", filters={"name": ["in", list(homes)]}, fields=["name", "unit_code"], as_list=True)) if homes else {}
 		latest["homes"] = [codes.get(h, h) for h in latest["homes"]]
 		latest["first_choice"] = codes.get(latest["first_choice"])
 		latest["second_choice"] = codes.get(latest["second_choice"])
 	return {"count": len(names), "latest": latest}
+
+
+def let_go_of_project(doc, method=None):
+	"""A project that is deleted leaves the client sheets on their leads, closed and without it."""
+	frappe.db.set_value(DOCTYPE, {"project": doc.name}, {"project": None, "finished": 1}, update_modified=False)
 
 
 def forget_lead(doc, method=None):
