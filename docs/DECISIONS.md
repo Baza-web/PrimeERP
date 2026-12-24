@@ -624,3 +624,27 @@ desk. Now "Record delivery" (Inventory and Procurement) and "Use material" (Inve
   Project Managers may read both. None of them can cancel one: a Stock Manager does that in ERPNext, where the books are
   put right with it.
 - The storekeeper can now read purchase orders, prices included, because a delivery is checked against its order.
+
+## D55 — Each home's own side behind the glass of its room pictures
+
+The room pictures are of a show home, so a home that looks at the open sea was shown with the skyline in its living-room
+window. Now the same rooms exist with each side of the building behind the glass, and a home shows the ones of its side
+and nearest its floor, in the Studio, in the walkthrough and on the buyer's page.
+
+- `look.json` has `rooms`: for a photograph's file, by view ("TA20-11"), the file for the homes that look that way.
+  `project_look` keeps their addresses in the plate (`look.rooms`); the type's own rows stay as they are, so a room mark,
+  a title or a photograph somebody uploaded is not touched. `studio.looks_of` puts the views of a home's side nearest
+  first, `studio.room_as_seen` and `plate.ts asSeen` take the first one the room has, else the photograph as it is.
+- Made without paid AI: the glass is cut out of the picture and the balcony view of that side (D53) is put behind it, with the
+  camera level and the horizon at the room's own eye height. The room, its light and its furniture are the same. They stay
+  marked "AI concept visual".
+- The buildings behind the glass are checked against the map. In the balcony views (D53) some towers were only filling or
+  stood a few degrees out of place. For the room pictures the skyline side was rebuilt: every tower stands in the direction
+  and at the height that its OpenStreetMap outline gives from that floor, compared with photographs taken from Port City in
+  2022 and 2024. Invented towers were taken out; Cinnamon Life, Capitol TwinPeaks, Iceland Residencies, The Emperor,
+  Crescat, Monarch and Grand Hyatt were added; Shangri-La and One Galle Face were moved to their own places. Rule from now
+  on: no building goes into a view unless it is on the map at that place. Map data © OpenStreetMap contributors (ODbL).
+- Known limits: the facades of the added towers are drawn, so their outline, place and height are right but not every
+  window; heights the map does not give are estimated. The balcony views themselves still have the earlier skyline. The
+  reflections on the floor and in mirrors are those of the first picture; the short AI films that walk through a room still
+  show the outside they were made with.

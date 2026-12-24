@@ -4,7 +4,7 @@ import { createServer } from 'vite'
 
 const vite = await createServer({ root: new URL('..', import.meta.url).pathname, configFile: false, appType: 'custom', logLevel: 'error', server: { middlewareMode: true, ws: false, watch: null }, optimizeDeps: { noDiscovery: true } })
 const { between, opensAcross, opensAt, rowsOf } = await vite.ssrLoadModule('/src/components/studio/landmarks.ts')
-const { photosLead } = await vite.ssrLoadModule('/src/components/studio/plate.ts')
+const { asSeen, photosLead } = await vite.ssrLoadModule('/src/components/studio/plate.ts')
 
 assert.equal(between(155, 100), -55)
 assert.equal(between(350, 10), 20)
@@ -26,6 +26,14 @@ assert.equal(photosLead([{ ai: false }], { day: '', marks: [{ label: 'Lotus Towe
 assert.equal(photosLead([], { day: '' }), false)
 assert.equal(photosLead([{ ai: false }], { day: '', concept: true }), false)
 assert.equal(photosLead([], { day: '', concept: true }), false)
+// a room has the home's own side behind the glass: the nearest view it was made with, else the picture as it is
+const rooms = { rooms: { '/a': { 2: '/a-2', 5: '/a-5' } } }
+const media = [{ view_type: 'Photo', url: '/a' }, { view_type: 'Photo', url: '/b' }, { view_type: 'Cutaway', url: '/a' }]
+assert.deepEqual(asSeen(media, rooms, [3, 5, 2]).map((m) => m.url), ['/a-5', '/b', '/a'])
+assert.deepEqual(asSeen(media, rooms, [3]).map((m) => m.url), ['/a', '/b', '/a'])
+assert.equal(asSeen(media, rooms, []), media)
+assert.equal(asSeen(media, null, [2]), media)
+assert.equal(media[0].url, '/a')
 const { outlookLine } = await vite.ssrLoadModule('/src/components/studio/homeJourney.ts')
 assert.equal(outlookLine({ floor: 11, night_floor: 7, concept: true }, 'Drawn.'), 'What this side of the building sees from about level 11. The evening picture is from about level 7. An AI concept visual made from the plans of the building, not a photograph. What stands around may change.')
 assert.equal(outlookLine({ floor: 0 }, 'Drawn.'), 'What this side of the building sees from about ground floor. Drawn.')

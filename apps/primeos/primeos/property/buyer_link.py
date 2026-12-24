@@ -473,7 +473,11 @@ def home(token=None, n=0):
 		"Unit Type", filters={"project": unit.project}, fields=["name", "storeys", "residence_class"],
 	)} if plate else {}
 	level_plan = _on_plate(plate, unit, inventory, spans)
-	seen = studio.outlook_of(plate, unit.position, floor) if plate else None
+	looks = studio.looks_of(plate, unit.position, floor) if plate else []
+	seen = looks[0] if looks else None
+	for m in home_media:
+		if m["view_type"] == "Photo":
+			m["url"] = studio.room_as_seen(plate, m["url"], looks)
 	look = (plate or {}).get("look") or {}
 	# which way the home looks: its own outline knows, else its view does
 	faces = level_plan["home"].get("faces") if level_plan else None

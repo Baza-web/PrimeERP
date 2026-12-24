@@ -193,6 +193,39 @@ class TestProjectLook(Book):
 		self.assertEqual([r.title for r in self.kind().plan_documents if r.view_type == "Photo"], theirs)
 		self.assertFalse([r for r in frappe.get_doc("Project", project).plan_documents if r.title == "The pool at night"])
 
+	def test_a_room_has_the_homes_own_side_behind_the_glass(self):
+		project = self.load()["project"]
+		for file in ("room.png", "room-low.png", "room-town.png", "other.png"):
+			self.put(file, DOT + file.encode())
+		self.look["types"]["1"]["rooms"] = [
+			{"file": "room.png", "title": "Bathroom with a view", "concept": 1}, {"file": "other.png", "title": "The hall", "concept": 1},
+		]
+		self.look["rooms"] = {"room.png": {"T1-0": "room-low.png", "T2-1": "room-town.png"}}
+		self.dress()
+		plate = studio.read_plate(project)
+		here = next(r.attachment for r in self.kind().plan_documents if r.title == "Bathroom with a view")
+		# the nearest view on its own side that the room has: from the ninth floor there is none, so the low one
+		self.assertEqual(studio.looks_of(plate, "T1", 9), [1, 0])
+		self.assertIn("-room-low-", studio.room_as_seen(plate, here, [1, 0]))
+		self.assertIn("-room-town-", studio.room_as_seen(plate, here, studio.looks_of(plate, "T2", 1)))
+		self.assertEqual(studio.room_as_seen(plate, here, []), here)
+		self.assertEqual(studio.room_as_seen(plate, "/files/theirs.png", [0]), "/files/theirs.png")
+		units = {u["unit_code"].split("-", 1)[1]: u["looks"] for u in studio.building(project)["units"]}
+		self.assertEqual((units["T1-G"], units["T2"]), ([0, 1], [2]))
+		# the buyer gets the room as their own home has it, and not the other side's; a room without another is as it is
+		path = buyer_link.create(self.home("T2").name, "Test Buyer")["path"]
+		frappe.set_user("Guest")
+		media = {m["title"]: m for m in buyer_link.home(path.rsplit("/", 1)[-1])["home"]["media"]}
+		frappe.set_user("Administrator")
+		self.assertIn("-room-town-", media["Bathroom with a view"]["url"])
+		self.assertTrue(media["Bathroom with a view"]["ai_generated"])
+		self.assertIn("-other-", media["The hall"]["url"])
+		# loaded again, the pictures behind the glass stay on the site; a side that is no view stops it
+		self.dress()
+		self.assertTrue(frappe.db.exists("File", {"file_url": studio.room_as_seen(studio.read_plate(project), here, [0])}))
+		self.look["rooms"]["room.png"]["T5-3"] = "room-low.png"
+		self.assertRaisesRegex(frappe.ValidationError, "T5-3", self.dress)
+
 	def test_a_picture_somebody_put_there_stays(self):
 		self.load()
 		doc = self.kind()

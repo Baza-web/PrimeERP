@@ -75,6 +75,19 @@ export interface Look {
   above: Record<string, string[]>
   views: Outlook[]
   sights?: Sight[]
+  /** by the address of a photograph of a room: the same room with another side of the building behind the glass,
+   *  by the number of the view it shows */
+  rooms?: Record<string, Record<number, string>>
+}
+/** The pictures of a home's type as this home has them: its rooms with its own side of the building behind the
+ *  glass. `looks`: the views on its side, the nearest first. */
+export function asSeen<T extends { view_type: string; url: string }>(media: T[], look?: Pick<Look, 'rooms'> | null, looks: number[] = []): T[] {
+  if (!look?.rooms || !looks.length) return media
+  return media.map((m) => {
+    const sides = m.view_type === 'Photo' ? look.rooms![m.url] : null
+    const n = sides ? looks.find((x) => sides[x]) : undefined
+    return n === undefined ? m : { ...m, url: sides![n] }
+  })
 }
 export interface Plate {
   look?: Look

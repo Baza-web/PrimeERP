@@ -17,7 +17,7 @@ import BuildingPicture from '../components/studio/BuildingPicture.vue'
 import type { FloorArea } from '../components/studio/BuildingPicture.vue'
 import FloorPlate, { type PlateWing } from '../components/studio/FloorPlate.vue'
 import LevelPlan, { type LevelHome } from '../components/studio/LevelPlan.vue'
-import { homeOn, photosLead, SIGHTS_NOTE, windOf, type Plate, type Sight } from '../components/studio/plate'
+import { asSeen, homeOn, photosLead, SIGHTS_NOTE, windOf, type Plate, type Sight } from '../components/studio/plate'
 import ProjectAbout from '../components/studio/ProjectAbout.vue'
 import ProfileEdit from '../components/studio/ProfileEdit.vue'
 import type { Profile } from '../components/studio/profile'
@@ -105,6 +105,8 @@ interface Unit {
   view?: string | null
   /** which of the outline's pictures shows what it sees */
   outlook?: number | null
+  /** all of them on its side of the building, the nearest first */
+  looks?: number[]
   sights?: number[]
   /** its place on the building's outline */
   position?: string | null
@@ -760,7 +762,8 @@ const neighbours = computed(() => (unit.value?.floor_no == null ? [] : (currentF
 const unitType = computed(() => (unit.value?.unit_type && data.value?.unit_types[unit.value.unit_type]) || null)
 const size = computed(() => unit.value?.size_sqft || unitType.value?.size_sqft || null)
 const perSqft = computed(() => (unit.value?.list_price && size.value ? unit.value.list_price / size.value : null))
-const of = (v: Media['view_type']) => (unitType.value?.media || []).filter((m) => m.view_type === v)
+const homeMedia = computed(() => asSeen(unitType.value?.media || [], plate.value?.look, unit.value?.looks))
+const of = (v: Media['view_type']) => homeMedia.value.filter((m) => m.view_type === v)
 const tours = computed(() => of('360 Tour'))
 const photos = computed(() => of('Photo'))
 const views = computed(() => of('Panorama'))
@@ -825,7 +828,7 @@ const journey = computed(() => {
       span: unitSpan.value,
       place: level ? level.units.findIndex((x) => x.name === u.name) + 1 : 0,
       homesOnLevel: level?.units.length || 0,
-      media: (unitType.value?.media || []) as JourneyPicture[],
+      media: homeMedia.value as JourneyPicture[],
     },
     { photo: facadePhoto.value as JourneyPicture | null, floorCutaway: floorCutaway.value as JourneyPicture | null, storeys: storeys.value, homes: data.value.units.length },
   )

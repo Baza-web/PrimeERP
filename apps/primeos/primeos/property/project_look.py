@@ -19,6 +19,8 @@ Beside project.json (property/project_book.py) a project may have a look.json, w
   `opens` is the compass direction it opens towards, `marks` the known buildings in it (label, bearing, top:
   degrees above level), `concept` that it was finished by AI to look like a photograph (an AI concept visual),
   `night_floor` the floor the evening picture was made for, when that is another one.
+- rooms: photographs of rooms with another side of the building behind the glass: for a photograph's file, by
+  view ("TA20-11": the home and floor of one of the views), the file to show the homes that look that way.
 - sights: photographic pictures of what is seen, best first: (file, title, `faces`: the sides of the building
   they fit, `floors`: from and to, `concept`: whether it is an AI concept visual and not the brochure's).
 - note: what these pictures are, in words a buyer reads.
@@ -49,12 +51,21 @@ def read(folder):
 	files += [v[k] for v in look["views"] for k in ("day", "night")]
 	files += [s["file"] for s in look.get("sights") or []]
 	files += [r["file"] for r in [*(look.get("gallery") or []), *(r for t in look["types"].values() for r in t.get("rooms") or [])]]
+	seen = {_view_name(v) for v in look["views"]}
+	for sides in (look.get("rooms") or {}).values():
+		files += sides.values()
+		if set(sides) - seen:
+			frappe.throw("The look does not hold together: no view " + ", ".join(sorted(set(sides) - seen)[:10]))
 	files += [look["around"]["day"]] if look.get("around") else []
 	files += [look[k] for k in ("setting", "sky") if look.get(k)]
 	gone = [f for f in sorted(set(files)) if os.path.basename(f) != f or not os.path.isfile(os.path.join(folder, f))]
 	if gone:
 		frappe.throw("The look does not hold together: no file " + ", ".join(gone[:10]))
 	return look
+
+
+def _view_name(view):
+	return f"{view['position']}-{view['floor']}"
 
 
 def load(folder, commit=1, marks=0):
@@ -194,6 +205,11 @@ def _load(folder, book, look, project, plate, marks=0):
 		"sky": url(look["sky"]) if look.get("sky") else None,
 		"above": above,
 		"views": [v | {"day": url(v["day"]), "night": url(v["night"])} for v in look["views"]],
+		# by the address of a photograph: the same room as homes that look another way have it, by number of the view
+		"rooms": {
+			url(file): {n: url(sides[_view_name(v)]) for n, v in enumerate(look["views"]) if _view_name(v) in sides}
+			for file, sides in (look.get("rooms") or {}).items() if file in used
+		},
 		"sights": [
 			{"src": url(s["file"]), "title": s["title"], "ai": bool(s.get("concept")), "faces": s["faces"], "floors": s["floors"]}
 			for s in look.get("sights") or []

@@ -295,7 +295,8 @@ def building(project):
 		unit.is_sample_data = bool(unit.is_sample_data)
 		unit.price_is_demo = bool(unit.price_is_demo)
 		unit.status_is_demo = bool(unit.status_is_demo)
-		unit.outlook = outlook_of(plate, unit.position, unit.floor_no)
+		unit.looks = looks_of(plate, unit.position, unit.floor_no)
+		unit.outlook = unit.looks[0] if unit.looks else None
 		unit.sights = sights_of(plate, unit.position, unit.floor_no)
 
 	types = frappe.get_all(
@@ -374,20 +375,31 @@ OUTLOOK = "outlook"
 OUTLOOK_PIN = frappe._dict(name=OUTLOOK, title="The view", view_type="Panorama")
 
 
-def outlook_of(plate, position, floor):
-	"""Which picture shows what this home sees: of the ones taken on its side of the building, the nearest
-	to it. Its number in the plate's list, or None. A floor counts for more than its height: what is seen
-	changes more by going up than by going along."""
+def looks_of(plate, position, floor):
+	"""The pictures taken on this home's side of the building, the nearest to it first: their numbers in the
+	plate's list. A floor counts for more than its height: what is seen changes more by going up than by
+	going along."""
 	views = ((plate or {}).get("look") or {}).get("views") or []
 	home = plate["homes"].get(position or "") if views else None
 	if not home or floor is None:
-		return None
+		return []
 	x, y = (sum(p[i] for p in home["at"]) / len(home["at"]) for i in (0, 1))
-	near = [
+	return [n for _far, n in sorted(
 		(math.hypot(v["at"][0] - x, v["at"][1] - y) + abs(v["floor"] - floor) * 6, n)
 		for n, v in enumerate(views) if v["faces"] == home.get("faces")
-	]
-	return min(near)[1] if near else None
+	)]
+
+
+def outlook_of(plate, position, floor):
+	"""Which picture shows what this home sees: its number in the plate's list, or None."""
+	return next(iter(looks_of(plate, position, floor)), None)
+
+
+def room_as_seen(plate, address, looks):
+	"""A photograph of a room with this home's own side of the building behind the glass, where there is
+	one: `looks` is what the home looks at, nearest first. Else the photograph as it is."""
+	sides = (((plate or {}).get("look") or {}).get("rooms") or {}).get(address) or {}
+	return next((sides[str(n)] for n in looks if str(n) in sides), address)
 
 
 def sights_of(plate, position, floor):
