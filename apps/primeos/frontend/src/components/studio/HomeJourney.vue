@@ -773,7 +773,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', hidden))
     <div v-else class="po-journey-bars" aria-hidden="true">
       <span v-for="(s, i) in scenes" :key="s.key" class="po-journey-bar"><i :style="{ transform: `scaleX(${progress(i)})` }" /></span>
     </div>
-    <span v-if="scene?.ai" class="po-ai-tag po-journey-ai"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> AI concept visual</span>
+    <span v-if="scene?.ai" class="po-ai-tag po-journey-ai"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> Concept</span>
 
     <div v-show="scene?.kind !== 'end'" class="po-journey-modes" role="group" aria-label="Version of the walkthrough">
       <button type="button" :aria-pressed="isVideo" @click="setMode('video')"><span class="lucide-clapperboard size-4" aria-hidden="true" /> Video</button>

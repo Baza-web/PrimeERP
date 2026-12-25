@@ -33,7 +33,7 @@ export const outlookLine = (view: { floor: number; night_floor?: number | null; 
   [
     `What this side of the building sees from about ${levelLabel(view.floor).toLowerCase()}.`,
     view.night_floor == null ? '' : `The evening picture is from about ${levelLabel(view.night_floor).toLowerCase()}.`,
-    view.concept ? 'An AI concept visual made from the plans of the building, not a photograph. What stands around may change.' : note,
+    view.concept ? 'A concept picture made from the plans of the building, not a photograph. What stands around may change.' : note,
   ]
     .filter(Boolean)
     .join(' ')

@@ -179,7 +179,7 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
         <div class="po-buyer-shade" aria-hidden="true" />
         <div class="po-buyer-top">
           <span class="font-bold">{{ page.business }}</span>
-          <span v-if="cover?.ai_generated" class="po-buyer-tag"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> AI concept visual</span>
+          <span v-if="cover?.ai_generated" class="po-buyer-tag"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> Concept</span>
         </div>
         <div class="po-buyer-words">
           <p v-if="page.buyer" class="po-buyer-for">Prepared for</p>
@@ -201,7 +201,7 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
           <p class="po-buyer-hint">Choose one to walk through it.</p>
           <div class="po-buyer-homes">
             <button v-for="(h, i) in page.homes" :key="h.code" type="button" :aria-pressed="h.code === home.code" @click="choose(i)">
-              <span class="po-buyer-homepic"><img v-if="h.picture" :src="h.picture" alt="" /><i v-if="h.ai">AI concept visual</i></span>
+              <span class="po-buyer-homepic"><img v-if="h.picture" :src="h.picture" alt="" /><i v-if="h.ai">Concept</i></span>
               <span class="p-4">
                 <strong>{{ h.code }}</strong>
                 <span>{{ [h.bedrooms ? `${h.bedrooms} bedroom${h.bedrooms > 1 ? 's' : ''}` : h.type_name, h.floor != null ? `Level ${h.floor}` : '', h.view].filter(Boolean).join(' · ') }}</span>
@@ -265,7 +265,7 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
               <img v-else :key="room.row" :src="room.url" :alt="room.title" class="size-full object-cover" />
               <div v-if="room.view_type !== 'Video'" class="po-stage-caption">{{ room.title }}</div>
             </template>
-            <span v-if="(room || cutaway)?.ai_generated" class="po-ai-tag"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> AI concept visual</span>
+            <span v-if="(room || cutaway)?.ai_generated" class="po-ai-tag"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> Concept</span>
           </div>
           <p v-if="manyFloors && !room" class="po-storey-line">{{ manyFloors.line }}<template v-if="cutawayPick === manyFloors.whole"> Tap a floor to open it.</template></p>
           <div v-else-if="cutaways.length > 1 && !room" class="mt-3 flex flex-wrap gap-2" role="group" aria-label="Levels">
@@ -293,12 +293,12 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
           <h2>{{ project.name }}</h2>
           <figure v-if="inProject('Panorama')" class="po-stage po-stage-dark">
             <PanoramaViewer :src="inProject('Panorama')!.url" :title="inProject('Panorama')!.title" />
-            <span v-if="inProject('Panorama')!.ai_generated" class="po-ai-tag"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> AI concept visual</span>
+            <span v-if="inProject('Panorama')!.ai_generated" class="po-ai-tag"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> Concept</span>
           </figure>
           <div v-for="g in building" :key="g.name" class="mt-5">
             <h3>{{ g.name }}</h3>
             <div class="po-buyer-amenities">
-              <figure v-for="p in g.pictures" :key="p.row"><img :src="p.url" :alt="p.title" loading="lazy" /><figcaption>{{ p.title }}<template v-if="p.ai_generated"> · AI concept visual</template></figcaption></figure>
+              <figure v-for="p in g.pictures" :key="p.row"><img :src="p.url" :alt="p.title" loading="lazy" /><figcaption>{{ p.title }}<template v-if="p.ai_generated"> · Concept</template></figcaption></figure>
             </div>
           </div>
         </section>

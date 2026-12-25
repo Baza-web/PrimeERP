@@ -242,7 +242,7 @@ watch(
         <span class="lucide-arrow-left size-4" aria-hidden="true" /> Whole building
       </button>
     </div>
-    <span v-if="aiGenerated && !opened" class="po-ai-tag po-facade-ai">AI concept visual</span>
+    <span v-if="aiGenerated && !opened" class="po-ai-tag po-facade-ai">Concept</span>
     <div class="po-facade-bar" :class="{ 'po-facade-bar-touch': coarse }" aria-live="polite">
       <template v-if="chosen">
         <span class="po-facade-label font-semibold">{{ label(chosen) }}</span>

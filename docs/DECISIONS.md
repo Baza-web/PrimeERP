@@ -668,3 +668,9 @@ lines and laid beside its brochure page on a metre grid: walls, doors, windows, 
 - What the brochure itself leaves open, and the developer has to say: the floors 4A, 4B and 3B are printed on up to level 20,
   where penthouses are shown too; 4A1 is printed for levels 18 to 22 although Penthouse 06 stands there on the plate; small
   differences in printed areas (822/823 and 3,000/2,999 ft²).
+
+## D57 — The tag on AI-made pictures reads "Concept"
+
+- The owner asked for the shorter word. The tag "AI concept visual" now reads "Concept" in the Studio, on the buyer's page and in
+  the brochure. The sentence under each view still says that it is not a photograph, the brochure explains the word in its small
+  print, and `ai_generated` stays on every record, so nothing is shown as a real photograph.

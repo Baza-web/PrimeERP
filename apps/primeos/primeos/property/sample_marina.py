@@ -29,7 +29,7 @@ Run inside the bench:
 	bench --site <site> execute primeos.property.sample_marina.clear_mock_sales
 	bench --site <site> execute primeos.property.sample_marina.remove
 `media_dir` (optional) holds the AI concept visuals named as in MEDIA below; they are attached as
-public files and flagged `ai_generated`, so the Studio labels each one "AI concept visual".
+public files and flagged `ai_generated`, so the Studio labels each one "Concept".
 """
 
 import json

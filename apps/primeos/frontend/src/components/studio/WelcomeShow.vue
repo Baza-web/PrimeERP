@@ -54,7 +54,7 @@ onBeforeUnmount(() => window.clearTimeout(timer))
         <div class="po-welcome-name">{{ project }}</div>
       </template>
     </div>
-    <span v-if="pictures[step]?.ai" class="po-ai-tag"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> AI concept visual</span>
+    <span v-if="pictures[step]?.ai" class="po-ai-tag"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> Concept</span>
     <button ref="skip" type="button" class="po-btn-glass po-welcome-skip" @click="finish">Go to the building <span class="lucide-arrow-right size-4" aria-hidden="true" /></button>
   </div>
 </template>

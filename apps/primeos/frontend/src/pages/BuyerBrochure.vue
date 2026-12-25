@@ -127,7 +127,7 @@ onBeforeUnmount(() => {
         <section class="po-bro-page po-bro-cover">
           <img v-if="cover" :src="cover.url" alt="" class="po-bro-fill" />
           <div class="po-bro-shade" aria-hidden="true" />
-          <header><strong>{{ page.business }}</strong><span v-if="cover?.ai_generated">AI concept visual</span></header>
+          <header><strong>{{ page.business }}</strong><span v-if="cover?.ai_generated">Concept</span></header>
           <div class="po-bro-title">
             <template v-if="page.buyer">
               <p>Prepared for</p>
@@ -163,7 +163,7 @@ onBeforeUnmount(() => {
           <div class="po-bro-rooms po-bro-amenities">
             <figure v-for="p in group" :key="p.row">
               <img :src="p.url" :alt="p.title" />
-              <figcaption>{{ p.title }}<template v-if="p.ai_generated"> · AI concept visual</template></figcaption>
+              <figcaption>{{ p.title }}<template v-if="p.ai_generated"> · Concept</template></figcaption>
             </figure>
           </div>
           <footer><span>{{ project.name }}</span><span>{{ page.business }}</span></footer>
@@ -195,7 +195,7 @@ onBeforeUnmount(() => {
         <section class="po-bro-page po-bro-cover po-bro-back">
           <img v-if="back" :src="back.url" alt="" class="po-bro-fill" />
           <div class="po-bro-shade" aria-hidden="true" />
-          <header><strong>{{ page.business }}</strong><span v-if="back?.ai_generated">AI concept visual</span></header>
+          <header><strong>{{ page.business }}</strong><span v-if="back?.ai_generated">Concept</span></header>
           <div class="po-bro-title">
             <h2>Come and see it</h2>
             <p v-if="contact.name || contact.phone">{{ contact.name }}<template v-if="contact.phone"><br />+{{ contact.phone }}</template></p>
@@ -203,7 +203,7 @@ onBeforeUnmount(() => {
               <img :src="code" alt="Square code that opens this home on a phone" />
               <p><strong>Walk through it on your phone</strong><br />Point the camera here.<template v-if="page.expires_on"> The page works until {{ day(page.expires_on) }}.</template></p>
             </div>
-            <p class="po-bro-small">{{ profile?.picture_note || 'Pictures marked “AI concept visual” show the idea of the home, not a photograph of it.' }}<template v-if="home.sample"> The home shown is sample data.</template> Made on {{ today }}.</p>
+            <p class="po-bro-small">{{ profile?.picture_note || 'Pictures marked “Concept” show the idea of the home, not a photograph of it.' }}<template v-if="home.sample"> The home shown is sample data.</template> Made on {{ today }}.</p>
           </div>
         </section>
       </div>

@@ -96,7 +96,7 @@ onBeforeUnmount(() => before?.focus?.())
               <span v-else class="lucide-house size-10 opacity-60" aria-hidden="true" />
               <button type="button" class="po-compare-off" :aria-label="`Take ${h.unit.unit_code} out`" @click="emit('remove', h.unit.name)"><span class="lucide-x size-4" aria-hidden="true" /></button>
             </div>
-            <span v-if="h.picture?.ai" class="po-compare-ai">AI concept visual</span>
+            <span v-if="h.picture?.ai" class="po-compare-ai">Concept</span>
             <strong>{{ h.unit.unit_code }}</strong>
             <span class="po-compare-type">{{ h.unit.label }}</span>
             <span class="po-compare-status">{{ h.status }}<template v-if="h.sample"> · Sample data</template></span>

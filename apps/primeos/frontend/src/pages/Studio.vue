@@ -2,7 +2,7 @@
 // Studio: what a salesperson shows a client. Projects, then the building, a floor, an apartment
 // and a walk through its rooms. Every number comes from the live inventory; every picture, plan,
 // film, 360° view and 3D model is one the team uploaded. Pictures made with an AI tool carry an
-// "AI concept visual" label wherever they appear, and sample inventory says it is sample data.
+// "Concept" label wherever they appear, and sample inventory says it is sample data.
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { call, createResource, Dialog, FileUploader } from 'frappe-ui'
@@ -1257,7 +1257,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
               <img v-if="p.cover" :src="p.cover" :alt="`${p.project_name}`" class="size-full object-cover transition-transform duration-700 group-hover:scale-105" />
               <span v-else class="lucide-building-2 size-16 text-white/70" aria-hidden="true" />
               <span class="po-project-badge">{{ p.available }} available</span>
-              <span v-if="p.cover_ai" class="po-ai-tag">AI concept visual</span>
+              <span v-if="p.cover_ai" class="po-ai-tag">Concept</span>
               <span v-if="p.sample" class="po-sample-tag absolute bottom-3 left-3">Sample data</span>
               <span v-else-if="p.demo_sales" class="po-sample-tag absolute bottom-3 left-3">Demo availability</span>
             </div>
@@ -1438,7 +1438,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                   </div>
                 </Transition>
                 <span v-if="onStage?.ai_generated && unitTab !== 'film'" class="po-ai-tag">
-                  <span class="lucide-sparkles size-3.5" aria-hidden="true" /> AI concept visual
+                  <span class="lucide-sparkles size-3.5" aria-hidden="true" /> Concept
                 </span>
               </div>
 
@@ -1482,7 +1482,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                   <span>{{ balcony.line }}</span>
                 </span>
                 <span class="po-btn-gold po-balcony-go"><span class="lucide-sunset size-4" aria-hidden="true" /> Step onto the balcony</span>
-                <span class="po-balcony-tag">{{ balcony.ai ? 'AI concept visual' : 'Illustration' }}</span>
+                <span class="po-balcony-tag">{{ balcony.ai ? 'Concept' : 'Illustration' }}</span>
               </button>
             </div>
 
@@ -1607,7 +1607,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                 <div class="flex flex-wrap gap-2">
                   <span v-if="allSample" class="po-sample-tag">Sample data</span>
                   <span v-else-if="demoSales" class="po-sample-tag">Demo availability</span>
-                  <span v-if="heroAi" class="po-ai-tag !static"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> AI concept visual</span>
+                  <span v-if="heroAi" class="po-ai-tag !static"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> Concept</span>
                 </div>
                 <h1 class="po-hero-title">{{ data.project.project_name }}</h1>
                 <p v-if="data.project.profile?.tagline" class="po-hero-tag">{{ data.project.profile.tagline }}</p>
@@ -1759,7 +1759,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                           :views="viewOfHome"
                           @open="openUnitByName"
                         />
-                        <span v-if="floorCutaway.ai_generated" class="po-ai-tag"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> AI concept visual</span>
+                        <span v-if="floorCutaway.ai_generated" class="po-ai-tag"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> Concept</span>
                       </template>
                       <div v-else class="po-facade-plan">
                         <AroundView :around="around" quiet class="po-facade-plan-around" />
@@ -1820,7 +1820,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                     <button v-if="!pinningHomes" type="button" class="po-stage-back" @click="closeLevel">
                       <span class="lucide-arrow-left size-4" aria-hidden="true" /> The tower
                     </button>
-                    <span v-if="floorCutaway.ai_generated" class="po-ai-tag"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> AI concept visual</span>
+                    <span v-if="floorCutaway.ai_generated" class="po-ai-tag"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> Concept</span>
                   </template>
                   <div v-else-if="openChapter && chapterShot" class="po-chapter">
                     <!-- type: the fade alone decides when one picture gives way to the next, not the slow zoom on it -->
@@ -1828,7 +1828,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                       <img :key="chapterShot.row" :src="chapterShot.url" :alt="chapterShot.title" class="po-kenburns size-full object-cover" />
                     </Transition>
                     <div class="po-chapter-title">{{ openChapter.name }}<span class="block text-sm font-semibold opacity-85">{{ chapterShot.title }}</span></div>
-                    <span v-if="chapterShot.ai_generated" class="po-ai-tag"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> AI concept visual</span>
+                    <span v-if="chapterShot.ai_generated" class="po-ai-tag"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> Concept</span>
                     <div v-if="openChapter.items.length > 1" class="po-chapter-strip" role="list" :aria-label="`${openChapter.name} pictures`">
                       <button
                         v-for="(p, i) in openChapter.items"
@@ -1852,14 +1852,14 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                     <figure v-for="f in projectFilms" :key="f.row" class="po-media-tile">
                       <video :src="f.url" :poster="heroCover?.url" controls muted playsinline preload="metadata" class="size-full object-cover" :aria-label="f.title" />
                       <figcaption>{{ f.title }}</figcaption>
-                      <span v-if="f.ai_generated" class="po-ai-tag">AI concept visual</span>
+                      <span v-if="f.ai_generated" class="po-ai-tag">Concept</span>
                     </figure>
                   </div>
                   <div v-else class="grid size-full grid-cols-1 gap-3 overflow-auto p-3 md:grid-cols-2">
                     <figure v-for="p in projectPhotos" :key="p.row" class="po-media-tile">
                       <img :src="p.url" :alt="p.title" loading="lazy" class="size-full object-cover" />
                       <figcaption>{{ p.title }}</figcaption>
-                      <span v-if="p.ai_generated" class="po-ai-tag">AI concept visual</span>
+                      <span v-if="p.ai_generated" class="po-ai-tag">Concept</span>
                     </figure>
                   </div>
                 </div>
@@ -2065,7 +2065,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
           <ul v-if="mediaRows.length" class="mb-5 divide-y divide-gray-100 rounded-xl border border-gray-100">
             <li v-for="m in mediaRows" :key="m.row" class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
               <span class="min-w-0 truncate"><span class="font-semibold text-gray-900">{{ m.title }}</span>
-                <span class="ml-2 text-gray-500">{{ m.view_type }}{{ m.floor_from != null ? ` · floors ${m.floor_from}–${m.floor_to ?? m.floor_from}` : '' }}{{ m.chapter ? ` · ${m.chapter}` : '' }}{{ m.night_url ? ' · day and night' : '' }}{{ m.ai_generated ? ' · AI concept visual' : '' }}</span></span>
+                <span class="ml-2 text-gray-500">{{ m.view_type }}{{ m.floor_from != null ? ` · floors ${m.floor_from}–${m.floor_to ?? m.floor_from}` : '' }}{{ m.chapter ? ` · ${m.chapter}` : '' }}{{ m.night_url ? ' · day and night' : '' }}{{ m.ai_generated ? ' · Concept' : '' }}</span></span>
               <span class="flex flex-none items-center gap-3">
                 <FileUploader
                   v-if="m.view_type === 'Cutaway' || m.view_type === 'Floor Cutaway'"
@@ -2132,7 +2132,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
             </div>
             <label class="flex items-start gap-2 text-sm sm:col-span-2">
               <input v-model="media.ai" type="checkbox" class="mt-0.5" />
-              <span><span class="font-semibold text-gray-900">Made with an AI tool</span><br /><span class="text-gray-600">It is then labelled "AI concept visual" wherever it is shown, so nobody takes it for the real building.</span></span>
+              <span><span class="font-semibold text-gray-900">Made with an AI tool</span><br /><span class="text-gray-600">It is then labelled "Concept" wherever it is shown, so nobody takes it for the real building.</span></span>
             </label>
           </div>
         </template>
@@ -2146,7 +2146,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
         <template #default>
           <div v-if="film.media" class="relative overflow-hidden rounded-xl bg-black">
             <video :src="film.media.url" class="aspect-video w-full" controls autoplay muted playsinline />
-            <span v-if="film.media.ai_generated" class="po-ai-tag">AI concept visual</span>
+            <span v-if="film.media.ai_generated" class="po-ai-tag">Concept</span>
           </div>
         </template>
       </Dialog>

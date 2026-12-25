@@ -37,7 +37,7 @@ const chosen = computed(() => props.marks.find((m) => m.number === on.value) || 
         @pointerenter="(e) => e.pointerType === 'mouse' && (on = m.number)"
       ><span>{{ m.number }}</span></button>
       <figcaption aria-live="polite">{{ chosen ? `${chosen.number}. ${chosen.label}` : 'Choose a number to see what it is' }}</figcaption>
-      <span v-if="ai" class="po-ai-tag">AI concept visual</span>
+      <span v-if="ai" class="po-ai-tag">Concept</span>
     </figure>
     <div v-for="g in groups" :key="g.name" class="po-site-list">
       <h4 v-if="g.name">{{ g.name }}</h4>

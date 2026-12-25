@@ -5,7 +5,7 @@ the live inventory (Property Unit, Unit Type) and every picture, plan, panorama,
 3D model is a file somebody uploaded against the Project or the Unit Type (their `plan_documents`
 rows marked "include in client view"). Nothing is estimated here. Two things are flagged so the
 screen can say so: inventory entered as placeholder figures (`is_sample_data`, shown as "Sample
-data") and AI-generated impressions (`ai_generated`, shown as "AI concept visual").
+data") and AI-generated impressions (`ai_generated`, shown as "Concept").
 
 Who may see it: anyone who may read the property inventory (Property Unit), within the companies
 they are allowed. Sales staff cannot read ERPNext's Project doctype, and private files attached to
@@ -561,7 +561,7 @@ def add_media(
 ):
 	"""Add an uploaded plan, photo, panorama, 360° view, film or 3D model to a Project or Unit Type.
 
-	`ai_generated` marks an AI-made impression, which the Studio labels "AI concept visual"."""
+	`ai_generated` marks an AI-made impression, which the Studio labels "Concept"."""
 	doc = _editable_parent(parent_doctype, parent)
 	title = (title or "").strip()
 	if not title:

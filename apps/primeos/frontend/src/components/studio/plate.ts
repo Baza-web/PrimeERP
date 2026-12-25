@@ -34,7 +34,7 @@ export interface Outlook {
   /** the floor it was taken on */
   floor: number
   note?: string
-  /** finished by AI to look like a photograph (an AI concept visual), where the others are plain computer pictures */
+  /** finished by AI to look like a photograph (an Concept), where the others are plain computer pictures */
   concept?: boolean | null
   /** the floor the evening picture was made for, when that is another one */
   night_floor?: number | null

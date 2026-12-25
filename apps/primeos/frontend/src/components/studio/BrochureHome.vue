@@ -52,7 +52,7 @@ const payments = computed(() => {
     <section class="po-bro-page">
       <figure v-if="main" class="po-bro-main">
         <img :src="main.url" :alt="main.title" />
-        <figcaption>{{ main.title }}<template v-if="main.ai_generated"> · AI concept visual</template></figcaption>
+        <figcaption>{{ main.title }}<template v-if="main.ai_generated"> · Concept</template></figcaption>
       </figure>
       <div class="po-bro-text">
         <p class="po-bro-eye">{{ page.qr ? 'The home' : 'Your home' }}</p>
@@ -80,12 +80,12 @@ const payments = computed(() => {
       </div>
       <figure v-if="inside" class="po-bro-inside">
         <img :src="inside.url" :alt="inside.title" />
-        <figcaption>{{ inside.title }}<template v-if="inside.ai_generated"> · AI concept visual</template></figcaption>
+        <figcaption>{{ inside.title }}<template v-if="inside.ai_generated"> · Concept</template></figcaption>
       </figure>
       <div v-if="rest.length" class="po-bro-rooms" :class="{ 'po-bro-tall': !inside }">
         <figure v-for="p in rest" :key="p.row">
           <img :src="p.url" :alt="p.title" />
-          <figcaption>{{ p.title }}<template v-if="p.ai_generated"> · AI concept visual</template></figcaption>
+          <figcaption>{{ p.title }}<template v-if="p.ai_generated"> · Concept</template></figcaption>
         </figure>
       </div>
       <footer><span>{{ home.code }}</span><span>{{ project.name }}</span></footer>
