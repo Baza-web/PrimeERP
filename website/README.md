@@ -33,7 +33,7 @@ The server looks at the branch every ten minutes (`infra/server/site_publish.sh`
    - `group`: Sell, Collect, Build or Run. `order`: where it comes in the lists.
    - `title` up to 66 letters, `description` 70 to 165, both unlike any other page's.
    - `problem`, `steps`, `rules`, `faq` and `related` (names of other feature pages). `table`, `phone` and `next` may be left out. `next` is for what is being built, and says so.
-3. Pictures: take screenshots of a site with made-up data at twice the size, put the PNGs in a folder and run `python3 shots.py <folder> <name>`. Use the name in `shot`, and say in `alt` what can be seen.
+3. Pictures: take screenshots of a site with made-up data at twice the size, put the PNGs in a folder and run `python3 shots.py <folder> <name>`. Use the name in `shot`, and say in `alt` what can be seen. The lists show a corner of it: if the top left is not the part that matters, add an `.at-<name>` line in `src/style.css`.
 4. `npm run build`. The index, the foot of each page and the sitemap pick it up.
 
 ## Add a guide
