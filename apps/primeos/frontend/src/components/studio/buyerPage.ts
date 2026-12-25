@@ -40,6 +40,8 @@ export interface BuyerPage {
   qr: boolean
   /** all the homes of the link when there are several, in the order of ?home= */
   homes: HomeCard[]
+  /** the codes they put a heart on; none on the page behind a QR code */
+  favourites: string[] | null
   visit: VisitAsked | null
   knows_phone: boolean
   /** the first and last day a visit may be asked for, by the business's calendar */

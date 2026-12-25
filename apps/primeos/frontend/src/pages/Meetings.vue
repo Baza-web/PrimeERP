@@ -8,6 +8,7 @@ import AppShell from '../components/AppShell.vue'
 import AnswerForm from '../components/AnswerForm.vue'
 import AnswerHelp from '../components/studio/AnswerHelp.vue'
 import { STAGE_NAMES } from '../components/studio/meeting'
+import ThankYou from '../components/studio/ThankYou.vue'
 import type { Answer } from '../components/studio/objections'
 import { activeCompany } from '../companyStore'
 import { act, errorMessage } from '../docActions'
@@ -19,6 +20,7 @@ type Tab = 'todo' | 'answers' | 'overview'
 interface Task {
   name: string
   lead: string
+  meeting: string | null
   buyer_name: string
   project_name: string
   kind: 'Thank-you' | 'Written answers' | 'Call' | 'Next step' | 'Weekly update'
@@ -95,7 +97,7 @@ const ICON: Record<Task['kind'], string> = { 'Thank-you': 'lucide-heart-handshak
 const title = (t: Task) => ({ 'Thank-you': 'Thank them', 'Written answers': 'Send the answers you promised', Call: 'Call them', 'Next step': t.about, 'Weekly update': 'Send one useful update' })[t.kind]
 const family = (t: Task) => /spouse|family/.test(t.deciders)
 const hint = (t: Task) => ({
-  'Thank-you': 'With the floor plan, the prices and the film of the home they liked.',
+  'Thank-you': 'With the homes they liked, the prices and their private page.',
   'Written answers': t.about,
   Call: family(t) ? 'Ask: “What did your family think?”' : 'Ask: “What have you been thinking since we met?”',
   'Next step': '',
@@ -107,6 +109,9 @@ const text = (t: Task) => draft({ kind: 'follow_up', buyer: t.buyer_name, projec
 const whatsapp = (t: Task) => whatsappTo(t.mobile, text(t))
 const mail = (t: Task) => mailTo(t.email, t.project_name || 'Our meeting', text(t))
 const today = localToday()
+/** a thank-you written from the client sheet, open under its follow-up */
+const thanking = ref('')
+const written = (t: Task) => t.kind === 'Thank-you' && t.mine && !!t.meeting
 const doing = reactive({ name: '', what: '' as '' | 'done' | 'move', how: '', note: '', next: '', on: '', busy: false })
 function open(t: Task, what: 'done' | 'move', how = '') {
   Object.assign(doing, { name: t.name, what: doing.name === t.name && doing.what === what && !how ? '' : what, how, note: '', next: '', on: '', busy: false })
@@ -240,14 +245,16 @@ const toneOf = (t: string) => TEMPERATURES.find((x) => x.key === t)?.tone || ''
                   <span v-if="t.temperature" class="po-pill ml-1" :class="toneOf(t.temperature)">{{ t.temperature }}</span></p>
                 <p v-if="hint(t)" class="mt-1 whitespace-pre-line text-sm text-gray-600">{{ hint(t) }}</p>
                 <div class="mt-3 flex flex-wrap gap-2">
+                  <button v-if="written(t)" type="button" class="po-btn-gold min-h-11" :aria-expanded="thanking === t.name" @click="thanking = thanking === t.name ? '' : t.name; doing.what = ''"><span class="lucide-heart-handshake size-4" aria-hidden="true" /> See the thank-you</button>
                   <a v-if="t.mobile && (t.kind === 'Call' || t.kind === 'Next step')" :href="`tel:+${t.mobile}`" class="po-btn min-h-11" @click="open(t, 'done', 'Call')"><span class="lucide-phone size-4" aria-hidden="true" /> Call</a>
-                  <a v-if="t.mobile" :href="whatsapp(t)" target="_blank" rel="noopener" class="po-btn min-h-11" @click="open(t, 'done', 'WhatsApp')"><span class="lucide-message-circle size-4" aria-hidden="true" /> WhatsApp</a>
-                  <a v-if="t.email" :href="mail(t)" class="po-btn min-h-11" @click="open(t, 'done', 'Email')"><span class="lucide-mail size-4" aria-hidden="true" /> Email</a>
+                  <a v-if="t.mobile && !written(t)" :href="whatsapp(t)" target="_blank" rel="noopener" class="po-btn min-h-11" @click="open(t, 'done', 'WhatsApp')"><span class="lucide-message-circle size-4" aria-hidden="true" /> WhatsApp</a>
+                  <a v-if="t.email && !written(t)" :href="mail(t)" class="po-btn min-h-11" @click="open(t, 'done', 'Email')"><span class="lucide-mail size-4" aria-hidden="true" /> Email</a>
                   <button type="button" class="po-btn-primary min-h-11" :aria-expanded="doing.name === t.name && doing.what === 'done'" @click="open(t, 'done')"><span class="lucide-check size-4" aria-hidden="true" /> Done</button>
                   <button type="button" class="po-btn min-h-11" :aria-expanded="doing.name === t.name && doing.what === 'move'" @click="open(t, 'move')">Another day</button>
                 </div>
-                <p v-if="!t.mobile && !t.email" class="mt-2 text-xs text-gray-500">No number or email is on their lead. Add it in the CRM to write from here.</p>
+                <p v-if="!t.mobile && !t.email && !written(t)" class="mt-2 text-xs text-gray-500">No number or email is on their lead. Add it in the CRM to write from here.</p>
 
+                <div v-if="thanking === t.name && !doing.what" class="po-todo-form max-w-xl"><ThankYou :meeting="t.meeting!" @sent="thanking = ''; load()" /></div>
                 <form v-if="doing.name === t.name && doing.what === 'done'" class="po-todo-form" @submit.prevent="saveDone(t)">
                   <fieldset><legend class="po-label">How did you do it?</legend>
                     <div class="po-meet-chips"><button v-for="h in HOWS" :key="h" type="button" class="po-chip" :aria-pressed="doing.how === h" @click="doing.how = h">{{ h }}</button></div></fieldset>

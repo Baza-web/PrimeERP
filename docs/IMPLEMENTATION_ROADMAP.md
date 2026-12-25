@@ -447,4 +447,7 @@ Each feature is built as a complete vertical slice: database → backend service
 - [x] Find my home always in sight in the Studio, and in Properties, the menu and the search box (D48).
 - [x] Hide a project and bring it back; nothing is deleted (D49).
 - [x] Add a new project in the Studio, step by step, with its homes entered floor by floor in one go (D50).
+- [x] The Studio on a big screen led from the salesperson's phone, prices and notes private (`property/big_screen.py`, D58).
+- [x] The buyer's hearts, in the Studio and on their private page; the sender sees them (D58).
+- [x] A thank-you message ready when a meeting ends, from the client sheet (`src/thankYou.ts`, D58).
 - [x] Deliveries recorded against their purchase order, material used on site, and what each store holds now (D54).

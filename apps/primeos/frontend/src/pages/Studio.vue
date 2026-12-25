@@ -3,7 +3,7 @@
 // and a walk through its rooms. Every number comes from the live inventory; every picture, plan,
 // film, 360° view and 3D model is one the team uploaded. Pictures made with an AI tool carry an
 // "Concept" label wherever they appear, and sample inventory says it is sample data.
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref, toRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { call, createResource, Dialog, FileUploader } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
@@ -45,6 +45,10 @@ import SunTimes from '../components/studio/SunTimes.vue'
 import SunSetup from '../components/studio/SunSetup.vue'
 import CompareHomes, { type Compared } from '../components/studio/CompareHomes.vue'
 import { useSunHome, type SunSite } from '../components/studio/sun'
+import HeartMark from '../components/studio/HeartMark.vue'
+import ScreenPhone from '../components/studio/ScreenPhone.vue'
+import ScreenStage from '../components/studio/ScreenStage.vue'
+import { big, carryOn, drawn, join, mirrored, put, rest, shown as shownThere, type OnScreen } from '../components/studio/bigScreen'
 import WelcomeShow from '../components/studio/WelcomeShow.vue'
 import ProjectTimeline, { type Timeline } from '../components/ProjectTimeline.vue'
 
@@ -611,7 +615,7 @@ const fitting = computed(() =>
         })
         .sort((a, b) => (a.list_price || Infinity) - (b.list_price || Infinity) || a.unit_code.localeCompare(b.unit_code, undefined, { numeric: true })),
 )
-const matches = computed(() => (wished.value ? new Set(fitting.value.map((u) => u.name)) : null))
+const matches = computed(() => (follower.value ? shownThere.value?.lit && new Set(shownThere.value.lit) : wished.value ? new Set(fitting.value.map((u) => u.name)) : null))
 function lightUp() {
   if (floorKey.value) closeLevel()
   if (buildingView.value !== 'picture' && buildingView.value !== 'stack') buildingView.value = facadePhoto.value && !choseDiagram ? 'picture' : 'stack'
@@ -703,7 +707,12 @@ function endWelcome() {
   explore()
 }
 // the sales playbook beside the Studio: for the salesperson, so never on screen while presenting
-const meeting = reactive({ on: false, open: false })
+const meeting = reactive({ on: false, open: false, together: false, looked: [] as string[] })
+// the homes opened together, the latest last, for the client sheet and the thank-you
+watch([unitName, () => meeting.on, () => meeting.together, () => big.role === 'phone' && big.held], ([name, on, together, held]) => {
+  if (!on) Object.assign(meeting, { together: false, looked: [] })
+  else if (name && together && !held) meeting.looked = [...meeting.looked.filter((n) => n !== name), name].slice(-12)
+})
 const meetingShown = computed(() => meeting.on && meeting.open && !presenting.value)
 const meetingHomes = computed<MeetingHome[]>(() =>
   !meeting.on
@@ -744,7 +753,7 @@ const selling = ref(false)
 const sharing = ref<'' | 'home' | 'picked' | 'project'>('')
 const showQr = ref(false)
 // something lies over the meeting guide: it must not listen where nobody can see it
-const covered = computed(() => !!(selling.value || sharing.value || showQr.value || comparing.value || greet.asking || greet.on))
+const covered = computed(() => !!(askScreen.value || selling.value || sharing.value || showQr.value || comparing.value || greet.asking || greet.on))
 const canSell = computed(() => can('Reservation') || can('Property Quotation'))
 const priceNote = computed(() =>
   shownRate.value ? `Shown in ${shownRate.value.currency} at the recorded rate of ${shownRate.value.date}; the sale is in ${baseCurrency.value}.` : null,
@@ -1101,7 +1110,11 @@ function manageMedia(parentDoctype: 'Unit Type' | 'Project', parent: string) {
   Object.assign(media, { open: true, parentDoctype, parent, title: '', url: '', floorFrom: null, floorTo: null, chapter: '', ai: false, busy: false })
   media.viewType = parentDoctype === 'Project' ? 'Plan' : 'Photo'
 }
-const reload = () => building.submit({ project: data.value!.project.name })
+const reloads = ref(0)
+const reload = () => {
+  reloads.value++ // the big screen reads it again too
+  return building.submit({ project: data.value!.project.name })
+}
 async function addMedia() {
   if (media.busy || !media.url || !media.title.trim()) return
   media.busy = true
@@ -1173,12 +1186,192 @@ function addSpot() {
   spot.open = false
   saveSpots([...(scene.value?.hotspots || []), { yaw: spot.yaw, pitch: spot.pitch, label: spot.label.trim() || target.title, target: target.row }])
 }
+// ---- the big screen, led from a phone (bigScreen.ts, D58) --------------------------------------------
+const askScreen = ref(false)
+/** this browser is the big screen: it shows what the phone shows, and nothing on it is pressed */
+const follower = computed(() => big.role === 'screen')
+const following = computed(() => follower.value && !!shownThere.value && !!data.value)
+/** the opening picture is what is looked at, not the building under it */
+const atOpening = ref(true)
+/** how far down a text or a gallery has been read */
+const reading = ref(0)
+mirrored('read', reading)
+mirrored('sunday', toRef(light, 'day'))
+mirrored('sunhour', toRef(light, 'hour'), true)
+const theStage = () => root.value?.querySelector<HTMLElement>('.po-stage') || null
+function lookedAt(e?: Event) {
+  if (big.role !== 'phone' || !root.value) return
+  const tall = window.innerHeight
+  const hero = root.value.querySelector('.po-cine')?.getBoundingClientRect()
+  atOpening.value = !!hero && Math.min(hero.bottom, tall) - Math.max(hero.top, 0) > Math.min(tall, hero.height) * 0.42
+  const stage = theStage()
+  if (!stage) return
+  const inner = e?.target instanceof HTMLElement && stage.contains(e.target) ? e.target : null
+  const box = stage.getBoundingClientRect()
+  const far = inner ? inner.scrollTop / Math.max(1, inner.scrollHeight - inner.clientHeight) : box.height > tall ? -box.top / (box.height - tall * 0.6) : 0
+  reading.value = Math.round(Math.min(1, Math.max(0, far)) * 100) / 100
+}
+onMounted(() => {
+  document.addEventListener('scroll', lookedAt, { capture: true, passive: true })
+  carryOn()
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('scroll', lookedAt, { capture: true })
+  rest()
+})
+watch([() => big.role, stage, unitName, buildingView, data], () => nextTick(lookedAt))
+
+const forScreen = computed<OnScreen | null>(() =>
+  big.role !== 'phone' || stage.value !== 'building' || !data.value
+    ? null
+    : {
+        project: data.value.project.name, stage: atOpening.value && !unit.value ? 'opening' : 'building',
+        view: buildingView.value, tower: floorKey.value && !closing.value ? floorKey.value.tower : null, floor: floorKey.value && !closing.value ? floorKey.value.floor : null,
+        home: unitName.value, tab: unitTab.value, photo: photoIndex.value, wide: viewIndex.value, cutaway: cutawayPick.value, plan: planPick.value, drawn: showDrawn.value, tour: sceneRow.value,
+        chapter: chapterPick.value, film: film.open ? film.media?.row || null : null, hour: hour.value,
+        lit: matches.value && !unit.value ? [...matches.value] : null, liked: picked.value, side_by_side: comparing.value,
+        welcome: greet.on ? buyer.value : null, prices: false, currency: shownRate.value?.currency || null, area: areaUnit.value, again: reloads.value % 900,
+      },
+)
+// what cannot be shown (the list of projects) leaves the screen as it is
+watch(forScreen, (now) => now && put(now), { deep: true })
+
+// the screen's side: what arrived is put on show in the order the Studio itself would do it
+let readAgain = 0
+async function follow() {
+  const s = shownThere.value
+  if (!follower.value || !s?.project) return
+  if (stage.value !== 'building' || wanted.value !== s.project) {
+    openProject(s.project)
+    readAgain = s.again || 0
+  }
+  if (!data.value) return // comes back here once it is read
+  if ((s.again || 0) !== readAgain) {
+    readAgain = s.again || 0
+    building.submit({ project: s.project })
+  }
+  showPrices.value = !!s.prices
+  shownCurrency.value = s.currency || ''
+  areaUnit.value = s.area || 'ft'
+  if (s.hour !== undefined) hour.value = s.hour
+  if (s.liked?.join() !== picked.value.join()) picked.value = s.liked || []
+  comparing.value = !!s.side_by_side
+  if (s.welcome) buyer.value = s.welcome
+  if (!!s.welcome !== greet.on) greet.on = !!s.welcome
+  const level = s.floor === null || s.floor === undefined ? null : { tower: s.tower || '', floor: s.floor }
+  const came = unitName.value
+  if (s.home) {
+    if (s.home !== came) openUnitByName(s.home)
+    cutawayPick.value = s.cutaway || 0
+    planPick.value = s.plan || 0
+    showDrawn.value = !!s.drawn
+    photoIndex.value = s.photo || 0
+    viewIndex.value = s.wide || 0
+    sceneRow.value = s.tour || null
+    if (s.tab) unitTab.value = s.tab as UnitTab
+    fromHome.value = false
+  } else {
+    unitName.value = null
+    choseDiagram = s.view === 'stack'
+    if (level && (!floorKey.value || closing.value || floorKey.value.tower !== level.tower || floorKey.value.floor !== level.floor)) openLevel(level)
+    else if (!level && floorKey.value) came ? (floorKey.value = null) : closeLevel()
+    await nextTick()
+    if (s.view) buildingView.value = s.view
+    await nextTick()
+    chapterPick.value = s.chapter || 0
+  }
+  await nextTick()
+  drawn()
+}
+watch([shownThere, data], follow)
+// the screen begins and ends with nothing of anyone on it
+watch(
+  [follower, () => !!shownThere.value],
+  ([on, has], [was]) => {
+    if (on && !has) {
+      showPrices.value = false
+      showQr.value = false
+      Object.assign(greet, { on: false, asking: false })
+      buyer.value = ''
+      wish.value = noWish()
+      back('projects')
+    } else if (!on && was) {
+      showPrices.value = true
+      back('projects')
+    }
+  },
+  { immediate: true },
+)
+watch(reading, (far) => {
+  if (!follower.value) return
+  const long = [theStage(), ...(theStage()?.querySelectorAll<HTMLElement>('*') || [])].find((el) => el && el.scrollHeight > el.clientHeight + 8 && /auto|scroll/.test(getComputedStyle(el).overflowY))
+  long?.scrollTo({ top: far * (long.scrollHeight - long.clientHeight), behavior: reduceMotion ? 'auto' : 'smooth' })
+})
+const screenFilm = computed(() => {
+  const m = shownThere.value?.film ? data.value?.media.find((x) => x.row === shownThere.value!.film) : null
+  return m ? { src: m.url, title: m.title, ai: !!m.ai_generated } : null
+})
+/** the one line on the big screen */
+const screenWords = computed(() => {
+  const none = { title: '', line: '', facts: [] as string[], price: '', demo: false }
+  if (!following.value || comparing.value || greet.on || !data.value) return none
+  const u = unit.value
+  if (u) {
+    if (unitTab.value === 'film') return none // the walkthrough says it itself
+    const t = unitType.value
+    return {
+      title: `Apartment ${u.unit_code}`,
+      line: [t?.type_name, u.floor_no == null ? '' : levelLabel(u.floor_no, unitSpan.value), u.tower].filter(Boolean).join(' · '),
+      facts: [t?.bedrooms ? `${t.bedrooms} bedroom${t.bedrooms > 1 ? 's' : ''}` : '', size.value ? area(size.value) : '', u.view || ''].filter(Boolean),
+      price: showPrices.value && u.list_price ? money(u.list_price) : '', demo: !!u.price_is_demo,
+    }
+  }
+  if (shownThere.value?.stage === 'opening' || ['about', 'amenities', 'specification', 'progress', 'films'].includes(buildingView.value) || inGallery.value) return none
+  const f = currentFloor.value
+  if (f && !closing.value) {
+    const homes = onLevel(f)
+    return { ...none, title: `${f.tower ? f.tower + ' · ' : ''}${levelLabel(f.floor, f.span)}`, line: data.value.project.project_name, facts: [`${count(homes, 'Available')} of ${homes.length} homes available`] }
+  }
+  return { ...none, title: data.value.project.project_name, line: [data.value.project.profile?.tagline].filter(Boolean).join(''), facts: matches.value ? [`${matches.value.size} homes match your wishes`] : [`${totals.value.available} homes available`] }
+})
+function ledFrom() {
+  // the screen shows something at once: the project that is open, or the only one there is
+  if (stage.value === 'projects' && withHomes.value.length === 1) openProject(withHomes.value[0].name)
+}
+// ?screen=CODE, from the square on the big screen
+watch(
+  () => route.query.screen,
+  async (code) => {
+    if (!code || big.role === 'screen') return
+    const { screen: _gone, ...others } = route.query
+    router.replace({ query: others })
+    if (await join(String(code))) ledFrom()
+    else askScreen.value = true
+  },
+  { immediate: true },
+)
+watch(withHomes, () => big.role === 'phone' && ledFrom())
 const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).filter((_, i) => i !== index))
 </script>
 
 <template>
   <AppShell>
-    <div ref="root" class="po-studio" :class="{ 'po-studio-present': presenting, 'po-studio-filled': filled, 'has-meeting': meetingShown }">
+    <ScreenStage
+      v-if="follower"
+      :live="following"
+      :loading="building.loading && !data"
+      :title="screenWords.title"
+      :line="screenWords.line"
+      :facts="screenWords.facts"
+      :price="screenWords.price"
+      :demo-price="screenWords.demo"
+      :loved="comparing || greet.on ? [] : pickedUnits.map((u) => ({ name: u.name, code: u.unit_code }))"
+      :is-loved="!!unit && picked.includes(unit.name)"
+      :film="screenFilm"
+      :sample="allSample ? 'Sample data' : demoSales ? 'Demo availability' : ''"
+    />
+    <div ref="root" class="po-studio" :inert="follower" :class="{ 'po-studio-present': presenting, 'po-studio-filled': filled, 'has-meeting': meetingShown, 'po-studio-follow': follower, 'at-opening': follower && shownThere?.stage === 'opening' }">
+      <ScreenPhone v-model:asking="askScreen" @joined="ledFrom" />
       <!-- header: where you are, and the presenting controls -->
       <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0">
@@ -1215,6 +1408,9 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
           <button type="button" class="po-btn" :aria-pressed="showPrices" @click="showPrices = !showPrices">
             <span :class="showPrices ? 'lucide-eye' : 'lucide-eye-off'" class="size-4" aria-hidden="true" />
             {{ showPrices ? 'Prices shown' : 'Prices hidden' }}
+          </button>
+          <button v-if="!big.role" type="button" class="po-btn" @click="askScreen = true">
+            <span class="lucide-monitor-smartphone size-4" aria-hidden="true" /> Big screen
           </button>
           <button type="button" class="po-btn-primary" @click="togglePresent">
             <span :class="presenting ? 'lucide-minimize' : 'lucide-presentation'" class="size-4" aria-hidden="true" />
@@ -1419,7 +1615,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                       />
                       <template v-else-if="plan">
                         <a v-if="/\.pdf$/i.test(plan.url)" :href="plan.url" target="_blank" rel="noopener" class="po-stage-empty underline">Open the floor plan (PDF)</a>
-                        <img v-else :src="plan.url" :alt="plan.title" class="size-full bg-white object-contain p-3" />
+                        <img v-else :src="plan.url" :alt="plan.title" class="po-stage-plan size-full bg-white object-contain p-3" />
                       </template>
                     </template>
                     <template v-else-if="unitTab === 'sun'">
@@ -1570,7 +1766,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                   <span class="lucide-qr-code size-4" aria-hidden="true" /> Show the QR code
                 </button>
                 <button type="button" class="po-btn min-h-11 justify-center" :aria-pressed="picked.includes(unit.name)" :disabled="!picked.includes(unit.name) && picked.length >= MOST" @click="pick(unit)">
-                  <span :class="picked.includes(unit.name) ? 'lucide-check' : 'lucide-columns-3'" class="size-4" aria-hidden="true" /> {{ picked.includes(unit.name) ? 'On the buyer’s list' : picked.length >= MOST ? `The list holds ${MOST} homes` : 'The buyer likes this one' }}
+                  <HeartMark :on="picked.includes(unit.name)" /> {{ picked.includes(unit.name) ? 'One of their favourites' : picked.length >= MOST ? `Favourites hold ${MOST} homes` : 'They love this one' }}
                 </button>
                 <button type="button" :class="canSell ? 'po-btn min-h-11' : 'po-btn-gold !rounded-[10px]'" class="justify-center" :disabled="!forSale(unit)" @click="bookViewing">
                   <span class="lucide-calendar-check size-4" aria-hidden="true" /> Book a viewing
@@ -1740,6 +1936,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                     :selected="floorKey"
                     :ai-generated="facadePhoto.ai_generated"
                     split
+                    :fill="follower"
                     :closing="closing"
                     :matches="matches"
                     @pick="openLevel"
@@ -1922,8 +2119,8 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                         </span>
                         <span v-if="showPrices" class="flex-none text-sm font-bold tabular-nums text-gray-900">{{ money(u.list_price) }}<span v-if="u.price_is_demo" class="po-demo mt-1 !block text-center">Demo price</span></span>
                       </button>
-                      <button type="button" class="po-fit-pick" :aria-pressed="picked.includes(u.name)" :disabled="!picked.includes(u.name) && picked.length >= MOST" :aria-label="picked.includes(u.name) ? `Take ${u.unit_code} off the buyer’s list` : `The buyer likes ${u.unit_code}`" @click="pick(u)">
-                        <span :class="picked.includes(u.name) ? 'lucide-check' : 'lucide-plus'" class="size-4" aria-hidden="true" />
+                      <button type="button" class="po-fit-pick" :aria-pressed="picked.includes(u.name)" :disabled="!picked.includes(u.name) && picked.length >= MOST" :aria-label="picked.includes(u.name) ? `Take ${u.unit_code} out of the favourites` : `Add ${u.unit_code} to the favourites`" @click="pick(u)">
+                        <HeartMark :on="picked.includes(u.name)" />
                       </button>
                       </div>
                     </li>
@@ -1992,6 +2189,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
         :views="viewChoices"
         :bedrooms="bedroomChoices"
         :picked="picked"
+        :looked="meeting.looked"
         :most="MOST"
         :shown="meetingShown && !covered"
         :show-prices="showPrices"
@@ -1999,16 +2197,15 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
         :demo-sales="(data.units || []).some((u) => u.status_is_demo)"
         :can-sell="canSell"
         :money="(v) => money(v)"
-        :can-share="can('Buyer Link') && shareable.length > 0"
         :code-of="(n) => (data!.units || []).find((u) => u.name === n)?.unit_code || n"
         @close="endMeeting"
+        @together="(on) => (meeting.together = on)"
         @liked="(names) => (picked = names)"
         @hide="meeting.open = false"
         @buyer="(n) => (buyer = n)"
         @open="showFromMeeting"
         @pick="pickByName"
         @sell="sellFromMeeting"
-        @share="sharing = 'picked'"
       />
       <button v-if="meeting.on && !meeting.open && !presenting" type="button" class="po-meet-tab" @click="meeting.open = true">
         <span class="lucide-notebook-pen size-4" aria-hidden="true" /> Meeting guide
@@ -2029,7 +2226,8 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
         @close="selling = false"
         @sold="reload"
       />
-      <div v-if="stage === 'building' && pickedUnits.length && !comparing && data" class="po-compare-bar" role="region" aria-label="Homes the buyer likes">
+      <div v-if="stage === 'building' && pickedUnits.length && !comparing && data" class="po-compare-bar" role="region" aria-label="The buyer’s favourites">
+        <HeartMark on />
         <button v-for="u in pickedUnits" :key="u.name" type="button" class="po-compare-chip" :aria-label="`Take ${u.unit_code} out`" @click="pick(u); toBar()">{{ u.unit_code }} <span class="lucide-x size-3.5" aria-hidden="true" /></button>
         <button v-if="can('Buyer Link') && shareable.length" type="button" class="po-btn-gold min-h-11" @click="sharing = 'picked'"><span class="lucide-send size-4" aria-hidden="true" /> Share {{ shareable.length > 1 ? `${shareable.length} homes` : shareable[0].unit_code }}</button>
         <button v-if="pickedUnits.length > 1 && pickedUnits.length <= SIDE" type="button" class="po-btn-glass po-compare-go min-h-11" @click="comparing = true"><span class="lucide-columns-3 size-4" aria-hidden="true" /> Compare</button>

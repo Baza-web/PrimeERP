@@ -5,6 +5,7 @@
 // A slider brings the evening.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as THREE from 'three'
+import { big, mirrored } from './bigScreen'
 import { between, opensAt, rowsOf } from './landmarks'
 import { windOf, type Outlook } from './plate'
 
@@ -19,6 +20,16 @@ const host = ref<HTMLDivElement | null>(null)
 const state = ref<'loading' | 'ready' | 'failed'>('loading')
 const evening = ref(0)
 const turned = ref(0)
+mirrored('evening', evening, true)
+// where someone turned it to (round, up, and how near); it turns by itself until then
+const looked = ref('')
+mirrored('turned', looked)
+let aim: number[] | null = null
+watch(looked, (at) => {
+  if (big.role !== 'screen' || !at) return
+  aim = at.split(',').map(Number)
+  drift = 0
+})
 const named = ref(true)
 const tags = ref<HTMLElement[]>([])
 const landmarks = computed(() => props.view.marks || [])
@@ -237,7 +248,15 @@ onMounted(() => {
     last = now
     if (state.value !== 'ready' || !near) return
     lon += drift * dt * 1.6
+    if (aim) {
+      const k = Math.min(1, dt * 6)
+      lon += (aim[0] - lon) * k
+      lat += (aim[1] - lat) * k
+      camera.fov += (aim[2] * widest - camera.fov) * k
+      camera.updateProjectionMatrix()
+    }
     hold()
+    if (!drift && big.role === 'phone') looked.value = [lon.toFixed(1), lat.toFixed(1), (camera.fov / widest).toFixed(2)].join()
     const [a, b] = [THREE.MathUtils.degToRad(lon), THREE.MathUtils.degToRad(lat)]
     camera.lookAt(Math.sin(a) * Math.cos(b), Math.sin(b), -Math.cos(a) * Math.cos(b))
     if (Math.round(lon) !== turned.value) turned.value = Math.round(lon)
@@ -249,6 +268,8 @@ onMounted(() => {
 watch(
   () => [props.view.day, props.view.night],
   () => {
+    aim = null
+    looked.value = ''
     lon = opensAt(props.view)
     lat = -5
     if (camera) {

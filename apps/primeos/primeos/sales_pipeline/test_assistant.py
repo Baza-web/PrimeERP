@@ -319,6 +319,25 @@ class TestAssistant(FrappeTestCase):
 		frappe.db.set_value(assistant.CONTACT, {"about": open_one}, "contacted_on", add_to_date(now_datetime(), days=-1))
 		self.assertIn(open_one, self.rows()[0])
 
+	def test_a_heart_on_the_page_comes_before_an_opening(self):
+		lead = self.lead("Lover", "Replied")
+		home = frappe.get_all("Property Unit", limit=1, fields=["name", "unit_code"])[0]
+		self.link(frappe.db.get_value("Lead", lead, "email_id"), favourites=f"{home.name}\nnot-there", favourites_on=now_datetime())
+		reason = self.rows()[0][lead]["reasons"][0]
+		self.assertEqual(reason["kind"], "loved")
+		self.assertIn(home.unit_code, reason["why"])
+
+	def test_a_loved_home_that_is_sold_is_not_talked_about(self):
+		lead = self.lead("Late", "Replied")
+		gone, free = frappe.get_all("Property Unit", limit=2, pluck="name", order_by="name")
+		frappe.db.set_value("Property Unit", gone, {"status": "Sold", "status_is_demo": 0})
+		frappe.db.set_value("Property Unit", free, {"status": "Available"})
+		self.link(frappe.db.get_value("Lead", lead, "email_id"), favourites=f"{gone}\n{free}", favourites_on=now_datetime())
+		reason = self.rows()[0][lead]["reasons"][0]
+		self.assertEqual(reason["kind"], "loved")
+		self.assertIn(frappe.db.get_value("Property Unit", free, "unit_code"), reason["why"])
+		self.assertNotIn(frappe.db.get_value("Property Unit", gone, "unit_code"), reason["why"])
+
 	def test_a_visit_on_a_sample_home_is_a_sample(self):
 		lead = self.lead("Made", "Replied")
 		self.visit(lead, is_sample_data=1)

@@ -337,6 +337,39 @@ class TestBuyerLink(FrappeTestCase):
 		frappe.set_user(SALES_A)
 		self.assertEqual([r["name"] for r in buyer_link.links(property_unit=self.other.name)], [made["name"]])
 
+	def test_a_buyer_marks_the_homes_they_love(self):
+		made, token = self.send(more_homes=[self.other.name])
+		self.assertEqual(buyer_link.home(token)["favourites"], [])
+		self.assertEqual(buyer_link.favourite(token, 1)["favourites"], [self.other.unit_code])
+		out = buyer_link.favourite(token, 0)
+		self.assertEqual((out["kept"], out["favourites"]), (True, [self.unit.unit_code, self.other.unit_code]))
+		self.assertEqual(buyer_link.favourite(token, 0)["favourites"], out["favourites"])
+		self.assertEqual(buyer_link.favourite(token, 1, 0)["favourites"], [self.unit.unit_code])
+		self.assertEqual(buyer_link.home(token, 1)["favourites"], [self.unit.unit_code])
+		frappe.set_user(SALES_A)
+		self.assertEqual(buyer_link.links(property_unit=self.unit.name)[0]["favourites"], [self.unit.unit_code])
+		# saved by hand it stays what the buyer said
+		doc = frappe.get_doc("Buyer Link", made["name"])
+		doc.favourites = self.other.name
+		doc.save()
+		self.assertEqual(frappe.db.get_value("Buyer Link", made["name"], "favourites"), self.unit.name)
+
+	def test_only_the_buyer_marks_and_only_their_own_homes(self):
+		made, token = self.send()
+		for n in (1, -1, 99):
+			self.assertEqual(buyer_link.favourite(token, n), {"open": False})
+		self.assertEqual(buyer_link.favourite(token[:-1] + "x", 0), {"open": False})
+		frappe.set_user(SALES_A)
+		self.assertEqual(buyer_link.favourite(token, 0), {"open": True, "kept": False, "favourites": []})
+		code = buyer_link.qr_token(self.unit.name)
+		frappe.set_user("Guest")
+		self.assertEqual(buyer_link.favourite(code, 0), {"open": False})
+		self.assertIsNone(buyer_link.home(code)["favourites"])
+		frappe.db.set_value("Property Unit", self.unit.name, "status", "Sold")
+		self.assertRaises(frappe.ValidationError, buyer_link.favourite, token, 0)
+		frappe.db.set_value("Buyer Link", made["name"], "switched_off", 1)
+		self.assertEqual(buyer_link.favourite(token, 0), {"open": False})
+
 	def test_a_price_not_chosen_is_not_on_the_row_of_homes(self):
 		_made, token = self.send(more_homes=[self.other.name])
 		self.assertNotIn(str(PRICE), json.dumps(buyer_link.home(token), default=str))

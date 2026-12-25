@@ -3,6 +3,7 @@
 // picture made from where it really stands, to look round in. Which comes first: see photosLead.
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import PanoramaViewer from './PanoramaViewer.vue'
+import { mirrored } from './bigScreen'
 import { photosLead, type Outlook, type Sight } from './plate'
 
 const OutlookViewer = defineAsyncComponent(() => import('./OutlookViewer.vue'))
@@ -12,6 +13,7 @@ const emit = defineEmits<{ drawn: [boolean] }>()
 /** the picture that is open; -1 is the drawn one */
 const first = () => (photosLead(props.sights, props.outlook) ? 0 : -1)
 const pick = ref(first())
+mirrored('sight', pick)
 const sight = computed(() => props.sights[pick.value] || (props.outlook ? null : props.sights[0]) || null)
 const drawnFirst = computed(() => !photosLead(props.sights, props.outlook))
 const choices = computed(() => props.sights.length + (props.outlook ? 1 : 0))

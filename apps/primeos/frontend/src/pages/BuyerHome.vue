@@ -17,6 +17,7 @@ import ProjectAbout from '../components/studio/ProjectAbout.vue'
 import SunCompass from '../components/studio/SunCompass.vue'
 import SunStage from '../components/studio/SunStage.vue'
 import SunTimes from '../components/studio/SunTimes.vue'
+import HeartMark from '../components/studio/HeartMark.vue'
 import AskVisit from '../components/studio/AskVisit.vue'
 import { areaText, day, useBuyerPage, type BuyerPage } from '../components/studio/buyerPage'
 
@@ -75,6 +76,32 @@ watch(n, load)
 function choose(i: number) {
   if (i !== n.value) router.push({ query: i ? { home: i + 1 } : {} })
   nextTick(() => goTo(top.value))
+}
+
+// ---- the homes they love: a heart the salesperson sees too --------------------------------------------
+const hearting = ref<string[]>([])
+const heartNote = ref('')
+const loves = (code: string) => !!page.value?.favourites?.includes(code)
+async function heart(i: number, code: string) {
+  if (!page.value?.favourites || hearting.value.includes(code)) return
+  const on = !loves(code)
+  hearting.value.push(code)
+  heartNote.value = ''
+  // it answers the finger at once, and goes back if it was not kept
+  const set = (now: boolean) => (page.value!.favourites = now ? [...new Set([...page.value!.favourites!, code])] : page.value!.favourites!.filter((c) => c !== code))
+  set(on)
+  try {
+    const got = await call('primeos.property.buyer_link.favourite', { token, n: i, on: on ? 1 : 0 })
+    if (!got.open) throw new Error()
+    if (!got.kept) {
+      set(!on)
+      heartNote.value = 'You are signed in as a colleague: only the buyer’s own hearts are kept.'
+    }
+  } catch {
+    set(!on)
+    heartNote.value = 'That was not kept. Please try again.'
+  }
+  hearting.value = hearting.value.filter((c) => c !== code)
 }
 
 const { home, project, contact, building, span, onPlate, levelHomes, siteMap, inProject, ofHome, money, size, bedrooms, where, status, facts, light } = useBuyerPage(page)
@@ -190,17 +217,20 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
             <button v-if="canWalk" type="button" class="po-btn-gold" @click="play"><span class="lucide-play size-4" aria-hidden="true" /> {{ page.qr ? 'Walk through this home' : 'Walk through your home' }}</button>
             <button v-if="page.homes.length" type="button" class="po-btn-glass" @click="goTo(top)">See all {{ page.homes.length }}</button>
             <button v-else-if="cutaway || rooms.length" type="button" class="po-btn-glass" @click="goTo(inside)">Look around the rooms</button>
+            <button v-if="page.favourites && !page.homes.length && (loves(home.code) || status !== 'No longer available')" type="button" class="po-btn-glass" :aria-pressed="loves(home.code)" @click="heart(0, home.code)"><HeartMark :on="loves(home.code)" /> {{ loves(home.code) ? 'You love this home' : 'I love this home' }}</button>
             <button type="button" class="po-btn-glass" @click="goTo(visits)"><span class="lucide-calendar-check size-4" aria-hidden="true" /> Book a visit</button>
           </div>
         </div>
       </header>
 
       <main class="po-buyer-main">
+        <p v-if="heartNote" class="po-buyer-said" role="status">{{ heartNote }}</p>
         <section v-if="page.homes.length" ref="top" class="scroll-mt-4">
           <h2>Your {{ page.homes.length }} homes</h2>
-          <p class="po-buyer-hint">Choose one to walk through it.</p>
+          <p class="po-buyer-hint">Choose one to walk through it. Tap the heart on the ones you love, and {{ contact.name || 'we' }} will know.</p>
           <div class="po-buyer-homes">
-            <button v-for="(h, i) in page.homes" :key="h.code" type="button" :aria-pressed="h.code === home.code" @click="choose(i)">
+            <div v-for="(h, i) in page.homes" :key="h.code" class="po-buyer-card">
+            <button type="button" :aria-pressed="h.code === home.code" @click="choose(i)">
               <span class="po-buyer-homepic"><img v-if="h.picture" :src="h.picture" alt="" /><i v-if="h.ai">Concept</i></span>
               <span class="p-4">
                 <strong>{{ h.code }}</strong>
@@ -210,6 +240,8 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
                 <b v-if="!['Available', 'Reserved'].includes(h.status)">No longer available</b>
               </span>
             </button>
+            <button v-if="page.favourites && (loves(h.code) || ['Available', 'Reserved'].includes(h.status))" type="button" class="po-buyer-love" :aria-pressed="loves(h.code)" :aria-label="`I love ${h.code}`" @click="heart(i, h.code)"><HeartMark :on="loves(h.code)" /></button>
+            </div>
           </div>
         </section>
 
@@ -374,7 +406,7 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
         <footer>
           <p v-if="project.profile?.picture_note" class="mb-3">{{ project.profile.picture_note }}</p>
           <p v-if="page.qr">{{ page.business }}. {{ home.sample ? 'The home shown is sample data. ' : '' }}Ask us for the price and the payment plans.</p>
-          <p v-else>{{ page.business }}. This private page works until {{ day(page.expires_on) }}. {{ contact.name || 'The person who sent it' }} can see when it is opened.</p>
+          <p v-else>{{ page.business }}. This private page works until {{ day(page.expires_on) }}. {{ contact.name || 'The person who sent it' }} can see when it is opened{{ page.favourites ? ' and which homes you put a heart on' : '' }}.</p>
         </footer>
       </main>
 

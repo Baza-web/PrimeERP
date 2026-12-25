@@ -22,7 +22,9 @@
   "section_break_1",
   "opens",
   "first_opened",
-  "last_opened"
+  "last_opened",
+  "favourites",
+  "favourites_on"
  ],
  "fields": [
   {
@@ -143,11 +145,26 @@
    "label": "Last Opened",
    "read_only": 1,
    "no_copy": 1
+  },
+  {
+   "fieldname": "favourites",
+   "fieldtype": "Small Text",
+   "label": "Favourites",
+   "description": "The homes the buyer marked with a heart on their page.",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "favourites_on",
+   "fieldtype": "Datetime",
+   "label": "Favourites Changed",
+   "no_copy": 1,
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 14:00:00.000000",
+ "modified": "2026-12-25 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Property",
  "name": "Buyer Link",

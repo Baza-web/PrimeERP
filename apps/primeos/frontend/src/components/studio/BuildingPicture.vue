@@ -26,6 +26,8 @@ const props = defineProps<{
   selected?: { tower: string; floor: number } | null
   aiGenerated?: boolean
   split?: boolean
+  /** a big screen: the picture runs to every edge */
+  fill?: boolean
   /** the level is on its way out: the building comes together while its plan is still shown */
   closing?: boolean
   /** the homes a buyer is looking for: their levels stay bright and the rest of the building dims */
@@ -51,7 +53,8 @@ function fit() {
   const h = el.clientHeight
   view.value = { w, h }
   // An upright screen would leave a wide picture tiny: fill the height and let it move sideways.
-  if (w / h < aspect * 0.7) box.value = { w: Math.round(h * aspect), h }
+  if (props.fill && w / h > aspect) box.value = { w, h: Math.round(w / aspect) }
+  else if (w / h < aspect * 0.7) box.value = { w: Math.round(h * aspect), h }
   else if (w / h > aspect) box.value = { w: Math.round(h * aspect), h }
   else box.value = { w, h: Math.round(w / aspect) }
 }
@@ -157,7 +160,7 @@ const geo = computed(() => {
   const H = view.value.h
   const P = box.value.h
   const cut = Math.round((cutAt.value / 100) * P)
-  const y = Math.max(0, (H - P) / 2) + cut // the parting line, down the stage
+  const y = (props.fill ? (H - P) / 2 : Math.max(0, (H - P) / 2)) + cut // the parting line, down the stage
   const strip = Math.min(96, Math.max(44, H * 0.13)) // how much of each part stays in view
   const top = Math.min(y, strip)
   const bottom = Math.min(H - y, strip)

@@ -15,7 +15,8 @@ Every home also has a page of its own behind a QR code, for a door, a model or a
 without a buyer's name and never with a price. Its token is signed the same way from the home's name, so
 it exists only once a colleague has shown or printed the code, and it can be switched off on the home.
 
-`ask_visit` is the one thing a guest can write: a Site Visit marked Requested, for the sales team to confirm.
+A guest can write two things. `ask_visit`: a Site Visit marked Requested, for the sales team to confirm.
+`favourite`: which of the homes on their own link they love, which the salesperson who sent it then sees.
 
 WhatsApp reads a page to draw the preview of a link. The opens are therefore counted by a call the
 page itself makes, which a preview does not."""
@@ -100,7 +101,7 @@ def _link(token):
 	link = frappe.db.get_value(
 		"Buyer Link", name,
 		["name", "buyer_name", "property_unit", "expires_on", "switched_off", "show_price", "contact_name", "contact_phone", "payment_plan",
-			"mobile", "email", "owner"],
+			"mobile", "email", "owner", "favourites"],
 		as_dict=True,
 	)
 	if not link or link.switched_off or getdate(link.expires_on) < getdate(nowdate()):
@@ -163,6 +164,12 @@ def plan_of(name, project):
 	)), None) if name and isinstance(name, str) else None
 
 
+def _loved(link, homes):
+	"""The homes on the link that the buyer marked with a heart, in the order of the page."""
+	marked = set(cstr(link.get("favourites")).split("\n"))
+	return [home for home in homes if home in marked]
+
+
 def _row(link):
 	live = not link.switched_off and getdate(link.expires_on) >= getdate(nowdate())
 	homes = [link.property_unit, *_more(link.name)]
@@ -172,7 +179,7 @@ def _row(link):
 		"unit_code": ", ".join(codes.get(home, home) for home in homes), "homes": len(homes),
 		"expires_on": link.expires_on, "switched_off": bool(link.switched_off), "live": live,
 		"show_price": bool(link.show_price), "contact_name": link.contact_name, "mobile": cstr(link.mobile).lstrip("+"), "email": link.email,
-		"visit": _visit_of(link.name),
+		"visit": _visit_of(link.name), "favourites": [codes.get(home, home) for home in _loved(link, homes)],
 		"opens": cint(link.opens), "last_opened": link.last_opened, "creation": link.creation,
 		"path": PAGE + token_of(link.name) if live else None,
 	}
@@ -489,6 +496,8 @@ def home(token=None, n=0):
 		"qr": bool(link.qr),
 		"homes": [_card(link, _unit(link, i), token) for i in range(len(link.homes))] if len(link.homes) > 1 else [],
 		"visit": _visit_of(link.name) if link.name else None,
+		# None where nobody's favourites are kept: behind a printed code
+		"favourites": _loved_codes(link) if link.name else None,
 		"knows_phone": bool(link.get("mobile")),
 		# by the business's own calendar, not the visitor's
 		"visit_days": {"first": add_days(nowdate(), 1), "last": add_days(nowdate(), VISIT_DAYS)},
@@ -537,6 +546,38 @@ def opened(token=None):
 			{"now": now, "name": link.name, "before": add_to_date(now, minutes=-SAME_VISIT_MINUTES)},
 		)
 	return {"ok": True}
+
+
+def _loved_codes(link):
+	loved = _loved(link, link.homes)
+	codes = dict(frappe.get_all("Property Unit", filters={"name": ["in", loved]}, fields=["name", "unit_code"], as_list=True)) if loved else {}
+	return [codes[home] for home in loved if home in codes]
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=200, seconds=60 * 60)
+def favourite(token=None, n=0, on=1):
+	"""The buyer puts a heart on the n-th home of their link, or takes it off. A colleague looking at the
+	page, signed in, is not the buyer: nothing is kept then, and the page says so."""
+	link = _link(token)
+	n = cint(n)
+	if not link or not link.name or not 0 <= n < len(link.homes):
+		return {"open": False}
+	if frappe.session.user != "Guest":
+		return {"open": True, "kept": False, "favourites": _loved_codes(link)}
+	# two hearts pressed one after the other are both kept
+	link.favourites = frappe.db.sql("select favourites from `tabBuyer Link` where name = %s for update", link.name)[0][0]
+	loved, home = _loved(link, link.homes), link.homes[n]
+	if cint(on) and home not in loved:
+		unit = _unit(link, n)
+		if not unit or unit.status in GONE:
+			frappe.throw(_("This home is no longer available."))
+		loved.append(home)
+	elif not cint(on) and home in loved:
+		loved.remove(home)
+	link.favourites = "\n".join(loved)
+	frappe.db.set_value("Buyer Link", link.name, {"favourites": link.favourites, "favourites_on": now_datetime()}, update_modified=False)
+	return {"open": True, "kept": True, "favourites": _loved_codes(link)}
 
 
 @frappe.whitelist(allow_guest=True, methods=["GET"])

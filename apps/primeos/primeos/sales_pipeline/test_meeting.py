@@ -9,6 +9,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, cstr, nowdate
 
+from primeos.property import buyer_link
 from primeos.property.test_studio import NO_ROLE, SALES_A, SALES_B, _user
 from primeos.sales_pipeline import meeting
 
@@ -159,3 +160,46 @@ class TestMeeting(FrappeTestCase):
 		frappe.delete_doc("Lead", made["lead"])
 		self.assertFalse(frappe.db.exists("Client Meeting", made["name"]))
 		self.assertFalse(frappe.db.exists("Buyer Link Home", {"parent": made["name"]}))
+
+	def test_the_thank_you_says_only_what_is_on_record(self):
+		made = self.begin(phone="077 555 1234")
+		third = self.elsewhere()
+		self.save(made["name"], homes=[self.homes[0]], looked_at=[*self.homes, third, "nothing", self.homes[1]])
+		out = meeting.thanks(made["name"])
+		self.assertEqual(([h["name"] for h in out["liked"]], [h["name"] for h in out["looked_at"]]), ([self.homes[0]], [self.homes[1]]))
+		self.assertEqual((out["liked"][0]["price"], out["liked"][0]["floor"], out["mobile"], out["page"], out["task"]), (100, 3, "94775551234", None, None))
+		self.assertNotIn("Likes the pool", json.dumps(out, default=str))
+		self.save(made["name"], finished=1, homes=[self.homes[0]])
+		self.assertTrue(meeting.thanks(made["name"])["task"])
+		link = buyer_link.create(self.homes[0], f"Buyer {self.tag}")
+		self.assertEqual(meeting.thanks(made["name"])["page"], link["path"])
+		self.assertEqual(meeting.resume(made["name"])["looked_at"], self.homes)
+		# a sold home has no price to tell
+		frappe.db.set_value("Property Unit", self.homes[0], "status", "Sold")
+		self.assertEqual((meeting.thanks(made["name"])["liked"][0]["price"], meeting.thanks(made["name"])["liked"][0]["gone"]), (None, True))
+		frappe.set_user(SALES_B)
+		self.assertRaises(frappe.PermissionError, meeting.thanks, made["name"])
+
+	def test_a_recommended_home_is_not_called_liked(self):
+		made = self.begin()
+		self.save(made["name"], homes=[], first_choice=self.homes[0], second_choice=self.homes[1], looked_at=[self.homes[1]])
+		out = meeting.thanks(made["name"])
+		self.assertEqual((out["liked"], [h["name"] for h in out["looked_at"]]), ([], [self.homes[1]]))
+
+	def test_the_page_of_a_namesake_is_not_sent(self):
+		made = self.begin(phone="077 555 1234")
+		buyer_link.create(self.homes[0], f"Buyer {self.tag}", mobile="0775559999")
+		self.assertIsNone(meeting.thanks(made["name"])["page"])
+		own = buyer_link.create(self.homes[1], f"Mrs Buyer {self.tag}", mobile="0775551234")
+		self.assertEqual(meeting.thanks(made["name"])["page"], own["path"])
+
+	def test_no_thank_you_for_one_who_asked_not_to_be_contacted(self):
+		made = self.begin()
+		frappe.db.set_value("Lead", made["lead"], "status", "Do Not Contact")
+		self.assertTrue(meeting.thanks(made["name"])["not_to_contact"])
+
+	def elsewhere(self):
+		frappe.set_user("Administrator")
+		name = self.home(self.new_project("C", self.company), "9")
+		frappe.set_user(SALES_A)
+		return name

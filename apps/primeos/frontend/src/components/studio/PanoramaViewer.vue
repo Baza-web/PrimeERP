@@ -3,6 +3,7 @@
 // right: drag, scroll, or use the arrow keys. The dial shows which part of the 180° is in view.
 // It does not claim a compass bearing: the picture carries no orientation, so none is shown.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { mirrored } from './bigScreen'
 
 const props = defineProps<{ src: string; title: string; /** an ordinary picture, without the dial that tells how much of a half circle is in view */ plain?: boolean }>()
 
@@ -11,6 +12,15 @@ const size = ref({ w: 0, h: 0 })
 const aspect = ref(21 / 9)
 const offset = ref(0.5) // 0 = left edge of the picture in view, 1 = right edge
 const touched = ref(false)
+// the place someone turned it to, which a big screen turns to as well
+const held = ref<number | null>(null)
+mirrored('pan', held)
+watch(held, (to) => {
+  if (to === null || to === offset.value) return
+  touched.value = true
+  offset.value = to
+})
+watch(offset, (v) => touched.value && (held.value = v))
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const imageWidth = computed(() => size.value.h * aspect.value)

@@ -6,6 +6,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { call } from 'frappe-ui'
 import LinkField from '../LinkField.vue'
 import AnswerHelp from './AnswerHelp.vue'
+import ThankYou from './ThankYou.vue'
 import { errorMessage } from '../../docActions'
 import {
   CONCERNS, DECIDERS, FLOORS, FUNDINGS, METHODS, PLANS, PRIORITIES, PURPOSES, TEMPERATURES, TIMELINES,
@@ -22,6 +23,8 @@ interface Kept {
   first_choice?: string | null
   second_choice?: string | null
   held_on: string
+  /** homes opened with them, whether they liked them or not */
+  looked_at?: string[]
   not_to_contact?: boolean
 }
 
@@ -31,6 +34,8 @@ const props = defineProps<{
   views: string[]
   bedrooms: number[]
   picked: string[]
+  /** homes opened in the Studio since the meeting began, the latest last */
+  looked: string[]
   most: number
   /** the salesperson can see the guide now */
   shown: boolean
@@ -39,11 +44,10 @@ const props = defineProps<{
   /** some homes are only shown as sold: no number of open homes is true then */
   demoSales: boolean
   canSell: boolean
-  canShare: boolean
   codeOf: (name: string) => string
   money: (value: number) => string
 }>()
-const emit = defineEmits<{ close: []; hide: []; buyer: [name: string]; liked: [names: string[]]; open: [name: string]; pick: [name: string]; sell: [name: string]; share: [] }>()
+const emit = defineEmits<{ close: []; hide: []; buyer: [name: string]; liked: [names: string[]]; together: [on: boolean]; open: [name: string]; pick: [name: string]; sell: [name: string] }>()
 
 const STAGES = [
   { name: 'Prepare', aim: 'Know the buyer and today’s homes before they arrive.' },
@@ -73,6 +77,13 @@ const byHand = ref<Temperature | ''>('')
 const ready = ref<string[]>([])
 const first = ref<string | null>(null)
 const second = ref<string | null>(null)
+const finished = ref(false)
+// a meeting picked up again keeps what they saw the first time
+const before = ref<string[]>([])
+const lookedAt = computed(() => [...before.value.filter((n) => !props.looked.includes(n)), ...props.looked])
+
+// before the buyer is there, and after they have left, a home is opened for the salesperson only
+watch(() => !!meeting.value && stage.value > 1 && !finished.value, (on) => emit('together', on))
 
 function take(found: Kept) {
   meeting.value = found
@@ -83,6 +94,7 @@ function take(found: Kept) {
   byHand.value = s.temperature_by_hand ? ((s.temperature || '') as Temperature) : ''
   first.value = found.first_choice || null
   second.value = found.second_choice || null
+  before.value = found.looked_at || []
   // the list on the screen becomes this buyer's: another buyer's homes never reach their sheet
   emit('liked', found.homes)
   emit('buyer', found.buyer_name)
@@ -113,7 +125,6 @@ onMounted(async () => {
 // ---- keeping what is said ------------------------------------------------------------------------
 const saving = ref<'' | 'waiting' | 'busy' | 'saved' | 'failed'>('')
 const saveError = ref('')
-const finished = ref(false)
 const leaving = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
 // what has been said, and how much of it is kept: the difference is still to be saved
@@ -124,7 +135,7 @@ const unsaved = () => !!meeting.value && !finished.value && said > kept
 const sheet = () => ({
   ...answers, ...more, stage: stage.value, temperature: temperature.value || '', temperature_by_hand: byHand.value ? 1 : 0,
   // the home recommended in Close counts as the first choice, chosen by a tap or not
-  homes: props.picked, first_choice: first.value || (stage.value >= 7 && firstHome.value?.name) || null,
+  homes: props.picked, looked_at: lookedAt.value, first_choice: first.value || (stage.value >= 7 && firstHome.value?.name) || null,
   second_choice: second.value || (stage.value >= 7 && secondHome.value?.name) || null,
 })
 async function send(done: boolean): Promise<boolean> {
@@ -226,7 +237,7 @@ const alike = computed(() => {
 const range = computed(() => (answers.budget_to && props.showPrices ? `up to ${props.money(answers.budget_to)}` : ''))
 const words = computed(() => inTheirWords(answers, range.value))
 const answered = computed(() => [answers.purpose, answers.bedrooms, answers.view || answers.floors, answers.budget_to, answers.payment_plan, answers.payment_method, answers.timeline, answers.deciders, answers.concerns.length, answers.next_step_on, temperature.value].filter(Boolean).length)
-watch([answers, more, byHand, stage, first, second, () => props.picked], later, { deep: true })
+watch([answers, more, byHand, stage, first, second, () => props.picked, () => props.looked], later, { deep: true })
 
 // ---- help with an objection: over any stage, and part of Questions --------------------------------
 const helping = ref(false)
@@ -324,7 +335,7 @@ const sayDay = (v: string) => new Date(v.replace(' ', 'T')).toLocaleDateString('
         <div class="mt-4 text-xl font-extrabold text-gray-900">The client sheet is saved</div>
         <p class="mt-1 text-sm text-gray-600">It is on {{ meeting.buyer_name }}’s lead in the CRM.<template v-if="answers.next_step_on"> Next: {{ (answers.next_step || 'call back').toLowerCase() }}, {{ sayDay(answers.next_step_on) }}.</template></p>
       </div>
-      <button v-if="canShare" type="button" class="po-btn-gold w-full justify-center" @click="emit('share')"><span class="lucide-send size-4" aria-hidden="true" /> Send them the homes they liked</button>
+      <ThankYou :meeting="meeting.name" :show-prices="showPrices" />
       <router-link to="/prime-os/meetings" class="po-btn min-h-11 w-full justify-center"><span class="lucide-list-checks size-4" aria-hidden="true" /> See your follow-ups</router-link>
       <button type="button" class="po-btn min-h-11 w-full justify-center" @click="emit('close')">Done</button>
     </div>

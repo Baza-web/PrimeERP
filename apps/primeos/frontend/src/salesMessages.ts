@@ -30,6 +30,7 @@ export function draft(a: About, me: string) {
     : a.kind === 'offer_waits' ? `Thank you for your interest in ${home}. I am working on your quotation and will come back to you soon.`
     : a.kind === 'offer_draft' ? `I have your quotation for ${home} ready. Is there anything you would like to add before I send it?`
     : a.kind === 'opened' ? `I hope the page about ${home} is useful. Is there anything you would like to know, or would you like to see it in person?`
+    : a.kind === 'loved' ? `I saw that ${home} caught your eye. An excellent choice. Would you like to see it in person, or shall I go through the figures with you?`
     : a.kind === 'quiet' ? `I hope you are well. Are you still interested${a.project ? ` in ${a.project}` : ' in a home'}? I am happy to help whenever it suits you.`
     : ''
   return [`Hello ${a.buyer},`, body, me].filter(Boolean).join('\n\n')

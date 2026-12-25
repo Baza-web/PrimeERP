@@ -13,7 +13,8 @@ let lastMode: 'video' | 'pictures' = 'video'
 // video never stops: the camera goes on through each picture into the next, with the project's own
 // films between them, and has one line of time to move along.
 import { photosLead, type Landmark, type Sight } from './plate'
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { big, mirrored } from './bigScreen'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { cutout, sheetOf } from './cutout'
 import { sideFor, type Around } from './around'
 
@@ -561,6 +562,7 @@ function seek(to: number) {
     go(i, false)
   } else if (scenes.value[i].kind === 'film' && theFilm()) theFilm()!.currentTime = into
   elapsed.value = into
+  did()
 }
 let dragging = false
 function along(e: PointerEvent) {
@@ -598,8 +600,39 @@ function replay() {
   films.clear()
   playing.value = true
   go(0)
+  did()
 }
-const step = (by: number) => go(index.value + by, by > 0)
+const step = (by: number) => {
+  go(index.value + by, by > 0)
+  did()
+}
+
+// ---- on a big screen: it plays by itself, and is set right each time the phone does something --------
+const walk = ref('')
+mirrored('walk', walk)
+let doings = 0
+/** what someone did here, for the screen: how many times, which version, where and whether it plays */
+function did() {
+  if (big.role === 'phone') walk.value = [++doings, mode.value, index.value, elapsed.value.toFixed(1), playing.value ? 1 : 0].join()
+}
+watch([playing, mode], () => nextTick(did), { immediate: true })
+let heard = ''
+watch(walk, (at) => {
+  if (big.role !== 'screen' || !at || at === heard) return
+  heard = at
+  const [, how, i, into, plays] = at.split(',')
+  if (how !== mode.value) mode.value = how as 'video' | 'pictures'
+  nextTick(() => {
+    // a moment behind on the same scene is how it should be: only a jump is followed
+    if (+i !== index.value || Math.abs(+into - elapsed.value) > 2.5) {
+      startAt = +into
+      if (+i !== index.value) go(+i, +i > index.value)
+      else if (theFilm()) theFilm()!.currentTime = +into
+      elapsed.value = +into
+    }
+    if (!!+plays !== playing.value) toggle()
+  })
+})
 function key(e: KeyboardEvent) {
   if (e.key === ' ' || e.key === 'k') {
     // Space on one of the buttons inside presses that button, not Play

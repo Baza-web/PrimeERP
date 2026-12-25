@@ -9,10 +9,11 @@
 // Choosing a floor opens the building at it, slowly: the floors above lift away, the rest goes, and
 // the camera comes round to look down on that floor alone, its rooms open (the same sample layout as
 // the floor plan). Behind it all is the project's own picture of its surroundings, all the way round.
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { big, mirrored } from './bigScreen'
 import { levelLabel } from './homeJourney'
 import { ROW_H, drawHome, easeInOut, pinOf, type PlateUnit } from './homePlan'
 import type { Around } from './around'
@@ -1212,6 +1213,24 @@ function flyTo(target: THREE.Vector3, at: THREE.Spherical, ms: number, done?: ()
   controls.enabled = false
   flight = { target: [controls.target.clone(), target], at: [now, at], t0: performance.now(), ms: reduceMotion ? 1 : ms, done }
 }
+// ---- where the camera stands, for a big screen that shows the same ---------------------------------
+const orbit = ref('')
+mirrored('orbit', orbit)
+/** as far as the whole building, or the open floor, is looked at to begin with */
+const usual = () => (shown ? levelView(shown).at.radius : controls.maxDistance / 2.5)
+function tellOrbit() {
+  if (big.role !== 'phone' || !touched || flight || opening) return
+  const at = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target))
+  orbit.value = [at.theta.toFixed(2), at.phi.toFixed(2), (at.radius / usual()).toFixed(2)].join()
+}
+function followOrbit() {
+  if (big.role !== 'screen' || !orbit.value || !controls || opening) return
+  const [theta, phi, far] = orbit.value.split(',').map(Number)
+  controls.autoRotate = false
+  touched = true
+  flyTo(controls.target.clone(), new THREE.Spherical(far * usual(), phi, theta), 420)
+}
+watch(orbit, () => nextTick(followOrbit))
 function levelView(f: (typeof floorGroups)[number]) {
   const half = THREE.MathUtils.degToRad(camera.fov / 2)
   const target = new THREE.Vector3(f.pivot.x, f.baseY + 0.2, f.pivot.z)
@@ -1741,6 +1760,7 @@ onMounted(() => {
     controls.autoRotate = false
     touched = true
   })
+  controls.addEventListener('change', tellOrbit)
   surround()
   const resize = () => {
     const w = el.clientWidth

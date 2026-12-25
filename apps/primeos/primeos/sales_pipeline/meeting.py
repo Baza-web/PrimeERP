@@ -12,7 +12,8 @@ from frappe import _
 from frappe.utils import cint, cstr, flt, getdate, now_datetime
 
 from primeos.prime_os.access import company_scope
-from primeos.property.buyer_link import known_lead, read_number
+from primeos.property import studio
+from primeos.property.buyer_link import GONE, known_lead, links, read_number
 from primeos.sales_pipeline import follow_up
 
 DOCTYPE = "Client Meeting"
@@ -20,6 +21,7 @@ CHOICES = ("purpose", "floors", "timeline", "deciders", "payment_plan", "payment
 WORDS = {"view": 140, "profession": 140, "next_step": 140, "notes": 2000, "open_questions": 1000}
 LISTS = ("priorities", "concerns")
 MOST_HOMES = 6
+MOST_LOOKED_AT = 12
 
 
 def _project(name):
@@ -47,8 +49,12 @@ def _shown(doc):
 	return {
 		"name": doc.name, "lead": doc.lead, "buyer_name": doc.buyer_name, "project": doc.project, "stage": doc.stage, "finished": cint(doc.finished),
 		"held_on": doc.held_on, "not_to_contact": frappe.db.get_value("Lead", doc.lead, "status") == "Do Not Contact", "sheet": sheet, "homes": [row.property_unit for row in doc.homes],
-		"first_choice": doc.first_choice, "second_choice": doc.second_choice,
+		"first_choice": doc.first_choice, "second_choice": doc.second_choice, "looked_at": _looked_at(doc),
 	}
+
+
+def _looked_at(doc):
+	return [x for x in cstr(doc.get("looked_at")).split("\n") if x]
 
 
 @frappe.whitelist(methods=["POST"])
@@ -134,6 +140,10 @@ def save(meeting, sheet, finished=0):
 	doc.temperature_by_hand = cint(given.get("temperature_by_hand", doc.temperature_by_hand))
 	if isinstance(given.get("homes"), list):
 		doc.set("homes", [{"property_unit": cstr(h)} for h in given["homes"][:MOST_HOMES]])
+	if isinstance(given.get("looked_at"), list):
+		asked = [cstr(h) for h in given["looked_at"][:MOST_LOOKED_AT * 4]]
+		known = set(frappe.get_all("Property Unit", filters={"name": ["in", asked or [""]], "project": doc.project}, pluck="name"))
+		doc.looked_at = "\n".join([h for h in dict.fromkeys(asked) if h in known][-MOST_LOOKED_AT:])
 	for field in ("first_choice", "second_choice"):
 		if field in given:
 			doc.set(field, cstr(given[field] or "") or None)
@@ -156,6 +166,58 @@ def leave_off(meeting):
 		frappe.throw(_("This meeting is finished already."))
 	frappe.db.set_value(DOCTYPE, doc.name, "left_off", 1)
 	return {"name": doc.name}
+
+
+@frappe.whitelist()
+def thanks(meeting):
+	"""What a thank-you message after this meeting may say: only what is on record. The words are the
+	screen's (frontend/src/thankYou.ts) and the salesperson sends them; nothing is sent from here."""
+	doc = _meeting(meeting, "read")
+	lead = {}
+	if frappe.has_permission("Lead", "read"):
+		lead = next(iter(frappe.get_list("Lead", filters={"name": doc.lead}, fields=["mobile_no", "whatsapp_no", "phone", "email_id"], limit_page_length=1)), {})
+	mobile = next((n for n in (read_number(lead.get(f), doc.company) for f in ("whatsapp_no", "mobile_no", "phone") if lead.get(f)) if n), "")
+	# a first choice may be only what was recommended to them: liked is what they put a heart on
+	liked = [row.property_unit for row in doc.homes]
+	names = list(dict.fromkeys([*liked, *_looked_at(doc)]))
+	homes = {u.name: u for u in frappe.get_list(
+		"Property Unit", filters={"name": ["in", names]},
+		fields=["name", "unit_code", "tower", "floor_no", "unit_type", "size_sqft", "view", "status", "status_is_demo", "list_price", "price_is_demo"], limit_page_length=0,
+	)} if names else {}
+	kinds = {k.name: k for k in frappe.get_all(
+		"Unit Type", filters={"name": ["in", list({u.unit_type for u in homes.values() if u.unit_type})]},
+		fields=["name", "type_name", "bedrooms", "size_sqft", "storeys", "residence_class"],
+	)} if homes else {}
+
+	def told(name):
+		unit = homes[name]
+		kind = kinds.get(unit.unit_type) or frappe._dict()
+		gone = unit.status in GONE and not unit.status_is_demo
+		return {
+			"name": unit.name, "code": unit.unit_code, "type_name": kind.type_name or "", "bedrooms": cint(kind.bedrooms) or None,
+			"floor": studio.parse_floor(unit.floor_no), "storeys": studio.storeys_of(kind), "view": cstr(unit.view).strip(),
+			"size_sqft": flt(unit.size_sqft) or flt(kind.size_sqft) or None, "gone": gone,
+			"price": None if gone else flt(unit.list_price) or None, "price_is_demo": bool(unit.price_is_demo),
+		}
+
+	sent = None
+	if frappe.has_permission("Buyer Link", "read"):
+		# the private page made for them at this meeting or since, if there is one
+		sent = next((
+			row for row in links(project=doc.project)
+			if row["live"] and row["creation"] >= doc.held_on and frappe.db.get_value("Buyer Link", row["name"], "owner") == doc.salesperson
+			# two buyers may share a name: where both numbers are known, the number says who it is
+			and (row["mobile"] == mobile if mobile and row["mobile"] else row["buyer_name"] == doc.buyer_name)
+		), None) if doc.project else None
+	return {
+		"meeting": doc.name, "buyer_name": doc.buyer_name, "project": doc.project, "project_name": frappe.db.get_value("Project", doc.project, "project_name") or "",
+		"held_on": doc.held_on, "currency": doc.currency, "mobile": mobile, "email": lead.get("email_id") or "",
+		"not_to_contact": frappe.db.get_value("Lead", doc.lead, "status") in follow_up.CLOSED,
+		"liked": [told(n) for n in liked if n in homes], "looked_at": [told(n) for n in names if n in homes and n not in liked],
+		"questions": bool(cstr(doc.open_questions).strip()), "next_step": doc.next_step or "", "next_step_on": cstr(doc.next_step_on or ""),
+		"page": sent["path"] if sent else None, "can_share": bool(frappe.has_permission("Buyer Link", "create")), "me": frappe.utils.get_fullname(doc.salesperson),
+		"task": frappe.db.get_value(follow_up.DOCTYPE, {"meeting": doc.name, "kind": "Thank-you", "status": "Open"}),
+	}
 
 
 @frappe.whitelist()

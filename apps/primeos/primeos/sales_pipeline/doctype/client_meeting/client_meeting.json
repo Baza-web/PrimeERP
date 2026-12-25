@@ -37,6 +37,7 @@
   "homes",
   "first_choice",
   "second_choice",
+  "looked_at",
   "column_break_3",
   "temperature",
   "temperature_by_hand",
@@ -240,6 +241,12 @@
    "options": "Property Unit"
   },
   {
+   "fieldname": "looked_at",
+   "fieldtype": "Small Text",
+   "label": "Homes They Looked At",
+   "read_only": 1
+  },
+  {
    "fieldname": "column_break_3",
    "fieldtype": "Column Break"
   },
@@ -285,7 +292,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-24 12:00:00.000000",
+ "modified": "2026-12-25 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Pipeline",
  "name": "Client Meeting",

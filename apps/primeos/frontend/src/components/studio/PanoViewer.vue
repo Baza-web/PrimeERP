@@ -3,6 +3,7 @@
 // render tools and 360 cameras). Drag to look around, scroll to zoom. Hotspots are points in
 // the room that lead somewhere else ("Balcony"); in edit mode a click places a new one.
 import { onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { big, mirrored } from './bigScreen'
 import * as THREE from 'three'
 
 export interface Hotspot {
@@ -28,6 +29,14 @@ let frame = 0
 let observer: ResizeObserver | null = null
 let lon = 0
 let lat = 0
+const looked = ref('')
+mirrored('look', looked)
+let aim: number[] | null = null
+watch(looked, (at) => {
+  if (big.role !== 'screen' || !at) return
+  aim = at.split(',').map(Number)
+  drifting = false
+})
 let drag: { x: number; y: number; lon: number; lat: number; moved: boolean } | null = null
 // The room turns slowly by itself until someone takes hold of it.
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -163,6 +172,11 @@ onMounted(() => {
   const tick = () => {
     frame = requestAnimationFrame(tick)
     if (drifting && !hovering && !loading.value && !props.editing) lon += 0.045
+    if (aim) {
+      lon += (aim[0] - lon) * 0.12
+      lat += (aim[1] - lat) * 0.12
+    }
+    if (!drifting && big.role === 'phone') looked.value = `${lon.toFixed(1)},${lat.toFixed(1)}`
     camera.lookAt(direction(lon, lat))
     const facing = ((Math.round(lon) % 360) + 360) % 360
     if (facing !== heading.value) heading.value = facing

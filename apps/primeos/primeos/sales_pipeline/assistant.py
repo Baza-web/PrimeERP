@@ -19,6 +19,7 @@ from frappe.utils import add_days, cint, cstr, get_datetime, getdate, now_dateti
 from primeos import plans
 from primeos.demo import names as demo_names
 from primeos.prime_os.access import allowed_companies, company_filters, company_scope
+from primeos.property.buyer_link import GONE
 from primeos.sales_pipeline import follow_up
 
 CONTACT = "Buyer Contact"
@@ -223,10 +224,22 @@ def _opened(day):
 	"""Buyers who looked at the private page sent to them."""
 	rows = _list(
 		"Buyer Link", day.scope, {"switched_off": 0, "expires_on": [">=", day.today], "last_opened": [">=", add_days(day.today, -OPENED + 1)], **day.only("owner")},
-		["buyer_name", "mobile", "email", "property_unit", "project", "opens", "last_opened", "owner"], "last_opened desc",
+		["buyer_name", "mobile", "email", "property_unit", "project", "opens", "last_opened", "owner", "favourites", "favourites_on"], "last_opened desc",
 	)
-	codes, leads = _named("Property Unit", "unit_code", {r.property_unit for r in rows}), _leads_of(rows)
+	loved = {r.name: [h for h in cstr(r.favourites).split("\n") if h] for r in rows}
+	codes, leads = _named("Property Unit", "unit_code", {r.property_unit for r in rows}.union(*loved.values())), _leads_of(rows)
+	# a home that has been sold since is not talked about any more
+	sold = set(frappe.get_all("Property Unit", filters={"name": ["in", list(codes)], "status": ["in", list(GONE)], "status_is_demo": 0}, pluck="name")) if codes else set()
 	for r in rows:
+		still = [h for h in loved[r.name] if h in codes and h not in sold]
+		homes = [codes[h] for h in still]
+		if homes:
+			yield {
+				"buyer": ("Lead", leads[r.name]) if leads.get(r.name) else ("Buyer Link", r.name), "company": r.company, "user": r.owner,
+				"rank": 84, "kind": "loved", "route": "studio", "unit": still[0], "project": r.project, "since": max(get_datetime(r.last_opened), get_datetime(r.favourites_on)),
+				"why": _("Put a heart on {0} on the page you sent.").format(_("home {0}").format(homes[0]) if len(homes) == 1 else _("homes {0}").format(", ".join(homes))),
+			}
+			continue
 		times = _("once") if cint(r.opens) <= 1 else _("{0} times").format(r.opens)
 		yield {
 			"buyer": ("Lead", leads[r.name]) if leads.get(r.name) else ("Buyer Link", r.name), "company": r.company, "user": r.owner,
@@ -336,7 +349,7 @@ def _still(reasons, person, contact, now):
 	if contact:
 		if contact.reached:
 			# a page they opened before somebody spoke with them has had its answer
-			reasons = [r for r in reasons if r["kind"] != "opened" or get_datetime(r["since"]) > get_datetime(contact.reached.contacted_on)]
+			reasons = [r for r in reasons if r["kind"] not in ("opened", "loved") or get_datetime(r["since"]) > get_datetime(contact.reached.contacted_on)]
 		if cstr(contact.last.contacted_on) >= now:
 			reasons = [r for r in reasons if r.get("since") and get_datetime(r["since"]) > get_datetime(contact.last.contacted_on)]
 	if any(r["kind"] != "new" for r in reasons):

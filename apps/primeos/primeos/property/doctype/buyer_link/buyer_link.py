@@ -11,7 +11,7 @@ from primeos.property.buyer_link import GONE, MAX_HOMES, plan_of, whatsapp_numbe
 
 MAX_DAYS = 90
 # written only by the buyer's page (property/buyer_link.py), never by whoever edits the record
-COUNTED = ("opens", "first_opened", "last_opened")
+COUNTED = ("opens", "first_opened", "last_opened", "favourites", "favourites_on")
 
 
 def _sold(home):

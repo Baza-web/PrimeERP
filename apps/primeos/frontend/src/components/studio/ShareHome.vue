@@ -6,6 +6,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { call } from 'frappe-ui'
 import { errorMessage } from '../../docActions'
+import HeartMark from './HeartMark.vue'
 
 interface Sent {
   name: string
@@ -19,6 +20,8 @@ interface Sent {
   mobile: string | null
   email: string | null
   homes: number
+  /** the codes the buyer put a heart on */
+  favourites?: string[] | null
   visit: { scheduled_on: string; status: string } | null
   opens: number
   last_opened: string | null
@@ -260,6 +263,7 @@ onBeforeUnmount(() => before?.focus?.())
                 <span class="po-pill flex-none" :class="l.opens ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'">{{ l.opens ? times(l.opens) : 'Not opened yet' }}</span>
               </div>
               <router-link v-if="l.visit" to="/prime-os/sales-pipeline" class="po-link mt-1 inline-flex min-h-11 items-center gap-1.5 text-sm"><span class="lucide-calendar-check size-4" aria-hidden="true" /> {{ l.visit.status === 'Requested' ? 'Asks to visit' : 'Visit booked' }} {{ when(l.visit.scheduled_on) }}</router-link>
+              <div v-if="l.favourites?.length" class="mt-1 flex items-center gap-1.5 text-sm font-semibold text-gray-900"><HeartMark on /> Loves {{ l.favourites.join(', ') }}</div>
               <div v-if="l.last_opened" class="mt-1 text-xs text-gray-600">Last opened {{ when(l.last_opened) }}</div>
               <div v-if="l.live" class="mt-2 flex flex-wrap gap-2">
                 <a :href="whatsapp(l)" target="_blank" rel="noopener" class="po-btn min-h-11">WhatsApp</a>

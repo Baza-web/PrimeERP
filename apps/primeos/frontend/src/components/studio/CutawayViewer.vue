@@ -14,6 +14,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { cutout, sheetOf } from './cutout'
 import AroundView from './AroundView.vue'
 import type { Around } from './around'
+import { big, mirrored } from './bigScreen'
 
 export interface RoomPin {
   x: number
@@ -104,6 +105,7 @@ watch(
 )
 
 const night = ref(0) // 0 day, 100 night
+mirrored('night', night, true)
 
 // ---- the picture without its dark sheet, to stand in the surroundings -----------------------
 const dayGround = ref<string | null>(null)
@@ -163,6 +165,14 @@ function enter(pin: RoomPin) {
   }, DIVE_MS)
 }
 onBeforeUnmount(() => window.clearTimeout(timer))
+// a big screen goes into the room together with the phone
+const dive = ref('')
+mirrored('dive', dive)
+watch(zoom, (pin) => (dive.value = pin?.target || ''))
+watch(dive, (target) => {
+  const pin = big.role === 'screen' && target && !zoom.value ? props.pins.find((p) => p.target === target) : null
+  if (pin && phase.value === 'picture') enter(pin)
+})
 
 // The spotlight reaches past the picture by 60% on every side, so a point of the picture is
 // somewhere else, in percent, on the spotlight.

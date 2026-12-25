@@ -674,3 +674,21 @@ lines and laid beside its brochure page on a metre grid: walls, doors, windows, 
 - The owner asked for the shorter word. The tag "AI concept visual" now reads "Concept" in the Studio, on the buyer's page and in
   the brochure. The sentence under each view still says that it is not a photograph, the brochure explains the word in its small
   print, and `ai_generated` stays on every record, so nothing is shown as a real photograph.
+
+## D58 — The big screen led from a phone, the buyer's hearts and the thank-you message
+
+- **Big screen.** One screen (a television or a laptop) opens "Big screen" in the Studio and shows a square and a six-letter code;
+  the salesperson's phone scans or types it and leads. The screen draws the same Studio itself: only what is on show travels
+  (`property/big_screen.py`, `studio/bigScreen.ts`), never a picture of the phone. The server passes on a fixed list of
+  fields and drops everything else, so the guide, notes, buyer lists and forms cannot reach the screen. Prices stay off it until
+  "Prices" is pressed, whatever the phone shows. "Hold" lets the salesperson look something up while the screen stands still.
+- Both sides must be signed in with access to the homes, and the state lives in the cache for twelve hours only. Another
+  colleague may take over a code when its phone has been silent for five minutes. No outside service and no running cost.
+- **Hearts.** A home is marked in the Studio as one of the buyer's favourites, or by the buyer on their private page. On the
+  page the heart is kept on the Buyer Link (`favourites`) and shown to the sender in the list of links and in My Workspace. A signed-in
+  colleague looking at the page changes nothing, and the page behind a printed QR code has no hearts because nobody is known there.
+- **Thank-you.** Finishing a meeting writes a message from the client sheet: the homes liked, the next step and, by one tap
+  each, the prices and the buyer's private page (`src/thankYou.ts`). Demo prices are off at first and are called demo prices. Homes
+  sold since are left out. The salesperson reads, changes and sends it from their own WhatsApp or mail; the app sends nothing, and
+  only "I have sent it" closes the follow-up. Someone who asked not to be contacted gets no message. The homes opened
+  during the meeting are kept on the client sheet (`looked_at`), also those not liked.
