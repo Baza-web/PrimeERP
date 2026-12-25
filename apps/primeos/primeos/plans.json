@@ -10,7 +10,7 @@
     { "key": "finance", "from": "House", "name": "Accounts", "text": "Income, costs and balances", "routes": ["finance"] },
     { "key": "sales", "from": "Street", "name": "Quotations, reservations, agreements", "text": "A home can be reserved once; discounts wait for approval", "routes": [], "doctypes": ["Property Quotation", "Reservation", "Sales Agreement"] },
     { "key": "agents", "from": "Street", "name": "Sales agents and commission", "text": "Results from signed agreements", "routes": ["sales-agents"], "doctypes": ["Sales Agent", "Commission Entry", "Sales Target"] },
-    { "key": "collections", "from": "Street", "name": "Payment plans and collections", "text": "What is due, paid and late", "routes": ["collections", "payment-plans"], "doctypes": ["Payment Plan Template", "Sale Payment Plan"] },
+    { "key": "collections", "from": "Street", "name": "Payment plans and collections", "text": "What is due, paid and late", "routes": ["collections", "payment-plans"], "doctypes": ["Payment Plan Template", "Sale Payment Plan", "Payment Reminder"] },
     { "key": "handover", "from": "Street", "name": "Handover checklists", "text": "Item by item, on the day", "routes": ["handover"], "doctypes": ["Property Handover"] },
     { "key": "currency", "from": "Street", "name": "Prices in a buyer's currency", "text": "At the rate on record", "routes": ["currency-exchange"] },
     { "key": "projects", "from": "Tower", "name": "Projects and budgets", "text": "Budgets approved before they are spent", "routes": ["projects"] },

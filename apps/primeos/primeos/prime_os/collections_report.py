@@ -6,6 +6,8 @@ Pending/Overdue rollups, read across all Sale Payment Plan installment rows.
 """
 
 import frappe
+from frappe import _
+from frappe.permissions import has_permission
 from frappe.utils import flt, get_first_day, get_last_day, getdate, nowdate
 
 from primeos.prime_os.access import company_scope, company_sql
@@ -44,7 +46,9 @@ def _require_read_permission():
 	# These functions read across Sale Payment Plan / Payment Plan Installment Row via raw SQL
 	# joins (for the cross-doc customer/property_unit lookup), which bypasses Frappe's normal
 	# doctype-level permission check on frappe.get_list — so it's done explicitly here instead.
-	frappe.has_permission("Sale Payment Plan", "read", throw=True)
+	# One plan that was shared with somebody does not open the list of all of them.
+	if not has_permission("Sale Payment Plan", "read", raise_exception=False, ignore_share_permissions=True):
+		frappe.throw(_("You may not see the payment plans."), frappe.PermissionError)
 
 
 @frappe.whitelist()

@@ -5133,7 +5133,8 @@ i.po-unit-sold {
   background: linear-gradient(135deg, #ffd76a, #f5a100);
   color: #1b1440;
 }
-.po-day-buyer details[open] summary > span {
+.po-day-buyer details[open] summary > span,
+.po-remind-text[open] > summary > span {
   transform: rotate(90deg);
 }
 @media (max-width: 640px) {

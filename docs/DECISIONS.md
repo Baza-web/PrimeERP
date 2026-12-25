@@ -734,3 +734,20 @@ lines and laid beside its brochure page on a metre grid: walls, doors, windows, 
 - Fixed rules from the sales playbook read the answer: did it hear the buyer first, end with a question, promise nothing, name a day.
   It is not AI, is not called AI and costs nothing. The buyer's voice and the listening are the browser's own (as in D46).
 - Only the best result is kept, in the person's own browser. A manager does not see it: people practise freely when nobody watches.
+
+## D63 — Payment reminders
+
+- Collections has a "Reminders" tab: one line for each buyer's payment plan, not one for each instalment, so that a buyer with three
+  late instalments gets one message (`prime_os/reminders.py`). It asks for what is late or due today; only when nothing is, for what falls
+  due within seven days.
+- The message is begun by fixed rules (`src/paymentMessages.ts`) and sent by a person, from their own WhatsApp or mail. Nothing goes out by
+  itself, no AI is asked and nothing is paid. Automatic WhatsApp messages cost money for each one and need the owner's approval first.
+- "Reminded" is written down in `Payment Reminder`, with who, when, how, and the day the buyer said they would pay. A buyer who was reminded
+  is left in peace for five days; one who gave a day, until that day; a call without an answer comes back the next day.
+- A promise is kept for each instalment it was about, and ends when that is paid or put off. An instalment that comes due later is asked for
+  alone, while the day agreed for the other one is waited for. A day given after the message was sent is written down with "They answered".
+- A day that has passed with the money still owed puts the buyer first on the list and is a check on the Management Panel ("Promises to
+  pay"): the person who wrote it down is told, and the finance managers after them.
+- Whoever may read a payment plan (sales and finance) sees the buyer's number for this list and may write a reminder down. Receiving the
+  money stays with the finance roles.
+- Buyers of a hidden project are still listed: they owe their instalments all the same.

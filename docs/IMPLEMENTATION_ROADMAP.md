@@ -454,4 +454,5 @@ Each feature is built as a complete vertical slice: database → backend service
 - [x] A buyer asks for a home to be held, the team answers, and yes is an ordinary reservation (`sales_pipeline/hold.py`, D60).
 - [x] The interest map: which homes buyers look at, love and ask for, against what is left to sell (`property/interest.py`, D61).
 - [x] The practice room: rehearsing a meeting with a made-up buyer, by fixed rules, at no cost (`src/practice.ts`, D62).
+- [x] Payment reminders: whose instalment is late or due, the message begun, promises to pay followed up (`prime_os/reminders.py`, D63).
 - [x] Deliveries recorded against their purchase order, material used on site, and what each store holds now (D54).

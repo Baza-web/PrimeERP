@@ -38,6 +38,7 @@ from frappe.utils.user import get_users_with_role
 from primeos import plans
 from primeos.accounts_desk import access as accounts_access
 from primeos.demo import names as demo_names
+from primeos.prime_os import reminders
 from primeos.prime_os.access import allowed_companies, company_filters, company_scope
 from primeos.prime_os.collections_report import _all_installment_rows
 from primeos.prime_os.payment_plan_utils import TOLERANCE, money
@@ -193,7 +194,7 @@ RULES = [
 		"who": [("agent", "sales_agent")], "roles": SALES, "managers": SALES,
 	},
 	{
-		"key": "instalments", "dept": "collections", "route": "collections", "doctype": "Sale Payment Plan",
+		"key": "instalments", "dept": "collections", "route": "collections?tab=reminders", "doctype": "Sale Payment Plan",
 		"title": "Instalments from buyers",
 		"what": "Instalments due in the next week, and those whose day has passed with money still owed.",
 		"rows": "_instalments", "date": "due_date", "kind": "due", "ahead": 7, "days": 0, "told": "daily",
@@ -201,6 +202,15 @@ RULES = [
 			r.customer_label, _("{0}, instalment {1}: {2} owed").format(r.property_unit_label, r.installment_no, money(flt(r.amount) - flt(r.paid_amount), r.company))
 		),
 		"links": {"customer": CUSTOMER, "property_unit": HOME}, "who": [], "roles": FINANCE, "managers": TOP,
+	},
+	{
+		"key": "promises", "dept": "collections", "route": "collections?tab=reminders", "doctype": "Sale Payment Plan",
+		"title": "Promises to pay",
+		"what": "Buyers who gave a day to pay by, and those whose day has passed with the money still owed.",
+		"missed": "A buyer has not paid on the day they promised",
+		"rows": "_promises", "date": "promised_on", "kind": "due", "ahead": 2, "days": 0, "on_the_day": WAITING,
+		"label": lambda r: (r.customer_label, _("{0}: {1} owed").format(r.property_unit_label, money(r.owed, r.company))),
+		"links": {"customer": CUSTOMER, "property_unit": HOME}, "who": [("owner", None)], "roles": FINANCE, "managers": FINANCE,
 	},
 	{
 		"key": "milestones", "dept": "construction", "route": "construction", "doctype": "Construction Milestone",
@@ -317,7 +327,7 @@ ROUTES = {
 	**{rule["doctype"]: rule["route"] for rule in reversed(RULES)},
 	# the morning notice (morning.py) is about the person's own day
 	"User": "workspace",
-	"Payment Plan Installment Row": "collections", "Sale Payment Plan": "collections",
+	"Payment Plan Installment Row": "collections?tab=reminders", "Sale Payment Plan": "collections?tab=reminders",
 }
 
 
@@ -353,7 +363,7 @@ def _off(rule, settings):
 def _there(rule):
 	"""The business has this kind of record at all: its plan includes it and its app is installed."""
 	return (
-		plans.open_doctype(rule["doctype"]) and rule["route"].split("/")[0] not in plans.closed()["routes"]
+		plans.open_doctype(rule["doctype"]) and rule["route"].split("?")[0].split("/")[0] not in plans.closed()["routes"]
 		and frappe.db.table_exists(rule["doctype"])
 	)
 
@@ -396,6 +406,10 @@ def _instalments(scope, fetch):
 		for row in _all_installment_rows(scope)
 		if row.due_date and flt(row.paid_amount) < flt(row.amount) - TOLERANCE
 	]
+
+
+def _promises(scope, fetch):
+	return reminders.promises(scope)
 
 
 def _sold_quotations(names):
@@ -722,7 +736,7 @@ def _send(rule, level, user, rows):
 	for row in rows:
 		title, detail = rule["label"](row)
 		title = cstr(title) or row.name
-		notice(f"{_(rule['missed'])}: {title} ({detail})" if detail else f"{_(rule['missed'])}: {title}", row.name)
+		notice(f"{_(rule['missed'])}: {title} ({detail})" if detail else f"{_(rule['missed'])}: {title}", row.get("plan") or row.name)
 
 
 def _remember(rule, row, level, users):

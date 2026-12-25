@@ -106,7 +106,7 @@ def _money(scope, real_only):
 		rows = [r for r in owed if wanted(getdate(r.due_date))]
 		out.append({
 			"key": key, "n": len(rows), "label": label, "amounts": _sums((r.company, flt(r.amount) - flt(r.paid_amount)) for r in rows),
-			"route": "collections", "sample": any(r.plan in sample for r in rows),
+			"route": "collections?tab=reminders", "sample": any(r.plan in sample for r in rows),
 		})
 	return out
 

@@ -1,0 +1,157 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-25 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "plan",
+  "customer",
+  "company",
+  "column_break_1",
+  "reminded_on",
+  "reminded_by",
+  "how",
+  "reached",
+  "section_break_1",
+  "promised_on",
+  "owed",
+  "instalments",
+  "note"
+ ],
+ "fields": [
+  {
+   "fieldname": "plan",
+   "fieldtype": "Link",
+   "label": "Payment plan",
+   "options": "Sale Payment Plan",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "customer",
+   "fieldtype": "Link",
+   "label": "Customer",
+   "options": "Customer",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "reminded_on",
+   "fieldtype": "Datetime",
+   "label": "Reminded on",
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "reminded_by",
+   "fieldtype": "Link",
+   "label": "Reminded by",
+   "options": "User",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "how",
+   "fieldtype": "Select",
+   "label": "How",
+   "options": "WhatsApp\nEmail\nCall\nVideo call\nMet in person",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "reached",
+   "fieldtype": "Check",
+   "label": "Reached them",
+   "default": "1"
+  },
+  {
+   "fieldname": "section_break_1",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "promised_on",
+   "fieldtype": "Date",
+   "label": "Promised to pay by",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "owed",
+   "fieldtype": "Currency",
+   "label": "Asked for",
+   "options": "Company:company:default_currency"
+  },
+  {
+   "fieldname": "instalments",
+   "fieldtype": "Small Text",
+   "label": "Instalments asked for",
+   "read_only": 1
+  },
+  {
+   "fieldname": "note",
+   "fieldtype": "Small Text",
+   "label": "What they said"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-25 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Prime OS",
+ "name": "Payment Reminder",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Sales Manager",
+   "read": 1,
+   "report": 1
+  },
+  {
+   "role": "Sales Executive",
+   "read": 1,
+   "report": 1
+  },
+  {
+   "role": "Finance Officer",
+   "read": 1,
+   "report": 1
+  },
+  {
+   "role": "Finance Manager",
+   "read": 1,
+   "report": 1
+  },
+  {
+   "role": "Group Chief Financial Officer",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "customer"
+}

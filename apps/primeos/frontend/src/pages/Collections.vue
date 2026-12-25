@@ -1,11 +1,30 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { call, createResource, createListResource, Dialog, toast } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
 import DialogActions from '../components/DialogActions.vue'
+import PaymentReminders from '../components/PaymentReminders.vue'
 import { errorMessage } from '../docActions'
 
-const activeTab = ref<'commitments' | 'overdue' | 'builder'>('commitments')
+type Tab = 'commitments' | 'reminders' | 'overdue' | 'builder'
+const tabs: { key: Tab; label: string }[] = [
+  { key: 'commitments', label: 'Commitments' },
+  { key: 'reminders', label: 'Reminders' },
+  { key: 'overdue', label: 'Pending / Overdue' },
+  { key: 'builder', label: 'Builder' },
+]
+const route = useRoute()
+const router = useRouter()
+const asked = () => tabs.find((t) => t.key === route.query.tab)?.key
+const activeTab = ref<Tab>(asked() || 'commitments')
+// a link to one of the tabs works from this page too (the bell, the panel)
+watch(() => route.query.tab, () => asked() && (activeTab.value = asked()!))
+function show(key: Tab) {
+  activeTab.value = key
+  router.replace({ query: { ...route.query, tab: key } })
+}
+const reminders = ref<InstanceType<typeof PaymentReminders> | null>(null)
 
 const commitments = createResource({
   url: 'primeos.prime_os.collections_report.monthly_commitments',
@@ -121,6 +140,7 @@ async function saveReceive() {
     receive.open = false
     pending.reload()
     commitments.reload()
+    reminders.value?.load()
   } catch (e) {
     receive.error = errorMessage(e)
   } finally {
@@ -138,15 +158,11 @@ async function saveReceive() {
 
     <div class="po-tabs mb-5">
       <button
-        v-for="tab in [
-          { key: 'commitments', label: 'Commitments' },
-          { key: 'overdue', label: 'Pending / Overdue' },
-          { key: 'builder', label: 'Builder' },
-        ]"
+        v-for="tab in tabs"
         :key="tab.key"
         class="po-tab"
         :class="activeTab === tab.key ? 'po-tab-active' : ''"
-        @click="activeTab = tab.key as typeof activeTab"
+        @click="show(tab.key)"
       >
         {{ tab.label }}
       </button>
@@ -179,6 +195,8 @@ async function saveReceive() {
         {{ commitments.data?.installment_count || 0 }} installment(s) due this period.
       </p>
     </section>
+
+    <PaymentReminders v-else-if="activeTab === 'reminders'" ref="reminders" :can-receive="canReceive" @receive="openReceive" />
 
     <section v-else-if="activeTab === 'overdue'">
       <div v-if="pending.loading" class="text-sm text-gray-500">Loading…</div>

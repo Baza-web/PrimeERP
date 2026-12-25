@@ -37,7 +37,7 @@ METHODS = {
 	"agents": ["primeos.sales_pipeline.sales_agent_report."],
 	"sales": ["primeos.sales_pipeline.discount_approval.", "primeos.sales_pipeline.pipeline.agreement_defaults"],
 	"collections": [
-		"primeos.prime_os.collections.", "primeos.prime_os.collections_report.",
+		"primeos.prime_os.collections.", "primeos.prime_os.collections_report.", "primeos.prime_os.reminders.",
 		"primeos.prime_os.payment_plan_builder.",
 	],
 	"currency": ["primeos.prime_os.currency_report.", "primeos.currency_sync."],

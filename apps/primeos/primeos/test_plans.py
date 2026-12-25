@@ -72,6 +72,7 @@ class TestPlans(FrappeTestCase):
 		self.assertRaises(plans.NotInPlan, self.ask, always, "primeos.property.studio.projects")
 		self.on("House")
 		self.assertRaises(plans.NotInPlan, self.ask, "/api/method/primeos.prime_os.collections.receive_payment")
+		self.assertRaises(plans.NotInPlan, self.ask, "/api/method/primeos.prime_os.reminders.today")
 		self.ask("/api/method/primeos.sales_pipeline.pipeline.summary")
 		self.ask("/api/method/primeos.prime_os.project_budget.is_cost_approver")
 		self.ask("/api/method/frappe.client.get_list")
