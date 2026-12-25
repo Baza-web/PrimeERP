@@ -171,7 +171,8 @@ def show(code, state=None):
 		cleaned = clean(given)
 		if cleaned.get("project"):
 			studio._studio_project(cleaned["project"])
-		_put(code, "state", {"n": f"{_now():.3f}", "state": cleaned})
+		# a mark of its own for every change: by the clock, two in the same instant would pass for one
+		_put(code, "state", {"n": frappe.generate_hash(length=12), "state": cleaned})
 	return {"here": _ago(code, "seen") < SILENT}
 
 

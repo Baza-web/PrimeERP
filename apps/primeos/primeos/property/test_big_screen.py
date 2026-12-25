@@ -4,6 +4,7 @@
 """The big screen led from a phone (property/big_screen.py): what travels, and between whom."""
 
 import json
+from unittest.mock import patch
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
@@ -44,6 +45,14 @@ class TestBigScreen(FrappeTestCase):
 		self.assertNotIn("state", big_screen.look(self.code, got["n"]))
 		self.show(home="PM-2")
 		self.assertEqual(big_screen.look(self.code, got["n"])["state"]["home"], "PM-2")
+
+	def test_two_changes_in_the_same_instant_are_two(self):
+		big_screen.join(self.code)
+		with patch.object(big_screen, "_now", return_value=big_screen._now()):
+			self.show(home="PM-1")
+			n = big_screen.look(self.code)["n"]
+			self.show(home="PM-2")
+			self.assertEqual(big_screen.look(self.code, n)["state"]["home"], "PM-2")
 
 	def test_nothing_private_travels(self):
 		big_screen.join(self.code)
