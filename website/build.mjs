@@ -160,6 +160,8 @@ const index = GROUPS.map(([g, says]) => `<section class="group"><h3>${g}<small>$
 const gallery = GROUPS.map(([g, says]) => `<section class="wall"><h2>${g}<small>${says}</small></h2><ul class="pics">${features.filter((f) => f.group === g).map((f) => `<li><a href="/features/${f.slug}/">${peek(f)}<b>${esc(f.name)}</b><span>${esc(f.headline)}</span>${lit(from(f))}<span class="sr">${inPlans(from(f))}</span></a></li>`).join('')}</ul></section>`).join('\n')
 const legend = `<p class="legend">${lit(1)}<span>Lit windows show the plans that have it: ${list(plans.map((p) => p.key))}.</span></p>`
 const kindRows = `<ul class="kinds">${kinds.map((k, i) => `<li><a href="/for/${k.slug}/"><span class="tall" aria-hidden="true">${'<i></i>'.repeat([2, 6, 12, 20][i] || 6)}</span><b>${esc(k.name)}</b><span>${esc(k.headline)}</span><em>${esc(k.plan)}</em></a></li>`).join('')}</ul>`
+// an illustration: only the Lotus Tower is real, so never call it a project
+const seafront = `<picture><source media="(max-width: 699px)" srcset="${asset('views/seafront-phone.webp')}" width="860" height="1075"><img src="${asset('views/seafront.webp')}" srcset="${asset('views/seafront-m.webp')} 1440w, ${asset('views/seafront.webp')} 2400w" sizes="100vw" alt="An illustrated Colombo seafront at sunset: red-roofed houses on the left rising to tall towers on the right, with the Lotus Tower, palm trees and a sailing boat." width="2400" height="1350" loading="lazy" decoding="async"></picture>`
 const studio = feature('ai-studio')
 
 const offers = plans.filter((p) => p.price).map((p) => ({ '@type': 'Offer', name: `${p.key}, by the month`, category: p.for, url: `${SITE}#plans`, price: String(p.price.USD), priceCurrency: 'USD' }))
@@ -191,7 +193,7 @@ ${STEPS.map(step).join('\n')}
 <section id="inside" class="day"><div class="in"><header class="say"><h2>Everything a property business does, joined up.</h2><p>What happens in one place shows in the others. Sign a sale and the home is marked sold, the commission is recorded and the agent’s results move.</p></header>
 <div class="index">${index}</div>${legend}</div></section>
 
-<section id="who" class="day tint"><div class="in"><header class="say"><h2>Start at the size you are.</h2><p>Four plans for four kinds of business. Move from one to the next and your data stays where it is.</p></header>${kindRows}</div></section>
+<section id="who" class="day shore"><div class="view">${seafront}<header class="say in"><h2>Start at the size you are.</h2><p>Four plans for four kinds of business. Move from one to the next and your data stays where it is.</p></header></div><div class="in">${kindRows}<p class="note">The seafront is an illustration, not a real project.</p></div></section>
 
 <section id="plans" class="day prices"><div class="in"><header class="say"><h2>One system instead of several. One price for the whole team.</h2><p>${esc(priced ? terms : 'Tell us roughly how many homes you handle and we will come back with a price.')}</p></header>
 ${switches}<ul class="plans">${plans.map(planCol).join('\n')}</ul>
