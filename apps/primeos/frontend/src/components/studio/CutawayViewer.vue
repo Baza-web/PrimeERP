@@ -10,7 +10,7 @@ const flown = new Set<string>()
 // to the picture; people who ask for reduced motion go straight to the picture.
 // The same viewer shows a whole floor from above, with a pin on each home coloured by its status.
 // When the picture also comes at night, a slider fades from day to night.
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { cutout, sheetOf } from './cutout'
 import AroundView from './AroundView.vue'
 import type { Around } from './around'
@@ -53,6 +53,18 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ open: [target: string]; save: [pins: RoomPin[]]; cancel: [] }>()
 
+// The list under the picture is as tall as its rooms are many; on a phone the picture (and the
+// film before it) is kept above the list, so the list never lies over the home.
+const bar = ref<HTMLElement | null>(null)
+const barHeight = ref(0)
+let watchBar: ResizeObserver | null = null
+onMounted(() => {
+  if (!bar.value || typeof ResizeObserver === 'undefined') return
+  watchBar = new ResizeObserver(() => { barHeight.value = Math.round(bar.value?.offsetHeight || 0) })
+  watchBar.observe(bar.value)
+})
+onBeforeUnmount(() => watchBar?.disconnect())
+
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // ---- the fly-in, then the picture -----------------------------------------------------------
@@ -85,16 +97,29 @@ watch(
   },
 )
 
+const night = ref(0) // 0 day, 100 night
+
 // ---- the picture without its dark sheet, to stand in the surroundings -----------------------
-const ground = ref<string | null>(null)
+const dayGround = ref<string | null>(null)
+const nightGround = ref<string | null>(null)
+// the sheet round the home darkens with its picture as the day goes
+const ground = computed(() => {
+  if (!dayGround.value || !nightGround.value || !night.value) return dayGround.value
+  const [a, b] = [dayGround.value, nightGround.value].map((c) => c.match(/\d+/g)!.map(Number))
+  return `rgb(${a.map((v, i) => Math.round(v + ((b[i] - v) * night.value) / 100)).join(', ')})`
+})
 const cut = ref<{ day: string; night: string | null } | null>(null)
 watch(
   () => [props.src, props.nightSrc],
   async () => {
     cut.value = null
-    ground.value = null
+    dayGround.value = nightGround.value = null
     if (props.ownSheet) {
-      ground.value = await sheetOf(props.src)
+      const { src, nightSrc: dark } = props
+      const [light, dim] = await Promise.all([sheetOf(src), dark ? sheetOf(dark) : Promise.resolve(null)])
+      if (props.src !== src) return // another floor was chosen meanwhile
+      dayGround.value = light
+      nightGround.value = dim
       cut.value = { day: props.src, night: props.nightSrc || null }
       return
     }
@@ -110,7 +135,6 @@ const pointed = ref<string | null>(null)
 const point = (pin: RoomPin | null) => (pointed.value = (pin && props.views?.[pin.target]) || null)
 
 // ---- day to night ------------------------------------------------------------------------------
-const night = ref(0)
 watch(
   () => props.nightSrc,
   () => (night.value = 0),
@@ -167,6 +191,7 @@ const nameAt = computed(() => {
     const wide = (p.label.length * 7.4 + 26) / 9
     for (const [side, x0] of [['', p.x + 1.7], ['is-left', p.x - 1.7 - wide]] as const) {
       const box = { x0, x1: x0 + wide, y0: p.y - 3, y1: p.y + 3 }
+      if (box.x0 < 0.5 || box.x1 > 99.5) continue // it would be cut off at the edge of the picture
       if (taken.some((t, n) => n !== i && box.x0 < t.x1 && box.x1 > t.x0 && box.y0 < t.y1 && box.y1 > t.y0)) continue
       taken.push(box)
       return side
@@ -186,7 +211,7 @@ function place(event: MouseEvent) {
 </script>
 
 <template>
-  <div class="po-cutaway" :class="{ 'is-standing': stands, 'is-compact': compact, 'is-sheet': ground, 'is-square': square }" :style="ground ? { background: ground } : undefined">
+  <div class="po-cutaway" :class="{ 'is-standing': stands, 'is-compact': compact, 'is-sheet': ground, 'is-square': square }" :style="{ '--po-bar': `${barHeight}px`, ...(ground ? { background: ground } : {}) }">
     <AroundView v-if="phase === 'picture' && !ownSheet" class="po-cutaway-around" :around="around || null" :turn="turn" :quiet="editing" :style="{ '--po-dark': night / 100 }" />
     <!-- the fly-in film -->
     <Transition name="po-fade">
@@ -252,7 +277,7 @@ function place(event: MouseEvent) {
     </div>
 
     <!-- below the picture: every room as a plain list, and the controls -->
-    <div v-if="phase === 'picture'" class="po-cutaway-bar">
+    <div ref="bar" class="po-cutaway-bar" :class="{ invisible: phase !== 'picture' }">
       <template v-if="!editing">
         <div v-if="!compact && !square" class="flex flex-wrap gap-1.5" role="list" :aria-label="listLabel || 'Rooms'">
           <button

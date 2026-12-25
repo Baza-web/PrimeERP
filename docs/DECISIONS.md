@@ -652,3 +652,19 @@ and nearest its floor, in the Studio, in the walkthrough and on the buyer's page
   views, levels 3 to 22). The names moved with the buildings, Cinnamon Life and Grand Hyatt got one, and the view opens a
   little further to the right, on the middle of the skyline. The round tower behind the wing on the garden side is not on
   the map because it is not built: it is the neighbour that page 28 of the brochure shows across the road.
+
+## D56 — All 34 home floors drawn again and compared with the brochure one by one
+Every floor of every home type (30 types; Penthouse 03 and 09 have three floors each) was drawn again from the plan's own
+lines and laid beside its brochure page on a metre grid: walls, doors, windows, kitchens, bathrooms, beds, balconies, pools.
+
+- The room marks are placed from the same plan, so a mark is always inside its room.
+- The furniture is a suggestion and follows the plan. Small differences that stay: a sofa may show two cushions where the
+  plan has three, a double sink is drawn as one, air-conditioning units can be a little off on the ledge, a curved outdoor
+  sofa is drawn as an L, and folding windows are drawn closed.
+- On the picture of a whole three-floor home the glass over the double-height living room is clear, so one sees the room below.
+- The home is never covered by its own list of rooms: `CutawayViewer` measures the list and keeps the picture (and the film
+  before it) above it, on a phone and on a computer. The sheet round the home darkens with the day-to-night slider. A room's
+  name that would be cut off at the edge goes to the other side of its mark.
+- What the brochure itself leaves open, and the developer has to say: the floors 4A, 4B and 3B are printed on up to level 20,
+  where penthouses are shown too; 4A1 is printed for levels 18 to 22 although Penthouse 06 stands there on the plate; small
+  differences in printed areas (822/823 and 3,000/2,999 ft²).

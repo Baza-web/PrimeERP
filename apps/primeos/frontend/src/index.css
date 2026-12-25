@@ -1577,6 +1577,13 @@ i.po-unit-sold {
 @supports (width: 1cqh) {
   .po-cutaway { container-type: size; }
   .po-cutaway-frame { width: min(100cqw, (100cqh - 56px) * 16 / 9); }
+  /* a home's list of rooms can take two lines: the picture gives way (its own edge is empty) */
+  .po-cutaway:not(.is-standing):not(.is-square) .po-cutaway-frame {
+    --clear: clamp(44px, var(--po-bar, 0px) - 26px, 40cqh);
+    width: min(100cqw, (100cqh - var(--clear) - 12px) * 16 / 9);
+    max-height: none;
+    margin-bottom: var(--clear);
+  }
 }
 .po-cutaway-picture {
   position: relative;
@@ -2495,6 +2502,10 @@ i.po-unit-sold {
   display: none;
 }
 @container (max-width: 560px) {
+  /* the home stands above its list of rooms, never under it */
+  .po-cutaway:not(.is-standing):not(.is-square) .po-cutaway-frame {
+    --clear: calc(min(var(--po-bar, 0px), 58cqh) + 12px);
+  }
   .po-pin {
     width: 44px;
     justify-content: center;
