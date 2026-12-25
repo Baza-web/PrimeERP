@@ -134,7 +134,7 @@ async function setTold(box: HTMLInputElement) {
 const TONE: Record<string, string> = { Hot: 'bg-red-100 text-red-700', Warm: 'bg-amber-100 text-amber-800', Cold: 'bg-sky-100 text-sky-800' }
 const ICON: Record<string, string> = {
   visit: 'lucide-map-pin', visit_asked: 'lucide-calendar-check', visit_passed: 'lucide-calendar-x', offer_draft: 'lucide-file-text', offer_waits: 'lucide-file-clock', follow_up: 'lucide-list-checks', new: 'lucide-sparkles', hold: 'lucide-hourglass', offer: 'lucide-file-text',
-  opened: 'lucide-eye', loved: 'lucide-heart', quiet: 'lucide-moon',
+  opened: 'lucide-eye', hold_asked: 'lucide-key-round', family: 'lucide-users', loved: 'lucide-heart', quiet: 'lucide-moon',
 }
 const text = (b: Buyer) => {
   const r = b.reasons[0]

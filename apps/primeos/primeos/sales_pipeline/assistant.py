@@ -19,7 +19,7 @@ from frappe.utils import add_days, cint, cstr, get_datetime, getdate, now_dateti
 from primeos import plans
 from primeos.demo import names as demo_names
 from primeos.prime_os.access import allowed_companies, company_filters, company_scope
-from primeos.property.buyer_link import GONE
+from primeos.property.buyer_link import GONE, _as_it_is
 from primeos.sales_pipeline import follow_up
 
 CONTACT = "Buyer Contact"
@@ -250,6 +250,60 @@ def _opened(day):
 		}
 
 
+def _holds_asked(day):
+	"""Buyers who asked on their page for a home to be held."""
+	rows = _list(
+		"Hold Request", day.scope, {"status": "Waiting"}, ["lead", "buyer_link", "property_unit", "project", "asked_on", "is_sample_data"], "asked_on asc",
+	)
+	if not rows:
+		return
+	codes, senders = _named("Property Unit", "unit_code", {r.property_unit for r in rows}), _named("Buyer Link", "owner", {r.buyer_link for r in rows})
+	owners = _named("Lead", "lead_owner", {r.lead for r in rows})
+	for r in rows:
+		if r.lead:
+			yield {
+				"record": r.name, "buyer": ("Lead", r.lead), "company": r.company, "user": day.person(senders.get(r.buyer_link), r.company) or owners.get(r.lead), "rank": 98,
+				"kind": "hold_asked", "route": "sales-pipeline?tab=holds", "unit": r.property_unit, "project": r.project, "since": r.asked_on, "sample": bool(r.is_sample_data),
+				"why": _("Asked us to hold home {0} {1}. Say yes or no.").format(codes.get(r.property_unit) or r.property_unit, _ago((day.today - getdate(r.asked_on)).days)),
+			}
+
+
+def _family(day):
+	"""Buyers whose family said on their page what they think."""
+	given = frappe.get_all(
+		"Family Opinion", filters={"given_on": [">=", add_days(day.today, -OPENED + 1)], **company_filters(day.scope)}, pluck="buyer_link", distinct=True, order_by="buyer_link", limit_page_length=READ,
+	) if _can("Buyer Link") else []
+	rows = _list(
+		"Buyer Link", day.scope, {"name": ["in", given], "switched_off": 0, "expires_on": [">=", day.today], **day.only("owner")},
+		["mobile", "email", "project", "owner"], "creation desc",
+	) if given else []
+	leads = _leads_of(rows)
+	# who spoke lately chooses the buyers; what is said of them is everything their family said
+	given = frappe.get_all(
+		"Family Opinion", filters={"buyer_link": ["in", [r.name for r in rows]]}, fields=["buyer_link", "property_unit", "person", "opinion", "given_on"],
+		order_by="given_on asc", limit_page_length=0,
+	) if rows else []
+	homes = {u.name: _as_it_is(u) or u for u in frappe.get_all(
+		"Property Unit", filters={"name": ["in", list({g.property_unit for g in given})]}, fields=["name", "unit_code", "status", "status_is_demo"],
+	)} if given else {}
+	for r in rows:
+		told = [g for g in given if g.buyer_link == r.name]
+		if not told:
+			continue
+		hearts = [g.property_unit for g in told if g.opinion == "Love it"]
+		loved = list(dict.fromkeys(h for h in hearts if h in homes and homes[h].status not in GONE))
+		people = len({g.person for g in told})
+		yield {
+			"buyer": ("Lead", leads[r.name]) if leads.get(r.name) else ("Buyer Link", r.name), "company": r.company, "user": r.owner, "rank": 82, "kind": "family", "route": "studio",
+			"unit": loved[0] if loved else told[-1].property_unit, "project": r.project, "since": told[-1].given_on,
+			"why": " ".join([
+				_("One person in their family gave an opinion.") if people == 1 else _("{0} people in their family gave their opinion.").format(people),
+				_("They love {0}.").format(", ".join(homes[h].unit_code for h in loved)) if loved
+				else _("The one they loved is sold: offer another.") if hearts else _("Nobody loves one yet: ask what is missing."),
+			]),
+		}
+
+
 def _leads_of(links):
 	"""The lead behind each link, by phone number or email, as buyer_link.known_lead finds them, with the
 	leads read once for all the links, and only those with one of the numbers or addresses."""
@@ -309,7 +363,7 @@ def _gone_quiet(day):
 			}
 
 
-REASONS = (_visits, _follow_ups, _new_leads, _running_out, _opened, _gone_quiet)
+REASONS = (_holds_asked, _visits, _follow_ups, _new_leads, _running_out, _opened, _family, _gone_quiet)
 
 
 # ---- the list ------------------------------------------------------------------------------------
@@ -345,11 +399,11 @@ def _contacts(keys):
 def _still(reasons, person, contact, now):
 	"""The reasons that are left once the buyer's wishes and the last contact are heard."""
 	if person.get("status") in follow_up.CLOSED:
-		reasons = [r for r in reasons if r["kind"] in ("follow_up", "visit", "visit_asked", "visit_passed")]
+		reasons = [r for r in reasons if r["kind"] in ("follow_up", "visit", "visit_asked", "visit_passed", "hold_asked")]
 	if contact:
 		if contact.reached:
 			# a page they opened before somebody spoke with them has had its answer
-			reasons = [r for r in reasons if r["kind"] not in ("opened", "loved") or get_datetime(r["since"]) > get_datetime(contact.reached.contacted_on)]
+			reasons = [r for r in reasons if r["kind"] not in ("opened", "loved", "family") or get_datetime(r["since"]) > get_datetime(contact.reached.contacted_on)]
 		if cstr(contact.last.contacted_on) >= now:
 			reasons = [r for r in reasons if r.get("since") and get_datetime(r["since"]) > get_datetime(contact.last.contacted_on)]
 	if any(r["kind"] != "new" for r in reasons):

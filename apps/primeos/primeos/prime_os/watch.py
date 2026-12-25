@@ -110,6 +110,16 @@ RULES = [
 		"who": [("agent", "conducted_by"), ("lead_owner", "lead")], "roles": SALES, "managers": SALES,
 	},
 	{
+		"key": "hold_requests", "dept": "sales", "route": "sales-pipeline?tab=holds", "doctype": "Hold Request",
+		"title": "Homes buyers ask us to hold",
+		"what": "A buyer asked on their page for a home to be held. Hold it for them, or tell them why not.",
+		"missed": "A buyer still waits for an answer about holding a home",
+		"filters": {"status": "Waiting"}, "fields": ["lead", "buyer_name", "property_unit", "asked_on", "is_sample_data"],
+		"links": {"property_unit": HOME}, "date": "asked_on", "kind": "since", "days": 1,
+		"label": lambda r: (r.buyer_name, _("Home {0}").format(r.property_unit_label)),
+		"who": [("lead_owner", "lead")], "roles": SALES, "managers": SALES,
+	},
+	{
 		"key": "visit_outcomes", "dept": "sales", "route": "sales-pipeline", "doctype": "Site Visit",
 		"title": "Visits and their outcome",
 		"what": "Visits in the next days, and visits that took place with no outcome written down.",

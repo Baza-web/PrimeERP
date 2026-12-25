@@ -31,7 +31,8 @@ KEY = "primeos_plan"
 METHODS = {
 	"studio": [
 		"primeos.property.studio.", "primeos.property.buyer_link.", "primeos.property.big_screen.", "primeos.sales_pipeline.meeting.", "primeos.sales_pipeline.answers.",
-		"primeos.sales_pipeline.follow_up.", "primeos.sales_pipeline.meeting_report.",
+		"primeos.sales_pipeline.follow_up.", "primeos.sales_pipeline.meeting_report.", "primeos.property.family.", "primeos.property.interest.",
+		"primeos.sales_pipeline.hold.",
 	],
 	"agents": ["primeos.sales_pipeline.sales_agent_report."],
 	"sales": ["primeos.sales_pipeline.discount_approval.", "primeos.sales_pipeline.pipeline.agreement_defaults"],

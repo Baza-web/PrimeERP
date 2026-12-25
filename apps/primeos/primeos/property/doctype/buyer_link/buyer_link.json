@@ -24,7 +24,8 @@
   "first_opened",
   "last_opened",
   "favourites",
-  "favourites_on"
+  "favourites_on",
+  "family_on"
  ],
  "fields": [
   {
@@ -160,11 +161,19 @@
    "label": "Favourites Changed",
    "no_copy": 1,
    "read_only": 1
+  },
+  {
+   "fieldname": "family_on",
+   "fieldtype": "Check",
+   "label": "Family Page",
+   "description": "The buyer opened a page for their family to give their opinion.",
+   "no_copy": 1,
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-25 12:00:00.000000",
+ "modified": "2026-12-25 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Property",
  "name": "Buyer Link",

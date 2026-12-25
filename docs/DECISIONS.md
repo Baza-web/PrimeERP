@@ -692,3 +692,45 @@ lines and laid beside its brochure page on a metre grid: walls, doors, windows, 
   sold since are left out. The salesperson reads, changes and sends it from their own WhatsApp or mail; the app sends nothing, and
   only "I have sent it" closes the follow-up. Someone who asked not to be contacted gets no message. The homes opened
   during the meeting are kept on the client sheet (`looked_at`), also those not liked.
+
+## D59 — The family page: the buyer asks the people who decide with them
+
+- The buyer opens it on their own page and may close it again. It shows the same homes and never a price. Its address begins with
+  `f.` and carries its own signature, so nobody gets from it to the buyer's page (`property/family.py`).
+- Each person gives a name, "Love it", "Maybe" or "Not for me" and a short word, once for each home, and may change it. The buyer,
+  everyone with the page and the salesperson read it, and the page says so before anything is sent. The buyer may take any opinion
+  away, a person only their own. At most twelve people. No visits, hearts or hold requests from there.
+- A person is known by a random word their own browser keeps; only its hash is stored, beside this one link. Several people may
+  answer on one phone, each with their own word.
+- Closed and opened again, the page has the same address, and the buyer is told so.
+
+## D60 — "Ask to hold this home"
+
+- The buyer asks on their page, for one home at a time. Asking holds nothing: the page says that the home is still on sale until
+  somebody answers. The salesperson hears of it in the bell, in My Workspace and on the Management Panel (`sales_pipeline/hold.py`).
+- Whoever may make a reservation answers in Sales Pipeline, "Hold requests". Agreeing makes an ordinary Reservation (seven days are
+  offered, thirty at most), with the same lock that stops two buyers from having one home. "Held" on the buyer's page is read from
+  that reservation, so it ends when the reservation ends. A buyer who is not a customer yet becomes one, and the person who agrees picks the group.
+- The answer names the home that was on the screen, and is refused if the buyer has moved to another meanwhile.
+- The buyer is found by phone number, as for a visit. Where that number is on record for another name, the home is not reserved until
+  somebody says whom it is for: the person on record, or the buyer as a new customer.
+- Requests for a hidden project are still listed, because its buyers keep their pages (D49).
+- Nothing is paid on the page, and no message goes out by itself: a message is ready for the salesperson's own WhatsApp.
+
+## D61 — The interest map
+
+- `property/interest.py` reads what is on record already: homes looked at on private pages, hearts, family opinions, meetings, visits
+  and hold requests. It counts buyers, not clicks, and a buyer with a page and a meeting is one buyer. People who scan a printed
+  code are unknown, so they are counted apart. Colleagues looking at a page are not counted.
+- One line is kept for each home, page and day (`Home Look`), only for this map, and the buyer's page says that it is seen which homes are looked at.
+- The map can show an example while there are no buyers. It is made in the browser from the real homes, says "Example, not real buyers" and is stored nowhere.
+- A visit counts for the home it was booked for, whoever booked it, also when the buyer asked to see all homes of their page.
+- The names behind a home are only those the person may read; the others are a number.
+
+## D62 — The practice room
+
+- Four made-up buyers, eight turns each: greeting, understanding, who decides, showing, three worries from the project's own
+  answers to objections, and the next step. The salesperson speaks or types (`src/practice.ts`).
+- Fixed rules from the sales playbook read the answer: did it hear the buyer first, end with a question, promise nothing, name a day.
+  It is not AI, is not called AI and costs nothing. The buyer's voice and the listening are the browser's own (as in D46).
+- Only the best result is kept, in the person's own browser. A manager does not see it: people practise freely when nobody watches.

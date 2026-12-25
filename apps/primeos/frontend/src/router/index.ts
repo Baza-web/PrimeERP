@@ -78,6 +78,16 @@ const routes = [
     component: () => import('../pages/Meetings.vue'),
   },
   {
+    path: '/prime-os/interest',
+    name: 'InterestMap',
+    component: () => import('../pages/InterestMap.vue'),
+  },
+  {
+    path: '/prime-os/practice',
+    name: 'PracticeRoom',
+    component: () => import('../pages/PracticeRoom.vue'),
+  },
+  {
     path: '/prime-os/crm',
     name: 'CRM',
     component: () => import('../pages/CRM.vue'),

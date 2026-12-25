@@ -342,7 +342,7 @@ async function saveTelling() {
         <div class="po-sell-body">
           <section>
             <p class="text-sm text-gray-600">{{ opened.told }}</p>
-            <router-link :to="`/prime-os/${opened.items[0]?.route || opened.route}`" class="po-btn mt-3 min-h-11 justify-center">Open {{ SCREEN[opened.route.split('/')[0]] || 'the screen' }} to deal with them</router-link>
+            <router-link :to="`/prime-os/${opened.items[0]?.route || opened.route}`" class="po-btn mt-3 min-h-11 justify-center">Open {{ SCREEN[opened.route.split(/[/?]/)[0]] || 'the screen' }} to deal with them</router-link>
           </section>
           <section>
             <h3 class="po-label">{{ opened.off ? 'Switched off' : opened.total ? `${plural(opened.total, 'record')}${opened.more ? ' or more' : ''}` : 'Nothing here' }}</h3>

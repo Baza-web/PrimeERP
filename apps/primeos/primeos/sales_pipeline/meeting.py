@@ -251,6 +251,7 @@ def forget_lead(doc, method=None):
 	names = frappe.get_all(DOCTYPE, filters={"lead": doc.name}, pluck="name")
 	frappe.db.delete(follow_up.DOCTYPE, {"lead": doc.name})
 	frappe.db.delete("Buyer Contact", {"about_type": "Lead", "about": doc.name})
+	frappe.db.delete("Hold Request", {"lead": doc.name})
 	if names:
 		frappe.db.delete("Buyer Link Home", {"parenttype": DOCTYPE, "parent": ["in", names]})
 		frappe.db.delete(DOCTYPE, {"name": ["in", names]})

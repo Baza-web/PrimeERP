@@ -19,6 +19,8 @@ import SunStage from '../components/studio/SunStage.vue'
 import SunTimes from '../components/studio/SunTimes.vue'
 import HeartMark from '../components/studio/HeartMark.vue'
 import AskVisit from '../components/studio/AskVisit.vue'
+import AskHold from '../components/studio/AskHold.vue'
+import FamilyTalk from '../components/studio/FamilyTalk.vue'
 import { areaText, day, useBuyerPage, type BuyerPage } from '../components/studio/buyerPage'
 
 import { SIGHTS_NOTE } from '../components/studio/plate'
@@ -49,6 +51,7 @@ async function load() {
     cutawayPick.value = 0
     page.value = answer
     if (!answer.open) return
+    look(answer)
     document.title = `${answer.home.code}, ${answer.project.name}`
     if (counted) return
     counted = true
@@ -62,14 +65,39 @@ async function load() {
   }
 }
 let counted = false
+/** which home was on show, for the interest map: once for each home, and at a printed code once a day */
+const shownHomes = new Set<string>()
+function look(p: BuyerPage) {
+  if (shownHomes.has(p.home.code)) return
+  shownHomes.add(p.home.code)
+  if (p.qr) {
+    const mark = `po-seen-${p.home.code}`
+    const today = new Date().toDateString()
+    try {
+      if (localStorage.getItem(mark) === today) return
+      localStorage.setItem(mark, today)
+    } catch {
+      // without a memory it counts each time
+    }
+  }
+  call('primeos.property.family.looked', { token, n: n.value }).catch(() => undefined)
+}
 onMounted(load)
 const visits = ref<HTMLElement | null>(null)
-/** the form to ask for a visit is on screen: the bar at the foot would cover it */
+const talk = ref<HTMLElement | null>(null)
+const keepIt = ref<HTMLElement | null>(null)
+/** one of the forms is on screen: the bar at the foot would cover it */
 const atVisit = ref(false)
-const seen = new IntersectionObserver(([e]) => (atVisit.value = e.isIntersecting))
-watch(visits, (el) => {
+const forms = new Set<Element>()
+const seen = new IntersectionObserver((all) => {
+  for (const e of all) e.isIntersecting ? forms.add(e.target) : forms.delete(e.target)
+  atVisit.value = forms.size > 0
+})
+watch([visits, talk, keepIt], (all) => {
   seen.disconnect()
-  if (el) seen.observe(el)
+  forms.clear()
+  atVisit.value = false
+  for (const el of all) if (el) seen.observe(el)
 })
 onBeforeUnmount(() => seen.disconnect())
 watch(n, load)
@@ -145,6 +173,10 @@ const watching = ref(false)
 const walk = ref<HTMLElement | null>(null)
 const inside = ref<HTMLElement | null>(null)
 const top = ref<HTMLElement | null>(null)
+/** the page of the buyer it was made for: not a printed code, and not their family's */
+const own = computed(() => !page.value?.qr && !page.value?.family)
+const free = computed(() => home.value.status === 'Available')
+const gone = computed(() => !['Available', 'Reserved'].includes(home.value.status))
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const goTo = (el: HTMLElement | null) => el?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' })
 function play() {
@@ -209,16 +241,17 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
           <span v-if="cover?.ai_generated" class="po-buyer-tag"><span class="lucide-sparkles size-3.5" aria-hidden="true" /> Concept</span>
         </div>
         <div class="po-buyer-words">
-          <p v-if="page.buyer" class="po-buyer-for">Prepared for</p>
-          <h1>{{ page.buyer || home.code }}</h1>
+          <p v-if="page.buyer" class="po-buyer-for">{{ page.family ? `${page.buyer} asks` : 'Prepared for' }}</p>
+          <h1>{{ page.family ? 'What do you think?' : page.buyer || home.code }}</h1>
           <p class="po-buyer-line">{{ page.homes.length ? `${page.homes.length} homes` : page.buyer ? home.code : home.type_name || 'A home' }} at {{ project.name }}</p>
           <p class="po-buyer-sub">{{ page.homes.length ? page.homes.map((h) => h.code).join(' · ') : [bedrooms, where, home.view].filter(Boolean).join(' · ') }}</p>
           <div class="mt-6 flex flex-wrap gap-3">
-            <button v-if="canWalk" type="button" class="po-btn-gold" @click="play"><span class="lucide-play size-4" aria-hidden="true" /> {{ page.qr ? 'Walk through this home' : 'Walk through your home' }}</button>
+            <button v-if="canWalk" type="button" class="po-btn-gold" @click="play"><span class="lucide-play size-4" aria-hidden="true" /> {{ own ? 'Walk through your home' : 'Walk through this home' }}</button>
             <button v-if="page.homes.length" type="button" class="po-btn-glass" @click="goTo(top)">See all {{ page.homes.length }}</button>
             <button v-else-if="cutaway || rooms.length" type="button" class="po-btn-glass" @click="goTo(inside)">Look around the rooms</button>
             <button v-if="page.favourites && !page.homes.length && (loves(home.code) || status !== 'No longer available')" type="button" class="po-btn-glass" :aria-pressed="loves(home.code)" @click="heart(0, home.code)"><HeartMark :on="loves(home.code)" /> {{ loves(home.code) ? 'You love this home' : 'I love this home' }}</button>
-            <button type="button" class="po-btn-glass" @click="goTo(visits)"><span class="lucide-calendar-check size-4" aria-hidden="true" /> Book a visit</button>
+            <button v-if="page.family" type="button" class="po-btn-glass" @click="goTo(talk)"><span class="lucide-message-circle size-4" aria-hidden="true" /> Give your opinion</button>
+            <button v-else type="button" class="po-btn-glass" @click="goTo(visits)"><span class="lucide-calendar-check size-4" aria-hidden="true" /> Book a visit</button>
           </div>
         </div>
       </header>
@@ -226,8 +259,9 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
       <main class="po-buyer-main">
         <p v-if="heartNote" class="po-buyer-said" role="status">{{ heartNote }}</p>
         <section v-if="page.homes.length" ref="top" class="scroll-mt-4">
-          <h2>Your {{ page.homes.length }} homes</h2>
-          <p class="po-buyer-hint">Choose one to walk through it. Tap the heart on the ones you love, and {{ contact.name || 'we' }} will know.</p>
+          <h2>{{ own ? 'Your' : 'The' }} {{ page.homes.length }} homes</h2>
+          <p v-if="page.family" class="po-buyer-hint">Choose one to walk through it, and say what you think of each.</p>
+          <p v-else class="po-buyer-hint">Choose one to walk through it. Tap the heart on the ones you love, and {{ contact.name || 'we' }} will know.</p>
           <div class="po-buyer-homes">
             <div v-for="(h, i) in page.homes" :key="h.code" class="po-buyer-card">
             <button type="button" :aria-pressed="h.code === home.code" @click="choose(i)">
@@ -314,7 +348,7 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
         </section>
 
         <section v-if="hasView" ref="sees" class="scroll-mt-4">
-          <h2>{{ page.qr ? 'The view from this home' : several ? `The view from ${home.code}` : 'The view from your home' }}</h2>
+          <h2>{{ several ? `The view from ${home.code}` : own ? 'The view from your home' : 'The view from this home' }}</h2>
           <p v-if="drawnView" class="po-buyer-hint">Drag to look round. Slide to see the evening.</p>
           <div class="po-stage po-stage-dark"><HomeView :sights="sights" :outlook="outlook" :label="home.view" @drawn="drawnPick = $event" /></div>
           <p v-if="!drawnView" class="po-buyer-hint mt-3">{{ SIGHTS_NOTE }}</p>
@@ -343,19 +377,19 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
         </section>
 
         <section v-if="light.ready">
-          <h2>{{ page.qr ? 'Sunlight in this home' : several ? `Sunlight in ${home.code}` : 'Sunlight in your home' }}</h2>
+          <h2>{{ several ? `Sunlight in ${home.code}` : own ? 'Sunlight in your home' : 'Sunlight in this home' }}</h2>
           <div class="po-stage po-stage-dark"><SunCompass v-if="onPlate" :light="light" :shape="onPlate.home" :up="onPlate.up" :picture="drawings.find((d) => !/\.pdf($|\?)/i.test(d.url))?.url" /><SunStage v-else :light="light" /></div>
           <SunTimes :light="light" class="mt-4" />
         </section>
 
         <section>
-          <h2>{{ page.qr ? 'This home' : several ? `Home ${home.code}` : 'Your home' }}</h2>
+          <h2>{{ several ? `Home ${home.code}` : own ? 'Your home' : 'This home' }}</h2>
           <p class="po-buyer-hint">{{ [home.type_name, status].filter(Boolean).join(' · ') }} <span v-if="home.sample" class="po-sample-tag ml-1">Sample data</span></p>
           <dl class="po-buyer-facts">
             <div v-for="f in facts" :key="f.label"><dt>{{ f.label }}</dt><dd>{{ f.value }}</dd></div>
           </dl>
           <ul v-if="home.features?.length" class="po-has"><li v-for="f in home.features" :key="f">{{ f }}</li></ul>
-          <router-link :to="`/prime-os/home/${encodeURIComponent(token)}/brochure`" class="po-btn mt-4 min-h-11"><span class="lucide-book-open size-4" aria-hidden="true" /> {{ page.qr ? 'A brochure' : 'Your brochure' }}, to print or keep</router-link>
+          <router-link :to="`/prime-os/home/${encodeURIComponent(token)}/brochure`" class="po-btn mt-4 min-h-11"><span class="lucide-book-open size-4" aria-hidden="true" /> {{ own ? 'Your brochure' : 'A brochure' }}, to print or keep</router-link>
           <div v-for="d in drawings" :key="d.row" class="mt-4">
             <a v-if="/\.pdf($|\?)/i.test(d.url)" :href="d.url" target="_blank" rel="noopener" class="po-btn min-h-11">Open {{ d.title }}</a>
             <figure v-else class="rounded-2xl bg-white p-3"><img :src="d.url" :alt="d.title" class="mx-auto max-h-[80vh]" loading="lazy" /><figcaption v-if="drawings.length > 1" class="pt-2 text-center text-sm text-gray-700">{{ d.title }}</figcaption></figure>
@@ -383,7 +417,22 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
           <p v-else class="mt-2 text-xs text-gray-600">The list price today, with dates as if signed today. It is not an offer; your written quotation is.</p>
         </section>
 
-        <section ref="visits" class="po-buyer-contact scroll-mt-4">
+        <section v-if="page.holds && (free || page.holds.some((h) => h.code === home.code))" ref="keepIt" class="scroll-mt-4">
+          <h2>{{ several ? `Hold ${home.code}` : 'Hold this home' }}</h2>
+          <AskHold :token="token" :n="n" :code="home.code" :free="free" :holds="page.holds" :needs-phone="!page.knows_phone" :who="contact.name" @asked="(h) => (page!.holds = h)" />
+        </section>
+
+        <section v-if="!page.qr" ref="talk" class="scroll-mt-4">
+          <h2>{{ page.family ? 'Your opinion' : 'What does your family think?' }}</h2>
+          <FamilyTalk :token="token" :n="n" :code="home.code" :codes="page.homes.length ? page.homes.map((h) => h.code) : [home.code]" :buyer="page.buyer" :contact="contact.name" :project="project.name" :family="!!page.family" :gone="gone" />
+        </section>
+
+        <section v-if="page.family && contact.phone" class="po-buyer-contact scroll-mt-4">
+          <h2>A question about the home?</h2>
+          <p class="mb-5">{{ contact.name || 'We' }} will gladly answer it.</p>
+          <a :href="`tel:+${contact.phone}`" class="po-btn-glass justify-center">Call +{{ contact.phone }}</a>
+        </section>
+        <section v-else-if="!page.family" ref="visits" class="po-buyer-contact scroll-mt-4">
           <h2>Come and see it</h2>
           <p class="mb-5">{{ contact.name ? `${contact.name} is` : 'We are' }} happy to show you around and answer anything.</p>
           <AskVisit
@@ -406,12 +455,14 @@ const instalments = computed(() => (allRows.value ? page.value!.price?.plan?.row
         <footer>
           <p v-if="project.profile?.picture_note" class="mb-3">{{ project.profile.picture_note }}</p>
           <p v-if="page.qr">{{ page.business }}. {{ home.sample ? 'The home shown is sample data. ' : '' }}Ask us for the price and the payment plans.</p>
-          <p v-else>{{ page.business }}. This private page works until {{ day(page.expires_on) }}. {{ contact.name || 'The person who sent it' }} can see when it is opened{{ page.favourites ? ' and which homes you put a heart on' : '' }}.</p>
+          <p v-else-if="page.family">{{ page.business }}. {{ page.buyer }} opened this page for their family. It works until {{ day(page.expires_on) }}. Which homes are looked at is counted, not by whom.</p>
+          <p v-else>{{ page.business }}. This private page works until {{ day(page.expires_on) }}. {{ contact.name || 'The person who sent it' }} can see when it is opened, which homes are looked at, where you put a heart and what your family writes.</p>
         </footer>
       </main>
 
       <button v-if="page.qr && !atVisit" type="button" class="po-btn-gold po-buyer-bar" @click="goTo(visits)"><span class="lucide-calendar-check size-5" aria-hidden="true" /> Book a visit</button>
-      <a v-else-if="contact.phone && !atVisit" :href="ask" target="_blank" rel="noopener" class="po-btn-whatsapp po-buyer-bar">
+      <button v-else-if="page.family && !atVisit && !gone" type="button" class="po-btn-gold po-buyer-bar" @click="goTo(talk)"><span class="lucide-message-circle size-5" aria-hidden="true" /> Give your opinion</button>
+      <a v-else-if="contact.phone && !atVisit && !page.family" :href="ask" target="_blank" rel="noopener" class="po-btn-whatsapp po-buyer-bar">
         <span class="lucide-message-circle size-5" aria-hidden="true" /> Message {{ first }}
       </a>
     </template>

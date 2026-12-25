@@ -11,7 +11,7 @@ from primeos.property.buyer_link import GONE, MAX_HOMES, plan_of, whatsapp_numbe
 
 MAX_DAYS = 90
 # written only by the buyer's page (property/buyer_link.py), never by whoever edits the record
-COUNTED = ("opens", "first_opened", "last_opened", "favourites", "favourites_on")
+COUNTED = ("opens", "first_opened", "last_opened", "favourites", "favourites_on", "family_on")
 
 
 def _sold(home):
@@ -49,7 +49,7 @@ class BuyerLink(Document):
 		elif self.payment_plan and changed("payment_plan", "show_price", "property_unit") and not plan_of(self.payment_plan, self.project):
 			frappe.throw(_("Choose a payment plan of this project."))
 		for field in COUNTED:
-			self.set(field, before.get(field) if before else (0 if field == "opens" else None))
+			self.set(field, before.get(field) if before else (0 if field in ("opens", "family_on") else None))
 		if not before or getdate(before.expires_on) != getdate(self.expires_on):
 			if not getdate(nowdate()) <= getdate(self.expires_on) <= getdate(add_days(nowdate(), MAX_DAYS)):
 				frappe.throw(_("A link works for up to {0} days.").format(MAX_DAYS))

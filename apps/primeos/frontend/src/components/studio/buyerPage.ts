@@ -32,12 +32,24 @@ export interface VisitAsked {
   scheduled_on: string
   status: string
 }
+/** a home they asked us to hold; Held and Signed come from the reservation itself */
+export interface HoldAsked {
+  code: string
+  status: 'Waiting' | 'Held' | 'Signed' | 'Declined' | 'Ended'
+  asked_on: string
+  until: string | null
+  reply: string
+}
 export interface BuyerPage {
   open: boolean
   /** a QR code of a home that has been sold since */
   sold?: boolean
   /** opened from a home's QR code: nobody's name, and no price */
   qr: boolean
+  /** opened by the buyer for their family: no price, and they say what they think */
+  family?: boolean
+  /** what became of the homes they asked us to hold; null where nobody can ask */
+  holds?: HoldAsked[] | null
   /** all the homes of the link when there are several, in the order of ?home= */
   homes: HomeCard[]
   /** the codes they put a heart on; none on the page behind a QR code */

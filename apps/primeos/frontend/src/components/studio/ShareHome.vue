@@ -7,6 +7,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { call } from 'frappe-ui'
 import { errorMessage } from '../../docActions'
 import HeartMark from './HeartMark.vue'
+import { day as dayOfHold, type HoldAsked } from './buyerPage'
 
 interface Sent {
   name: string
@@ -22,6 +23,9 @@ interface Sent {
   homes: number
   /** the codes the buyer put a heart on */
   favourites?: string[] | null
+  /** what their family said of the homes, and the homes they asked us to hold */
+  family?: { person: string; code: string; opinion: string; note: string }[] | null
+  holds?: HoldAsked[] | null
   visit: { scheduled_on: string; status: string } | null
   opens: number
   last_opened: string | null
@@ -70,6 +74,7 @@ const mail = (l: Sent) =>
   `mailto:${encodeURIComponent(l.email || '')}?subject=${encodeURIComponent(`${l.homes > 1 ? `${l.homes} homes` : l.unit_code} at ${props.project.project_name}`)}&body=${encodeURIComponent(words(l).replace(/\n/g, '\r\n\r\n'))}`
 const day = (v: string) => new Date(`${v.slice(0, 10)}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 const when = (v: string) => new Date(v.replace(' ', 'T').slice(0, 19)).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+const holdWord = (h: HoldAsked) => (h.status === 'Held' ? h.until ? `held until ${dayOfHold(h.until)}` : 'held for them' : h.status === 'Signed' ? 'agreement signed' : h.status === 'Declined' ? 'hold not possible' : 'the hold has ended')
 const times = (n: number) => (n === 1 ? 'Opened once' : n === 2 ? 'Opened twice' : `Opened ${n} times`)
 
 async function load() {
@@ -264,6 +269,10 @@ onBeforeUnmount(() => before?.focus?.())
               </div>
               <router-link v-if="l.visit" to="/prime-os/sales-pipeline" class="po-link mt-1 inline-flex min-h-11 items-center gap-1.5 text-sm"><span class="lucide-calendar-check size-4" aria-hidden="true" /> {{ l.visit.status === 'Requested' ? 'Asks to visit' : 'Visit booked' }} {{ when(l.visit.scheduled_on) }}</router-link>
               <div v-if="l.favourites?.length" class="mt-1 flex items-center gap-1.5 text-sm font-semibold text-gray-900"><HeartMark on /> Loves {{ l.favourites.join(', ') }}</div>
+              <div v-for="h in l.holds" :key="h.code" class="mt-1 flex items-center gap-1.5 text-sm font-semibold text-gray-900"><span class="lucide-key-round size-4" aria-hidden="true" />
+                <router-link v-if="h.status === 'Waiting'" to="/prime-os/sales-pipeline?tab=holds" class="po-link min-h-11 inline-flex items-center">Asks to hold {{ h.code }}</router-link><template v-else>{{ h.code }}: {{ holdWord(h) }}</template></div>
+              <details v-if="l.family?.length" class="mt-1 text-sm"><summary class="flex min-h-11 cursor-pointer items-center gap-1.5 font-semibold text-gray-900"><span class="lucide-users size-4" aria-hidden="true" /> Their family gave {{ l.family.length }} opinion{{ l.family.length > 1 ? 's' : '' }}</summary>
+                <ul class="space-y-1 pb-1"><li v-for="(o, i) in l.family" :key="i" class="break-words text-gray-700"><strong>{{ o.person }}</strong> on {{ o.code }}: {{ o.opinion }}<template v-if="o.note">. “{{ o.note }}”</template></li></ul></details>
               <div v-if="l.last_opened" class="mt-1 text-xs text-gray-600">Last opened {{ when(l.last_opened) }}</div>
               <div v-if="l.live" class="mt-2 flex flex-wrap gap-2">
                 <a :href="whatsapp(l)" target="_blank" rel="noopener" class="po-btn min-h-11">WhatsApp</a>

@@ -5,6 +5,7 @@ import { call, createListResource, createResource, Dialog } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
 import DialogActions from '../components/DialogActions.vue'
 import DiscountLimits from '../components/DiscountLimits.vue'
+import HoldRequests from '../components/HoldRequests.vue'
 import FilesDialog from '../components/FilesDialog.vue'
 import DocForm, { type FieldDef } from '../components/DocForm.vue'
 import LinkField from '../components/LinkField.vue'
@@ -17,17 +18,31 @@ import { projectName } from '../projectNames'
 
 loadPermissions(['Discount Approval Threshold', 'Site Visit', 'Property Quotation', 'Reservation', 'Sales Agreement', 'Sale Payment Plan'])
 
-type Tab = 'visits' | 'quotations' | 'reservations' | 'agreements'
+type Tab = 'visits' | 'holds' | 'quotations' | 'reservations' | 'agreements'
 // a plan without quotations and reservations has the visits alone
 const selling = planHas('sales')
-const tab = ref<Tab>(selling ? 'reservations' : 'visits')
+const holding = selling && planHas('studio')
 const allTabs: { key: Tab; label: string }[] = [
   { key: 'visits', label: 'Site Visits' },
+  { key: 'holds', label: 'Hold requests' },
   { key: 'quotations', label: 'Quotations' },
   { key: 'reservations', label: 'Reservations' },
   { key: 'agreements', label: 'Agreements' },
 ]
-const tabs = selling ? allTabs : allTabs.slice(0, 1)
+const tabs = selling ? allTabs.filter((t) => t.key !== 'holds' || holding) : allTabs.slice(0, 1)
+const route = useRoute()
+const router = useRouter()
+const asked = () => tabs.find((t) => t.key === route.query.tab)?.key
+const tab = ref<Tab>(asked() || (selling ? 'reservations' : 'visits'))
+// a link to one of the lists works from this page too (the bell, the panel)
+watch(() => route.query.tab, () => asked() && (tab.value = asked()!))
+function show(key: Tab) {
+  tab.value = key
+  // so that the same link opens its list again after another one was looked at
+  router.replace({ query: { ...route.query, tab: key } })
+}
+/** how many buyers wait for an answer about a home they asked us to hold */
+const holdsWait = ref(0)
 
 // Every list follows the company switcher in the top bar.
 const companyFilter = () => (activeCompany.value ? { company: activeCompany.value } : {})
@@ -292,7 +307,7 @@ function openForm(kind: FormKind, name: string | null = null, defaults: Record<s
   form.open = true
 }
 
-const newActions: Record<Tab, { kind: FormKind; label: string; defaults: () => Record<string, any> }> = {
+const newActions: Record<Exclude<Tab, 'holds'>, { kind: FormKind; label: string; defaults: () => Record<string, any> }> = {
   visits: { kind: 'visit', label: 'New Site Visit', defaults: () => ({ status: 'Scheduled' }) },
   quotations: { kind: 'quotation', label: 'New Quotation', defaults: () => ({ status: 'Draft', discount_amount: 0 }) },
   reservations: { kind: 'reservation', label: 'New Reservation', defaults: () => ({ reserved_on: today() }) },
@@ -300,8 +315,6 @@ const newActions: Record<Tab, { kind: FormKind; label: string; defaults: () => R
 }
 
 // The Studio's "Book a viewing" lands here with the project and the home to show.
-const route = useRoute()
-const router = useRouter()
 onMounted(() => {
   if (route.query.new !== 'visit') return
   const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined)
@@ -492,14 +505,14 @@ async function createPlan() {
           :aria-selected="tab === t.key"
           class="po-tab"
           :class="tab === t.key ? 'po-tab-active' : ''"
-          @click="tab = t.key"
+          @click="show(t.key)"
         >
-          {{ t.label }}
+          {{ t.label }}<span v-if="t.key === 'holds' && holdsWait" class="po-tab-count">{{ holdsWait }}</span>
         </button>
       </div>
       <button v-if="tab === 'quotations' && can('Discount Approval Threshold', 'write')" class="po-btn ml-auto" @click="limitsOpen = true">Discount limits</button>
       <button
-        v-if="can(formConfig[newActions[tab].kind].doctype, 'create')"
+        v-if="tab !== 'holds' && can(formConfig[newActions[tab].kind].doctype, 'create')"
         class="po-btn-primary"
         @click="openForm(newActions[tab].kind, null, newActions[tab].defaults())"
       >
@@ -507,7 +520,9 @@ async function createPlan() {
       </button>
     </div>
 
-    <div v-if="lists[tab].loading && !lists[tab].data" class="text-sm text-gray-500">Loading…</div>
+    <HoldRequests v-if="holding" v-show="tab === 'holds'" :shown="tab === 'holds'" @waiting="(n) => (holdsWait = n)" @reserved="reloadAll()" />
+    <template v-if="tab === 'holds'" />
+    <div v-else-if="lists[tab].loading && !lists[tab].data" class="text-sm text-gray-500">Loading…</div>
     <div v-else-if="lists[tab].error" class="po-alert">
       Could not load: {{ lists[tab].error.messages?.[0] || lists[tab].error.message }}
     </div>

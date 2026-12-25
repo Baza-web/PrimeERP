@@ -23,6 +23,7 @@ LEDGERS = ("GL Entry", "Payment Ledger Entry", "Stock Ledger Entry", "Repost Ite
 GO_ALONG = registry.SIDE_EFFECTS | {
 	"ToDo", "DocShare", "Document Follow", "Communication", "Communication Link", "Tag Link", "File",
 	"Notification Settings", "Buyer Link", "Client Meeting", "Meeting Follow-up", "Sales Answer", "Buyer Contact",
+	"Hold Request", "Family Opinion", "Home Look",
 }
 CHUNK = 500
 

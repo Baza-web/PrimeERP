@@ -177,8 +177,13 @@ def convert_lead(lead: str, customer_group: str, customer_type: str | None = Non
 	lead's status becomes Converted by ERPNext itself. The caller picks the Customer Group: the
 	site default is a group node, which ERPNext refuses on a customer, and guessing one would be
 	inventing business data."""
-	from erpnext.crm.doctype.lead.lead import make_customer
+	frappe.has_permission("Customer", "create", throw=True)
+	lead_doc = _open_lead(lead)
+	customer = _become_customer(lead_doc, customer_group, customer_type)
+	return {"customer": customer, "lead_status": frappe.db.get_value("Lead", lead_doc.name, "status")}
 
+
+def _open_lead(lead):
 	# Hold the lead's row for this transaction, so two conversions of the same lead (a double
 	# click) run one after the other and the second one meets the "already converted" check.
 	lead_doc = frappe.get_doc("Lead", lead, for_update=True)
@@ -188,7 +193,13 @@ def convert_lead(lead: str, customer_group: str, customer_type: str | None = Non
 		# Frappe's own check lets a blank company through; list_leads hides such leads from a
 		# company-restricted user, so converting them is refused on the same rule.
 		frappe.throw(frappe._("You do not have access to this lead."), frappe.PermissionError)
-	frappe.has_permission("Customer", "create", throw=True)
+	return lead_doc
+
+
+def _become_customer(lead_doc, customer_group, customer_type=None):
+	"""The conversion itself, for callers that have settled who may do it: the CRM above, and whoever
+	agrees to hold a home for a buyer (sales_pipeline/hold.py)."""
+	from erpnext.crm.doctype.lead.lead import _make_customer
 
 	# The lead was read with its row lock, so its status is the latest: ERPNext sets it to
 	# Converted when the customer is created, which is what a second request sees here. The
@@ -202,12 +213,14 @@ def convert_lead(lead: str, customer_group: str, customer_type: str | None = Non
 	if frappe.db.get_value("Customer Group", customer_group, "is_group"):
 		frappe.throw(frappe._("{0} is a group; pick a specific Customer Group.").format(customer_group))
 
-	customer = make_customer(lead_doc.name)
+	customer = _make_customer(lead_doc.name, ignore_permissions=True)
 	customer.customer_group = customer_group
 	if customer_type:
 		customer.customer_type = customer_type
-	customer.insert()
-	return {"customer": customer.name, "lead_status": frappe.db.get_value("Lead", lead_doc.name, "status")}
+	# ERPNext also ties the lead's contact card to the customer, which a salesperson may not edit by
+	# itself: it is part of the conversion they were allowed to make
+	customer.insert(ignore_permissions=True)
+	return customer.name
 
 
 def validate_lead(doc, method=None):

@@ -15,8 +15,13 @@ Every home also has a page of its own behind a QR code, for a door, a model or a
 without a buyer's name and never with a price. Its token is signed the same way from the home's name, so
 it exists only once a colleague has shown or printed the code, and it can be switched off on the home.
 
-A guest can write two things. `ask_visit`: a Site Visit marked Requested, for the sales team to confirm.
+The buyer can open a third kind, for their family (property/family.py): the same homes, without a price,
+where the others say what they think. It has a token of its own, and none of the buyer's own doings.
+
+A guest can write a few things. `ask_visit`: a Site Visit marked Requested, for the sales team to confirm.
 `favourite`: which of the homes on their own link they love, which the salesperson who sent it then sees.
+An opinion on a family page, and that they ask for a home to be held (sales_pipeline/hold.py), which holds
+nothing until somebody here agrees.
 
 WhatsApp reads a page to draw the preview of a link. The opens are therefore counted by a call the
 page itself makes, which a preview does not."""
@@ -48,6 +53,7 @@ MAX_CODES = 300
 NO_LEVEL = "none"  # the homes whose level is not known, printed together
 MAX_WAITING = 20  # requests from one home's printed code that wait to be confirmed
 QR = "q."
+FAMILY = "f."
 # coming back within this time is the same visit
 SAME_VISIT_MINUTES = 30
 GONE = ("Sold", "Handed Over")
@@ -98,16 +104,29 @@ def _link(token):
 			name=None, qr=True, homes=[unit.name], buyer_name="", expires_on=None, show_price=0, payment_plan=None,
 			contact_name="", contact_phone=read_number(frappe.db.get_value("Company", unit.company, "phone_no"), unit.company) or "",
 		)
+	family = name.startswith(FAMILY)
 	link = frappe.db.get_value(
-		"Buyer Link", name,
+		"Buyer Link", name[len(FAMILY):] if family else name,
 		["name", "buyer_name", "property_unit", "expires_on", "switched_off", "show_price", "contact_name", "contact_phone", "payment_plan",
-			"mobile", "email", "owner", "favourites"],
+			"mobile", "email", "owner", "favourites", "family_on"],
 		as_dict=True,
 	)
 	if not link or link.switched_off or getdate(link.expires_on) < getdate(nowdate()):
 		return None
 	link.homes = [link.property_unit, *_more(link.name)]
+	if family:
+		# without a name, so that nothing kept for the buyer can be read or changed with it, and no price
+		return frappe._dict(
+			name=None, family=link.name, homes=link.homes, buyer_name=link.buyer_name, expires_on=link.expires_on, show_price=0, payment_plan=None,
+			contact_name=link.contact_name, contact_phone=link.contact_phone,
+		) if link.family_on else None
 	return link
+
+
+def same_home(unit, code):
+	"""The page says which home was on the screen: another one may have been chosen while it loaded."""
+	if code and code != unit.unit_code:
+		frappe.throw(_("The page was still loading. Please try once more."))
 
 
 def _more(name):
@@ -171,6 +190,9 @@ def _loved(link, homes):
 
 
 def _row(link):
+	from primeos.property import family
+	from primeos.sales_pipeline import hold
+
 	live = not link.switched_off and getdate(link.expires_on) >= getdate(nowdate())
 	homes = [link.property_unit, *_more(link.name)]
 	codes = dict(frappe.get_all("Property Unit", filters={"name": ["in", homes]}, fields=["name", "unit_code"], as_list=True))
@@ -180,6 +202,7 @@ def _row(link):
 		"expires_on": link.expires_on, "switched_off": bool(link.switched_off), "live": live,
 		"show_price": bool(link.show_price), "contact_name": link.contact_name, "mobile": cstr(link.mobile).lstrip("+"), "email": link.email,
 		"visit": _visit_of(link.name), "favourites": [codes.get(home, home) for home in _loved(link, homes)],
+		"family": family.told(link.name), "holds": hold.of_link(link.name),
 		"opens": cint(link.opens), "last_opened": link.last_opened, "creation": link.creation,
 		"path": PAGE + token_of(link.name) if live else None,
 	}
@@ -447,6 +470,8 @@ def _card(link, unit, token):
 @frappe.whitelist(allow_guest=True)
 def home(token=None, n=0):
 	"""One home of the link: the first, or the n-th from 0."""
+	from primeos.sales_pipeline import hold
+
 	link = _link(token)
 	unit = _unit(link, n) if link else None
 	if not unit:
@@ -494,8 +519,12 @@ def home(token=None, n=0):
 		"business": business_name() or unit.company,
 		"buyer": link.buyer_name,
 		"qr": bool(link.qr),
+		# opened by the buyer for their family: they give an opinion, and nothing else
+		"family": bool(link.family),
 		"homes": [_card(link, _unit(link, i), token) for i in range(len(link.homes))] if len(link.homes) > 1 else [],
 		"visit": _visit_of(link.name) if link.name else None,
+		# what became of the homes they asked us to hold; None where nobody can ask
+		"holds": hold.of_link(link.name) if link.name else None,
 		# None where nobody's favourites are kept: behind a printed code
 		"favourites": _loved_codes(link) if link.name else None,
 		"knows_phone": bool(link.get("mobile")),
@@ -639,8 +668,10 @@ def _lead(name, phone, email, unit, owner, sample):
 	"""(the lead with that number or email in this company or a new one, whether it is new).
 	The guest is never told which."""
 	known = known_lead(phone, email, unit.company)
-	if known:
-		return known, False
+	return (known, False) if known else (new_lead(name, phone, email, unit, owner, sample), True)
+
+
+def new_lead(name, phone, email, unit, owner, sample):
 	# ERPNext keeps an email address to one lead on the whole site: a second lead goes without it
 	if email and frappe.db.exists("Lead", {"email_id": email}):
 		email = None
@@ -649,7 +680,7 @@ def _lead(name, phone, email, unit, owner, sample):
 			"doctype": "Lead", "first_name": name, "mobile_no": f"+{phone}", "email_id": email or None, "company": unit.company,
 			# a sample home's type goes with the sample data, and a lead must not hold it back
 			"prime_project": unit.project, "prime_unit_interest": None if sample else unit.unit_type, "lead_owner": owner,
-		}).insert(ignore_permissions=True).name, True
+		}).insert(ignore_permissions=True).name
 	except frappe.ValidationError:
 		# what went wrong may name other people's records: it is for the log, not for the guest
 		frappe.log_error(title="A visit request could not make its lead")
@@ -662,7 +693,7 @@ def _lead(name, phone, email, unit, owner, sample):
 def ask_visit(token=None, day=None, time=None, name=None, phone=None, note=None, n=0, all_homes=0):
 	"""A buyer asks to come and see. It waits as a Requested visit until the sales team confirms it."""
 	link = _link(token)
-	unit = _unit(link, n) if link else None
+	unit = _unit(link, n) if link and not link.family else None
 	if not unit or not unit.project:
 		return {"open": False}
 	if unit.status in GONE:
@@ -738,7 +769,9 @@ def preview(path):
 		project = frappe.db.get_value("Project", unit.project, "project_name") if unit.project else ""
 		what = unit.unit_code if len(link.homes) == 1 else _("{0} homes").format(len(link.homes))
 		out["share_title"] = f"{what}, {project}" if project else what
-		out["share_text"] = _("Walk through it, prepared for you by {0}.").format(business_name() or unit.company)
+		out["share_text"] = (
+			_("Walk through it, and say what you think.") if link.family else _("Walk through it, prepared for you by {0}.").format(business_name() or unit.company)
+		)
 		cover = next((m["url"] for m in _shown(link, unit, "")[0] if m["view_type"] == "Photo"), "")
 		if cover.startswith("/files/"):
 			out["share_image"] = frappe.utils.get_url(cover)

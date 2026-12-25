@@ -450,4 +450,8 @@ Each feature is built as a complete vertical slice: database → backend service
 - [x] The Studio on a big screen led from the salesperson's phone, prices and notes private (`property/big_screen.py`, D58).
 - [x] The buyer's hearts, in the Studio and on their private page; the sender sees them (D58).
 - [x] A thank-you message ready when a meeting ends, from the client sheet (`src/thankYou.ts`, D58).
+- [x] The family page: the buyer's people see the homes without prices and say what they think (`property/family.py`, D59).
+- [x] A buyer asks for a home to be held, the team answers, and yes is an ordinary reservation (`sales_pipeline/hold.py`, D60).
+- [x] The interest map: which homes buyers look at, love and ask for, against what is left to sell (`property/interest.py`, D61).
+- [x] The practice room: rehearsing a meeting with a made-up buyer, by fixed rules, at no cost (`src/practice.ts`, D62).
 - [x] Deliveries recorded against their purchase order, material used on site, and what each store holds now (D54).

@@ -52,6 +52,8 @@ const businessGroups: { title: string; items: NavItem[] }[] = [
     items: [
       { label: 'Studio', to: '/prime-os/studio', icon: 'lucide-sparkles' },
       { label: 'Meetings', to: '/prime-os/meetings', icon: 'lucide-messages-square' },
+      { label: 'Interest Map', to: '/prime-os/interest', icon: 'lucide-grid-3x3' },
+      { label: 'Practice Room', to: '/prime-os/practice', icon: 'lucide-mic' },
       { label: 'CRM', to: '/prime-os/crm', icon: 'lucide-users' },
       {
         label: 'Sales Pipeline',
