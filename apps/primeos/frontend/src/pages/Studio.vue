@@ -1945,11 +1945,11 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                   <ul class="max-h-[30rem] divide-y divide-gray-100 overflow-auto">
                     <li v-for="f in floorsTopDown" :key="f.tower + f.floor">
                       <button type="button" class="po-floor-row" @click="openLevel(f)">
-                        <span class="font-semibold text-gray-900">{{ f.tower ? f.tower + ' · ' : '' }}{{ levelLabel(f.floor, f.span) }}</span>
-                        <span class="flex items-center gap-1" aria-hidden="true">
+                        <span class="whitespace-nowrap font-semibold text-gray-900">{{ f.tower ? f.tower + ' · ' : '' }}{{ levelLabel(f.floor, f.span) }}</span>
+                        <span class="flex flex-wrap items-center justify-end gap-1" aria-hidden="true">
                           <i v-for="u in onLevel(f)" :key="u.name" class="po-dot" :class="tile[u.status]" />
                         </span>
-                        <span class="text-sm text-gray-600">{{ count(onLevel(f), 'Available') }} / {{ onLevel(f).length }}</span>
+                        <span class="whitespace-nowrap text-sm text-gray-600">{{ count(onLevel(f), 'Available') }} / {{ onLevel(f).length }}</span>
                       </button>
                     </li>
                     <li v-if="!floorsTopDown.length" class="px-5 py-6 text-sm text-gray-500">No floors yet.</li>

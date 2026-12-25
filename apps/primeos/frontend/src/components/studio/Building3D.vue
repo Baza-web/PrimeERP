@@ -993,6 +993,24 @@ function townWindows() {
   }
   return { day: draw(false), lit: draw(true) }
 }
+// The eye goes round the building through the town, so a tower it meets would fill the whole picture.
+// What stands nearer to the eye than half way to the building fades away, in fine dots.
+const TOWN = /^(tw_|low|slab|white|dglass|wall|conc|steel)/
+const nearEye = { value: 0 }
+function stepAside(material: THREE.Material) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.nearEye = nearEye
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float nearEye;')
+      .replace(
+        '#include <clipping_planes_fragment>',
+        `#include <clipping_planes_fragment>
+        float seen = smoothstep(nearEye * 0.78, nearEye, 1.0 / gl_FragCoord.w);
+        if (seen < 0.996 && seen <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;`,
+      )
+  }
+  material.customProgramCacheKey = () => 'step-aside'
+}
 let coming: string | null = null // the drawing asked for and not here yet
 function standIn() {
   const src = setting()
@@ -1030,6 +1048,7 @@ function standIn() {
         material.emissiveMap = panes.lit
         town.push(material)
       }
+      if (TOWN.test(material.name)) stepAside(material)
       const copy = at.length > 1 ? new THREE.InstancedMesh(mesh.geometry, material, at.length) : new THREE.Mesh(mesh.geometry, material)
       if (at.length > 1) at.forEach((m, i) => (copy as THREE.InstancedMesh).setMatrixAt(i, m))
       else copy.applyMatrix4(at[0])
@@ -1755,6 +1774,7 @@ onMounted(() => {
     settle(now)
     fade()
     if (!flight) controls.update()
+    nearEye.value = camera.position.distanceTo(controls.target) * 0.5
     renderer!.render(scene, camera)
   }
   tick()

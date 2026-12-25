@@ -57,10 +57,16 @@ const emit = defineEmits<{ open: [target: string]; save: [pins: RoomPin[]]; canc
 // film before it) is kept above the list, so the list never lies over the home.
 const bar = ref<HTMLElement | null>(null)
 const barHeight = ref(0)
+const frame = ref<HTMLElement | null>(null)
+const frameWidth = ref(900)
 let watchBar: ResizeObserver | null = null
 onMounted(() => {
   if (!bar.value || typeof ResizeObserver === 'undefined') return
-  watchBar = new ResizeObserver(() => { barHeight.value = Math.round(bar.value?.offsetHeight || 0) })
+  watchBar = new ResizeObserver(() => {
+    barHeight.value = Math.round(bar.value?.offsetHeight || 0)
+    frameWidth.value = frame.value?.offsetWidth || frameWidth.value
+  })
+  if (frame.value) watchBar.observe(frame.value)
   watchBar.observe(bar.value)
 })
 onBeforeUnmount(() => watchBar?.disconnect())
@@ -181,14 +187,14 @@ watch(
 )
 const shown = computed(() => (props.editing ? draft.value : props.pins))
 // Where the name of each pin goes, so no name lies on another pin or name: right of its pin, left of it, or
-// only when the pin is pointed at (every room is in the list under the picture as well). In percent of a
-// picture about 900 wide, which is the smallest that shows names at all.
+// only when the pin is pointed at (every room is in the list under the picture as well). In percent of the
+// picture, which is at most reckoned 900 wide: the picture of a whole home is square and far narrower.
 const nameAt = computed(() => {
   const dots = shown.value.map((p) => ({ x0: p.x - 1.4, x1: p.x + 1.4, y0: p.y - 2.4, y1: p.y + 2.4 }))
   const taken = [...dots]
   return shown.value.map((p, i) => {
     if (props.editing) return ''
-    const wide = (p.label.length * 7.4 + 26) / 9
+    const wide = (p.label.length * 7.4 + 26) / (Math.min(900, frameWidth.value) / 100)
     for (const [side, x0] of [['', p.x + 1.7], ['is-left', p.x - 1.7 - wide]] as const) {
       const box = { x0, x1: x0 + wide, y0: p.y - 3, y1: p.y + 3 }
       if (box.x0 < 0.5 || box.x1 > 99.5) continue // it would be cut off at the edge of the picture
@@ -234,7 +240,7 @@ function place(event: MouseEvent) {
     </Transition>
 
     <!-- the picture and its pins -->
-    <div v-show="phase === 'picture'" class="po-cutaway-frame" :class="{ 'po-cutaway-rise': !reduceMotion && !editing && !landed, 'is-ready': cut }">
+    <div v-show="phase === 'picture'" ref="frame" class="po-cutaway-frame" :class="{ 'po-cutaway-rise': !reduceMotion && !editing && !landed, 'is-ready': cut }">
       <div
         class="po-cutaway-picture"
         :class="{ 'po-cutaway-placing': editing, 'is-diving': zoom }"
