@@ -178,6 +178,7 @@ const routes = [
       { path: 'trial-balance', component: () => import('../pages/accounts/TrialBalance.vue') },
       { path: 'profit-and-loss', component: () => import('../pages/accounts/ProfitAndLoss.vue') },
       { path: 'balance-sheet', component: () => import('../pages/accounts/BalanceSheet.vue') },
+      { path: 'budgets', component: () => import('../pages/accounts/Budgets.vue') },
       { path: 'cash-flow', component: () => import('../pages/accounts/CashFlow.vue') },
       { path: 'customer-ageing', component: () => import('../pages/accounts/Ageing.vue'), props: { side: 'Customer' } },
       { path: 'supplier-ageing', component: () => import('../pages/accounts/Ageing.vue'), props: { side: 'Supplier' } },

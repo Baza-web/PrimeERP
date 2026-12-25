@@ -161,6 +161,7 @@ permission_query_conditions = {
 has_permission = {
 	"*": ["primeos.plans.has_permission", "primeos.prime_os.staff.has_permission"],
 	"Tenant": "primeos.saas_platform.api.tenant_has_permission",
+	"File": "primeos.accounts_desk.receipts.has_permission",
 	"Platform Enquiry": "primeos.saas_platform.api.tenant_has_permission",
 	"Tenant Check Run": "primeos.saas_platform.api.tenant_has_permission",
 	"Support Ticket": "primeos.saas_platform.api.tenant_has_permission",
@@ -193,6 +194,7 @@ fixtures = [
 				"name",
 				"in",
 				[
+					"Budget-primeos_limit",
 					"Contract-company",
 					"Issue-prime_property_unit",
 					"Lead-prime_project",
@@ -240,6 +242,8 @@ doc_events = {
 		"on_submit": "primeos.prime_os.collections.receipt_submitted",
 		"on_cancel": "primeos.prime_os.collections.receipt_cancelled",
 	},
+	"GL Entry": {"on_submit": "primeos.accounts_desk.budgets.check_limit"},
+	"File": {"validate": "primeos.accounts_desk.receipts.keep_with_entry"},
 	"Project": {
 		"validate": [
 			"primeos.prime_os.project_budget.validate_project_budget",

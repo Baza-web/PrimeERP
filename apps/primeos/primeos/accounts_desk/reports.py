@@ -14,6 +14,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt, formatdate, getdate, nowdate
 
+from primeos.accounts_desk import receipts
 from primeos.accounts_desk.access import currency_of, dates, guard, one_account, one_company
 
 AGES = ("30", "60", "90", "120")
@@ -111,6 +112,7 @@ def general_ledger(
 		_party(party_type, party)
 	running = bool(accounts or party)
 	out = ledger_rows(gl_report(company, start, end, accounts, party_type, party, voucher_no), running)
+	receipts.count(out["rows"])
 	return {**out, "company": company, "currency": currency_of(company), "from": start, "to": end, "accounts": accounts}
 
 

@@ -8,6 +8,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, add_months, flt, get_first_day, get_last_day, getdate, nowdate
 
+from primeos.accounts_desk import budgets
 from primeos.accounts_desk.access import companies, currency_of, dates, guard, has_access, is_on, one_company
 from primeos.accounts_desk.reports import aged_parties
 
@@ -32,6 +33,7 @@ def context():
 			"post": can("Journal Entry", "submit"),
 			"account": can("Account"),
 			"asset": can("Asset"),
+			"budget": can("Budget") and can("Budget", "submit"),
 			"bank_account": can("Bank Account"),
 			"statement": can("Bank Transaction") and can("Bank Transaction", "submit"),
 			"sales_tax": can("Sales Taxes and Charges Template"),
@@ -105,6 +107,10 @@ def _attention(names, cash, owed, owing):
 	if owing["overdue"]:
 		add("warn", _("{0} suppliers are waiting past their due date.").format(owing["overdue"])
 			if owing["overdue"] > 1 else _("1 supplier is waiting past the due date."), "supplier-ageing")
+	over = budgets.passed(names)
+	if over:
+		add("warn", _("{0} budgets for this year have been passed.").format(over)
+			if over > 1 else _("1 budget for this year has been passed."), "budgets")
 	for doctype in DRAFTS:
 		if not frappe.has_permission(doctype, "read"):
 			continue

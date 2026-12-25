@@ -418,7 +418,8 @@ Each feature is built as a complete vertical slice: database → backend service
 - [x] Accounts department: overview, payments, petty cash, bank reconciliation, journals, ledger, chart, trial
   balance, P&L, balance sheet, cash flow, ageing, statements, fixed assets, tax rates, health check; switched on per
   site, access per person from the Admin Panel.
-- [ ] Accounts: budgets; receipt photos on expenses; foreign-currency payments on this screen.
+- [x] Accounts: photos of receipts on expenses and entries; budgets for a year, whole company or one project (D65).
+- [ ] Accounts: foreign-currency payments on this screen.
 - [x] Subscriptions open and close features, on the server and in the menu (`plans.py`).
 - [x] Support desk on the console: an email becomes a ticket, an agent drafts, the owner sends. Needs a mailbox.
 - [x] Sample data for every department, removable in one step; nightly logic checks shown only to the platform owner.

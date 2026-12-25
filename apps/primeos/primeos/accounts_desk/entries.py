@@ -15,6 +15,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, fmt_money, getdate, nowdate
 
+from primeos.accounts_desk import budgets, receipts
 from primeos.accounts_desk.access import companies, currency_of, dates, guard, one_account, one_company
 from primeos.accounts_desk.reports import _party
 
@@ -74,6 +75,7 @@ def entry(voucher_type: str, voucher_no: str):
 		"date": lines[0].posting_date if lines else None, "lines": lines, "facts": [], "source": None,
 		"remarks": next((r.remarks for r in lines if r.remarks and r.remarks != "No Remarks"), ""),
 		"status": None, "can": {"submit": False, "cancel": False, "delete": False, "edit": False}, "readable": readable,
+		"files": [],
 	}
 	if not readable:
 		return out
@@ -81,9 +83,11 @@ def entry(voucher_type: str, voucher_no: str):
 	out["status"] = STATUS[doc.docstatus]
 	out["date"] = doc.get("posting_date") or doc.get("transaction_date") or doc.get("purchase_date") or out["date"]
 	out["by"], out["made"] = frappe.db.get_value("User", doc.owner, "full_name") or doc.owner, doc.creation
+	out["files"] = receipts.files(voucher_type, doc.name, doc.docstatus)
+	out["can"]["attach"] = doc.docstatus < 2 and bool(frappe.has_permission(voucher_type, "write", doc))
 	if voucher_type in OURS:
 		allowed = lambda ptype: bool(frappe.has_permission(voucher_type, ptype, doc))  # noqa: E731
-		out["can"] = {
+		out["can"] |= {
 			"submit": doc.docstatus == 0 and allowed("submit"), "cancel": doc.docstatus == 1 and allowed("cancel"),
 			"delete": doc.docstatus == 0 and allowed("delete"),
 			"edit": voucher_type == "Journal Entry" and doc.docstatus == 0 and allowed("write") and all_shown(doc),
@@ -153,8 +157,7 @@ def _ours(voucher_type, voucher_no, ptype):
 def submit_entry(voucher_type: str, voucher_no: str):
 	"""Post a draft to the ledger."""
 	doc = _ours(voucher_type, voucher_no, "submit")
-	doc.submit()
-	return {"voucher_type": voucher_type, "voucher_no": doc.name}
+	return {"voucher_type": voucher_type, "voucher_no": doc.name, "warnings": budgets.post(doc)}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -162,7 +165,7 @@ def cancel_entry(voucher_type: str, voucher_no: str):
 	"""Take an entry back out of the ledger. ERPNext keeps the document, marked cancelled; a
 	payment that was received in Collections comes off its instalment as well (collections.py)."""
 	doc = _ours(voucher_type, voucher_no, "cancel")
-	doc.cancel()
+	budgets.post(doc, "cancel")
 	return {"voucher_type": voucher_type, "voucher_no": doc.name}
 
 
@@ -202,6 +205,7 @@ def payments(
 	for r in rows:
 		r.amount = flt(r.base_received_amount if r.payment_type == "Receive" else r.base_paid_amount, 2)
 		r.status = STATUS[r.docstatus]
+	receipts.count(rows, name_key="name", voucher_type="Payment Entry")
 	total = lambda k: flt(sum(r.amount for r in rows if r.docstatus == 1 and r.payment_type == k), 2)  # noqa: E731
 	currencies = sorted({currency_of(c) for c in names})
 	return {
@@ -363,6 +367,7 @@ def journals(
 		r.debits = list(dict.fromkeys(s.account for s in sides.get(r.name, []) if flt(s.debit)))
 		r.credits = list(dict.fromkeys(s.account for s in sides.get(r.name, []) if flt(s.credit)))
 		r.remarks = r.user_remark or r.pop("remark") or ""
+	receipts.count(rows, name_key="name", voucher_type="Journal Entry")
 	currencies = sorted({currency_of(c) for c in names})
 	return {"rows": rows, "from": start, "to": end, "limited": len(rows) == LISTED,
 		"currency": currencies[0] if len(currencies) == 1 else None, "kinds": JOURNALS}
@@ -381,7 +386,7 @@ def journal_draft(name: str):
 		"modified": str(doc.modified), "draft": doc.docstatus == 0,
 		"lines": [
 			{"account": r.account, "party_type": r.party_type, "party": r.party, "debit": flt(r.debit, 2),
-				"credit": flt(r.credit, 2), "remark": r.user_remark}
+				"credit": flt(r.credit, 2), "remark": r.user_remark, "project": r.project}
 			for r in doc.accounts
 		],
 	}
@@ -439,7 +444,8 @@ def make_journal(company, day, kind, lines, remark=None, reference_no=None, refe
 			party = {"party_type": r.party_type, "party": r.party}
 		doc.append("accounts", {
 			"account": account.name, "debit_in_account_currency": debit, "credit_in_account_currency": credit,
-			"cost_center": r.cost_center or centre, "user_remark": (r.remark or "").strip() or None, **party,
+			"cost_center": r.cost_center or centre, "user_remark": (r.remark or "").strip() or None,
+			"project": budgets.one_project(r.project, company), **party,
 		})
 	if len(doc.accounts) < 2:
 		frappe.throw(_("An entry has at least two lines: what was debited, and what was credited."))
@@ -461,9 +467,8 @@ def save_journal(
 		name, modified,
 	)
 	doc.save()
-	if cint(post):
-		doc.submit()
-	return {"voucher_type": "Journal Entry", "voucher_no": doc.name, "posted": doc.docstatus == 1}
+	warnings = budgets.post(doc) if cint(post) else []
+	return {"voucher_type": "Journal Entry", "voucher_no": doc.name, "posted": doc.docstatus == 1, "warnings": warnings}
 
 
 # ---- petty cash -----------------------------------------------------------------------------
@@ -492,10 +497,11 @@ def petty_cash(company: str):
 @frappe.whitelist(methods=["POST"])
 def spend(
 	company: str, account: str, expense_account: str, amount: float | str | int, remark: str,
-	posting_date: str | None = None, reference_no: str | None = None,
+	posting_date: str | None = None, reference_no: str | None = None, project: str | None = None,
 ):
 	"""An expense paid from cash or straight from the bank: one posted Journal Entry."""
 	company = one_company(company)
+	project = budgets.one_project(project, company)
 	paid_from = one_account(account, company, ("Cash", "Bank"))
 	spent_on = one_account(expense_account, company)
 	if spent_on.root_type != "Expense":
@@ -511,9 +517,10 @@ def spend(
 	doc = make_journal(company, day_of(posting_date), "Bank Entry" if bank else "Cash Entry", [
 		frappe._dict(account=spent_on.name, debit=amount), frappe._dict(account=paid_from.name, credit=amount),
 	], remark, reference_no)
+	for line in doc.accounts:
+		line.project = project
 	doc.insert()
-	doc.submit()
-	return {"voucher_type": "Journal Entry", "voucher_no": doc.name}
+	return {"voucher_type": "Journal Entry", "voucher_no": doc.name, "warnings": budgets.post(doc)}
 
 
 @frappe.whitelist(methods=["POST"])

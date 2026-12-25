@@ -13,6 +13,7 @@ import {
   ledgerLink,
   money,
   openEntry,
+  tell,
   opened,
   range,
   short,
@@ -20,6 +21,7 @@ import {
 } from '../../accounts'
 import { confirmAct } from '../../confirm'
 import { deskUrl } from '../../docActions'
+import Papers from './Papers.vue'
 import ReportState from './ReportState.vue'
 
 // One document in the ledger: both its sides, what it is, and what may be done with it here.
@@ -41,7 +43,7 @@ function post() {
     message: 'It goes into the ledger and counts in every figure from then on.',
     confirmLabel: 'Post',
     done: `${voucher_no} is posted.`,
-    action: () => ask('entries.submit_entry', { voucher_type, voucher_no }),
+    action: () => ask('entries.submit_entry', { voucher_type, voucher_no }).then(tell),
     then: () => changed.value++,
   })
 }
@@ -142,6 +144,14 @@ function ledger(account: string) {
             </dd>
           </div>
         </dl>
+        <Papers
+          v-if="e.readable && (e.files.length || e.can.attach)"
+          :key="e.voucher_no"
+          :type="e.voucher_type"
+          :no="e.voucher_no"
+          :files="e.files"
+          :may-add="!!e.can.attach"
+        />
         <p v-if="!ours && e.readable" class="mt-4 text-[13px]" style="color: var(--po-muted)">
           This was not made in Accounts, so it is changed where it was made.
           <a class="po-link" :href="deskUrl(e.voucher_type, e.voucher_no)" target="_blank" rel="noopener">Open the document</a>

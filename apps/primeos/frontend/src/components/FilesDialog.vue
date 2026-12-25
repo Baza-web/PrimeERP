@@ -2,10 +2,9 @@
 import { ref, watch } from 'vue'
 import { call, createResource, Dialog, toast } from 'frappe-ui'
 import { errorMessage } from '../docActions'
+import { fileSize, uploadTo } from '../files'
 
 // The files kept with one record: a scanned contract, a buyer's ID, a signed handover sheet.
-// Uploads go through Frappe's own upload, which asks for write access to the record; every file
-// is private, so only people who may open the record can open it.
 const props = defineProps<{ modelValue: boolean; doctype: string; name: string; title?: string; mayAdd?: boolean }>()
 const emit = defineEmits<{ 'update:modelValue': [open: boolean] }>()
 
@@ -30,27 +29,8 @@ async function add(list: FileList | null | undefined) {
   error.value = ''
   for (const file of Array.from(list)) {
     busy.value = file.name
-    const body = new FormData()
-    body.append('file', file, file.name)
-    body.append('is_private', '1')
-    body.append('doctype', props.doctype)
-    body.append('docname', props.name)
     try {
-      const res = await fetch('/api/method/upload_file', {
-        method: 'POST',
-        headers: { Accept: 'application/json', 'X-Frappe-CSRF-Token': (window as any).csrf_token || '' },
-        body,
-      })
-      if (!res.ok) {
-        const said = await res.json().catch(() => ({}))
-        let words = res.status === 413 ? 'The file is too large.' : res.status >= 500 ? 'It could not be read. The file may be damaged.' : ''
-        try {
-          words = words || JSON.parse(JSON.parse(said._server_messages)[0]).message
-        } catch {
-          // no message came with it
-        }
-        throw new Error(words || (res.status === 403 ? 'You may not add files to this record.' : 'It could not be uploaded.'))
-      }
+      await uploadTo(props.doctype, props.name, file)
       toast.success(`${file.name} added`)
     } catch (e) {
       error.value = `${file.name}: ${errorMessage(e)}`
@@ -72,10 +52,6 @@ async function remove(row: { name: string; file_name: string }) {
   }
   removing.value = ''
   reload()
-}
-
-function size(bytes: number) {
-  return bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round((bytes || 0) / 1024))} KB`
 }
 </script>
 
@@ -109,7 +85,7 @@ function size(bytes: number) {
         <li v-for="f in files.data" :key="f.name" class="flex items-center gap-2 py-1">
           <a :href="f.file_url" target="_blank" rel="noopener" class="min-w-0 flex-1 py-2">
             <span class="block truncate text-sm font-medium text-indigo-700">{{ f.file_name }}</span>
-            <span class="block text-xs text-gray-500">{{ size(f.file_size) }} · {{ String(f.creation).slice(0, 10) }}</span>
+            <span class="block text-xs text-gray-500">{{ fileSize(f.file_size) }} · {{ String(f.creation).slice(0, 10) }}</span>
           </a>
           <button
             v-if="f.mine"

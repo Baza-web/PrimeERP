@@ -242,6 +242,70 @@ button.acc-line:hover {
   font-size: 13.5px;
   color: #7c3a06;
 }
+.acc-paper {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--po-line);
+  border-radius: 12px;
+  padding: 8px 10px;
+}
+.acc-paper img,
+.acc-paper-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  background: var(--po-brand-soft);
+  color: var(--po-brand-strong);
+  object-fit: cover;
+}
+.acc-pick {
+  cursor: pointer;
+}
+.acc-pick:focus-within {
+  outline: 2px solid var(--po-brand);
+  outline-offset: 2px;
+}
+/* a desk has no camera to point at a receipt */
+.acc-pick-camera {
+  display: none;
+}
+@media (pointer: coarse) {
+  .acc-pick-camera {
+    display: inline-flex;
+  }
+}
+/* How much of a budget is used; the dark line is how much of the year has gone. */
+.acc-meter {
+  position: relative;
+  display: block;
+  width: 110px;
+  height: 10px;
+  border-radius: 4px;
+  background: #eceef6;
+}
+.acc-meter i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+.acc-meter b {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 16px;
+  background: #1f2440;
+}
+.acc-clip {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  color: var(--po-muted);
+}
 .acc-print-only {
   display: none;
 }

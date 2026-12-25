@@ -773,3 +773,24 @@ lines and laid beside its brochure page on a metre grid: walls, doors, windows, 
 - Whoever may read a payment plan (sales and finance) sees the buyer's number for this list and may write a reminder down. Receiving the
   money stays with the finance roles.
 - Buyers of a hidden project are still listed: they owe their instalments all the same.
+
+## D65 — Receipts on expenses, and budgets
+
+- A receipt is an ordinary private attachment on the Journal Entry or Payment Entry (`accounts_desk/receipts.py`), so whoever may open the
+  entry may open it and nobody else. The photo is made smaller in the browser before it is sent (2,200 pixels on the long side), which keeps
+  it readable and a tenth of the size. An expense is posted first and its photo added after: a photo that fails never undoes a posting, and
+  the entry opens so that it can be added again.
+- Once an entry is posted its papers are evidence: only someone with full access to Accounts takes one off, and ERPNext writes that in the
+  entry's history. On a draft, whoever added it may. The rule is on the File itself (`has_permission` for deleting, `validate` for moving),
+  so ERPNext's own screens keep it too. It is not in `on_trash`: by then the picture is already gone from the disk.
+- A receipt is never demanded. The health check lists the expenses of the last 90 days that have none, as work waiting, not as an error.
+- A budget is an ERPNext Budget (`accounts_desk/budgets.py`). "The whole company" is the company's top cost centre; the other choice is one
+  project. A change cancels the old budget and posts another, so what was agreed before can be looked up.
+- By default a budget that is passed only says so. "Do not let it be posted" makes it a limit (`primeos_limit`), chosen for each one because
+  it stops supplier bills and stock entries on that account too. The limit is checked by us on every ledger line (`check_limit`), not by
+  ERPNext's "Stop": that one adds up only the branch the line is for, so two branches could each spend the whole of it, and it refuses
+  even an entry that takes a cost back. A budget made in ERPNext with its own "Stop" still works as ERPNext does it.
+- Purchase orders are not counted against budgets here.
+- Only someone with full access to Accounts (Accounts Manager) sets a budget. Everyone in Accounts sees how each one stands: they already
+  see every figure behind it.
+- An expense can name the project it was for, so that a project's budget counts it.

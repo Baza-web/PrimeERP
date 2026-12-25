@@ -8,6 +8,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt, nowdate
 
+from primeos.accounts_desk import receipts
 from primeos.accounts_desk.access import currency_of, one_company
 from primeos.accounts_desk.api import cash_and_bank
 
@@ -20,6 +21,7 @@ def health(company: str):
 	checks = [
 		_balanced(company), _each_entry(company), _party_ledger(company), _invoices_posted(company), _party_named(company),
 		_opening(company), _cash_below_zero(company), _drafts(company), _bank_lines(company),
+		_receipts(company),
 	]
 	return {"checks": checks, "company": company, "currency": currency_of(company),
 		"wrong": sum(c["state"] == "bad" for c in checks), "waiting": sum(c["state"] == "wait" for c in checks)}
@@ -164,4 +166,14 @@ def _bank_lines(company):
 		{"text": _("{0} lines from the bank are not matched to an entry.").format(n) if n
 			else _("No line from the bank is waiting to be matched.")},
 		section="bank-reconciliation",
+	)
+
+
+def _receipts(company):
+	rows = receipts.without(company)
+	return _check(
+		_("Expenses have their receipts"), "wait" if rows else "good",
+		{"text": _("These were paid in the last {0} days and nobody has added a receipt. Open one to add its photo.").format(receipts.RECENT)
+			if rows else _("Each expense of the last {0} days has a paper with it.").format(receipts.RECENT)},
+		_vouchers(rows),
 	)

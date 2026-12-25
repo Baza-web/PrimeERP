@@ -15,7 +15,7 @@ from erpnext.accounts.utils import get_balance_on
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, flt, getdate, nowdate
 
-from primeos.accounts_desk import access, api, bank, entries, health, people, reports, setup
+from primeos.accounts_desk import access, api, bank, budgets, entries, health, people, receipts, reports, setup
 from primeos.prime_os.collections import receive_payment
 
 ONE, TWO = "Accounts Desk Check One", "Accounts Desk Check Two"
@@ -24,8 +24,10 @@ USERS = {
 	"limited": ("accounts.desk.limited@primeerp.test", ["Accounts User"]),
 	"outsider": ("accounts.desk.outsider@primeerp.test", ["Sales Manager", "Finance Manager"]),
 	"owner": ("accounts.desk.owner@primeerp.test", ["Super Admin"]),
+	"manager": ("accounts.desk.manager@primeerp.test", ["Accounts Manager"]),
+	"colleague": ("accounts.desk.colleague@primeerp.test", ["Accounts User"]),
 }
-MODULES = (api, reports, entries, bank, setup, health, people)
+MODULES = (api, reports, entries, bank, setup, health, people, budgets, receipts)
 # what a person without access may still ask: the menu's own question, which answers no
 OPEN_TO_ASK = {"context"}
 START, TODAY = "2026-01-01", nowdate()
@@ -455,6 +457,179 @@ class TestAccountsDesk(FrappeTestCase):
 		box = entries.petty_cash(ONE)["accounts"][0]
 		self.assertEqual((box.balance, len(box.counts)), (7_400, 2))
 		self.assertNotIn("<b>", box.counts[0].content)
+
+	# ---- receipts ---------------------------------------------------------------------------
+
+	def photo(self, name, doctype="Journal Entry"):
+		return frappe.get_doc({"doctype": "File", "file_name": "receipt.txt", "content": frappe.generate_hash(), "is_private": 1,
+			"attached_to_doctype": doctype, "attached_to_name": name}).insert().name
+
+	def test_a_receipt_stays_with_the_expense(self):
+		self.journal(self.cash, "Capital Stock - ADK1", 10_000)
+		name = entries.spend(ONE, self.cash, self.rent, 2_500, "Water bottles")["voucher_no"]
+		missing = lambda: [r["voucher_no"] for r in health.health(ONE)["checks"][-1]["rows"]]  # noqa: E731
+		self.assertEqual(missing(), [name])
+		self.assertEqual(entries.entry("Journal Entry", name)["can"]["attach"], True)
+		photo = self.photo(name)
+		self.assertEqual(missing(), [])
+		opened = entries.entry("Journal Entry", name)["files"]
+		self.assertEqual([(f.name, f.can_remove) for f in opened], [(photo, False)])
+		self.assertEqual({r["voucher_no"]: r["files"] for r in reports.general_ledger(ONE, TODAY, TODAY, self.cash)["rows"]}[name], 1)
+		self.assertEqual({r.name: r.files for r in entries.journals(ONE, TODAY, TODAY)["rows"]}[name], 1)
+		# posted: the person who added it may not take it off, someone with full access may
+		with self.assertRaises(frappe.PermissionError):
+			receipts.remove_file(photo)
+		# nor by any other door
+		from frappe.desk.form.utils import remove_attach
+		with patch.dict(frappe.local.form_dict, {"fid": photo}), self.assertRaises(frappe.PermissionError):
+			remove_attach()
+		self.assertTrue(frappe.get_doc("File", photo).exists_on_disk())
+		moved = frappe.get_doc("File", photo)
+		moved.attached_to_name = self.journal(self.rent, self.cash, 5, post=0)
+		with self.assertRaises(frappe.PermissionError):
+			moved.save()
+		self.as_("outsider")
+		with self.assertRaises(frappe.PermissionError):
+			receipts.remove_file(photo)
+		self.as_("manager")
+		receipts.remove_file(photo)
+		self.assertFalse(frappe.db.exists("File", photo))
+
+	def test_a_drafts_receipt_is_its_owners(self):
+		draft = self.journal(self.rent, self.cash, 5, post=0)
+		photo = self.photo(draft)
+		self.as_("colleague")
+		with self.assertRaises(frappe.PermissionError):
+			receipts.remove_file(photo)
+		self.as_("user")
+		receipts.remove_file(photo)
+		self.assertEqual(entries.entry("Journal Entry", draft)["files"], [])
+
+	def test_another_companys_receipt_and_other_files_are_refused(self):
+		name = entries.save_journal(TWO, [{"account": "Cash - ADK2", "debit": 5}, {"account": "Sales - ADK2", "credit": 5}])["voucher_no"]
+		photo = self.photo(name)
+		self.as_("limited")
+		with self.assertRaises(frappe.PermissionError):
+			receipts.remove_file(photo)
+		self.as_("manager")
+		loose = frappe.get_doc({"doctype": "File", "file_name": "loose.txt", "content": "x", "is_private": 1}).insert().name
+		with self.assertRaises(frappe.PermissionError):
+			receipts.remove_file(loose)
+
+	# ---- budgets ----------------------------------------------------------------------------
+
+	def year(self):
+		return budgets.year_of(TODAY, ONE).name
+
+	def test_a_budget_is_set_changed_and_taken_away(self):
+		self.some_books()
+		with self.assertRaises(frappe.PermissionError):
+			budgets.set_budget(ONE, self.year(), self.rent, 100_000)
+		self.as_("manager")
+		first = budgets.set_budget(ONE, self.year(), self.rent, 100_000)["budget"]
+		self.as_("user")  # everyone in Accounts sees how it stands
+		got = budgets.budgets(ONE)
+		# a journal of 45,000.55 and a supplier's bill of 30,000
+		self.assertEqual([(r.account, r.amount, r.spent, r.left, r.on) for r in got["rows"]],
+			[(self.rent, 100_000, 75_000.55, 24_999.45, "")])
+		self.assertEqual(got["unplanned"], [])
+		self.as_("manager")
+		with self.assertRaises(frappe.ValidationError):  # only one for each account
+			budgets.set_budget(ONE, self.year(), self.rent, 5)
+		second = budgets.set_budget(ONE, self.year(), self.rent, 90_000, action="Stop", budget=first)["budget"]
+		self.assertEqual(frappe.db.get_value("Budget", second, "amended_from"), first)
+		with self.assertRaises(frappe.ValidationError):  # the one opened before is out of date
+			budgets.set_budget(ONE, self.year(), self.rent, 80_000, budget=first)
+		budgets.set_budget(ONE, self.year(), self.rent, 0, budget=second)
+		got = budgets.budgets(ONE)
+		self.assertEqual((got["rows"], [r["account"] for r in got["unplanned"]]), ([], [self.rent]))
+		for account, amount in ((self.sales, 10), (self.rent, -1), (self.rent, 0), ("Indirect Expenses - ADK1", 10)):
+			with self.assertRaises(frappe.ValidationError):
+				budgets.set_budget(ONE, self.year(), account, amount)
+
+	def test_a_budget_warns_or_stops(self):
+		self.journal(self.cash, "Capital Stock - ADK1", 10_000)
+		self.as_("manager")
+		name = budgets.set_budget(ONE, self.year(), self.rent, 1_000)["budget"]
+		self.as_("user")
+		self.assertEqual(entries.spend(ONE, self.cash, self.rent, 900, "Rent")["warnings"], [])
+		said = entries.spend(ONE, self.cash, self.rent, 200, "Rent")["warnings"]
+		self.assertEqual(len(said), 1)
+		self.assertIn("Office Rent is over its budget", said[0])
+		self.assertIn("budgets", [a["section"] for a in api.overview(ONE)["attention"]])
+		self.as_("manager")
+		budgets.set_budget(ONE, self.year(), self.rent, 1_200, action="Stop", budget=name)
+		self.as_("user")
+		with self.assertRaisesRegex(budgets.OverLimit, "Office Rent has a limit of"):
+			entries.spend(ONE, self.cash, self.rent, 200, "Rent")
+
+	def test_a_limit_counts_every_branch_and_every_kind_of_document(self):
+		self.journal(self.cash, "Capital Stock - ADK1", 10_000)
+		frappe.set_user("Administrator")
+		branch = frappe.get_doc({"doctype": "Cost Center", "cost_center_name": "Branch", "company": ONE,
+			"parent_cost_center": budgets.top_centre(ONE)}).insert().name
+		self.as_("manager")
+		budgets.set_budget(ONE, self.year(), self.rent, 1_000, action="Stop")
+		self.as_("user")
+		entries.spend(ONE, self.cash, self.rent, 600, "Head office")
+		lines = [{"account": self.rent, "debit": 600, "cost_center": branch}, {"account": self.cash, "credit": 600}]
+		with self.assertRaises(budgets.OverLimit):
+			entries.save_journal(ONE, lines, post=1)
+		with self.assertRaises(budgets.OverLimit):  # a supplier's bill, from its own screen
+			self.invoice(600, buying=True)
+
+	def test_a_limit_already_passed_lets_a_cost_come_back(self):
+		self.journal(self.cash, "Capital Stock - ADK1", 10_000)
+		wrong = entries.spend(ONE, self.cash, self.rent, 200, "Entered twice")["voucher_no"]
+		entries.spend(ONE, self.cash, self.rent, 5_000, "Rent")
+		self.as_("manager")
+		budgets.set_budget(ONE, self.year(), self.rent, 1_000, action="Stop")
+		self.as_("user")
+		entries.cancel_entry("Journal Entry", wrong)
+		self.journal(self.cash, self.rent, 50)
+		self.assertEqual(budgets.budgets(ONE)["rows"][0].spent, 4_950)
+
+	def test_a_year_kept_for_another_company_is_not_ours(self):
+		name = self.year()
+		frappe.set_user("Administrator")
+		doc = frappe.get_doc("Fiscal Year", name)
+		doc.append("companies", {"company": TWO})
+		doc.flags.ignore_validate = True
+		doc.save()
+		self.assertNotEqual((budgets.year_of(TODAY, ONE) or frappe._dict()).name, name)
+		self.assertEqual(budgets.year_of(TODAY, TWO).name, name)
+
+	def test_a_projects_budget_counts_only_the_project(self):
+		self.journal(self.cash, "Capital Stock - ADK1", 10_000)
+		frappe.set_user("Administrator")
+		project = frappe.get_doc({"doctype": "Project", "project_name": "Accounts Desk Site", "company": ONE}).insert().name
+		other = frappe.get_doc({"doctype": "Project", "project_name": "Accounts Desk Other Site", "company": TWO}).insert().name
+		self.as_("manager")
+		budgets.set_budget(ONE, self.year(), self.rent, 1_000)
+		budgets.set_budget(ONE, self.year(), self.rent, 500, project=project)
+		with self.assertRaises(frappe.ValidationError):
+			budgets.set_budget(ONE, self.year(), self.rent, 500, project=other)
+		self.as_("user")
+		entries.spend(ONE, self.cash, self.rent, 300, "Rent")
+		entries.spend(ONE, self.cash, self.rent, 100, "Site hut", project=project)
+		with self.assertRaises(frappe.ValidationError):
+			entries.spend(ONE, self.cash, self.rent, 100, "Site hut", project=other)
+		self.assertEqual({r.on: r.spent for r in budgets.budgets(ONE)["rows"]}, {"": 400, "Accounts Desk Site": 100})
+		# a copy of it is for the same project
+		copied = entries.journal_draft(entries.journals(ONE, TODAY, TODAY)["rows"][0].name)["lines"]
+		self.assertEqual({r["project"] for r in copied}, {project})
+		entries.save_journal(ONE, copied, post=1)
+		self.assertEqual({r.on: r.spent for r in budgets.budgets(ONE)["rows"]}["Accounts Desk Site"], 200)
+
+	def test_a_budget_made_in_erpnext_keeps_its_other_accounts(self):
+		self.as_("manager")
+		salary = "Salary - ADK1"
+		doc = frappe.get_doc({"doctype": "Budget", "company": ONE, "fiscal_year": self.year(), "budget_against": "Cost Center",
+			"cost_center": budgets.top_centre(ONE), "accounts": [{"account": self.rent, "budget_amount": 10}, {"account": salary, "budget_amount": 20}]})
+		doc.insert()
+		doc.submit()
+		budgets.set_budget(ONE, self.year(), self.rent, 15, budget=doc.name)
+		self.assertEqual({r.account: r.amount for r in budgets.budgets(ONE)["rows"]}, {self.rent: 15, salary: 20})
 
 	def bank_account(self):
 		if not frappe.db.exists("Bank", "Accounts Desk Bank"):

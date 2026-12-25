@@ -1,5 +1,6 @@
 import { computed, reactive, ref, watch } from 'vue'
-import { call } from 'frappe-ui'
+import { call, toast } from 'frappe-ui'
+import { addPapers } from './files'
 import { activeCompany } from './companyStore'
 import { errorMessage } from './docActions'
 import { session } from './session'
@@ -22,7 +23,7 @@ export const accounts = reactive({
   error: '',
 })
 
-export const ask = (method: string, args: Record<string, any> = {}) => call(`primeos.accounts_desk.${method}`, args)
+export const ask = (method: string, args: Record<string, any> = {}): Promise<any> => call(`primeos.accounts_desk.${method}`, args)
 
 let asking: Promise<void> | null = null
 
@@ -156,6 +157,28 @@ export const journalForm = ref<{ name?: string; copy?: boolean; kind?: string } 
 export const paymentForm = ref<{ kind: string; party_type?: string; party?: string; account?: string } | null>(null)
 export const expenseForm = ref<{ account?: string } | null>(null)
 
+/** Something was posted, and the server has more to say about it: a budget it went past. */
+export function tell(got: { warnings?: string[] }) {
+  // after "it is posted", so that this one is on top
+  for (const words of got.warnings || []) setTimeout(() => toast.warning(words, { duration: 12000 }), 300)
+  return got
+}
+
+/** An entry is in the ledger: say so, then add its papers. It is posted from here on, so a photo
+ * that will not go up must not look like an entry that failed: it opens, to add the photo again. */
+export async function posted(got: { voucher_type: string; voucher_no: string; warnings?: string[] }, papers: File[] = []) {
+  changed.value++
+  toast.success(`${got.voucher_no} is posted.${papers.length ? ' Adding its photo…' : ''}`)
+  tell(got)
+  if (!papers.length) return
+  const failed = await addPapers(got.voucher_type, got.voucher_no, papers)
+  changed.value++
+  if (failed.length < papers.length) toast.success(papers.length - failed.length === 1 ? 'Its photo is added.' : 'Its papers are added.')
+  if (!failed.length) return
+  toast.error(`${got.voucher_no} is posted, but ${failed.map((x) => x.name).join(', ')} could not be added: ${failed[0].why} Add it here again.`, { duration: 12000 })
+  openEntry(got.voucher_type, got.voucher_no)
+}
+
 resetView()
 
 // ---- words and figures --------------------------------------------------------------------------
@@ -251,6 +274,7 @@ export const SECTIONS: { title: string; items: Section[] }[] = [
       { slug: 'trial-balance', label: 'Trial balance', says: 'Every account, debits against credits.', icon: 'lucide-scale' },
       { slug: 'profit-and-loss', label: 'Profit and loss', says: 'What was earned, spent and left over.', icon: 'lucide-trending-up' },
       { slug: 'balance-sheet', label: 'Balance sheet', says: 'What the business owns and owes on a day.', icon: 'lucide-layers' },
+      { slug: 'budgets', label: 'Budgets', says: 'What may be spent this year, and how much is left.', icon: 'lucide-gauge' },
       { slug: 'cash-flow', label: 'Cash flow', says: 'Where the cash came from and went.', icon: 'lucide-waves' },
     ],
   },

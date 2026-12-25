@@ -113,7 +113,7 @@ function csv() {
           </thead>
           <tbody>
             <tr v-for="(r, i) in book.data.rows" :key="i">
-              <td class="whitespace-nowrap px-4 py-2"><button type="button" class="acc-open font-semibold" @click="openEntry(r.voucher_type, r.voucher_no)">{{ r.voucher_no }}</button></td>
+              <td class="whitespace-nowrap px-4 py-2"><button type="button" class="acc-open font-semibold" @click="openEntry(r.voucher_type, r.voucher_no)">{{ r.voucher_no }}</button><span v-if="r.files" class="acc-clip" :title="r.files === 1 ? '1 paper kept with it' : `${r.files} papers kept with it`"><span class="lucide-paperclip size-3.5" aria-hidden="true" /><span class="sr-only">Has papers</span></span></td>
               <td class="whitespace-nowrap px-4 py-2">{{ day(r.date) }}</td>
               <td class="px-4 py-2"><span class="line-clamp-2">{{ r.remarks || r.against }}</span></td>
               <td class="acc-num px-4 py-2" v-text="amount(r.debit)" />

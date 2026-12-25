@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { Dialog, toast } from 'frappe-ui'
-import { accounts, ask, changed, company, currency, journalForm, money, today } from '../../accounts'
+import { accounts, ask, changed, company, currency, journalForm, money, tell, today } from '../../accounts'
 import { errorMessage } from '../../docActions'
+import { projectName } from '../../projectNames'
 import LinkField from '../LinkField.vue'
 import AccountSelect, { accountRow } from './AccountSelect.vue'
 
@@ -16,6 +17,7 @@ interface Line {
   debit: string | number
   credit: string | number
   remark: string | null
+  project?: string | null // kept from the entry this one copies
 }
 const KINDS = [
   { value: 'Journal Entry', label: 'Adjustment', says: 'Any correction or entry between accounts.' },
@@ -126,16 +128,18 @@ async function save(post: boolean) {
       name: f.name || null,
       modified: f.modified || null,
       post: post ? 1 : 0,
-      lines: used.value.map(({ account, party_type, party, debit, credit, remark }) => ({
+      lines: used.value.map(({ account, party_type, party, debit, credit, remark, project }) => ({
         account,
         party_type: party ? party_type : null,
         party,
         debit: Number(debit || 0),
         credit: Number(credit || 0),
         remark,
+        project,
       })),
     })
     toast.success(post ? `${got.voucher_no} is posted.` : `${got.voucher_no} is kept as a draft.`)
+    tell(got)
     journalForm.value = null
     changed.value++
   } catch (e) {
@@ -188,6 +192,7 @@ async function save(post: boolean) {
                 @update:model-value="setAccount(l, $event)"
               />
               <LinkField v-if="needs(l)" v-model="l.party" :doctype="needs(l)" :placeholder="`Which ${needs(l).toLowerCase()}?`" />
+              <p v-if="l.project" class="mt-1 text-xs" style="color: var(--po-muted)">For {{ projectName(l.project) }}</p>
             </div>
             <input
               v-model="l.debit"

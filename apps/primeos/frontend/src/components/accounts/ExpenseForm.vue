@@ -1,20 +1,26 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { Dialog, toast } from 'frappe-ui'
-import { ask, changed, company, currency, expenseForm, today } from '../../accounts'
+import { Dialog } from 'frappe-ui'
+import { ask, company, currency, expenseForm, posted, today } from '../../accounts'
 import { errorMessage } from '../../docActions'
 import DialogActions from '../DialogActions.vue'
 import AccountSelect, { accountRow } from './AccountSelect.vue'
+import PaperTray from './PaperTray.vue'
 
 // An expense paid on the spot, from the cash box or the bank.
 const busy = ref(false)
 const error = ref('')
 const show = computed({ get: () => !!expenseForm.value, set: (v) => !v && !busy.value && (expenseForm.value = null) })
-const f = reactive({ account: '', expense: '', amount: '' as string | number, date: today(), remark: '', reference: '' })
+const f = reactive({ account: '', expense: '', amount: '' as string | number, date: today(), remark: '', reference: '', project: '' })
+const papers = ref<File[]>([])
+const projects = ref<{ name: string; project_name: string }[]>([])
 watch(expenseForm, (open) => {
   if (!open) return
   error.value = ''
-  Object.assign(f, { account: open.account || '', expense: '', amount: '', date: today(), remark: '', reference: '' })
+  Object.assign(f, { account: open.account || '', expense: '', amount: '', date: today(), remark: '', reference: '', project: '' })
+  papers.value = []
+  projects.value = []
+  ask('budgets.projects', { company: company.value }).then((rows) => (projects.value = rows)).catch(() => {})
 })
 const fromBank = computed(() => accountRow(company.value, f.account)?.account_type === 'Bank')
 const problem = computed(() => {
@@ -39,10 +45,10 @@ async function save() {
       remark: f.remark,
       posting_date: f.date,
       reference_no: f.reference.trim() || null,
+      project: f.project || null,
     })
-    toast.success(`${got.voucher_no} is posted.`)
     expenseForm.value = null
-    changed.value++
+    await posted(got, papers.value)
   } catch (e) {
     error.value = errorMessage(e)
   } finally {
@@ -82,6 +88,14 @@ async function save() {
           <label class="po-label" for="acc-exp-ref">Transfer or cheque number</label>
           <input id="acc-exp-ref" v-model="f.reference" class="po-input" maxlength="140" />
         </div>
+        <div v-if="projects.length" class="sm:col-span-2">
+          <label class="po-label" for="acc-exp-project">Project (only if it was for one)</label>
+          <select id="acc-exp-project" v-model="f.project" class="po-input">
+            <option value="">No project</option>
+            <option v-for="p in projects" :key="p.name" :value="p.name">{{ p.project_name }}</option>
+          </select>
+        </div>
+        <PaperTray id="acc-exp-paper" v-model="papers" class="sm:col-span-2" label="Receipt" :busy="busy" />
       </div>
       <div v-if="error" class="acc-error mt-4" role="alert">{{ error }}</div>
       <p v-else-if="problem" class="mt-4 text-[13px]" style="color: var(--po-muted)">{{ problem }}</p>

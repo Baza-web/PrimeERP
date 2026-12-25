@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { Dialog, toast } from 'frappe-ui'
-import { ask, changed, company, currency, day, money, paymentForm, today } from '../../accounts'
+import { Dialog } from 'frappe-ui'
+import { ask, company, currency, day, money, paymentForm, posted, today } from '../../accounts'
 import { errorMessage } from '../../docActions'
 import DialogActions from '../DialogActions.vue'
 import LinkField from '../LinkField.vue'
+import PaperTray from './PaperTray.vue'
 
 // Money received, paid, or moved between our own accounts: one ERPNext Payment Entry, posted.
 const show = computed({ get: () => !!paymentForm.value, set: (v) => !v && !busy.value && (paymentForm.value = null) })
@@ -14,6 +15,7 @@ const choices = ref<{ accounts: any[]; modes: any[] }>({ accounts: [], modes: []
 const bills = ref<any[]>([])
 const plans = ref<string[]>([])
 const refund = ref(false)
+const papers = ref<File[]>([])
 const looking = ref(false)
 const f = reactive({
   kind: 'Receive',
@@ -33,6 +35,7 @@ const TITLES: Record<string, string> = { Receive: 'Money received', Pay: 'Money 
 watch(paymentForm, async (open) => {
   if (!open) return
   error.value = ''
+  papers.value = []
   bills.value = []
   plans.value = []
   Object.assign(f, {
@@ -137,10 +140,8 @@ async function save() {
         .filter((b) => Number(b.amount) > 0)
         .map((b) => ({ voucher_type: b.voucher_type, voucher_no: b.voucher_no, payment_term: b.payment_term, amount: Number(b.amount) })),
     })
-    toast.success(`${got.voucher_no} is posted.`)
-    busy.value = false
     paymentForm.value = null
-    changed.value++
+    await posted(got, papers.value)
   } catch (e) {
     error.value = errorMessage(e)
   } finally {
@@ -228,6 +229,7 @@ async function save() {
             <label class="po-label" for="acc-pay-note">Note</label>
             <input id="acc-pay-note" v-model="f.remarks" class="po-input" maxlength="500" />
           </div>
+          <PaperTray id="acc-pay-paper" v-model="papers" class="sm:col-span-2" label="Photo of the slip, cheque or bill" :busy="busy" />
         </div>
 
         <div v-if="plans.length" class="acc-note">
