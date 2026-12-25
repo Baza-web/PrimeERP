@@ -24,7 +24,10 @@ GO_ALONG = registry.SIDE_EFFECTS | {
 	"ToDo", "DocShare", "Document Follow", "Communication", "Communication Link", "Tag Link", "File",
 	"Notification Settings", "Buyer Link", "Client Meeting", "Meeting Follow-up", "Sales Answer", "Buyer Contact",
 	"Hold Request", "Family Opinion", "Home Look", "Payment Reminder",
+	"Leave Application", "Leave Allocation", "Leave Ledger Entry", "Attendance",
 }
+# days off and attendance somebody tried out on a made-up person: gone with that person
+STAFF_DAYS = ("Attendance", "Leave Ledger Entry", "Leave Application", "Leave Allocation")
 CHUNK = 500
 
 
@@ -86,6 +89,12 @@ def _take_away(doctype, name, since):
 		_forget_reposts({"item_code" if doctype == "Item" else "warehouse": name})
 		for kind in ("Bin", "Repost Item Valuation"):
 			frappe.db.delete(kind, {"item_code" if doctype == "Item" else "warehouse": name})
+	if doctype == "Employee":
+		for kind in STAFF_DAYS:
+			names = frappe.get_all(kind, filters={"employee": name}, pluck="name", limit_page_length=0) or [""]
+			for note, about, which in NOTES:
+				frappe.db.delete(note, {about: kind, which: ["in", names]})
+			frappe.db.delete(kind, {"employee": name})
 	# force: that nothing else uses it was checked before the first one was touched
 	frappe.delete_doc(doctype, name, force=True, ignore_permissions=True, delete_permanently=True)
 	# only what was written since: an older note under this name is about something else, now gone

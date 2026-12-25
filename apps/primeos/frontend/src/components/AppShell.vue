@@ -76,6 +76,7 @@ const businessGroups: { title: string; items: NavItem[] }[] = [
     items: [
       { label: 'Finance', to: '/prime-os/finance', icon: 'lucide-landmark' },
       { label: 'HR', to: '/prime-os/hr', icon: 'lucide-users-round' },
+      { label: 'Leave', to: '/prime-os/leave', icon: 'lucide-tree-palm' },
       { label: 'Legal', to: '/prime-os/legal', icon: 'lucide-scale' },
       { label: 'Documents', to: '/prime-os/documents', icon: 'lucide-file-text' },
       {

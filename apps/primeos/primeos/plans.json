@@ -20,7 +20,7 @@
     { "key": "studio", "from": "Skyline", "name": "AI Studio", "text": "Open the building at a floor and show a buyer the plan", "routes": ["studio", "meetings", "interest", "practice"], "doctypes": ["Buyer Link", "Client Meeting", "Meeting Follow-up", "Sales Answer", "Hold Request", "Family Opinion", "Home Look"] },
     { "key": "land", "from": "Skyline", "name": "Land bank", "text": "From first look to title transfer", "routes": ["land-parcels"], "doctypes": ["Land Parcel", "Landowner"] },
     { "key": "companies", "from": "Skyline", "name": "Several companies", "text": "Together or one at a time, with access for each person", "routes": [] },
-    { "key": "people", "from": "Skyline", "name": "Staff records", "text": "Departments, roles and joining dates", "routes": ["hr"] },
+    { "key": "people", "from": "Skyline", "name": "Staff, leave and attendance", "text": "Who works here, who is away, and leave asked for and answered", "routes": ["hr", "leave"] },
     { "key": "reports", "from": "Skyline", "name": "Group reports", "text": "Companies side by side", "routes": ["reports"] }
   ]
 }

@@ -15,10 +15,14 @@ import frappe
 from frappe.utils import flt, nowdate
 
 from primeos.prime_os.access import company_filters, company_scope, company_sql, visible_companies
+from primeos.prime_os.staff import own_only
 
 
 def _require_read_permission():
     frappe.has_permission("Employee", "read", throw=True)
+    # being on the staff opens a person's own record, not the list of everybody
+    if own_only("Employee"):
+        frappe.throw(frappe._("Only HR may see this."), frappe.PermissionError)
 
 
 def _company_filters(scope, extra=None):
@@ -55,13 +59,20 @@ def headcount(company=None):
         "by_department": by_department,
         "pending_leave_applications": frappe.db.count("Leave Application", filters=pending_leave_filters),
         "present_today": frappe.db.count(
-            "Attendance", filters=_company_filters(scope, {"status": "Present", "attendance_date": nowdate()})
+            "Attendance", filters=_company_filters(scope, {"docstatus": 1, "status": "Present", "attendance_date": nowdate()})
         ),
-        "on_leave_today": frappe.db.count(
-            "Attendance", filters=_company_filters(scope, {"status": "On Leave", "attendance_date": nowdate()})
-        ),
+        "on_leave_today": _on_leave_today(scope),
         "headcount_by_company": _headcount_by_company(scope) if not company else None,
     }
+
+
+def _on_leave_today(scope):
+    """People with approved leave over today, and those marked so by hand: on a holiday nobody is marked."""
+    away = set(frappe.get_all("Leave Application", pluck="employee", filters=_company_filters(
+        scope, {"docstatus": 1, "status": "Approved", "from_date": ["<=", nowdate()], "to_date": [">=", nowdate()]})))
+    marked = frappe.get_all("Attendance", pluck="employee", filters=_company_filters(
+        scope, {"docstatus": 1, "status": "On Leave", "attendance_date": nowdate()}))
+    return len(away.union(marked))
 
 
 def _headcount_by_company(scope):

@@ -149,6 +149,14 @@ class TestDemo(FrappeTestCase):
 		# the framework's own "Deleted" note, which carries no record name
 		frappe.db.delete("Comment", {"reference_doctype": "Sales Target", "creation": [">=", target.creation]})
 
+		# leave or attendance tried out on somebody made up goes with them, and holds nothing up
+		person = sorted(demo.names("Employee"))[0]
+		tried = frappe.get_doc({
+			"doctype": "Attendance", "name": "Tried out", "employee": person, "status": "Present", "docstatus": 1,
+			"attendance_date": frappe.utils.nowdate(), "company": frappe.db.get_value("Employee", person, "company"),
+		})
+		tried.db_insert()
+
 	def test_it_stays_off_the_platforms_site_and_needs_the_server(self):
 		with patch("primeos.tenant_setup.is_platform_site", return_value=True):
 			self.assertRaises(frappe.ValidationError, demo.load, confirm=self.site)

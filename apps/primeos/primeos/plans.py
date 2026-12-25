@@ -43,7 +43,7 @@ METHODS = {
 	"currency": ["primeos.prime_os.currency_report.", "primeos.currency_sync."],
 	"projects": ["primeos.prime_os.project_budget."],
 	"construction": ["primeos.construction.timeline."],
-	"people": ["primeos.prime_os.hr_report."],
+	"people": ["primeos.prime_os.hr_report.", "primeos.prime_os.leave.", "primeos.prime_os.leave_desk."],
 	"reports": ["primeos.prime_os.group_performance_report."],
 }
 # asked by a screen every plan has, or by one of a smaller plan than the rest of its module

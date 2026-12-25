@@ -7,6 +7,8 @@ Everything in this file must be safe to run any number of times.
 
 import frappe
 
+from primeos.prime_os import leave_desk, staff
+
 # ERPNext allows a Project 4 attachments. The Studio keeps a project's photos, floor layouts and
 # model on the Project, so it needs room for a floor plan per level and more.
 PROJECT_MAX_ATTACHMENTS = 1000
@@ -46,6 +48,8 @@ def after_install():
 	grant_erpnext_access()
 	ensure_payment_modes()
 	fill_company_accounts()
+	leave_desk.begin()
+	staff.close_reports()
 
 
 def after_migrate():
@@ -54,6 +58,8 @@ def after_migrate():
 	grant_erpnext_access()
 	ensure_payment_modes()
 	fill_company_accounts()
+	leave_desk.begin()
+	staff.close_reports()
 
 
 # What PRIME OS's own roles may do on ERPNext's records. ERPNext gives these doctypes to its own

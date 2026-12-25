@@ -149,7 +149,7 @@ after_install = "primeos.install.after_install"
 # person holds there, and on the platform's site for anyone but a platform admin.
 permission_query_conditions = {
 	# what the business's subscription does not include (plans.py)
-	"*": "primeos.plans.query_conditions",
+	"*": ["primeos.plans.query_conditions", "primeos.prime_os.staff.query_conditions"],
 	# hidden projects and what stands in them
 	**{d: "primeos.property.hidden.conditions" for d in ("Project", "Property Unit", "Unit Type", "Construction Milestone", "Site Progress Report", "BOQ")},
 	"Tenant": "primeos.saas_platform.api.tenant_query_conditions",
@@ -159,7 +159,7 @@ permission_query_conditions = {
 	"Support Mailbox": "primeos.saas_platform.api.tenant_query_conditions",
 }
 has_permission = {
-	"*": "primeos.plans.has_permission",
+	"*": ["primeos.plans.has_permission", "primeos.prime_os.staff.has_permission"],
 	"Tenant": "primeos.saas_platform.api.tenant_has_permission",
 	"Platform Enquiry": "primeos.saas_platform.api.tenant_has_permission",
 	"Tenant Check Run": "primeos.saas_platform.api.tenant_has_permission",
@@ -196,6 +196,7 @@ fixtures = [
 					"Contract-company",
 					"Issue-prime_property_unit",
 					"Lead-prime_project",
+					"Leave Application-prime_answer",
 					"Payment Entry-prime_installment_row",
 					"Payment Entry-prime_sale_payment_plan",
 					"Lead-prime_unit_interest",
@@ -247,6 +248,8 @@ doc_events = {
 		"on_update": "primeos.land.doctype.land_parcel.land_parcel.link_project_parcel",
 		"on_trash": ["primeos.sales_pipeline.meeting.let_go_of_project", "primeos.sales_pipeline.answers.forget_project"],
 	},
+	"Employee": {"validate": "primeos.prime_os.staff.check_sign_in", "on_update": "primeos.prime_os.staff.sign_in_joined"},
+	"Leave Application": {"validate": "primeos.prime_os.staff.check_request"},
 	"Lead": {
 		"validate": "primeos.prime_os.crm_report.validate_lead",
 		"on_update": "primeos.sales_pipeline.follow_up.lead_changed",
@@ -287,6 +290,13 @@ scheduler_events = {
 # Overriding Methods
 # ------------------------------
 #
+# the framework's ways to staff records that ask nobody's leave (prime_os/staff.py)
+override_whitelisted_methods = {
+	"frappe.utils.global_search.search": "primeos.prime_os.staff.search",
+	"hrms.hr.page.organizational_chart.organizational_chart.get_children": "primeos.prime_os.staff.chart",
+	"hrms.utils.hierarchy_chart.get_all_nodes": "primeos.prime_os.staff.whole_chart",
+	"erpnext.controllers.queries.employee_query": "primeos.prime_os.staff.pick",
+}
 # override_whitelisted_methods = {
 # 	"frappe.desk.doctype.event.event.get_events": "primeos.event.get_events"
 # }

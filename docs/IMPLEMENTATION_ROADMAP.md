@@ -455,4 +455,5 @@ Each feature is built as a complete vertical slice: database → backend service
 - [x] The interest map: which homes buyers look at, love and ask for, against what is left to sell (`property/interest.py`, D61).
 - [x] The practice room: rehearsing a meeting with a made-up buyer, by fixed rules, at no cost (`src/practice.ts`, D62).
 - [x] Payment reminders: whose instalment is late or due, the message begun, promises to pay followed up (`prime_os/reminders.py`, D63).
+- [x] Staff leave and attendance: asking, answering, who is away, days for each person, holidays, daily marks (`prime_os/leave.py`, D64).
 - [x] Deliveries recorded against their purchase order, material used on site, and what each store holds now (D54).

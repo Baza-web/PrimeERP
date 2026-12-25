@@ -615,6 +615,34 @@ def employee(t):
 	doc.save()
 
 
+@step("Staff", "Days off are given, asked for, approved by somebody else, and handed back")
+def days_off(t):
+	from primeos.prime_os import leave, leave_desk
+
+	kind = next(iter(frappe.get_all("Leave Type", filters={"is_lwp": 0, "is_compensatory": 0}, pluck="name", order_by="name", limit=1)), None)
+	if not kind:
+		return "No kind of leave is set up yet."
+	asker, boss = t.person("staff", ["Sales Executive"], company=t.company), t.person("manager", ["Sales Manager"], company=t.company)
+	person = t.make(
+		"Employee", first_name=t.name("Staff"), gender=frappe.db.get_value("Gender", {}), date_of_birth="1990-01-01",
+		date_of_joining=add_days(nowdate(), -400), status="Active", company=t.company,
+	).name
+	day = getdate(add_days(nowdate(), 7 + (7 - getdate(nowdate()).weekday()) % 7))  # a Monday ahead
+	leave_desk.set_person(person, asker, boss)
+	leave_desk.set_calendar(t.company, day.year, "[5, 6]", "[]")
+	leave_desk.give_days(day.year, kind, 3, frappe.as_json([person]))
+	left = lambda: next(b.left for b in leave.balances([person], day, day)[person] if b.type == kind)  # noqa: E731
+	same("Days given", left(), 3)
+	refused("more days than are left", as_user, asker, leave.ask, kind, str(day), str(add_days(day, 3)))
+	made = as_user(asker, leave.ask, kind, str(day), str(add_days(day, 1)))
+	refused("leave approved by the one who asked", as_user, asker, leave.answer, made["name"], 1)
+	as_user(boss, leave.answer, made["name"], 1)
+	same("Days left after the yes", left(), 1)
+	as_user(asker, leave.withdraw, made["name"])
+	same("Days left when it is handed back", left(), 3)
+	refused("another person's record read by somebody on the staff", as_user, asker, lambda: frappe.get_doc("Employee", frappe.db.get_value("Employee", {"name": ["!=", person]})).check_permission("read"))
+
+
 # ---- who sees what ----
 @step("Access", "Somebody of one company sees and changes nothing of another's")
 def company_walls(t):

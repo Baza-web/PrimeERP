@@ -118,8 +118,8 @@
     {
       "key": "people",
       "from": "Skyline",
-      "name": "Staff records",
-      "text": "Departments, roles and joining dates"
+      "name": "Staff, leave and attendance",
+      "text": "Who works here, who is away, and leave asked for and answered"
     },
     {
       "key": "reports",

@@ -735,6 +735,28 @@ lines and laid beside its brochure page on a metre grid: walls, doors, windows, 
   It is not AI, is not called AI and costs nothing. The buyer's voice and the listening are the browser's own (as in D46).
 - Only the best result is kept, in the person's own browser. A manager does not see it: people practise freely when nobody watches.
 
+## D64 — Leave and attendance
+
+- Built on HRMS's own records (Leave Type, Leave Allocation, Leave Application, Holiday List, Attendance), with HRMS counting the days
+  (`prime_os/leave.py`, `leave_desk.py`). Our screens add the plain words, the rules below and one place to answer.
+- Three things have to be entered by HR before anybody can ask: the company's working week and holidays, the days each person has, and which
+  account a person signs in with. None of these is invented. For holidays the free `holidays` library offers a list to check against the
+  official one; where it has none for a year the screen says so.
+- Whoever answers a person's leave is chosen by HR; nobody chosen means HR answers. Nobody approves their own leave, somebody in HR
+  included; only where one person is the whole of HR and nobody is chosen for them may they enter their own, or they could never have any. A "no" and a leave called off need a word why, and the person reads it. News goes to the bell; no email is sent.
+- ERPNext gives whoever is joined to a sign-in its Employee role, which by itself reads every staff record and payslip, and shuts the person
+  into one company. Joining here does neither (`prime_os/staff.py`): our screens need no such role. If somebody is given it by hand, they
+  see their own record and nobody else's; the HRMS reports open to that role are kept for HR, and the framework's search, staff chart and
+  name picker ask for each record.
+- "Who is away" is for everybody in the companies they may see, with names and days only. The kind of leave and the note are for the person,
+  whoever answers and HR.
+- HRMS's ready kinds of leave count the Sundays inside a leave. Where no leave has been given yet they begin without that; HR chooses for
+  each kind under HR, Leave days.
+- Leave over the New Year is asked for in two parts, one for each year's days (HRMS keeps them apart).
+- Attendance is marked by HR or by whoever answers for the people, up to 62 days back. A day is never marked by itself: "not marked" is
+  shown as it is, not as absent.
+- Trying leave on the sample staff does not hold up taking the sample data away: those days go with the made-up person.
+
 ## D63 — Payment reminders
 
 - Collections has a "Reminders" tab: one line for each buyer's payment plan, not one for each instalment, so that a buyer with three

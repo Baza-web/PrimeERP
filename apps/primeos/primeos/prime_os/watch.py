@@ -310,7 +310,7 @@ RULES = [
 		"label": lambda r: (r.property_unit_label, r.customer_label), "who": [], "roles": ["Customer Service Officer"], "managers": TOP,
 	},
 	{
-		"key": "leave", "dept": "people", "route": "hr", "doctype": "Leave Application",
+		"key": "leave", "dept": "people", "route": "leave", "doctype": "Leave Application",
 		"title": "Leave requests to answer",
 		"what": "Staff asked for leave and wait for a yes or a no.",
 		"missed": "A leave request is still waiting",

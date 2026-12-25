@@ -144,6 +144,11 @@ const routes = [
     component: () => import('../pages/HR.vue'),
   },
   {
+    path: '/prime-os/leave',
+    name: 'Leave',
+    component: () => import('../pages/Leave.vue'),
+  },
+  {
     path: '/prime-os/legal',
     name: 'Legal',
     component: () => import('../pages/Legal.vue'),

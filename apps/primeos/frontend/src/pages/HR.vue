@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { createResource } from 'frappe-ui'
 import AppShell from '../components/AppShell.vue'
 import DocForm, { type FieldDef } from '../components/DocForm.vue'
+import LeaveDays from '../components/staff/LeaveDays.vue'
+import StaffSignIn from '../components/staff/StaffSignIn.vue'
+import WorkingWeek from '../components/staff/WorkingWeek.vue'
 import { can, loadPermissions } from '../permissions'
 import { activeCompany, allCompaniesSubtitle } from '../companyStore'
 
@@ -18,19 +22,23 @@ const directory = createResource({
   auto: true,
 })
 
-const pendingLeave = createResource({
-  url: 'primeos.prime_os.hr_report.pending_leave_applications',
-  params: { company: activeCompany.value },
-  auto: true,
-})
-
 watch(activeCompany, (company) => {
   headcount.fetch({ company })
   directory.fetch({ company })
-  pendingLeave.fetch({ company })
 })
 
-loadPermissions(['Employee'])
+loadPermissions(['Employee', 'Holiday List'])
+
+const TABS = [
+  { key: 'people', label: 'People' },
+  { key: 'days', label: 'Leave days' },
+  { key: 'holidays', label: 'Holidays' },
+]
+const route = useRoute()
+const router = useRouter()
+const tab = computed(() => TABS.find((t) => t.key === route.query.tab)?.key || 'people')
+const show = (key: string) => router.replace({ query: { ...route.query, tab: key } })
+const signIn = ref<string | null>(null)
 
 const companyOf = (values: Record<string, any>) => (values.company ? { company: values.company } : {})
 const personFields: FieldDef[] = [
@@ -93,6 +101,12 @@ function reload() {
       Could not load HR: {{ (headcount.error as any)?.messages?.[0] || (headcount.error as any)?.message }}
     </div>
     <template v-else-if="headcount.data">
+      <div class="po-tabs mb-5" role="group" aria-label="HR">
+        <button v-for="t in TABS" :key="t.key" type="button" class="po-tab" :class="{ 'po-tab-active': tab === t.key }" :aria-pressed="tab === t.key" @click="show(t.key)">{{ t.label }}</button>
+      </div>
+      <LeaveDays v-if="tab === 'days'" />
+      <WorkingWeek v-else-if="tab === 'holidays'" />
+      <template v-else>
       <div class="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
         <div class="po-kpi po-tone-violet">
           <span class="po-kpi-icon"><span class="lucide-users" aria-hidden="true" /></span>
@@ -152,35 +166,11 @@ function reload() {
         </div>
       </div>
 
-      <div class="mt-4 po-card p-4">
-        <div class="po-section-title">Pending Leave Requests</div>
-        <div
-          v-if="!pendingLeave.data || pendingLeave.data.length === 0"
-          class="py-6 text-center text-sm text-gray-400"
-        >
-          No pending leave requests.
-        </div>
-        <table v-else class="w-full text-sm">
-          <thead class="text-left text-xs uppercase tracking-wide text-gray-500">
-            <tr>
-              <th class="py-2 font-medium">Employee</th>
-              <th class="py-2 font-medium">Leave Type</th>
-              <th class="py-2 font-medium">From</th>
-              <th class="py-2 font-medium">To</th>
-              <th class="py-2 text-right font-medium">Days</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-gray-100">
-            <tr v-for="row in pendingLeave.data" :key="row.name">
-              <td class="py-2 font-medium text-gray-900">{{ row.employee_name }}</td>
-              <td class="py-2 text-gray-600">{{ row.leave_type }}</td>
-              <td class="py-2 text-gray-600">{{ row.from_date }}</td>
-              <td class="py-2 text-gray-600">{{ row.to_date }}</td>
-              <td class="py-2 text-right text-gray-900">{{ row.total_leave_days }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <RouterLink to="/prime-os/leave?tab=answer" class="po-card mt-4 flex min-h-11 items-center justify-between gap-3 p-4 text-gray-800">
+        <span v-if="headcount.data.pending_leave_applications"><strong>{{ headcount.data.pending_leave_applications }}</strong> leave {{ headcount.data.pending_leave_applications === 1 ? 'request waits' : 'requests wait' }} for an answer</span>
+        <span v-else>No leave requests wait. See who is away, and mark attendance.</span>
+        <span class="lucide-chevron-right size-5" aria-hidden="true" />
+      </RouterLink>
 
       <div class="mt-4 po-card p-4">
         <div class="po-section-title">Employee Directory</div>
@@ -217,14 +207,17 @@ function reload() {
               <td class="py-2 text-gray-600">{{ row.company }}</td>
               <td class="py-2 text-gray-600">{{ row.date_of_joining }}</td>
               <td v-if="can('Employee', 'write')" class="py-2 text-right">
+                <button v-if="can('Holiday List', 'create')" class="po-btn mr-2" :aria-label="`Sign-in of ${row.employee_name}`" @click="signIn = row.name">Sign-in</button>
                 <button class="po-btn" :aria-label="`Edit ${row.employee_name}`" @click="editing = row.name">Edit</button>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
+      </template>
     </template>
 
+    <StaffSignIn v-model="signIn" @saved="reload" />
     <DocForm
       v-model="newForm"
       title="New employee"
