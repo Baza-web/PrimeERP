@@ -212,6 +212,24 @@ canvas.light { position: absolute; inset: 0; width: 100%; height: 100%; z-index:
 .legend + .legend { margin-top: 10px; }
 
 /* ---- who it is for ---- */
+.shore { padding-top: 0; }
+.view { position: relative; overflow: hidden; margin-bottom: clamp(20px, 3vw, 44px); }
+.view img { display: block; width: 100%; height: auto; aspect-ratio: 2400 / 1240; object-fit: cover; object-position: 50% 100%; }
+.view .say { position: absolute; inset: clamp(34px, 4.6vw, 80px) 0 auto; max-width: none; margin-bottom: 0; }
+.view .say h2, .view .say p { max-width: min(31vw, 460px); color: #171b3f; }
+.note { margin-top: 22px; color: var(--soft); font-size: .93rem; }
+/* on a smaller screen the words stand in a sky of their own above the picture */
+@media (max-width: 999px) {
+  .view { background: #f9dfc4; }
+  .view .say { position: relative; inset: auto; padding-top: 44px; }
+  .view .say h2, .view .say p { max-width: 34em; }
+  .view .say p { margin-top: 12px; }
+  .view picture { display: block; margin-top: -24px; }
+  .view { display: flex; flex-direction: column-reverse; }
+  .view img { -webkit-mask: linear-gradient(transparent, #000 26%); mask: linear-gradient(transparent, #000 26%); }
+}
+@media (max-width: 699px) { .view { background: #f8e4cd; } .view img { aspect-ratio: 860 / 940; } }
+
 .kinds a { display: grid; grid-template-columns: 58px 1fr auto; gap: 2px 24px; align-content: center; padding: 28px 0; border-top: 1px solid var(--line); text-decoration: none; }
 .kinds li:last-child a { border-bottom: 1px solid var(--line); }
 .kinds b { grid-column: 2; align-self: end; font-size: clamp(1.4rem, 2.7vw, 2.1rem); font-weight: 540; font-stretch: 114%; letter-spacing: -.022em; line-height: 1.12; }
