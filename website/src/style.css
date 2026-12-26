@@ -380,7 +380,8 @@ details summary { cursor: pointer; }
 .dusk { position: relative; margin: 0; overflow: hidden; }
 .dusk img { display: block; width: 100%; height: auto; aspect-ratio: 2400 / 1000; object-fit: cover; object-position: 50% 100%; -webkit-mask: linear-gradient(transparent, #000 22%); mask: linear-gradient(transparent, #000 22%); }
 .dusk + .talk { margin-top: 0; }
-@media (max-width: 699px) { .dusk img { aspect-ratio: 860 / 760; } }
+.dusk.high img { aspect-ratio: 2; -webkit-mask: linear-gradient(transparent, #000 9%); mask: linear-gradient(transparent, #000 9%); }
+@media (max-width: 699px) { .dusk img, .dusk.high img { aspect-ratio: 860 / 760; } }
 .talk .in { display: grid; gap: 44px; }
 @media (min-width: 900px) { .talk .in { grid-template-columns: 5fr 7fr; gap: 90px; } }
 .side p { margin-top: 20px; color: #dce8ec; font-size: 1.12rem; max-width: 30em; }

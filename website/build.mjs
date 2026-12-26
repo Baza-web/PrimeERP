@@ -163,7 +163,10 @@ const legend = `<p class="legend">${lit(1)}<span>Lit windows show the plans that
 const kindRows = `<ul class="kinds">${kinds.map((k, i) => `<li><a href="/for/${k.slug}/"><span class="tall" aria-hidden="true">${'<i></i>'.repeat([2, 6, 12, 20][i] || 6)}</span><b>${esc(k.name)}</b><span>${esc(k.headline)}</span><em>${esc(k.plan)}</em></a></li>`).join('')}</ul>`
 // an illustration: only the Lotus Tower is real, so never call it a project
 // The front page ends in the evening, and the dark contact form follows it.
-const evening = `<figure class="dusk"><picture><source media="(max-width: 699px)" srcset="${asset('views/evening-phone.webp')}" width="860" height="796"><img src="${asset('views/evening.webp')}" srcset="${asset('views/evening-m.webp')} 1440w, ${asset('views/evening.webp')} 2400w" sizes="100vw" alt="An illustrated seaside lane at dusk: red-roofed houses with lit windows, palm trees, street lamps, a bicycle by a garden wall and a sailing boat on calm water." width="2400" height="1000" loading="lazy" decoding="async"></picture></figure>`
+const dusk = (name, tall, alt, high = 1000) => `<figure class="dusk${high > 1000 ? ' high' : ''}"><picture><source media="(max-width: 699px)" srcset="${asset(`views/${name}-phone.webp`)}" width="860" height="${tall}"><img src="${asset(`views/${name}.webp`)}" srcset="${asset(`views/${name}-m.webp`)} 1440w, ${asset(`views/${name}.webp`)} 2400w" sizes="100vw" alt="${alt}" width="2400" height="${high}" loading="lazy" decoding="async"></picture></figure>`
+const evening = dusk('evening', 796, 'An illustrated seaside lane at dusk: red-roofed houses with lit windows, palm trees, street lamps, a bicycle by a garden wall and a sailing boat on calm water.')
+// The developers' page ends the same way, at their own scale. The building is invented.
+const tower = dusk('tower', 1075, 'An illustrated apartment tower by the sea at dusk, a few homes lit, with palm trees and a calm evening sky.', 1200)
 const seafront = `<picture><source media="(max-width: 699px)" srcset="${asset('views/seafront-phone.webp')}" width="860" height="1075"><img src="${asset('views/seafront.webp')}" srcset="${asset('views/seafront-m.webp')} 1440w, ${asset('views/seafront.webp')} 2400w" sizes="100vw" alt="An illustrated Colombo seafront at sunset: red-roofed houses on the left rising to tall towers on the right, with the Lotus Tower, palm trees and a sailing boat." width="2400" height="1350" loading="lazy" decoding="async"></picture>`
 const studio = feature('ai-studio')
 
@@ -267,7 +270,7 @@ kinds.forEach((k) => {
 ${k.next ? `<section class="day tint"><div class="in cols"><h2>${esc(k.next.head)}</h2><p class="big">${esc(k.next.text)}</p></div></section>` : ''}
 <section id="cost" class="day prices"><div class="in cols"><div><h2>${esc(k.plan)}</h2><p>${esc(p.pitch)}</p></div><div class="one">${switches}${price(p)}<p class="fine">${esc(terms)}</p><p class="more"><a href="/#plans">Compare the four plans</a></p></div></div></section>
 <section class="day"><div class="in cols"><h2>What is inside</h2><ul class="own">${own.map((f) => `<li><a href="/features/${f.slug}/">${esc(f.name)}</a></li>`).join('')}</ul></div></section>
-<section class="day"><div class="in cols"><h2>Fair questions</h2><div class="asks">${k.faq.map(ask).join('')}</div></div></section>`,
+<section class="day"><div class="in cols"><h2>Fair questions</h2><div class="asks">${k.faq.map(ask).join('')}</div></div></section>${k.slug === 'developers' ? tower : ''}`,
   })
 })
 
