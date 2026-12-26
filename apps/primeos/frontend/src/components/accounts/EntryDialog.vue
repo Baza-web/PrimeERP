@@ -139,7 +139,7 @@ function ledger(account: string) {
                 {{ f.text }}
               </button>
               <span v-else-if="f.text">{{ f.text }}</span>
-              <span v-if="f.money !== undefined" class="ml-2 tabular-nums">{{ money(f.money) }}</span>
+              <span v-if="f.money !== undefined" class="ml-2 tabular-nums">{{ money(f.money) }}{{ f.currency ? ` ${f.currency}` : '' }}</span>
               <span v-if="f.date">{{ day(f.date) }}</span>
             </dd>
           </div>

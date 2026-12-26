@@ -16,6 +16,8 @@ watch(boxes, (rows) => {
   if (!rows.some((b) => b.account === chosen.value)) chosen.value = rows[0]?.account || ''
 })
 const box = computed(() => boxes.value.find((b) => b.account === chosen.value))
+// a box of dollars is counted in dollars
+const foreign = computed(() => (box.value && box.value.currency !== currency.value ? box.value.currency : ''))
 const book = useReport('reports.general_ledger', () =>
   box.value && box.value.company === company.value
     ? { company: company.value, account: chosen.value, from_date: range.from, to_date: range.to }
@@ -81,7 +83,7 @@ function csv() {
         <div class="po-kpi" :class="box.balance < 0 ? 'po-tone-rose' : 'po-tone-teal'">
           <span class="po-kpi-icon"><span class="lucide-wallet" aria-hidden="true" /></span>
           <div class="po-kpi-label">{{ box.account_name }}, now</div>
-          <div class="po-kpi-value" :class="{ 'acc-neg': box.balance < 0 }">{{ money(box.balance) }}</div>
+          <div class="po-kpi-value" :class="{ 'acc-neg': box.balance < 0 }">{{ money(box.balance) }}{{ foreign ? ` ${foreign}` : '' }}</div>
           <div class="po-kpi-hint">{{ box.balance < 0 ? 'Below zero: something put in was not written down' : 'By the ledger, today' }}</div>
         </div>
         <div class="po-card p-4 lg:col-span-2">
@@ -94,7 +96,7 @@ function csv() {
           </ul>
         </div>
       </div>
-      <h3 class="po-section-title">In and out</h3>
+      <h3 class="po-section-title">In and out{{ foreign ? `, in ${currency}` : '' }}</h3>
       <ReportState :report="book" :empty="!book.data?.rows.length" says="Nothing went in or out in these dates.">
         <p class="mb-3 text-[13px] tabular-nums" style="color: var(--po-muted)">
           At the start {{ money(book.data.opening) }} · in {{ money(book.data.total.debit) }} · out {{ money(book.data.total.credit) }} · at the
@@ -130,7 +132,7 @@ function csv() {
       <template #default>
         <div class="space-y-4">
           <p class="text-sm" style="color: var(--po-ink-2)">
-            The ledger says <b>{{ money(box?.balance) }}</b> {{ currency }} is in {{ box?.account_name }}.
+            The ledger says <b>{{ money(box?.balance) }}</b> {{ foreign || currency }} is in {{ box?.account_name }}.
           </p>
           <div>
             <label class="po-label" for="acc-count">What you counted</label>
@@ -140,7 +142,8 @@ function csv() {
             <p class="text-sm font-semibold" :class="difference ? 'acc-neg' : 'text-green-700'">
               {{ !difference ? 'It agrees with the ledger.' : difference > 0 ? `${money(difference)} more than the ledger says` : `${money(-difference)} less than the ledger says` }}
             </p>
-            <template v-if="difference">
+            <p v-if="difference && foreign" class="text-[13px]" style="color: var(--po-muted)">The count is kept. A difference in {{ foreign }} is posted in ERPNext, where its rate is set.</p>
+            <template v-else-if="difference">
               <label class="flex min-h-11 items-center gap-2 text-sm">
                 <input v-model="c.post" type="checkbox" class="size-4" />Post the difference, so the ledger says what is really there
               </label>

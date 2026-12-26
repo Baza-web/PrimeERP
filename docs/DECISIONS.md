@@ -169,7 +169,8 @@ ERPNext gives that role.
 **Safe defaults taken, open to change by the owner.**
 - Reports are for one company at a time. The overview, payments and journal lists can take all companies together,
   only when they keep the same currency; different currencies are never added up.
-- Payments and entries in a foreign currency are refused here with a message, and are made in ERPNext.
+- A payment between two currencies is recorded here: the amount on each side, or the day's rate from Currency Exchange.
+  A difference in rate goes to the company's exchange gain or loss account. Petty cash is counted in the box's own currency.
 - A cash count is written as a comment on the cash account. A difference is posted only if the person ticks it and
   chooses the account.
 - An asset added here is one already owned: its cost is not posted again. New purchases come in by purchase invoice.

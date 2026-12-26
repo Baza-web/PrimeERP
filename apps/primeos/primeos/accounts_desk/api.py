@@ -43,14 +43,15 @@ def context():
 
 
 def cash_and_bank(names, on=None):
-	"""Every cash and bank account of these companies and what the ledger says is in it, in the
-	company's own currency."""
+	"""Every cash and bank account of these companies and what the ledger says is in it: `balance` in
+	the company's own currency, `own` in the account's."""
 	if not names:
 		return []
 	return frappe.db.sql(
 		"""
 		select a.name account, a.account_name, a.account_type kind, a.company,
-			coalesce(sum(gl.debit - gl.credit), 0) balance
+			a.account_currency currency, coalesce(sum(gl.debit - gl.credit), 0) balance,
+			coalesce(sum(gl.debit_in_account_currency - gl.credit_in_account_currency), 0) own
 		from `tabAccount` a
 		left join `tabGL Entry` gl on gl.account = a.name and gl.is_cancelled = 0 and gl.posting_date <= %(on)s
 		where a.account_type in ('Cash', 'Bank') and a.is_group = 0 and a.company in %(names)s

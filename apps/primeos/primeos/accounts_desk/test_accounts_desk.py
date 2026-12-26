@@ -563,6 +563,108 @@ class TestAccountsDesk(FrappeTestCase):
 		with self.assertRaisesRegex(budgets.OverLimit, "Office Rent has a limit of"):
 			entries.spend(ONE, self.cash, self.rent, 200, "Rent")
 
+	# ---- money in other currencies ----------------------------------------------------------
+
+	def dollar(self, name, kind, parent):
+		who = frappe.session.user
+		frappe.set_user("Administrator")
+		account = frappe.get_doc({"doctype": "Account", "account_name": name, "company": ONE, "account_type": kind,
+			"account_currency": "USD", "parent_account": parent}).insert().name
+		frappe.set_user(who)
+		return account
+
+	def in_ledger(self, no):
+		return {r.account: (r.own, r.base) for r in frappe.db.sql(
+			"""select account, sum(debit_in_account_currency - credit_in_account_currency) own, sum(debit - credit) base
+			from `tabGL Entry` where voucher_no = %s and is_cancelled = 0 group by account""", no, as_dict=True)}
+
+	def test_dollars_received_against_a_rupee_bill(self):
+		bank, bill = self.dollar("Dollar Account", "Bank", "Bank Accounts - ADK1"), self.invoice(302_500)
+		pay = lambda **more: entries.record_payment(  # noqa: E731
+			ONE, "Receive", 1_000, bank, "Customer", self.customer, reference_no="TT 1",
+			settles=[{"voucher_type": "Sales Invoice", "voucher_no": bill, "amount": 302_500}], **more)["voucher_no"]
+		with self.assertRaisesRegex(frappe.ValidationError, "Give the amount in LKR as well"):
+			pay()
+		with self.assertRaisesRegex(frappe.ValidationError, "add up to more"):
+			pay(other_amount=302_499)
+		no = pay(other_amount=302_500)
+		self.assertEqual(self.in_ledger(no), {bank: (1_000, 302_500), "Debtors - ADK1": (-302_500, -302_500)})
+		self.assertEqual(frappe.db.get_value("Sales Invoice", bill, "outstanding_amount"), 0)
+		row = next(r for r in entries.payments(ONE, TODAY, TODAY)["rows"] if r.name == no)
+		self.assertEqual((row.amount, row.foreign), (302_500, {"amount": 1_000, "currency": "USD"}))
+		facts = {f["label"]: f for f in entries.entry("Payment Entry", no)["facts"]}
+		self.assertEqual((facts["In USD"]["money"], facts["In USD"]["text"]), (1_000, "1 USD = 302.5 LKR"))
+		self.assertIsNone(facts["Settles"]["currency"])
+		held = next(a for a in api.cash_and_bank([ONE]) if a.account == bank)
+		self.assertEqual((held.currency, held.own, held.balance), ("USD", 1_000, 302_500))
+
+	def test_a_dollar_bill_paid_when_the_rate_has_moved(self):
+		bank = self.dollar("Dollar Account", "Bank", "Bank Accounts - ADK1")
+		owed = self.dollar("Dollar Creditors", "Payable", "Accounts Payable - ADK1")
+		frappe.set_user("Administrator")
+		abroad = frappe.get_doc({"doctype": "Supplier", "supplier_name": "Accounts Desk Abroad", "default_currency": "USD",
+			"supplier_group": frappe.db.get_value("Supplier", self.supplier, "supplier_group"),
+			"accounts": [{"company": ONE, "account": owed}]}).insert().name
+		bill = frappe.get_doc({"doctype": "Purchase Invoice", "company": ONE, "supplier": abroad, "currency": "USD",
+			"conversion_rate": 300, "credit_to": owed, "bill_no": "A1", "posting_date": TODAY, "due_date": TODAY,
+			"items": [{"item_code": self.item, "qty": 1, "rate": 500, "cost_center": "Main - ADK1", "expense_account": self.rent}]})
+		bill.insert()
+		bill.submit()
+		self.as_("user")
+		opened = entries.party_open(ONE, "Supplier", abroad, "Pay")
+		self.assertEqual((opened["currency"], opened["rows"][0]["outstanding"]), ("USD", 500))
+		pay = lambda **more: entries.record_payment(  # noqa: E731
+			ONE, "Pay", 500, bank, "Supplier", abroad, reference_no="TT 2",
+			settles=[{"voucher_type": "Purchase Invoice", "voucher_no": bill.name, "amount": 500}], **more)["voucher_no"]
+		with self.assertRaisesRegex(frappe.ValidationError, "Give the rate"):
+			pay()
+		no = pay(rate=310)
+		self.assertEqual(self.in_ledger(no), {bank: (-500, -155_000), owed: (500, 155_000)})
+		# the 5,000 rupees the rate cost are in the books, and nothing is left owing in either money
+		left = frappe.db.sql("""select sum(debit - credit), sum(debit_in_account_currency - credit_in_account_currency)
+			from `tabGL Entry` where account = %s and is_cancelled = 0""", owed)[0]
+		self.assertEqual([flt(x, 2) for x in left], [0, 0])
+		lost = frappe.get_cached_value("Company", ONE, "exchange_gain_loss_account")
+		self.assertEqual(frappe.db.sql("select sum(debit - credit) from `tabGL Entry` where account = %s and is_cancelled = 0", lost)[0][0], 5_000)
+		facts = {f["label"]: f for f in entries.entry("Payment Entry", no)["facts"]}
+		self.assertEqual(facts["Settles"]["currency"], "USD")
+
+	def test_rupees_changed_into_dollars(self):
+		bank = self.dollar("Dollar Account", "Bank", "Bank Accounts - ADK1")
+		no = entries.record_payment(ONE, "Internal Transfer", 303_000, self.bank, to_account=bank, other_amount=1_000,
+			reference_no="FX 1")["voucher_no"]
+		self.assertEqual(self.in_ledger(no), {bank: (1_000, 303_000), self.bank: (-303_000, -303_000)})
+		self.assertRaises(frappe.ValidationError, entries.two_sides, 5, "USD", "EUR", "LKR", 5, 5)
+
+	def test_the_rate_of_the_day(self):
+		frappe.set_user("Administrator")
+		frappe.db.delete("Currency Exchange", {"from_currency": ["in", ["USD", "LKR"]], "to_currency": ["in", ["USD", "LKR"]]})
+		for back, rate in ((5, 300), (0, 310)):
+			frappe.get_doc({"doctype": "Currency Exchange", "from_currency": "USD", "to_currency": "LKR",
+				"date": add_days(TODAY, -back), "exchange_rate": rate}).insert()
+		self.as_("user")
+		self.assertEqual(entries.day_rate(ONE, "USD")["rate"], 310)
+		self.assertEqual(entries.day_rate(ONE, "USD", add_days(TODAY, -2)), {"rate": 300, "date": add_days(TODAY, -5)})
+		self.assertIsNone(entries.day_rate(ONE, "USD", add_days(TODAY, -9)))
+		self.as_("outsider")
+		self.assertRaises(frappe.PermissionError, entries.day_rate, ONE, "USD")
+
+	def test_a_dollar_box_is_counted_in_dollars(self):
+		box = self.dollar("Dollar Box", "Cash", "Cash In Hand - ADK1")
+		entries.record_payment(ONE, "Internal Transfer", 30_300, self.cash, to_account=box, other_amount=100)
+		self.assertEqual(next(a.balance for a in entries.petty_cash(ONE)["accounts"] if a.account == box), 100)
+		self.assertEqual(entries.count_cash(ONE, box, 90)["difference"], -10)
+
+	def test_a_draft_for_a_project_can_be_gone_on_with(self):
+		frappe.set_user("Administrator")
+		project = frappe.get_doc({"doctype": "Project", "project_name": "Accounts Desk Draft Site", "company": ONE}).insert().name
+		self.as_("user")
+		lines = [{"account": self.rent, "debit": 40, "project": project}, {"account": self.cash, "credit": 40}]
+		no = entries.save_journal(ONE, lines)["voucher_no"]
+		self.assertTrue(entries.entry("Journal Entry", no)["can"]["edit"])
+		entries.save_journal(ONE, entries.journal_draft(no)["lines"], name=no, post=1)
+		self.assertEqual(frappe.db.get_value("GL Entry", {"voucher_no": no, "account": self.rent}, "project"), project)
+
 	def test_a_limit_counts_every_branch_and_every_kind_of_document(self):
 		self.journal(self.cash, "Capital Stock - ADK1", 10_000)
 		frappe.set_user("Administrator")

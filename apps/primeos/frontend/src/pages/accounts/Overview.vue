@@ -174,7 +174,7 @@ function change(now: number, then: number) {
               <button v-for="a in d.cash.accounts" :key="a.account" type="button" class="acc-line" @click="openAccount(a)">
                 <span :class="a.kind === 'Bank' ? 'lucide-landmark' : 'lucide-wallet'" class="size-4 shrink-0" aria-hidden="true" />
                 <span class="min-w-0 flex-1 truncate">{{ a.account_name }}</span>
-                <span class="font-semibold tabular-nums" :class="{ 'acc-neg': a.balance < 0 }">{{ money(a.balance) }}</span>
+                <span class="font-semibold tabular-nums" :class="{ 'acc-neg': a.balance < 0 }">{{ money(a.balance) }}<span v-if="a.currency !== d.currency" class="block text-right text-xs font-normal" style="color: var(--po-muted)">{{ money(a.own) }} {{ a.currency }}</span></span>
               </button>
             </template>
           </section>

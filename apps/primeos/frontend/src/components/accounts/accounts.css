@@ -410,3 +410,7 @@ button.acc-line:hover {
     padding-left: 48px;
   }
 }
+
+/* the same money in a second currency */
+.acc-rate { display: grid; gap: 0.5rem 1rem; align-items: end; border: 1px solid var(--po-line); border-radius: 0.75rem; padding: 0.75rem; }
+@media (min-width: 640px) { .acc-rate { grid-template-columns: 1fr 1fr; align-items: center; } }

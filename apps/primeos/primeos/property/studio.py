@@ -473,23 +473,23 @@ def save_profile(project, texts, lines):
 DISPLAY_CURRENCIES = ("USD", "INR", "CAD", "NZD", "AUD")
 
 
-def _latest(from_currency, to_currency):
+def _latest(from_currency, to_currency, on=None):
 	return frappe.db.get_value(
 		"Currency Exchange",
-		{"from_currency": from_currency, "to_currency": to_currency, "date": ["<=", nowdate()]},
+		{"from_currency": from_currency, "to_currency": to_currency, "date": ["<=", on or nowdate()]},
 		["exchange_rate", "date"], order_by="date desc, modified desc", as_dict=True,
 	)
 
 
-def _rate_into(currency, base):
-	"""What one unit of `currency` is worth in `base`, from the latest recorded rate, with its date.
+def _rate_into(currency, base, on=None):
+	"""What one unit of `currency` is worth in `base`, from the latest rate recorded by a day (today), with its date.
 
 	Only a rate somebody (or the daily sync) recorded in Currency Exchange is used, dated today or
 	earlier: the direct pair first, else the reverse pair turned over. Nothing is looked up or
 	guessed; with neither recorded the answer is None."""
 	if not currency or not base or currency == base:
 		return None
-	direct, reverse = _latest(currency, base), _latest(base, currency)
+	direct, reverse = _latest(currency, base, on), _latest(base, currency, on)
 	candidates = []
 	if direct and flt(direct.exchange_rate) > 0:
 		candidates.append((direct.date, 1, flt(direct.exchange_rate)))

@@ -128,7 +128,7 @@ function csv() {
             </td>
             <td class="px-4 py-2">{{ short(ours(r)) }}</td>
             <td class="px-4 py-2">{{ [r.mode_of_payment, r.reference_no].filter(Boolean).join(' · ') }}</td>
-            <td class="acc-num px-4 py-2 font-semibold">{{ money(r.amount) }}</td>
+            <td class="acc-num px-4 py-2 font-semibold"><span>{{ money(r.amount) }}<span v-if="r.foreign" class="block text-xs font-normal" style="color: var(--po-muted)">{{ money(r.foreign.amount) }} {{ r.foreign.currency }}</span></span></td>
             <td class="px-4 py-2"><span class="po-pill" :class="STATUS_STYLE[r.status]">{{ r.status }}</span></td>
           </tr>
         </tbody>

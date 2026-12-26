@@ -132,13 +132,24 @@ def _payment_facts(doc, out):
 	for label, text in ((_("Paid by"), doc.mode_of_payment), (_("Reference"), doc.reference_no)):
 		if text:
 			out["facts"].append({"label": label, "text": text})
+	base = currency_of(doc.company)
+	# what a bill is settled with is in the currency the customer's or supplier's account is kept in
+	theirs = (doc.paid_from_account_currency if doc.payment_type == "Receive" else doc.paid_to_account_currency) or base
+	theirs = theirs if theirs != base else None
+	for foreign, amount, rate in dict.fromkeys((
+		(doc.paid_from_account_currency, flt(doc.paid_amount, 2), flt(doc.source_exchange_rate)),
+		(doc.paid_to_account_currency, flt(doc.received_amount, 2), flt(doc.target_exchange_rate)),
+	)):
+		if foreign and foreign != base:
+			out["facts"].append({"label": _("In {0}").format(foreign), "money": amount, "currency": foreign,
+				"text": _("1 {0} = {1} {2}").format(foreign, f"{rate:,.4f}".rstrip("0").rstrip("."), base)})
 	for r in doc.references:
 		out["facts"].append({
-			"label": _("Settles"), "text": r.reference_name, "money": flt(r.allocated_amount, 2),
+			"label": _("Settles"), "text": r.reference_name, "money": flt(r.allocated_amount, 2), "currency": theirs,
 			"voucher_type": r.reference_doctype, "voucher_no": r.reference_name,
 		})
 	if doc.payment_type != "Internal Transfer" and flt(doc.unallocated_amount, 2) > 0 and doc.docstatus == 1:
-		out["facts"].append({"label": _("Not against a bill yet"), "money": flt(doc.unallocated_amount, 2)})
+		out["facts"].append({"label": _("Not against a bill yet"), "money": flt(doc.unallocated_amount, 2), "currency": theirs})
 	if doc.get("prime_sale_payment_plan"):
 		out["source"] = {"label": _("Received in Collections"), "plan": doc.prime_sale_payment_plan}
 
@@ -200,11 +211,17 @@ def payments(
 		"Payment Entry", filters=filters, order_by="posting_date desc, creation desc", limit=LISTED,
 		fields=["name", "posting_date", "company", "payment_type", "party_type", "party", "party_name", "mode_of_payment",
 			"base_paid_amount", "base_received_amount", "paid_from", "paid_to", "reference_no", "docstatus",
+			"paid_amount", "received_amount", "paid_from_account_currency as from_currency", "paid_to_account_currency as to_currency",
 			"unallocated_amount", "prime_sale_payment_plan as plan", "clearance_date"],
 	)
 	for r in rows:
 		r.amount = flt(r.base_received_amount if r.payment_type == "Receive" else r.base_paid_amount, 2)
 		r.status = STATUS[r.docstatus]
+		# the amount in its own money, where that is not the company's: our side of it first
+		sides = [(r.pop("paid_amount"), r.pop("from_currency")), (r.pop("received_amount"), r.pop("to_currency"))]
+		if r.payment_type == "Receive":
+			sides.reverse()
+		r.foreign = next(({"amount": flt(a, 2), "currency": c} for a, c in sides if c and c != currency_of(r.company)), None)
 	receipts.count(rows, name_key="name", voucher_type="Payment Entry")
 	total = lambda k: flt(sum(r.amount for r in rows if r.docstatus == 1 and r.payment_type == k), 2)  # noqa: E731
 	currencies = sorted({currency_of(c) for c in names})
@@ -229,6 +246,15 @@ def payment_choices(company: str):
 	}
 
 
+@frappe.whitelist()
+def day_rate(company: str, currency: str, day: str | None = None):
+	"""What one unit of a currency was worth in the company's on a day, by the latest rate on record
+	(Currency Exchange) that is not after it. None when there is none: then the person gives it."""
+	from primeos.property.studio import _rate_into
+
+	return _rate_into(currency, currency_of(one_company(company)), day_of(day))
+
+
 def is_refund(kind, party_type):
 	"""Money going back: to a customer, or from a supplier. It settles no open bill."""
 	return (kind, party_type) in (("Pay", "Customer"), ("Receive", "Supplier"))
@@ -244,12 +270,15 @@ def party_open(company: str, party_type: str, party: str, kind: str | None = Non
 
 	company = one_company(company)
 	_party(party_type, party)
+	theirs = get_party_account(party_type, party, company)
+	# every amount below is in the currency this customer's or supplier's account is kept in
+	currency = one_account(theirs, company).account_currency or currency_of(company)
 	if is_refund(kind, party_type):
-		return {"rows": [], "plans": [], "refund": True}
+		return {"rows": [], "plans": [], "refund": True, "currency": currency}
 	found = get_outstanding_reference_documents({
 		"company": company, "party_type": party_type, "party": party, "posting_date": nowdate(),
 		"payment_type": "Receive" if party_type == "Customer" else "Pay",
-		"party_account": get_party_account(party_type, party, company), "get_outstanding_invoices": True,
+		"party_account": theirs, "get_outstanding_invoices": True,
 	}) or []
 	rows = [
 		{"voucher_type": r["voucher_type"], "voucher_no": r["voucher_no"], "date": r.get("posting_date"),
@@ -262,7 +291,28 @@ def party_open(company: str, party_type: str, party: str, kind: str | None = Non
 		plans = frappe.get_all(
 			"Sale Payment Plan", filters={"customer": party, "company": company}, pluck="name", limit=5
 		)
-	return {"rows": sorted(rows, key=lambda r: str(r["due"] or r["date"])), "plans": plans}
+	return {"rows": sorted(rows, key=lambda r: str(r["due"] or r["date"])), "plans": plans, "currency": currency}
+
+
+def two_sides(amount, ours, theirs, base, other_amount=None, rate=None):
+	"""A payment in more than one currency, as (amount on our account, amount on the other, rate of
+	ours, rate of the other), the rates being what one unit is worth in the company's own currency.
+	Nothing is looked up here. Two currencies: both amounts are given, as the bank slip has them, and
+	the rate follows. One foreign currency on both sides: the rate is given, since the books are not
+	kept in it."""
+	if ours == base and theirs == base:
+		return amount, amount, 1, 1
+	if ours == theirs:
+		rate = flt(rate, 9)
+		if rate <= 0:
+			frappe.throw(_("Give the rate: what 1 {0} was worth in {1} that day.").format(ours, base))
+		return amount, amount, rate, rate
+	if base not in (ours, theirs):
+		frappe.throw(_("One side is in {0} and the other in {1}. Record it in two steps, through an account in {2}.").format(ours, theirs, base))
+	other = flt(other_amount, 2)
+	if other <= 0:
+		frappe.throw(_("Give the amount in {0} as well.").format(theirs))
+	return (amount, other, 1, amount / other) if ours == base else (amount, other, other / amount, 1)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -271,9 +321,11 @@ def record_payment(
 	party: str | None = None, to_account: str | None = None, posting_date: str | None = None,
 	mode_of_payment: str | None = None, reference_no: str | None = None, reference_date: str | None = None,
 	settles: str | list | None = None, remarks: str | None = None,
+	other_amount: float | str | int | None = None, rate: float | str | int | None = None,
 ):
 	"""Money received, money paid, or money moved between two of our own accounts: one posted
-	Payment Entry. `account` is ours: where it was received, or what it was paid from."""
+	Payment Entry. `account` is ours: where it was received, or what it was paid from, and `amount`
+	is in its currency. What `other_amount` and `rate` are for: see two_sides."""
 	company = one_company(company)
 	if kind not in ("Receive", "Pay", "Internal Transfer"):
 		frappe.throw(_("Say whether this was received, paid or moved."))
@@ -286,7 +338,7 @@ def record_payment(
 	pe = frappe.new_doc("Payment Entry")
 	pe.update({
 		"payment_type": kind, "company": company, "posting_date": day, "mode_of_payment": mode_of_payment or None,
-		"paid_amount": amount, "received_amount": amount, "reference_no": reference_no,
+		"reference_no": reference_no,
 		"reference_date": getdate(reference_date or day) if reference_no else None,
 	})
 	both = [ours]
@@ -304,17 +356,18 @@ def record_payment(
 		both.append(theirs)
 		pe.party_type, pe.party = party_type, party
 		pe.paid_from, pe.paid_to = (theirs.name, ours.name) if kind == "Receive" else (ours.name, theirs.name)
-	for a in both:
-		if a.account_currency and a.account_currency != currency_of(company):
-			frappe.throw(_("{0} is kept in {1}. A payment in another currency is made in ERPNext, where its rate is set.")
-				.format(a.name, a.account_currency))
+	base = currency_of(company)
+	mine, other, my_rate, other_rate = two_sides(
+		amount, ours.account_currency or base, theirs.account_currency or base, base, other_amount, rate)
+	first = (mine, my_rate, other, other_rate) if kind != "Receive" else (other, other_rate, mine, my_rate)
+	pe.paid_amount, pe.source_exchange_rate, pe.received_amount, pe.target_exchange_rate = first
 	if any(a.account_type == "Bank" for a in both) and not reference_no:
 		frappe.throw(_("Give the transfer, cheque or deposit slip number, so that it can be matched to the bank statement."))
 	if (remarks or "").strip():
 		pe.custom_remarks, pe.remarks = 1, remarks.strip()
 	pe.setup_party_account_field()
 	pe.set_missing_values()
-	left = amount
+	left = other
 	for r in rows_in(settles or [], _("What this settles")):
 		part = flt(r.amount, 2)
 		if part <= 0:
@@ -330,6 +383,8 @@ def record_payment(
 		frappe.throw(_("The bills chosen add up to more than the payment."))
 	pe.set_missing_ref_details()
 	pe.insert()
+	if any(flt(r.exchange_gain_loss, 2) for r in pe.references) and not frappe.get_cached_value("Company", company, "exchange_gain_loss_account"):
+		frappe.throw(_("The rate has moved since the bill, and {0} has no account for that gain or loss. Choose its Exchange Gain / Loss Account in ERPNext, on the company.").format(company))
 	pe.submit()
 	return {"voucher_type": "Payment Entry", "voucher_no": pe.name}
 
@@ -393,11 +448,11 @@ def journal_draft(name: str):
 
 
 def all_shown(doc):
-	"""Does the form here show everything this entry says? One tied to a bill, a payroll, a project or
+	"""Does the form here show everything this entry says? One tied to a bill, a payroll or
 	a cost centre of its own would lose that if it were saved from here: it is changed in ERPNext."""
 	centre = frappe.get_cached_value("Company", doc.company, "cost_center")
 	return not cint(doc.multi_currency) and not any(
-		r.reference_type or r.reference_name or r.get("project") or r.is_advance == "Yes"
+		r.reference_type or r.reference_name or r.is_advance == "Yes"
 		or (r.cost_center and r.cost_center != centre)
 		for r in doc.accounts
 	)
@@ -413,7 +468,7 @@ def make_journal(company, day, kind, lines, remark=None, reference_no=None, refe
 		if doc.docstatus != 0:
 			frappe.throw(_("{0} was already posted. Cancel it, and make a new one.").format(name))
 		if not all_shown(doc):
-			frappe.throw(_("{0} is tied to a bill, a project or something else that is not shown here. Change it in ERPNext.").format(name))
+			frappe.throw(_("{0} is tied to a bill or something else that is not shown here. Change it in ERPNext.").format(name))
 		if modified and str(doc.modified) != modified:
 			frappe.throw(_("Somebody else saved this entry after you opened it. Open it again."))
 	reference_no = (reference_no or "").strip() or None
@@ -482,7 +537,8 @@ def petty_cash(company: str):
 	company = one_company(company)
 	accounts = [a for a in cash_and_bank([company]) if a.kind == "Cash"]
 	for a in accounts:
-		a.balance = flt(a.balance, 2)
+		# a box is counted in the money that is in it
+		a.balance = flt(a.own if a.currency != currency_of(company) else a.balance, 2)
 		a.counts = frappe.get_all(
 			"Comment", order_by="creation desc", limit=10, fields=["content", "creation", "comment_by", "owner"],
 			filters={"reference_doctype": "Account", "reference_name": a.account, "comment_type": "Info",
@@ -537,14 +593,14 @@ def count_cash(
 	frappe.db.get_value("Account", box.name, "name", for_update=True)
 	# read as it is now, not as it was when this request began
 	expected = flt(frappe.db.sql(
-		"""select sum(debit - credit) from `tabGL Entry` where account = %s and is_cancelled = 0 and posting_date <= %s
+		"""select sum(debit_in_account_currency - credit_in_account_currency) from `tabGL Entry` where account = %s and is_cancelled = 0 and posting_date <= %s
 		lock in share mode""", (box.name, nowdate()),
 	)[0][0], 2)
 	counted = flt(counted, 2)
 	if counted < 0:
 		frappe.throw(_("Enter what was counted."))
 	difference = flt(counted - expected, 2)
-	money = lambda v: fmt_money(v, currency=currency_of(company))  # noqa: E731
+	money = lambda v: fmt_money(v, currency=box.account_currency or currency_of(company))  # noqa: E731
 	said = _("{0} {1}, the ledger said {2}, difference {3}.").format(
 		COUNTED, money(counted), money(expected), money(difference))
 	posted = None
