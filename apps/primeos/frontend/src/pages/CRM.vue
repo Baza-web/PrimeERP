@@ -290,7 +290,7 @@ const stageColor: Record<string, string> = {
                   </span>
                 </td>
                 <td class="px-4 py-2 text-gray-500">{{ row.project_name || row.prime_project || '—' }}</td>
-                <td class="px-4 py-2 text-gray-500 [overflow-wrap:anywhere]">{{ row.lead_owner || '—' }}</td>
+                <td class="px-4 py-2 text-gray-500 [overflow-wrap:anywhere]">{{ row.owner_name || row.lead_owner || 'Nobody yet' }}</td>
               </tr>
             </tbody>
           </table>
@@ -302,7 +302,8 @@ const stageColor: Record<string, string> = {
             <template v-for="row in leads.data" :key="row.name">
               <div v-if="row.name === selectedLead">
                 <div class="mb-1 text-sm font-medium text-gray-900">{{ row.lead_name || row.name }}</div>
-                <div class="mb-3 text-xs text-gray-500">Source: {{ row.source || 'Not recorded' }}</div>
+                <div class="mb-3 text-xs text-gray-500">Source: {{ row.came_from || row.source || 'Not recorded' }}</div>
+                <p v-if="row.prime_enquiry" class="po-crm-asked mb-3 rounded-lg bg-gray-50 p-3 text-sm text-gray-800">{{ row.prime_enquiry }}</p>
                 <div class="space-y-1.5 text-sm">
                   <div class="flex justify-between"><span class="text-gray-500">Email</span><span class="text-gray-900">{{ row.email_id || '—' }}</span></div>
                   <div class="flex justify-between"><span class="text-gray-500">Mobile</span><span class="text-gray-900">{{ row.mobile_no || '—' }}</span></div>

@@ -7,7 +7,7 @@
  "engine": "InnoDB",
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 16:00:00.000000",
+ "modified": "2026-12-26 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Property",
  "owner": "Administrator",
@@ -29,7 +29,14 @@
   "about",
   "location",
   "picture_note",
-  "lines"
+  "lines",
+  "public_section",
+  "public_on",
+  "public_key",
+  "public_search",
+  "column_break_public",
+  "whatsapp",
+  "enquiries_to"
  ],
  "fields": [
   {
@@ -106,6 +113,45 @@
    "fieldtype": "Table",
    "label": "Facts, Team, Amenities and Specification",
    "options": "Project Profile Line"
+  },
+  {
+   "fieldname": "public_section",
+   "fieldtype": "Section Break",
+   "label": "Public page"
+  },
+  {
+   "fieldname": "public_on",
+   "fieldtype": "Check",
+   "label": "The public page is open"
+  },
+  {
+   "fieldname": "public_key",
+   "fieldtype": "Data",
+   "label": "Its address",
+   "length": 80,
+   "no_copy": 1,
+   "read_only": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "public_search",
+   "fieldtype": "Check",
+   "label": "Search engines may list it"
+  },
+  {
+   "fieldname": "column_break_public",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "whatsapp",
+   "fieldtype": "Data",
+   "label": "WhatsApp number"
+  },
+  {
+   "fieldname": "enquiries_to",
+   "fieldtype": "Link",
+   "label": "Enquiries go to",
+   "options": "User"
   }
  ],
  "permissions": [

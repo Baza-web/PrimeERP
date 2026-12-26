@@ -671,16 +671,19 @@ def _lead(name, phone, email, unit, owner, sample):
 	return (known, False) if known else (new_lead(name, phone, email, unit, owner, sample), True)
 
 
-def new_lead(name, phone, email, unit, owner, sample):
+def new_lead(name, phone, email, unit, owner, sample, **more):
 	# ERPNext keeps an email address to one lead on the whole site: a second lead goes without it
 	if email and frappe.db.exists("Lead", {"email_id": email}):
 		email = None
 	try:
-		return frappe.get_doc({
+		lead = frappe.get_doc({
 			"doctype": "Lead", "first_name": name, "mobile_no": f"+{phone}", "email_id": email or None, "company": unit.company,
 			# a sample home's type goes with the sample data, and a lead must not hold it back
-			"prime_project": unit.project, "prime_unit_interest": None if sample else unit.unit_type, "lead_owner": owner,
-		}).insert(ignore_permissions=True).name
+			"prime_project": unit.project, "prime_unit_interest": None if sample else unit.unit_type, "lead_owner": owner, **more,
+		}).insert(ignore_permissions=True)
+		if not owner:  # ERPNext would write down the visitor as the one who looks after it
+			lead.db_set("lead_owner", None, update_modified=False)
+		return lead.name
 	except frappe.ValidationError:
 		# what went wrong may name other people's records: it is for the log, not for the guest
 		frappe.log_error(title="A visit request could not make its lead")

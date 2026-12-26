@@ -419,7 +419,7 @@ Each feature is built as a complete vertical slice: database → backend service
   balance, P&L, balance sheet, cash flow, ageing, statements, fixed assets, tax rates, health check; switched on per
   site, access per person from the Admin Panel.
 - [x] Accounts: photos of receipts on expenses and entries; budgets for a year, whole company or one project (D65).
-- [ ] Accounts: foreign-currency payments on this screen. The server side and forms are done and tested; still to do: choose the currency when opening a bank account, a browser check, release.
+- [x] Accounts: a bank or cash account in another currency, and payments and transfers on it (`accounts_desk/entries.py`).
 - [x] Subscriptions open and close features, on the server and in the menu (`plans.py`).
 - [x] Support desk on the console: an email becomes a ticket, an agent drafts, the owner sends. Needs a mailbox.
 - [x] Sample data for every department, removable in one step; nightly logic checks shown only to the platform owner.
@@ -455,6 +455,9 @@ Each feature is built as a complete vertical slice: database → backend service
 - [x] A buyer asks for a home to be held, the team answers, and yes is an ordinary reservation (`sales_pipeline/hold.py`, D60).
 - [x] The interest map: which homes buyers look at, love and ask for, against what is left to sell (`property/interest.py`, D61).
 - [x] The practice room: rehearsing a meeting with a made-up buyer, by fixed rules, at no cost (`src/practice.ts`, D62).
+- [x] A project's public page, open to anyone with its address, with a form to book a viewing (`property/public_page.py`, `ProjectPage.vue`, D66).
+- [x] A link and QR code for each advert, and what each one brought from the click to the sale (`sales_pipeline/marketing.py`, D66).
+- [ ] Next for sales: offer page, broker links, waiting list, marketing kit, live tour from afar, reserve on the spot, concierge (built switched off).
 - [x] Payment reminders: whose instalment is late or due, the message begun, promises to pay followed up (`prime_os/reminders.py`, D63).
 - [x] Staff leave and attendance: asking, answering, who is away, days for each person, holidays, daily marks (`prime_os/leave.py`, D64).
 - [x] Deliveries recorded against their purchase order, material used on site, and what each store holds now (D54).

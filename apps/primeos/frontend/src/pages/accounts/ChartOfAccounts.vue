@@ -7,6 +7,7 @@ import FilterBar from '../../components/accounts/FilterBar.vue'
 import ReportState from '../../components/accounts/ReportState.vue'
 import SectionHead from '../../components/accounts/SectionHead.vue'
 import DialogActions from '../../components/DialogActions.vue'
+import LinkField from '../../components/LinkField.vue'
 import { errorMessage } from '../../docActions'
 
 const router = useRouter()
@@ -39,12 +40,14 @@ function open(r: any) {
 
 const f = reactive({
   open: false, busy: false, error: '', name: '', group: false,
-  account_name: '', account_number: '', account_type: '', parent: '', is_group: false, disabled: false,
+  account_name: '', account_number: '', account_type: '', parent: '', is_group: false, disabled: false, currency: '' as string | null,
 })
+/** only money itself can be kept in another currency */
+const holdsMoney = computed(() => !f.is_group && ['Bank', 'Cash'].includes(f.account_type))
 const TYPES = ['Bank', 'Cash', 'Receivable', 'Payable', 'Tax', 'Fixed Asset', 'Accumulated Depreciation', 'Depreciation', 'Cost of Goods Sold', 'Equity', 'Chargeable']
 const headings = computed(() => (report.data?.rows || []).filter((r: any) => r.is_group))
 function add(parent = '') {
-  Object.assign(f, { open: true, busy: false, error: '', name: '', account_name: '', account_number: '', account_type: '', parent, is_group: false, disabled: false })
+  Object.assign(f, { open: true, busy: false, error: '', name: '', account_name: '', account_number: '', account_type: '', parent, is_group: false, disabled: false, currency: currency.value })
 }
 function edit(r: any) {
   Object.assign(f, { open: true, busy: false, error: '', name: r.name, group: !!r.is_group, account_name: r.account_name, account_number: r.account_number || '', disabled: !!r.disabled })
@@ -59,7 +62,7 @@ async function save() {
     } else {
       await ask('setup.add_account', {
         company: company.value, parent: f.parent, account_name: f.account_name, account_number: f.account_number,
-        account_type: f.account_type, is_group: f.is_group ? 1 : 0,
+        account_type: f.account_type, is_group: f.is_group ? 1 : 0, currency: (holdsMoney.value && f.currency) || null,
       })
     }
     toast.success(f.name ? 'The account is saved.' : `${f.account_name} is added.`)
@@ -158,6 +161,11 @@ function csv() {
                 <option value="">Ordinary</option>
                 <option v-for="t in TYPES" :key="t" :value="t">{{ t }}</option>
               </select>
+            </div>
+            <div v-if="holdsMoney" class="sm:col-span-2">
+              <label class="po-label" for="acc-a-money">The currency it is kept in</label>
+              <LinkField v-model="f.currency" input-id="acc-a-money" doctype="Currency" :filters="{ enabled: 1 }" />
+              <p class="mt-1 text-[13px]" style="color: var(--po-muted)">It cannot be changed once money has moved on it.</p>
             </div>
             <div class="sm:col-span-2">
               <label class="po-label" for="acc-a-under">Under</label>

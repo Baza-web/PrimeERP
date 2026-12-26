@@ -197,6 +197,8 @@ fixtures = [
 					"Budget-primeos_limit",
 					"Contract-company",
 					"Issue-prime_property_unit",
+					"Lead-prime_enquiry",
+					"Lead-prime_marketing_link",
 					"Lead-prime_project",
 					"Leave Application-prime_answer",
 					"Payment Entry-prime_installment_row",
@@ -323,6 +325,7 @@ override_whitelisted_methods = {
 # a client sheet goes with its lead, and lets go of a home or a project that is deleted
 ignore_links_on_delete = [
 	"Buyer Link", "Client Meeting", "Meeting Follow-up", "Sales Answer", "Buyer Contact", "Hold Request", "Family Opinion", "Home Look", "Payment Reminder",
+	"Marketing Link",
 ]
 
 # Request Events

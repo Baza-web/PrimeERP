@@ -27,7 +27,7 @@ def _account(name, ptype):
 @frappe.whitelist(methods=["POST"])
 def add_account(
 	company: str, parent: str, account_name: str, account_number: str | None = None, account_type: str | None = None,
-	is_group: int | str | bool = 0,
+	is_group: int | str | bool = 0, currency: str | None = None,
 ):
 	company = one_company(company)
 	above = one_account(parent, company)
@@ -37,10 +37,16 @@ def add_account(
 		frappe.throw(_("Give the account a name."))
 	if (account_type or "") not in ACCOUNT_TYPES:
 		frappe.throw(_("{0} is not a kind of account.").format(account_type))
+	currency = currency or currency_of(company)
+	if currency != currency_of(company):
+		if account_type not in ("Bank", "Cash") or cint(is_group):
+			frappe.throw(_("Only a bank or cash account can be kept in another currency."))
+		if not frappe.db.get_value("Currency", currency, "enabled"):
+			frappe.throw(_("{0} is not a currency in use here.").format(currency))
 	doc = frappe.get_doc({
 		"doctype": "Account", "company": company, "parent_account": above.name, "account_name": account_name.strip(),
 		"account_number": (account_number or "").strip() or None, "account_type": account_type or None,
-		"is_group": cint(is_group), "account_currency": currency_of(company),
+		"is_group": cint(is_group), "account_currency": currency,
 	}).insert()
 	return {"name": doc.name}
 

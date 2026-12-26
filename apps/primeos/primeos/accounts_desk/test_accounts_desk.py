@@ -796,6 +796,12 @@ class TestAccountsDesk(FrappeTestCase):
 		self.assertEqual(frappe.db.get_value("Account", name, ["account_name", "disabled"]), ("Refreshments", 1))
 		with self.assertRaises(frappe.PermissionError):
 			setup.add_account(ONE, "Indirect Expenses - ADK2", "Somebody else's")
+		dollars = setup.add_account(ONE, "Bank Accounts - ADK1", "Dollar account", account_type="Bank", currency="USD")["name"]
+		self.assertEqual(frappe.db.get_value("Account", dollars, "account_currency"), "USD")
+		self.assertNotEqual(frappe.db.get_value("Account", name, "account_currency"), "USD")
+		for kind, currency in (("Tax", "USD"), ("Bank", "No such money")):
+			with self.assertRaises(frappe.ValidationError):
+				setup.add_account(ONE, "Bank Accounts - ADK1", "Not kept", account_type=kind, currency=currency)
 		# the day to day role may see the rates; ERPNext lets only a manager change them
 		head = setup.add_account(ONE, "Duties and Taxes - ADK1", "Output VAT", account_type="Tax")["name"]
 		with self.assertRaises(frappe.PermissionError):

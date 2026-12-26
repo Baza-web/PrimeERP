@@ -49,8 +49,8 @@ def list_leads():
 		"Lead",
 		filters=company_filters(company_scope()),
 		fields=[
-			"name", "lead_name", "company_name", "status", "source", "lead_owner", "company",
-			"prime_project", "prime_project.project_name as project_name", "mobile_no", "email_id", "territory", "modified",
+			"name", "lead_name", "company_name", "status", "source", "lead_owner", "lead_owner.full_name as owner_name", "company",
+			"prime_project", "prime_project.project_name as project_name", "prime_enquiry", "prime_marketing_link.title as came_from", "mobile_no", "email_id", "territory", "modified",
 		],
 		order_by="modified desc",
 		limit_page_length=0,

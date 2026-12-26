@@ -8,7 +8,8 @@ sign-in never had a token, and a request that changes something was accepted wit
 import frappe
 from frappe.sessions import get_csrf_token
 
-from primeos.property.buyer_link import preview
+from primeos import plans
+from primeos.property import buyer_link, public_page
 
 # one person's token must never be kept and served to another
 no_cache = 1
@@ -19,5 +20,8 @@ def get_context(context):
 	# a guest's is not kept, and a guest's requests are not checked
 	context.boot = {"csrf_token": get_csrf_token()}
 	# the title and picture a chat shows for a link sent to a buyer
-	context.update(preview(frappe.request.path if frappe.request else ""))
+	path = frappe.request.path if frappe.request else ""
+	# only a project's public page may be found by a search engine, and only where that was allowed
+	public = public_page.preview(path) if plans.has("studio") else None
+	context.update({"robots": "noindex"} | (public or buyer_link.preview(path)))
 	return context

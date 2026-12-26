@@ -795,3 +795,19 @@ lines and laid beside its brochure page on a metre grid: walls, doors, windows, 
 - Only someone with full access to Accounts (Accounts Manager) sets a budget. Everyone in Accounts sees how each one stands: they already
   see every figure behind it.
 - An expense can name the project it was for, so that a project's budget counts it.
+
+## D66 — A project's public page, and which advert brought the buyer
+
+- The page (`/prime-os/see/<project>`) is closed until a sales manager opens it on the Marketing screen. It needs no sign-in, so it says
+  only what a brochure says: no price, no home numbers, and nothing about which homes are sold or left. A hidden or cancelled project's
+  page is closed whatever its setting.
+- Search engines are told to stay away until somebody switches that on, and it cannot be switched on for sample data. The link still opens
+  for whoever has it.
+- An enquiry becomes a Lead, with a Requested site visit when a day was chosen. Somebody who writes twice is one lead: the phone number
+  decides. The page never says that a number is already known.
+- Each advert has its own link (Marketing Link, a short random code). The first advert that brought a buyer keeps them, for 90 days in
+  their browser and for good on the lead. A person the team already knew is not counted for an advert.
+- Results are counted from the records (leads, visits, reservations, agreements), never typed in, and count buyers, not records. A viewing
+  counts once the team has agreed it. "Opened" is one visitor once a day, and a signed-in colleague is not counted.
+- Nothing is kept about a visitor but their browser's own memory of the advert's code. No cookies for advertising and no outside tracker.
+- A link that is put away still works and still counts: it may be printed on something.
