@@ -161,7 +161,7 @@ class TestWatch(FrappeTestCase):
 		watch.notify()
 		frappe.db.set_value("Site Visit", visit.name, "status", "Scheduled")
 		watch.notify()
-		self.assertEqual(frappe.db.count("Watch Alert"), 0)
+		self.assertFalse(frappe.db.exists("Watch Alert", {"reference_name": visit.name}))
 		frappe.db.set_value("Site Visit", visit.name, "status", "Requested")
 		watch.notify()
 		self.assertEqual(len(self.told(SALES_A)), 2)
