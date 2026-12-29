@@ -101,13 +101,13 @@ RULES = [
 	{
 		"key": "visit_requests", "dept": "sales", "route": "sales-pipeline", "doctype": "Site Visit",
 		"title": "Visit requests to confirm",
-		"what": "A buyer asked for a visit on their page or from a QR code. Confirm it with them.",
+		"what": "A buyer asked for a visit on their page, on a project's public page or from a QR code. Confirm it with them.",
 		"missed": "A visit request is still not confirmed",
-		"filters": {"status": "Requested"}, "fields": ["lead", "property_unit", "scheduled_on", "conducted_by", "is_sample_data"],
-		"links": {"lead": LEAD, "property_unit": HOME}, "date": "requested_on", "kind": "since", "days": 1,
+		"filters": {"status": "Requested"}, "fields": ["lead", "property_unit", "project", "scheduled_on", "conducted_by", "is_sample_data"],
+		"links": {"lead": LEAD, "property_unit": HOME, "project": PROJECT}, "date": "requested_on", "kind": "since", "days": 1,
 		# asked for a day that has come already
 		"late": lambda r, now: bool(r.scheduled_on) and get_datetime(r.scheduled_on) < now,
-		"label": lambda r: (r.lead_label, _("{0}, asked for {1}").format(r.property_unit_label, _time(r.scheduled_on))),
+		"label": lambda r: (r.lead_label, _("{0}, asked for {1}").format(r.property_unit_label or r.project_label, _time(r.scheduled_on))),
 		"who": [("agent", "conducted_by"), ("lead_owner", "lead")], "roles": SALES, "managers": SALES,
 	},
 	{
@@ -125,9 +125,9 @@ RULES = [
 		"title": "Visits and their outcome",
 		"what": "Visits in the next days, and visits that took place with no outcome written down.",
 		"missed": "A visit has no outcome written down",
-		"filters": {"status": "Scheduled"}, "fields": ["lead", "property_unit", "scheduled_on", "conducted_by", "is_sample_data"],
-		"links": {"lead": LEAD, "property_unit": HOME}, "date": "scheduled_on", "kind": "due", "ahead": 2, "days": 1,
-		"label": lambda r: (r.lead_label, _("{0}, {1}").format(r.property_unit_label, _time(r.scheduled_on))),
+		"filters": {"status": "Scheduled"}, "fields": ["lead", "property_unit", "project", "scheduled_on", "conducted_by", "is_sample_data"],
+		"links": {"lead": LEAD, "property_unit": HOME, "project": PROJECT}, "date": "scheduled_on", "kind": "due", "ahead": 2, "days": 1,
+		"label": lambda r: (r.lead_label, _("{0}, {1}").format(r.property_unit_label or r.project_label, _time(r.scheduled_on))),
 		"who": [("agent", "conducted_by"), ("lead_owner", "lead")], "roles": SALES, "managers": SALES,
 	},
 	{

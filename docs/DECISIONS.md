@@ -811,3 +811,13 @@ lines and laid beside its brochure page on a metre grid: walls, doors, windows, 
   counts once the team has agreed it. "Opened" is one visitor once a day, and a signed-in colleague is not counted.
 - Nothing is kept about a visitor but their browser's own memory of the advert's code. No cookies for advertising and no outside tracker.
 - A link that is put away still works and still counts: it may be printed on something.
+
+**After the review:**
+- Somebody is known by the phone number alone, not by an email address anybody could type. What a visitor writes is kept
+  without the signs a web page is made of, with the name, phone and email they gave.
+- Requests are limited by place (100 an hour, so a hall behind one Wi-Fi is fine), by phone (8 a day) and by project
+  (400 a day). When 200 visits already wait, the visitor becomes somebody to call.
+- Asking for a call afterwards leaves the visit they had asked for, and the note says so.
+- The totals on the Marketing screen count the links put away too.
+- A home held or quoted in the Studio for a phone number we know belongs to that lead, so the sale is counted to the
+  advert that brought them.

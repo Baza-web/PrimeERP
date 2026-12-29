@@ -12,7 +12,8 @@ from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, nowdate
 
 from primeos import plans
-from primeos.property import buyer_link, hidden, public_page
+from primeos.prime_os import watch
+from primeos.property import buyer_link, hidden, public_page, studio
 from primeos.property.test_studio import NO_ROLE, SALES_A, SALES_B, _user
 from primeos.sales_pipeline import marketing
 
@@ -135,7 +136,7 @@ class TestPublicPage(FrappeTestCase):
 	def test_an_enquiry_becomes_a_lead_with_what_they_asked(self):
 		key = self.open_page()
 		got = self.ask(key, wants="2", kind=self.types[0].name, note="Sea side please", email=f"n{self.tag}@example.com")
-		self.assertEqual(got, {"open": True, "visit": None})
+		self.assertEqual(got, {"open": True, "full": False, "visit": None})
 		lead = self.lead()[0]
 		self.assertEqual((lead.prime_project, lead.prime_unit_interest, lead.lead_name), (self.project.name, self.types[0].name, "Nimal Perera"))
 		for word in ("Asks to be called", "2 bedrooms", "Sea side please"):
@@ -290,6 +291,100 @@ class TestPublicPage(FrappeTestCase):
 		with patch.object(public_page, "_is_sample", return_value=True):
 			self.assertEqual(public_page.preview(public_page.PAGE + key)["robots"], "noindex")
 		self.assertIsNone(public_page.preview("/prime-os/home/x"))
+
+	def test_the_visitors_words_cannot_run_and_say_who_wrote_them(self):
+		key = self.open_page()
+		known = buyer_link.new_lead("Known", buyer_link.read_number(self.phone, self.company), None, self.unit, None, False)
+		self.ask(key, name="Kamala", note="<script>alert(1)</script> 3 < 4", email=f"k{self.tag}@example.com")
+		said = frappe.db.get_value("Lead", known, "prime_enquiry")
+		self.assertFalse(set("<>") & set(said))
+		for word in ("Kamala", self.phone.replace(" ", "")[-9:], f"k{self.tag}@example.com", "3 ‹ 4"):
+			self.assertIn(word, said)
+
+	def test_an_email_alone_does_not_open_somebody_elses_record(self):
+		key = self.open_page()
+		email = f"known{self.tag}@example.com"
+		known = buyer_link.new_lead("Known", "94771" + self.phone[-6:], email, self.unit, None, False)
+		self.ask(key, email=email)
+		self.assertFalse(frappe.db.get_value("Lead", known, "prime_enquiry"))
+		lead = self.lead()[0]
+		self.assertNotEqual(lead.name, known)
+		self.assertIn(email, lead.prime_enquiry)
+
+	def test_a_plan_that_is_a_pdf_says_so(self):
+		frappe.set_user("Administrator")
+		kind = frappe.get_doc("Unit Type", self.types[0].name)
+		for url in ("/private/files/plan.PDF", "/files/plan.webp"):
+			kind.append("plan_documents", {"title": url[-4:], "view_type": "Plan", "attachment": url, "include_in_client_view": 1})
+		kind.save()
+		media = public_page.home_type(self.open_page(), kind.name)["media"]
+		self.assertEqual([bool(m.get("pdf")) for m in media if m["view_type"] == "Plan"], [True, False])
+
+	def test_too_many_requests_are_refused_kindly(self):
+		key = self.open_page()
+		with patch.object(public_page, "FROM_ONE_PHONE", 2):
+			self.ask(key)
+			self.ask(key)
+			self.assertRaises(frappe.RateLimitExceededError, self.ask, key)
+			self.ask(key, phone="077 5" + self.phone[-6:])
+		with patch.object(public_page, "FOR_ONE_PROJECT", 3):
+			self.assertRaises(frappe.RateLimitExceededError, self.ask, key, phone="077 4" + self.phone[-6:])
+
+	def test_when_too_many_visits_wait_the_buyer_is_called(self):
+		key = self.open_page()
+		day = {"day": add_days(nowdate(), 3), "time": "10:00"}
+		with patch.object(public_page, "MAX_WAITING", 1):
+			self.ask(key, **day)
+			other = "077 5" + self.phone[-6:]
+			got = self.ask(key, phone=other, **day)
+			self.assertEqual((got["visit"], got["full"]), (None, True))
+			self.assertIn("call them to agree a day", self.lead(other)[0].prime_enquiry)
+			# a day that has passed no longer stands in the way
+			frappe.db.set_value("Site Visit", {"lead": self.lead()[0].name}, "scheduled_on", f"{add_days(nowdate(), -1)} 10:00:00")
+			self.assertTrue(self.ask(key, phone=other, **day)["visit"])
+
+	def test_asking_for_a_call_leaves_the_visit_and_says_so(self):
+		key = self.open_page()
+		self.ask(key, day=add_days(nowdate(), 3), time="10:00")
+		self.assertIsNone(self.ask(key)["visit"])
+		lead = self.lead()[0]
+		self.assertIn("still waits", lead.prime_enquiry.split("\n\n")[0])
+		self.assertEqual(frappe.db.get_value("Site Visit", {"lead": lead.name}, "status"), "Requested")
+
+	def test_the_totals_count_links_put_away(self):
+		key = self.open_page()
+		name, code = self.advert()
+		self.ask(key, code=code)
+		self.ask(key, phone="077 5" + self.phone[-6:])
+		frappe.set_user(MANAGER)
+		marketing.save(name=name, archived=1)
+		board = marketing.board(self.project.name)
+		self.assertEqual((sum(r.leads for r in board["rows"]), board["totals"]["leads"]), (1, 2))
+
+	def test_a_home_held_in_the_studio_is_counted_to_the_advert(self):
+		key = self.open_page()
+		name, code = self.advert()
+		self.ask(key, code=code)
+		frappe.set_user(SALES_A)
+		studio.sell_home(self.unit.name, buyer_name="Nimal P", mobile=self.phone, hold_days=7)
+		self.assertEqual(self.row(name).reserved, 1)
+		self.assertEqual(self.lead()[0].status, "Converted")
+
+	def test_a_colleague_who_left_is_not_the_one_told(self):
+		told = []
+		with patch("frappe.desk.doctype.notification_log.notification_log.enqueue_create_notification", side_effect=lambda users, doc, **k: told.append(users)):
+			key = self.open_page(enquiries_to=SALES_A)
+			self.ask(key)
+			self.assertEqual(told[-1], [SALES_A])
+			frappe.db.set_value("User", SALES_A, "enabled", 0)
+			self.ask(key)
+			self.assertIn(MANAGER, told[-1])
+			self.assertNotIn(SALES_A, told[-1])
+
+	def test_a_visit_without_a_home_is_named_by_its_project(self):
+		rule = next(r for r in watch.RULES if r["key"] == "visit_requests")
+		label = rule["label"](frappe._dict(lead_label="Nimal", property_unit_label="", project_label="Prime Marina", scheduled_on=None))
+		self.assertTrue(label[1].startswith("Prime Marina"))
 
 	def test_a_smaller_plan_has_no_public_page(self):
 		self.assertTrue(any("primeos.property.public_page.page".startswith(m) for m in plans.METHODS["studio"]))

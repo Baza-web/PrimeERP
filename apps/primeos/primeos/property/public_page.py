@@ -28,6 +28,9 @@ BEDROOMS = (1, 2, 3, 4, 5)
 PENTHOUSE = "Penthouse"
 MAX_WAITING = 200  # visits asked for on one project's page and not answered yet
 MAX_WORDS = 2000
+# requests taken: from one place in an hour (a whole hall can be behind one address), from one phone in a
+# day, and for one project in a day
+FROM_ONE_PLACE, FROM_ONE_PHONE, FOR_ONE_PROJECT = 100, 8, 400
 
 
 def _open_page(key):
@@ -70,8 +73,13 @@ def _link_of(page, code):
 
 
 def _public(key, rows, kind=None):
-	"""Media rows with private files served through `picture`, which asks again whether the page is open."""
+	"""Media rows with private files served through `picture`, which asks again whether the page is open.
+	A plan that is a PDF says so: its address does not, once it goes through `picture`."""
+	plans = [m["row"] for m in rows if m["view_type"] == "Plan"]
+	files = dict(frappe.get_all("Plan Document", filters={"name": ["in", plans]}, fields=["name", "attachment"], as_list=True, limit_page_length=0)) if plans else {}
 	for m in rows:
+		if cstr(files.get(m["row"])).split("?")[0].lower().endswith(".pdf"):
+			m["pdf"] = True
 		for field, night in (("url", ""), ("night_url", "&night=1")):
 			if (m.get(field) or "").startswith("/api/method/"):
 				m[field] = (
@@ -193,7 +201,6 @@ def opened(key=None, code=None):
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
-@rate_limit(limit=15, seconds=60 * 60)
 def enquire(key=None, name=None, phone=None, email=None, wants=None, kind=None, day=None, time=None, note=None, code=None, website=None):
 	"""A visitor asks for a viewing, or to be called. `code` is the first advert they came through;
 	`website` is a box people do not see and machines fill in."""
@@ -213,22 +220,41 @@ def enquire(key=None, name=None, phone=None, email=None, wants=None, kind=None, 
 	if cstr(website).strip():
 		return {"open": True, "visit": {"scheduled_on": f"{on} {time}:00", "status": "Requested"} if on else None}
 
+	_not_too_many(found, number)
 	wanted = next((k for k in _kinds(found.project) if k.name == kind), None) if isinstance(kind, str) else None
 	link = _link_of(found, code)
 	words = _words(wants, wanted, note)
 	sample = _is_sample(found.project)
 	owner = _owner(found, link)
 	unit = frappe._dict(company=found.company, project=found.project, unit_type=wanted.name if wanted else None)
-	lead = buyer_link.known_lead(number, email, found.company)
+	# by the phone alone: an email address anybody can type must not open somebody else's record
+	lead = buyer_link.known_lead(number, None, found.company)
 	new = not lead
 	if new:
 		lead = buyer_link.new_lead(name, number, email, unit, owner, sample, prime_marketing_link=link.name if link else None)
-	_note(lead, words, on, time)
 	visit = _visit(lead, found, on, time, words, sample, link) if on else None
+	_note(lead, found, ", ".join(filter(None, [name, f"+{number}", email])), words, on, time, visit)
 	if new and found.project in demo_names("Project"):
 		demo_registry.add("Lead", lead)
 	_tell(found, lead, name, link, owner, new, bool(visit))
-	return {"open": True, "visit": {"scheduled_on": visit.scheduled_on, "status": visit.status} if visit else None}
+	return {"open": True, "full": bool(on and not visit), "visit": {"scheduled_on": visit.scheduled_on, "status": visit.status} if visit else None}
+
+
+def _count(what, seconds):
+	"""How often this happened in the time given, with this once."""
+	key = frappe.cache.make_key(f"see:{what}")
+	frappe.cache.set(key, 0, ex=seconds, nx=True)  # nosemgrep: frappe-cache-breaks-multitenancy
+	return frappe.cache.incrby(key, 1)
+
+
+def _not_too_many(found, number):
+	place, day = getattr(frappe.local, "request_ip", None), 24 * 60 * 60
+	if (
+		(place and _count(f"place:{place}", 60 * 60) > FROM_ONE_PLACE)
+		or _count(f"phone:{found.project}:{number}", day) > FROM_ONE_PHONE
+		or _count(f"project:{found.project}", day) > FOR_ONE_PROJECT
+	):
+		frappe.throw(_("We cannot take more requests here just now. Please call us and we will help you."), frappe.RateLimitExceededError)
 
 
 def _day(day, time):
@@ -257,20 +283,38 @@ def _words(wants, wanted, note):
 	return "\n".join(filter(None, [looks_for, cstr(note).strip()[:500]]))
 
 
-def _note(lead, words, on, time):
-	"""Kept with the lead, the latest first: also what somebody we knew already asked this time."""
+def _note(lead, found, who, words, on, time, visit):
+	"""Kept with the lead, the latest first: also what somebody we knew already asked this time, and under
+	which name. The visitor's own words go in without the signs a page is written with."""
 	head = _("{0}, on the project's page").format(getdate(nowdate()).strftime("%d %b %Y"))
-	asks = _("Asks to see it on {0} at {1}.").format(on.strftime("%d %b %Y"), time) if on else _("Asks to be called.")
+	if on:
+		asks = _("Asks to see it on {0} at {1}.").format(on.strftime("%d %b %Y"), time)
+		if not visit:
+			asks += " " + _("Too many visits wait already, so none was made: call them to agree a day.")
+	else:
+		asks = _("Asks to be called.")
+		stands = frappe.db.get_value("Site Visit", {**_waiting(found), "lead": lead}, "scheduled_on")
+		if stands:
+			asks += " " + _("Their request to come on {0} still waits.").format(stands.strftime("%d %b %Y, %H:%M"))
+	said = "\n".join(filter(None, [f"{head}: {asks}", who, words])).replace("<", "‹").replace(">", "›")
 	before = cstr(frappe.db.get_value("Lead", lead, "prime_enquiry"))
-	frappe.db.set_value("Lead", lead, "prime_enquiry", "\n\n".join(filter(None, [f"{head}: {asks}" + (f"\n{words}" if words else ""), before]))[:MAX_WORDS])
+	frappe.db.set_value("Lead", lead, "prime_enquiry", "\n\n".join(filter(None, [said, before]))[:MAX_WORDS])
+
+
+def _waiting(found):
+	"""The visits asked for on this page, for a day that is still to come."""
+	return {
+		"project": found.project, "status": "Requested", "buyer_link": ["is", "not set"], "property_unit": ["is", "not set"],
+		"scheduled_on": [">=", nowdate()],
+	}
 
 
 def _visit(lead, found, on, time, words, sample, link):
-	"""Asking again moves the visit that still waits; it does not make another."""
-	waiting = {"project": found.project, "status": "Requested", "buyer_link": ["is", "not set"], "property_unit": ["is", "not set"]}
-	before = frappe.db.get_value("Site Visit", {**waiting, "lead": lead})
-	if not before and frappe.db.count("Site Visit", waiting) >= MAX_WAITING:
-		frappe.throw(_("Many people have asked to come. Please call us and we will arrange your visit."))
+	"""Asking again moves the visit that still waits; it does not make another. None when too many wait:
+	the visitor is then somebody to call."""
+	before = frappe.db.get_value("Site Visit", {**_waiting(found), "lead": lead})
+	if not before and frappe.db.count("Site Visit", _waiting(found)) >= MAX_WAITING:
+		return None
 	visit = frappe.get_doc("Site Visit", before) if before else frappe.new_doc("Site Visit", lead=lead, project=found.project)
 	visit.update({"scheduled_on": f"{on} {time}:00", "status": "Requested", "request_note": words, "is_sample_data": 1 if sample else 0})
 	if not before and link and link.sales_agent:
@@ -284,7 +328,12 @@ def _visit(lead, found, on, time, words, sample, link):
 def _owner(found, link):
 	"""Who looks after a new lead: the agent who brought them, else whoever the page names."""
 	agent = frappe.db.get_value("Sales Agent", link.sales_agent, "user") if link and link.sales_agent else None
-	return next((u for u in (agent, found.enquiries_to) if u and frappe.db.get_value("User", u, "enabled")), None)
+	return _at_work(agent, found.enquiries_to)
+
+
+def _at_work(*users):
+	"""The first of these who still signs in here."""
+	return next((u for u in users if u and u not in ("Administrator", "Guest") and frappe.db.get_value("User", u, "enabled")), None)
 
 
 def _tell(found, lead, name, link, owner, new, visit):
@@ -292,8 +341,8 @@ def _tell(found, lead, name, link, owner, new, visit):
 	from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
 	from frappe.utils.user import get_users_with_role
 
-	owner = owner if new else frappe.db.get_value("Lead", lead, "lead_owner") or owner
-	people = [owner] if owner and owner not in ("Administrator", "Guest") else [
+	owner = owner if new else _at_work(frappe.db.get_value("Lead", lead, "lead_owner"), owner)
+	people = [owner] if owner else [
 		u for u in get_users_with_role("Sales Manager")
 		if u not in ("Administrator", "Guest") and (allowed_companies(u) is None or found.company in allowed_companies(u))
 	]

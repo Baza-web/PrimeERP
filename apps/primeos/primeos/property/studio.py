@@ -988,8 +988,9 @@ def plans_at(price, templates):
 	return plans
 
 
-def _buyer(customer, buyer_name, mobile):
-	"""The customer picked, or a new one from the name a buyer gives in the showroom."""
+def _buyer(customer, buyer_name, mobile, company):
+	"""The customer picked, or a new one from the name a buyer gives in the showroom. Where the phone is
+	that of a lead of this company they are the same buyer, so the sale is counted to what brought them."""
 	if customer:
 		doc = frappe.get_doc("Customer", customer)
 		doc.check_permission("select" if not frappe.has_permission("Customer", "read") else "read")
@@ -999,10 +1000,20 @@ def _buyer(customer, buyer_name, mobile):
 		frappe.throw(_("Choose the customer, or type the buyer's name."))
 	if not frappe.db.exists("Customer Group", {"name": "Individual", "is_group": 0}):
 		frappe.throw(_("Add the buyer under CRM first, then choose them here."))
+	from primeos.property import buyer_link
+
+	number = buyer_link.read_number(str(mobile or "")[:30], company) if mobile else None
+	lead = buyer_link.known_lead(number, None, company) if number else None
+	if lead and frappe.db.exists("Customer", {"lead_name": lead}):
+		lead = None  # ERPNext makes one customer of a lead
 	doc = frappe.get_doc({
 		"doctype": "Customer", "customer_name": buyer_name, "customer_type": "Individual",
 		"customer_group": "Individual", "mobile_no": str(mobile or "").strip()[:30] or None,
 	}).insert()
+	if lead:
+		# afterwards: with it, ERPNext would first ask that a salesperson may change the lead's contact
+		doc.db_set("lead_name", lead)
+		frappe.db.set_value("Lead", lead, "status", "Converted")
 	return doc.name
 
 
@@ -1025,7 +1036,7 @@ def sell_home(property_unit, customer=None, buyer_name=None, mobile=None, hold_d
 	if unit.status != "Available":
 		frappe.throw(_("{0} is {1}. Choose another home.").format(unit.unit_code, _(unit.status)))
 
-	buyer = _buyer(customer, buyer_name, mobile)
+	buyer = _buyer(customer, buyer_name, mobile, unit.company)
 	out = {"customer": buyer, "quotation": None, "reservation": None, "hold_until": None}
 	until = add_days(nowdate(), hold or 14)
 	if quote:

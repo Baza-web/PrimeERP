@@ -30,7 +30,9 @@ const website = ref('')
 const busy = ref(false)
 const error = ref('')
 const thanks = ref<HTMLElement | null>(null)
-const done = ref<{ visit: { scheduled_on: string } | null } | null>(null)
+const done = ref<{ full?: boolean; visit: { scheduled_on: string } | null } | null>(null)
+/** the viewing they asked for before they pressed "Change it": asking for a call does not take it back */
+const stands = ref('')
 const missing = computed(() =>
   how.value === 'visit' && !on.value ? 'Choose a day, or ask us to call you.'
     : how.value === 'visit' && !at.value ? 'Choose a time.'
@@ -50,6 +52,7 @@ async function send() {
     })
     if (got.open) {
       done.value = got
+      if (got.visit) stands.value = got.visit.scheduled_on
       // the form is gone: whoever listens or uses keys goes on from here, and a phone shows it
       nextTick(() => thanks.value?.focus({ preventScroll: true }))
       nextTick(() => thanks.value?.scrollIntoView({ block: 'center' }))
@@ -66,7 +69,8 @@ async function send() {
     <span class="lucide-check size-7" aria-hidden="true" />
     <h3 ref="thanks" tabindex="-1">Thank you, {{ name.trim().split(' ')[0] }}</h3>
     <p v-if="done.visit">You asked to come on <strong>{{ whenOf(done.visit.scheduled_on) }}</strong>. We will call you to confirm it.</p>
-    <p v-else>We will call you on <strong>{{ phone }}</strong>.</p>
+    <p v-else-if="done.full">Many people have asked to come. We will call you on <strong>{{ phone }}</strong> to agree a day.</p>
+    <p v-else>We will call you on <strong>{{ phone }}</strong>.<template v-if="stands"> Until then we keep your request for {{ whenOf(stands) }}.</template></p>
     <button type="button" class="pp-link" @click="done = null">Change it</button>
   </div>
   <form v-else class="pp-form" novalidate @submit.prevent="send">

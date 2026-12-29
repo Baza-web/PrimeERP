@@ -58,13 +58,14 @@ def _results(links, project):
 
 @frappe.whitelist()
 def board(project, archived=0):
-	"""The public page of a project, and every link that leads to it with what came of it."""
+	"""The public page of a project, and every link that leads to it with what came of it. The totals
+	count the links that were put away too: their buyers are still buyers."""
 	frappe.has_permission(DOCTYPE, "read", throw=True)
 	page = public_page.settings(project)
 	rows = frappe.get_list(
-		DOCTYPE, filters={"project": page["project"], **({} if cint(archived) else {"archived": 0})},
+		DOCTYPE, filters={"project": page["project"]},
 		fields=["name", "title", "kind", "channel", "sales_agent", "code", "spent", "archived", "opens", "last_opened", "creation"],
-		order_by="creation desc", limit_page_length=500,
+		order_by="creation desc", limit_page_length=0,
 	)
 	came = _results([r.name for r in rows], page["project"])
 	for r in rows:
@@ -74,10 +75,12 @@ def board(project, archived=0):
 		r.path = _path(page["path"], None if r.plain else r.code) if page["path"] else None
 		r.address = frappe.utils.get_url(r.path) if r.path else None
 		r.pop("code")
+	totals = {k: sum(flt(r[k]) for r in rows) for k in ("opens", "leads", "viewings", "reserved", "sold", "value", "spent")}
+	put_away = sum(r.archived for r in rows)
 	company = frappe.db.get_value("Project", page["project"], "company")
 	return {
-		"page": page, "rows": rows, "currency": frappe.db.get_value("Company", company, "default_currency"),
-		"put_away": frappe.db.count(DOCTYPE, {"project": page["project"], "archived": 1}),
+		"page": page, "rows": [r for r in rows if cint(archived) or not r.archived], "totals": totals, "currency": frappe.db.get_value("Company", company, "default_currency"),
+		"put_away": put_away,
 		"may_add": bool(plans.open_doctype(DOCTYPE) and frappe.has_permission(DOCTYPE, "create")),
 	}
 
