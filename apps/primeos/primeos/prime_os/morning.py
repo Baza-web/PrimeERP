@@ -31,7 +31,7 @@ LEADERS = {
 SELLERS = {"Sales Executive", "Sales Manager", "Team Leader"}
 ASKED = "primeos_morning_off"
 # the sales assistant speaks for these buyer by buyer, for each record it has in its list
-WITH_THE_BUYERS = {"visit_requests", "hold_requests", "new_leads", "follow_ups", "quotations", "reservations"}
+WITH_THE_BUYERS = {"visit_requests", "hold_requests", "offer_questions", "new_leads", "follow_ups", "quotations", "reservations"}
 SAMPLE_FIELD = {"Site Visit", "Hold Request", "Construction Milestone"}
 
 

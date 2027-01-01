@@ -6,6 +6,8 @@ import AppShell from '../components/AppShell.vue'
 import DialogActions from '../components/DialogActions.vue'
 import DiscountLimits from '../components/DiscountLimits.vue'
 import HoldRequests from '../components/HoldRequests.vue'
+import HomeOffers from '../components/HomeOffers.vue'
+import MakeOffer from '../components/studio/MakeOffer.vue'
 import FilesDialog from '../components/FilesDialog.vue'
 import DocForm, { type FieldDef } from '../components/DocForm.vue'
 import LinkField from '../components/LinkField.vue'
@@ -14,22 +16,24 @@ import { act, runDocMethod, setValues, submitDoc } from '../docActions'
 import { confirmAct } from '../confirm'
 import { can, loadPermissions } from '../permissions'
 import { planHas } from '../platform'
+import { localToday } from '../salesMessages'
 import { projectName } from '../projectNames'
 
-loadPermissions(['Discount Approval Threshold', 'Site Visit', 'Property Quotation', 'Reservation', 'Sales Agreement', 'Sale Payment Plan'])
+loadPermissions(['Buyer Link', 'Discount Approval Threshold', 'Site Visit', 'Property Quotation', 'Reservation', 'Sales Agreement', 'Sale Payment Plan'])
 
-type Tab = 'visits' | 'holds' | 'quotations' | 'reservations' | 'agreements'
+type Tab = 'visits' | 'offers' | 'holds' | 'quotations' | 'reservations' | 'agreements'
 // a plan without quotations and reservations has the visits alone
 const selling = planHas('sales')
 const holding = selling && planHas('studio')
 const allTabs: { key: Tab; label: string }[] = [
   { key: 'visits', label: 'Site Visits' },
+  { key: 'offers', label: 'Offers' },
   { key: 'holds', label: 'Hold requests' },
   { key: 'quotations', label: 'Quotations' },
   { key: 'reservations', label: 'Reservations' },
   { key: 'agreements', label: 'Agreements' },
 ]
-const tabs = selling ? allTabs.filter((t) => t.key !== 'holds' || holding) : allTabs.slice(0, 1)
+const tabs = selling ? allTabs.filter((t) => !['offers', 'holds'].includes(t.key) || holding) : allTabs.slice(0, 1)
 const route = useRoute()
 const router = useRouter()
 const asked = () => tabs.find((t) => t.key === route.query.tab)?.key
@@ -43,6 +47,14 @@ function show(key: Tab) {
 }
 /** how many buyers wait for an answer about a home they asked us to hold */
 const holdsWait = ref(0)
+/** and how many about an offer */
+const offersWait = ref(0)
+/** the quotation an offer is being made from */
+const offerFrom = ref('')
+const offersSeen = ref(0)
+/** the discount is settled, the price is real, and it has not run out */
+const canOffer = (row: any) =>
+  holding && can('Buyer Link', 'create') && ['No Discount', 'Approved'].includes(row.discount_status) && !row.price_is_demo && !['Rejected', 'Expired'].includes(row.status) && (!row.valid_till || row.valid_till >= localToday())
 
 // Every list follows the company switcher in the top bar.
 const companyFilter = () => (activeCompany.value ? { company: activeCompany.value } : {})
@@ -307,7 +319,7 @@ function openForm(kind: FormKind, name: string | null = null, defaults: Record<s
   form.open = true
 }
 
-const newActions: Record<Exclude<Tab, 'holds'>, { kind: FormKind; label: string; defaults: () => Record<string, any> }> = {
+const newActions: Record<Exclude<Tab, 'holds' | 'offers'>, { kind: FormKind; label: string; defaults: () => Record<string, any> }> = {
   visits: { kind: 'visit', label: 'New Site Visit', defaults: () => ({ status: 'Scheduled' }) },
   quotations: { kind: 'quotation', label: 'New Quotation', defaults: () => ({ status: 'Draft', discount_amount: 0 }) },
   reservations: { kind: 'reservation', label: 'New Reservation', defaults: () => ({ reserved_on: today() }) },
@@ -507,12 +519,12 @@ async function createPlan() {
           :class="tab === t.key ? 'po-tab-active' : ''"
           @click="show(t.key)"
         >
-          {{ t.label }}<span v-if="t.key === 'holds' && holdsWait" class="po-tab-count">{{ holdsWait }}</span>
+          {{ t.label }}<span v-if="t.key === 'holds' && holdsWait" class="po-tab-count">{{ holdsWait }}</span><span v-if="t.key === 'offers' && offersWait" class="po-tab-count">{{ offersWait }}</span>
         </button>
       </div>
       <button v-if="tab === 'quotations' && can('Discount Approval Threshold', 'write')" class="po-btn ml-auto" @click="limitsOpen = true">Discount limits</button>
       <button
-        v-if="tab !== 'holds' && can(formConfig[newActions[tab].kind].doctype, 'create')"
+        v-if="tab !== 'holds' && tab !== 'offers' && can(formConfig[newActions[tab].kind].doctype, 'create')"
         class="po-btn-primary"
         @click="openForm(newActions[tab].kind, null, newActions[tab].defaults())"
       >
@@ -521,7 +533,9 @@ async function createPlan() {
     </div>
 
     <HoldRequests v-if="holding" v-show="tab === 'holds'" :shown="tab === 'holds'" @waiting="(n) => (holdsWait = n)" @reserved="reloadAll()" />
-    <template v-if="tab === 'holds'" />
+    <HomeOffers v-if="holding" v-show="tab === 'offers'" :key="`offers-${offersSeen}`" :shown="tab === 'offers'" @waiting="(n) => (offersWait = n)" />
+    <MakeOffer v-if="offerFrom" :quotation="offerFrom" @close="offerFrom = ''" @made="offersSeen++" />
+    <template v-if="tab === 'holds' || tab === 'offers'" />
     <div v-else-if="lists[tab].loading && !lists[tab].data" class="text-sm text-gray-500">Loading…</div>
     <div v-else-if="lists[tab].error" class="po-alert">
       Could not load: {{ lists[tab].error.messages?.[0] || lists[tab].error.message }}
@@ -614,6 +628,7 @@ async function createPlan() {
                 <button class="mr-3 po-link-success" @click="decideDiscount(row, true)">Approve</button>
                 <button class="mr-3 po-link-danger" @click="decideDiscount(row, false)">Reject</button>
               </template>
+              <button v-if="canOffer(row)" class="mr-3 po-link" @click="offerFrom = row.name">Offer page</button>
               <button v-if="can('Property Quotation', 'write')" class="po-link" @click="openForm('quotation', row.name)">
                 Edit
               </button>

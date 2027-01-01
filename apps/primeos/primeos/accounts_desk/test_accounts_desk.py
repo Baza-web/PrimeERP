@@ -13,7 +13,7 @@ from unittest.mock import patch
 import frappe
 from erpnext.accounts.utils import get_balance_on
 from frappe.tests.utils import FrappeTestCase
-from frappe.utils import add_days, flt, getdate, nowdate
+from frappe.utils import add_days, flt, getdate, now_datetime, nowdate
 
 from primeos.accounts_desk import access, api, bank, budgets, entries, health, people, receipts, reports, setup
 from primeos.prime_os.collections import receive_payment
@@ -30,9 +30,10 @@ USERS = {
 MODULES = (api, reports, entries, bank, setup, health, people, budgets, receipts)
 # what a person without access may still ask: the menu's own question, which answers no
 OPEN_TO_ASK = {"context"}
-START, TODAY = "2026-01-01", nowdate()
-if getdate(TODAY).year != 2026:
-	START = f"{getdate(TODAY).year}-01-01"
+# the books here run over the last fifty days of one year, so early in a year they are kept in the one before
+REAL = getdate(nowdate())
+TODAY = nowdate() if REAL.timetuple().tm_yday > 60 else f"{REAL.year - 1}-12-20"
+START = f"{getdate(TODAY).year}-01-01"
 
 
 def callable_from_a_browser():
@@ -46,6 +47,11 @@ class TestAccountsDesk(FrappeTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
+		if TODAY != nowdate():
+			back = REAL - getdate(TODAY)
+			clock = patch("frappe.utils.data.now_datetime", lambda: now_datetime() - back)
+			clock.start()
+			cls.addClassCleanup(clock.stop)
 		frappe.set_user("Administrator")
 		for name, abbr in ((ONE, "ADK1"), (TWO, "ADK2")):
 			frappe.get_doc({
@@ -264,6 +270,16 @@ class TestAccountsDesk(FrappeTestCase):
 		self.assertEqual(by_month["summary"], pl["summary"])
 		total = next(r for r in by_month["rows"] if r["account"] == self.rent)["values"]
 		self.assertAlmostEqual(sum(v for k, v in total.items() if k != "total"), total["total"], 2)
+
+	def test_more_than_a_year_at_once(self):
+		self.some_books()
+		# into the year that is there: the next one early in a year, else the one before
+		span = (START, add_days(START, 400)) if getdate(TODAY) != REAL else (add_days(START, -365), TODAY)
+		pl = reports.profit_and_loss(ONE, *span)
+		self.assertGreater(len(pl["periods"]), 1)
+		self.assertEqual(pl["summary"], {"income": 200_000, "expense": 75_000.55, "profit": 124_999.45})
+		cf = reports.cash_flow(ONE, *span)
+		self.assertEqual(cf["summary"], {"opening": 0, "change": 574_999.45, "closing": 574_999.45})
 
 	def test_the_chart_holds_what_erpnext_says(self):
 		self.some_books()
@@ -606,7 +622,7 @@ class TestAccountsDesk(FrappeTestCase):
 			"supplier_group": frappe.db.get_value("Supplier", self.supplier, "supplier_group"),
 			"accounts": [{"company": ONE, "account": owed}]}).insert().name
 		bill = frappe.get_doc({"doctype": "Purchase Invoice", "company": ONE, "supplier": abroad, "currency": "USD",
-			"conversion_rate": 300, "credit_to": owed, "bill_no": "A1", "posting_date": TODAY, "due_date": TODAY,
+			"conversion_rate": 300, "credit_to": owed, "bill_no": "A1", "set_posting_time": 1, "posting_date": TODAY, "due_date": TODAY,
 			"items": [{"item_code": self.item, "qty": 1, "rate": 500, "cost_center": "Main - ADK1", "expense_account": self.rent}]})
 		bill.insert()
 		bill.submit()

@@ -821,3 +821,28 @@ lines and laid beside its brochure page on a metre grid: walls, doors, windows, 
 - The totals on the Marketing screen count the links put away too.
 - A home held or quoted in the Studio for a phone number we know belongs to that lead, so the sale is counted to the
   advert that brought them.
+
+## D67 — A home offered to one buyer, on a page of their own
+
+- An offer (`Home Offer`, `property/offer.py`) is a private page (`/prime-os/offer/<token>`): the home, its view, the price, the payments by
+  date and the day until which it stands. The buyer says yes, or asks something first. It goes with a Buyer Link, which gives it the
+  pictures, the walk through the home and the salesperson to answer to; when that link closes, the offer closes.
+- The price is the list price, or that of a quotation whose discount is settled. Nobody types it. What was offered is written down once and
+  does not change when the price list does; the team's list says when the two differ.
+- **A demo price, or a sample home, is never offered.** A colleague can look at an example of the page, which is kept nowhere.
+- Saying yes sells nothing and holds nothing: it becomes a Hold Request (D60), which somebody who may reserve homes agrees to or not. The
+  buyer can think again until then. A home may be offered to two buyers; the first whose yes is agreed to has it, and the other's page says
+  that the home is no longer on offer.
+- What the page says is read from the reservation each time, not from the offer. An offer that no longer stands shows no price.
+- An offer stands 1 to 60 days, 14 unless chosen, and never longer than its quotation. Nothing is sent by the app.
+- The price on the page is kept: the agreement for a home held on the buyer's yes may be drawn up at it, even when the price list or the
+  quotation's day has moved on since. Asking for the home on the page of the walk is a yes to the offer too.
+- A quotation written before the list price changed is not offered; it is written again. One on its last day can be offered for that day.
+- Where the home is no longer free and we cannot tell whom it went to, the page says only that, not that somebody else has it.
+- What a chat shows of the link has neither the buyer's name nor the price.
+
+## D68 — One top department for the whole site
+
+ERPNext hangs a new company's departments under the first department that has nothing above it, and refuses when that one belongs to
+another company. Where each company had its own top department, no further company could be added. The patch
+`one_top_department` puts one that belongs to no company above them all; no department is renamed or removed.

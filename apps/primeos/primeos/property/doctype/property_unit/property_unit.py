@@ -11,13 +11,14 @@ TERMINAL_STATUSES = {"Sold", "Handed Over"}
 
 class PropertyUnit(Document):
 	def on_trash(self):
-		from primeos.property import family
+		from primeos.property import family, offer
 
 		# a private page of a home that is gone shows nothing: it goes with the home
 		links = frappe.get_all("Buyer Link", filters={"property_unit": self.name}, pluck="name")
 		frappe.db.delete("Buyer Link", {"name": ["in", links]})
 		frappe.db.delete("Buyer Link Home", {"parent": ["in", links]})
 		frappe.db.delete("Buyer Link Home", {"property_unit": self.name})
+		offer.forget({"property_unit": self.name})
 		for doctype in ("Hold Request", "Family Opinion", "Home Look"):
 			frappe.db.delete(doctype, {"property_unit": self.name})
 		family.forget(links)

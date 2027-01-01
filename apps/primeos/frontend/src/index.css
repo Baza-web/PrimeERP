@@ -7341,3 +7341,37 @@ button.po-buyer-bar {
 .po-mk-code svg { width: min(280px, 70vw); height: auto; }
 .po-mk-code p { font-size: 14px; color: var(--po-ink-2); overflow-wrap: anywhere; }
 .po-crm-asked { white-space: pre-line; }
+
+/* ---- a home offered to one buyer --------------------------------------------------------------- */
+.po-offer-try { position: relative; z-index: 2; background: #fef3c7; padding: 12px 20px; text-align: center; color: #713f12; }
+.po-offer .po-offer-card { position: relative; margin-top: -96px; border-radius: 24px; background: #ffffff; padding: 24px; box-shadow: 0 24px 60px -24px rgba(7, 11, 36, 0.45); }
+.po-offer-label { font-weight: 600; color: var(--po-ink-2); }
+.po-offer-price { font-size: clamp(2rem, 8vw, 3.2rem); font-weight: 800; line-height: 1.1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--po-ink); }
+.po-offer-list { margin-top: 4px; font-weight: 600; color: #047857; }
+.po-offer-until { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.po-offer-until b { border-radius: 999px; background: #eef2ff; padding: 3px 11px; font-size: 14px; color: #3730a3; }
+.po-offer-until b[data-soon] { background: #fef3c7; color: #92400e; }
+.po-offer-words { margin-top: 18px; border-left: 4px solid #f59e0b; padding-left: 14px; font-size: 1.05rem; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
+.po-offer-words span { display: block; margin-top: 4px; font-size: 14px; font-weight: 700; }
+.po-offer-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.po-offer-now { display: flex; gap: 14px; margin-bottom: 18px; border-radius: 16px; background: #eef2ff; padding: 16px; line-height: 1.5; }
+.po-offer-card[data-state='Held'] .po-offer-now, .po-offer-card[data-state='Signed'] .po-offer-now { background: #ecfdf5; }
+.po-offer-card[data-state='Accepted'] .po-offer-now { background: #fff7ed; }
+.po-offer-pay { position: relative; }
+.po-offer-pay::before { position: absolute; top: 26px; bottom: 26px; left: 17px; width: 2px; background: #c7d2fe; content: ''; }
+.po-offer-pay li { position: relative; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 10px 0; }
+.po-offer-pay i { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 50%; background: #4338ca; font-style: normal; font-weight: 700; color: #ffffff; box-shadow: 0 0 0 4px #f8fafc; }
+.po-offer-pay small { display: block; font-size: 14px; color: var(--po-ink-2); }
+.po-offer-pay b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.po-offer-yes { display: grid; gap: 16px; justify-items: start; border-radius: 22px; background: linear-gradient(135deg, #1e1b4b 0%, #4338ca 100%); padding: 30px 24px; color: #ffffff; }
+.po-offer-yes ul { display: grid; gap: 12px; }
+.po-offer-yes li { display: flex; gap: 12px; line-height: 1.5; }
+.po-offer-yes li > span { margin-top: 2px; flex: none; color: #fcd34d; }
+.po-offer-talk { display: grid; gap: 10px; }
+.po-offer-talk li { max-width: 85%; justify-self: end; border-radius: 16px 16px 4px 16px; background: #e0e7ff; padding: 11px 15px; color: var(--po-ink); }
+.po-offer-talk li[data-us] { justify-self: start; border-radius: 16px 16px 16px 4px; background: #f1f5f9; }
+.po-offer-talk small { font-size: 13px; color: var(--po-ink-2); }
+@media (max-width: 420px) {
+  .po-offer .po-offer-card { padding: 20px 18px; }
+  .po-offer-pay li { gap: 10px; }
+}

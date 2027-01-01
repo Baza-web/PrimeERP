@@ -3,7 +3,7 @@
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
-from frappe.utils import add_days, nowdate
+from frappe.utils import add_days, getdate, nowdate
 
 from primeos.prime_os.finance_report import group_summary
 
@@ -57,8 +57,10 @@ class TestFinanceReport(FrappeTestCase):
 
 	def test_revenue_expenses_and_net_profit_roll_up_from_gl_entry(self):
 		result = group_summary(company=COMPANY)
-		# 100,000 (JE) + 50,000 (SI) income postings; no expense postings from this fixture.
-		self.assertGreaterEqual(result["revenue_ytd"], 150_000)
+		# 100,000 (JE) + 50,000 (SI) income postings; no expense postings from this fixture. The invoice is
+		# 45 days old, so early in January it belongs to the year before.
+		this_year = getdate(self.si.posting_date).year == getdate(nowdate()).year
+		self.assertGreaterEqual(result["revenue_ytd"], 150_000 if this_year else 100_000)
 		self.assertEqual(result["net_profit_ytd"], result["revenue_ytd"] - result["expenses_ytd"])
 
 	def test_an_expense_is_shown_as_a_cost_and_lowers_the_profit(self):

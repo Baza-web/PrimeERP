@@ -19,6 +19,12 @@ const routes = [
     name: 'BuyerHome',
     component: () => import('../pages/BuyerHome.vue'),
   },
+  // a home offered to one buyer, with its price and payments; for a colleague /offer/example shows how it looks
+  {
+    path: '/prime-os/offer/:token',
+    name: 'OfferPage',
+    component: () => import('../pages/OfferPage.vue'),
+  },
   // a whole project, for anybody with its address: the page adverts lead to
   {
     path: '/prime-os/see/:key',
@@ -240,7 +246,7 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to) => {
-  if (to.name === 'BuyerHome' || to.name === 'BuyerBrochure' || to.name === 'ProjectPage') return true
+  if (to.name === 'BuyerHome' || to.name === 'BuyerBrochure' || to.name === 'ProjectPage' || to.name === 'OfferPage') return true
   if (!session.checked) {
     await fetchSession()
   }

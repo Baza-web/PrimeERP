@@ -38,6 +38,7 @@ import MeetingGuide from '../components/studio/MeetingGuide.vue'
 import type { Home as MeetingHome } from '../components/studio/meeting'
 import SellHome from '../components/studio/SellHome.vue'
 import HomeQr from '../components/studio/HomeQr.vue'
+import MakeOffer from '../components/studio/MakeOffer.vue'
 import ShareHome from '../components/studio/ShareHome.vue'
 import SunStage from '../components/studio/SunStage.vue'
 import SunCompass from '../components/studio/SunCompass.vue'
@@ -751,9 +752,11 @@ async function sellFromMeeting(name: string) {
 const selling = ref(false)
 // a private page of this home for one buyer, or the list of those sent for the project
 const sharing = ref<'' | 'home' | 'picked' | 'project'>('')
+/** the form that offers the home on show to one buyer */
+const offering = ref(false)
 const showQr = ref(false)
 // something lies over the meeting guide: it must not listen where nobody can see it
-const covered = computed(() => !!(askScreen.value || selling.value || sharing.value || showQr.value || comparing.value || greet.asking || greet.on))
+const covered = computed(() => !!(askScreen.value || selling.value || offering.value || sharing.value || showQr.value || comparing.value || greet.asking || greet.on))
 const canSell = computed(() => can('Reservation') || can('Property Quotation'))
 const priceNote = computed(() =>
   shownRate.value ? `Shown in ${shownRate.value.currency} at the recorded rate of ${shownRate.value.date}; the sale is in ${baseCurrency.value}.` : null,
@@ -761,6 +764,7 @@ const priceNote = computed(() =>
 watch(unitName, () => {
   selling.value = false
   sharing.value = ''
+  offering.value = false
   showQr.value = false
 })
 
@@ -1759,6 +1763,9 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
                 <button v-if="canSell" type="button" class="po-btn-gold justify-center !rounded-[10px]" :disabled="!forSale(unit)" @click="selling = true">
                   <span class="lucide-lock size-4" aria-hidden="true" /> {{ forSale(unit) ? 'Hold or quote this home' : `This home is ${statusLabel(unit.status).toLowerCase()}` }}
                 </button>
+                <button v-if="can('Buyer Link') && forSale(unit) && unit.list_price" type="button" class="po-btn min-h-11 justify-center" @click="offering = true">
+                  <span class="lucide-file-heart size-4" aria-hidden="true" /> Offer this home to a buyer
+                </button>
                 <button v-if="can('Buyer Link') && notSold(unit)" type="button" class="po-btn min-h-11 justify-center" @click="sharing = 'home'">
                   <span class="lucide-send size-4" aria-hidden="true" /> Share by WhatsApp or email
                 </button>
@@ -2226,6 +2233,7 @@ const removeSpot = (index: number) => saveSpots((scene.value?.hotspots || []).fi
         @close="selling = false"
         @sold="reload"
       />
+      <MakeOffer v-if="offering && unit" :unit="unit.name" :buyer="buyer" :presenting="presenting" @close="offering = false" />
       <div v-if="stage === 'building' && pickedUnits.length && !comparing && data" class="po-compare-bar" role="region" aria-label="The buyer’s favourites">
         <HeartMark on />
         <button v-for="u in pickedUnits" :key="u.name" type="button" class="po-compare-chip" :aria-label="`Take ${u.unit_code} out`" @click="pick(u); toBar()">{{ u.unit_code }} <span class="lucide-x size-3.5" aria-hidden="true" /></button>

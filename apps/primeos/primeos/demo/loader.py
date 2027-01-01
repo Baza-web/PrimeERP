@@ -466,13 +466,17 @@ class Loader:
 
 def _way_to_pay(company):
 	"""A way of paying whose money has somewhere to go in this company: the bank before cash."""
+	own = frappe.db.get_value("Company", company, "default_currency")
 	for kind in ("Bank", "Cash"):
 		for mode in frappe.get_all("Mode of Payment", filters={"enabled": 1, "type": kind}, pluck="name", order_by="name"):
 			try:
-				collections.paid_into(mode, company)
-				return mode
+				account = collections.paid_into(mode, company)
 			except frappe.ValidationError:
 				frappe.clear_last_message()
+				continue
+			# receipts here are in the company's own money
+			if frappe.db.get_value("Account", account, "account_currency") in (own, None, ""):
+				return mode
 	return None
 
 

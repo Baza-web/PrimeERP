@@ -10,3 +10,4 @@ primeos.patches.same_wings_in_sample
 primeos.patches.tidy_erpnext_access
 primeos.patches.tag_recorded_receipts
 primeos.patches.keep_business_name
+primeos.patches.one_top_department

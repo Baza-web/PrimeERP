@@ -1,0 +1,278 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2027-01-01 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "property_unit",
+  "project",
+  "company",
+  "buyer_link",
+  "lead",
+  "customer",
+  "quotation",
+  "buyer_name",
+  "column_break_1",
+  "status",
+  "offered_on",
+  "valid_until",
+  "accepted_on",
+  "opens",
+  "first_opened",
+  "last_opened",
+  "section_break_1",
+  "currency",
+  "price",
+  "list_price",
+  "plan_title",
+  "payments",
+  "words",
+  "section_break_2",
+  "waiting",
+  "asked_on",
+  "talk"
+ ],
+ "fields": [
+  {
+   "fieldname": "property_unit",
+   "fieldtype": "Link",
+   "label": "Property Unit",
+   "read_only": 1,
+   "options": "Property Unit",
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "project",
+   "fieldtype": "Link",
+   "label": "Project",
+   "read_only": 1,
+   "options": "Project",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "read_only": 1,
+   "options": "Company"
+  },
+  {
+   "fieldname": "buyer_link",
+   "fieldtype": "Link",
+   "label": "Buyer Link",
+   "read_only": 1,
+   "options": "Buyer Link",
+   "search_index": 1,
+   "description": "The private page of the home that goes with the offer. Switching it off closes the offer too."
+  },
+  {
+   "fieldname": "lead",
+   "fieldtype": "Link",
+   "label": "Lead",
+   "read_only": 1,
+   "options": "Lead",
+   "search_index": 1
+  },
+  {
+   "fieldname": "customer",
+   "fieldtype": "Link",
+   "label": "Customer",
+   "read_only": 1,
+   "options": "Customer",
+   "search_index": 1
+  },
+  {
+   "fieldname": "quotation",
+   "fieldtype": "Link",
+   "label": "Quotation",
+   "read_only": 1,
+   "options": "Property Quotation",
+   "search_index": 1
+  },
+  {
+   "fieldname": "buyer_name",
+   "fieldtype": "Data",
+   "label": "Buyer",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "read_only": 1,
+   "options": "Open\nAccepted\nWithdrawn",
+   "default": "Open",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "offered_on",
+   "fieldtype": "Date",
+   "label": "Offered On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "valid_until",
+   "fieldtype": "Date",
+   "label": "Valid Until",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "accepted_on",
+   "fieldtype": "Datetime",
+   "label": "Accepted On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "opens",
+   "fieldtype": "Int",
+   "label": "Times Opened",
+   "read_only": 1,
+   "default": "0"
+  },
+  {
+   "fieldname": "first_opened",
+   "fieldtype": "Datetime",
+   "label": "First Opened",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_opened",
+   "fieldtype": "Datetime",
+   "label": "Last Opened",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_1",
+   "fieldtype": "Section Break",
+   "label": "The Offer"
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "read_only": 1,
+   "options": "Currency"
+  },
+  {
+   "fieldname": "price",
+   "fieldtype": "Currency",
+   "label": "Price",
+   "read_only": 1,
+   "options": "currency"
+  },
+  {
+   "fieldname": "list_price",
+   "fieldtype": "Currency",
+   "label": "List Price That Day",
+   "read_only": 1,
+   "options": "currency"
+  },
+  {
+   "fieldname": "plan_title",
+   "fieldtype": "Data",
+   "label": "Payment Plan",
+   "read_only": 1
+  },
+  {
+   "fieldname": "payments",
+   "fieldtype": "Long Text",
+   "label": "Payments",
+   "read_only": 1,
+   "hidden": 1,
+   "description": "The payments with their dates as they stood when the offer was made."
+  },
+  {
+   "fieldname": "words",
+   "fieldtype": "Small Text",
+   "label": "Words to the Buyer",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_2",
+   "fieldtype": "Section Break",
+   "label": "Questions"
+  },
+  {
+   "fieldname": "waiting",
+   "fieldtype": "Check",
+   "label": "A Question Waits",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "asked_on",
+   "fieldtype": "Datetime",
+   "label": "Asked On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "talk",
+   "fieldtype": "Long Text",
+   "label": "Questions and Answers",
+   "read_only": 1,
+   "hidden": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2027-01-01 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Pipeline",
+ "name": "Home Offer",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "delete": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "Sales Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "Sales Executive",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "Team Leader",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0,
+ "title_field": "buyer_name"
+}

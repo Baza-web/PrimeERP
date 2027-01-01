@@ -89,7 +89,7 @@ class SalesAgreement(Document):
 
 		# A discount already approved on the reservation's quotation carries through to the
 		# agreement; anything beyond it needs the authority of whoever is saving.
-		if flt(self.discount_amount) > 0 and not self._within_approved_quotation(reservation.quotation):
+		if flt(self.discount_amount) > 0 and not self._within_approved_quotation(reservation.quotation) and not self._as_offered():
 			check_discount_authority(frappe.session.user, self.sale_price, self.discount_amount)
 
 		self._check_customisation()
@@ -159,6 +159,13 @@ class SalesAgreement(Document):
 			flt(self.discount_amount) <= flt(quote.discount_amount)
 			and flt(self.sale_price) - flt(self.discount_amount) >= flt(quote.final_price)
 		)
+
+	def _as_offered(self):
+		"""True when the net price is no lower than the one the buyer was offered on their page and said yes to."""
+		from primeos.property.offer import promised
+
+		offered = promised(self.reservation)
+		return offered > 0 and flt(self.sale_price) - flt(self.discount_amount) >= offered
 
 	def on_submit(self):
 		unit = frappe.get_doc("Property Unit", self.property_unit)

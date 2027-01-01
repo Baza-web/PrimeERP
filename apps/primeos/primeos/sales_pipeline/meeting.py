@@ -248,10 +248,13 @@ def let_go_of_project(doc, method=None):
 
 def forget_lead(doc, method=None):
 	"""A lead that is deleted takes its client sheets with it: they are about that person."""
+	from primeos.property import offer
+
 	names = frappe.get_all(DOCTYPE, filters={"lead": doc.name}, pluck="name")
 	frappe.db.delete(follow_up.DOCTYPE, {"lead": doc.name})
 	frappe.db.delete("Buyer Contact", {"about_type": "Lead", "about": doc.name})
 	frappe.db.delete("Hold Request", {"lead": doc.name})
+	offer.forget({"lead": doc.name})
 	if names:
 		frappe.db.delete("Buyer Link Home", {"parenttype": DOCTYPE, "parent": ["in", names]})
 		frappe.db.delete(DOCTYPE, {"name": ["in", names]})

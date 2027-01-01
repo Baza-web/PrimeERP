@@ -62,6 +62,8 @@ def of_link(name):
 def ask(token=None, n=0, phone=None, note=None, code=None):
 	"""The buyer asks for the n-th home of their link to be held. One home waits at a time: asking for
 	another moves the request."""
+	from primeos.property import offer
+
 	link, n = buyer_link._link(token), cint(n)
 	# never from a printed code or a family page: they have no name
 	if not link or not link.name or not 0 <= n < len(link.homes):
@@ -77,6 +79,13 @@ def ask(token=None, n=0, phone=None, note=None, code=None):
 	number = cstr(link.mobile).lstrip("+") or buyer_link.read_number(cstr(phone)[:30], unit.company)
 	if not number:
 		frappe.throw(_("Give a phone number we can call, like 077 123 4567."))
+	if not offer.asked_to_hold(link, unit, note):
+		place(link, unit, number, note)
+	return {"open": True, "kept": True, "holds": of_link(link.name)}
+
+
+def place(link, unit, number, note, offer=None):
+	"""Write the request down: asked for here, or by accepting an offer (property/offer.py)."""
 	# two taps are one request
 	frappe.db.sql("select name from `tabBuyer Link` where name = %s for update", link.name)
 	before = frappe.db.sql(f"select name, status, lead from `tab{DOCTYPE}` where buyer_link = %s order by asked_on desc for update", link.name, as_dict=True)
@@ -87,12 +96,12 @@ def ask(token=None, n=0, phone=None, note=None, code=None):
 	sample = bool(unit.is_sample_data) or in_registry
 	owner = link.owner if link.owner and frappe.db.get_value("User", link.owner, "enabled") else None
 	# the same person as the visit or the request before
-	lead, new_lead = next((r.lead for r in before if r.lead), None) or frappe.db.get_value("Site Visit", {"buyer_link": link.name}, "lead"), False
+	lead, new_lead = (offer.lead if offer else None) or next((r.lead for r in before if r.lead), None) or frappe.db.get_value("Site Visit", {"buyer_link": link.name}, "lead"), False
 	if not lead:
 		lead, new_lead = buyer_link._lead(link.buyer_name, number, link.email, unit, owner, sample)
 	doc = frappe.get_doc(DOCTYPE, waiting.name, for_update=True) if waiting else frappe.new_doc(DOCTYPE)
 	doc.update({
-		"property_unit": unit.name, "project": unit.project, "company": unit.company, "buyer_link": link.name, "lead": lead, "buyer_name": link.buyer_name, "mobile": f"+{number}",
+		"property_unit": unit.name, "project": unit.project, "company": unit.company, "buyer_link": link.name, "offer": offer.name if offer else None, "lead": lead, "buyer_name": link.buyer_name, "mobile": f"+{number}",
 		"status": "Waiting", "asked_on": now_datetime(), "note": cstr(note).strip()[:500], "is_sample_data": 1 if sample else 0,
 	})
 	doc.save(ignore_permissions=True)
@@ -100,7 +109,6 @@ def ask(token=None, n=0, phone=None, note=None, code=None):
 		# made for a sample home: it goes when that goes, and the request with it
 		demo_registry.add("Lead", lead)
 	_tell(doc, owner, unit.unit_code)
-	return {"open": True, "kept": True, "holds": of_link(link.name)}
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
@@ -112,9 +120,18 @@ def take_back(token=None):
 		return {"open": False}
 	if frappe.session.user != "Guest":
 		return {"open": True, "kept": False, "holds": of_link(link.name)}
-	for row in frappe.db.sql(f"select name from `tab{DOCTYPE}` where buyer_link = %s and status = 'Waiting' for update", link.name):
-		frappe.db.set_value(DOCTYPE, row[0], "status", "Withdrawn")
+	let_go(link.name)
 	return {"open": True, "kept": True, "holds": of_link(link.name)}
+
+
+def let_go(link):
+	"""Take back what waits on a link. How many there were: none where somebody has answered already."""
+	rows = frappe.db.sql(f"select name, offer from `tab{DOCTYPE}` where buyer_link = %s and status = 'Waiting' for update", link)
+	for row in rows:
+		frappe.db.set_value(DOCTYPE, row[0], "status", "Withdrawn")
+		if row[1]:  # the offer they had said yes to is open again, for as long as it is valid
+			frappe.db.set_value("Home Offer", {"name": row[1], "status": "Accepted"}, {"status": "Open", "accepted_on": None})
+	return len(rows)
 
 
 def _tell(doc, owner, code):
@@ -124,7 +141,7 @@ def _tell(doc, owner, code):
 	if owner and owner not in ("Administrator", "Guest"):
 		enqueue_create_notification([owner], {
 			"type": "Alert", "document_type": DOCTYPE, "document_name": doc.name,
-			"subject": _("{0} asks us to hold home {1}.").format(frappe.utils.escape_html(doc.buyer_name), code),
+			"subject": (_("{0} says yes to the offer of home {1}.") if doc.offer else _("{0} asks us to hold home {1}.")).format(frappe.utils.escape_html(doc.buyer_name), code),
 		}, dedupe_on=["document_type", "document_name", "subject"])
 
 
@@ -138,10 +155,15 @@ def _customer(lead):
 	return frappe.db.get_value("Customer", {"lead_name": lead}) if lead else None
 
 
+def _quoted_to(offer):
+	"""The customer an accepted offer was quoted to: the home is held for them, whatever the number says."""
+	return frappe.db.get_value("Home Offer", offer, "customer") if offer else None
+
+
 @frappe.whitelist()
 def requests(company=None):
 	"""Those that wait, the one that waits longest first, and those decided lately."""
-	fields = ["name", "property_unit", "project", "company", "buyer_link", "lead", "buyer_name", "mobile", "status", "asked_on", "note", "is_sample_data", "decided_by", "decided_on", "reservation", "reply"]
+	fields = ["name", "property_unit", "project", "company", "buyer_link", "offer", "lead", "buyer_name", "mobile", "status", "asked_on", "note", "is_sample_data", "decided_by", "decided_on", "reservation", "reply"]
 	# also of a project that is hidden: its buyers keep their pages, so they still wait for an answer (D49)
 	filters = company_filters(company_scope(company))
 	waiting = frappe.get_list(DOCTYPE, filters={**filters, "status": "Waiting"}, fields=fields, order_by="asked_on asc", limit_page_length=200)
@@ -175,7 +197,7 @@ def requests(company=None):
 			"until": held.expiry_date if held else None, "held_status": held.status if held else None,
 			"others": sum(1 for o in waiting if o.property_unit == r.property_unit and o.name != r.name),
 			# a home is held for a customer: a buyer who is not one yet becomes one with the hold
-			"needs_group": r.status == "Waiting" and not _customer(r.lead), "on_record": _somebody_else(r) if may and r.status == "Waiting" else None, "is_company": bool(lead.company_name),
+			"needs_group": r.status == "Waiting" and not (_quoted_to(r.offer) or _customer(r.lead)), "on_record": _somebody_else(r) if may and r.status == "Waiting" else None, "is_company": bool(lead.company_name),
 		})
 		r.pop("buyer_link")
 	return {"rows": rows, "waiting": len(waiting), "may_decide": may, "first": add_days(nowdate(), 1), "last": add_days(nowdate(), MOST_DAYS), "usual": add_days(nowdate(), 7)}
@@ -185,7 +207,7 @@ def _somebody_else(doc):
 	"""The name we have on record with the buyer's number, if it is not the name on their page: a number
 	can be shared, or mistyped, and a home must not be reserved for the wrong person unseen."""
 	same = lambda v: " ".join(cstr(v).split()).casefold()  # noqa: E731
-	lead = frappe.db.get_value("Lead", doc.lead, ["lead_name", "company_name"], as_dict=True) if doc.lead else None
+	lead = frappe.db.get_value("Lead", doc.lead, ["lead_name", "company_name"], as_dict=True) if doc.lead and not _quoted_to(doc.offer) else None
 	customer = frappe.db.get_value("Customer", {"lead_name": doc.lead}, "customer_name") if lead else None
 	if not lead or same(doc.buyer_name) in {same(lead.lead_name), same(customer)}:
 		return None
@@ -229,7 +251,7 @@ def approve(name, home=None, until=None, reply=None, customer_group=None, custom
 		if person == "New":
 			doc.lead = buyer_link.new_lead(doc.buyer_name, cstr(doc.mobile).lstrip("+"), None, frappe.get_doc("Property Unit", doc.property_unit), None, bool(doc.is_sample_data))
 			frappe.db.set_value(DOCTYPE, doc.name, "lead", doc.lead, update_modified=False)
-	customer = _customer(doc.lead)
+	customer = _quoted_to(doc.offer) or _customer(doc.lead)
 	if not customer:
 		# whoever may reserve a home may make its buyer a customer, which a sales manager's own role leaves out
 		from primeos.prime_os.crm_report import _become_customer, _open_lead

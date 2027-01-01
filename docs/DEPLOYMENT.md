@@ -36,7 +36,7 @@ Live site: **https://primeos.baza-boutique.com** (the app is at `/prime-os`).
 ## Releasing a new version
 
 1. Push the code to the branch. Build the frontend locally (`npx vite build` in `apps/primeos/frontend`). Pack `primeos/public/frontend` and `primeos/www/prime-os.html` into `frontend.tar.gz`, then copy it to `/opt/primeos/`.
-2. Run `/opt/primeos/release.sh`. If `primeos-gitd` is not running, start it with `systemd-run --unit=primeos-gitd /usr/bin/git daemon --reuseaddr --listen=127.0.0.1 --port=9418 --base-path=/opt/primeos/gitsrv --export-all /opt/primeos/gitsrv`.
+2. Run `/opt/primeos/release.sh`. Then `/opt/primeos/full_release.sh`, which starts `primeos-gitd` itself when it is down (it does not come back by itself after the server restarts).
 3. Run `systemd-run --unit=primeos-build /opt/primeos/build.sh`. The build takes about 15 minutes; wait for `EXIT=0` at the end of `build.log`.
 4. Run `cd /opt/primeos && docker compose -f docker-compose.yml up -d`, then `docker compose -f docker-compose.yml exec backend bench --site primeos.baza-boutique.com migrate`. Run `migrate` for each tenant site as well (see Tenants).
 

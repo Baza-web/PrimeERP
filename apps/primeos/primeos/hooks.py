@@ -261,7 +261,7 @@ doc_events = {
 		"on_update": "primeos.sales_pipeline.follow_up.lead_changed",
 		"on_trash": "primeos.sales_pipeline.meeting.forget_lead",
 	},
-	"Customer": {"on_trash": ["primeos.sales_pipeline.assistant.forget", "primeos.prime_os.reminders.forget"]},
+	"Customer": {"on_trash": ["primeos.sales_pipeline.assistant.forget", "primeos.prime_os.reminders.forget", "primeos.property.offer.forget_customer"]},
 	"Sale Payment Plan": {"on_trash": "primeos.prime_os.reminders.forget"},
 	"Buyer Link": {"on_trash": ["primeos.sales_pipeline.assistant.forget", "primeos.property.family.forget_link"]},
 	"Client Meeting": {
@@ -324,7 +324,7 @@ override_whitelisted_methods = {
 # a payment plan may be deleted though a private link once showed it; the page then shows the price alone
 # a client sheet goes with its lead, and lets go of a home or a project that is deleted
 ignore_links_on_delete = [
-	"Buyer Link", "Client Meeting", "Meeting Follow-up", "Sales Answer", "Buyer Contact", "Hold Request", "Family Opinion", "Home Look", "Payment Reminder",
+	"Buyer Link", "Client Meeting", "Meeting Follow-up", "Sales Answer", "Buyer Contact", "Hold Request", "Home Offer", "Family Opinion", "Home Look", "Payment Reminder",
 	"Marketing Link",
 ]
 

@@ -25,6 +25,7 @@ from primeos.sales_pipeline import follow_up
 CONTACT = "Buyer Contact"
 SHOWN = 25
 READ = 2000  # records of one kind looked at
+OFFER_ENDS = 3  # an offer that ends within this many days, without a yes, is a reason to call
 OPENED = 2  # days a page opened by the buyer stays a reason
 PASSED = 14  # days a visit asked for and never confirmed stays a reason
 QUIET, LONG_QUIET = 14, 90  # days with no contact written down
@@ -268,6 +269,36 @@ def _holds_asked(day):
 			}
 
 
+def _offers(day):
+	"""Buyers with a question about their offer, and offers that soon end without a yes."""
+	from primeos.property.offer import _states
+
+	rows = _list(
+		"Home Offer", day.scope, {"status": ["in", ["Open", "Accepted"]]},
+		["status", "lead", "customer", "buyer_link", "property_unit", "project", "waiting", "asked_on", "valid_until", "opens", "last_opened"], "waiting desc, valid_until desc",
+	)
+	if not rows:
+		return
+	codes, senders, states = _named("Property Unit", "unit_code", {r.property_unit for r in rows}), _named("Buyer Link", "owner", {r.buyer_link for r in rows}), _states(rows)
+	for r in rows:
+		buyer = ("Lead", r.lead) if r.lead else ("Customer", r.customer) if r.customer else None
+		if not buyer:
+			continue
+		home, state = codes.get(r.property_unit) or r.property_unit, states[r.name][0]
+		of = {
+			"record": r.name, "buyer": buyer, "company": r.company, "user": day.person(senders.get(r.buyer_link), r.company),
+			"route": "sales-pipeline?tab=offers", "unit": r.property_unit, "project": r.project,
+		}
+		if r.waiting:
+			yield {**of, "rank": 97, "kind": "offer_asked", "since": r.asked_on, "why": _("Asked about the offer of home {0} {1}. Answer them.").format(home, _ago((day.today - getdate(r.asked_on)).days))}
+		left = (getdate(r.valid_until) - day.today).days
+		if state == "Open" and left <= OFFER_ENDS:
+			seen = _("They have opened it.") if r.opens else _("They have not opened it yet.")
+			yield {**of, "rank": 88, "kind": "offer_ending", "when": cstr(r.valid_until), "since": r.last_opened, "why": " ".join([
+				(_("Their offer of home {0} ends today.") if not left else _("Their offer of home {0} ends tomorrow.") if left == 1 else _("Their offer of home {0} ends in {1} days.")).format(home, left), seen,
+			])}
+
+
 def _family(day):
 	"""Buyers whose family said on their page what they think."""
 	given = frappe.get_all(
@@ -363,7 +394,7 @@ def _gone_quiet(day):
 			}
 
 
-REASONS = (_holds_asked, _visits, _follow_ups, _new_leads, _running_out, _opened, _family, _gone_quiet)
+REASONS = (_holds_asked, _offers, _visits, _follow_ups, _new_leads, _running_out, _opened, _family, _gone_quiet)
 
 
 # ---- the list ------------------------------------------------------------------------------------
@@ -399,7 +430,7 @@ def _contacts(keys):
 def _still(reasons, person, contact, now):
 	"""The reasons that are left once the buyer's wishes and the last contact are heard."""
 	if person.get("status") in follow_up.CLOSED:
-		reasons = [r for r in reasons if r["kind"] in ("follow_up", "visit", "visit_asked", "visit_passed", "hold_asked")]
+		reasons = [r for r in reasons if r["kind"] in ("follow_up", "visit", "visit_asked", "visit_passed", "hold_asked", "offer_asked")]
 	if contact:
 		if contact.reached:
 			# a page they opened before somebody spoke with them has had its answer

@@ -121,6 +121,16 @@ RULES = [
 		"who": [("lead_owner", "lead")], "roles": SALES, "managers": SALES,
 	},
 	{
+		"key": "offer_questions", "dept": "sales", "route": "sales-pipeline?tab=offers", "doctype": "Home Offer",
+		"title": "Questions about an offer",
+		"what": "A buyer asked something about the offer you sent. Answer on their page, or call them.",
+		"missed": "A buyer still waits for an answer about their offer",
+		"filters": {"waiting": 1}, "fields": ["lead", "buyer_name", "property_unit", "asked_on"],
+		"links": {"property_unit": HOME}, "date": "asked_on", "kind": "since", "days": 1,
+		"label": lambda r: (r.buyer_name, _("Home {0}").format(r.property_unit_label)),
+		"who": [("lead_owner", "lead")], "roles": SALES, "managers": SALES,
+	},
+	{
 		"key": "visit_outcomes", "dept": "sales", "route": "sales-pipeline", "doctype": "Site Visit",
 		"title": "Visits and their outcome",
 		"what": "Visits in the next days, and visits that took place with no outcome written down.",

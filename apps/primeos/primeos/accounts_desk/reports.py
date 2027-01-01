@@ -255,8 +255,9 @@ def cash_flow(company: str, from_date: str | None = None, to_date: str | None = 
 	periods, rows = statement(columns, data)
 	if len(periods) == 2 and periods[1]["key"] == "total":
 		periods = periods[:1]
-	key = "total" if len(periods) > 1 else periods[0]["key"]
-	figure = lambda r: flt(r["values"].get(key), 2)  # noqa: E731
+	first, last = ([p["key"] for p in periods if p["key"] != "total"][i] for i in (0, -1))
+	# a span of more than a year has a column for each part of it, and ERPNext gives no total
+	summed = lambda r: flt(sum(flt(r["values"].get(p["key"])) for p in periods if p["key"] != "total"), 2)  # noqa: E731
 	# the last three lines are opening, net change (a second time) and closing
 	opening, change, closing = rows[-3:]
 	opening["label"], closing["label"] = _("Cash at the start"), _("Cash at the end")
@@ -267,7 +268,7 @@ def cash_flow(company: str, from_date: str | None = None, to_date: str | None = 
 	return {
 		"periods": periods, "rows": rows[:-3] + [opening, closing], "company": company,
 		"currency": currency_of(company), "from": start, "to": end,
-		"summary": {"opening": figure(opening), "change": figure(change), "closing": figure(closing)},
+		"summary": {"opening": flt(opening["values"].get(first), 2), "change": summed(change), "closing": flt(closing["values"].get(last), 2)},
 	}
 
 

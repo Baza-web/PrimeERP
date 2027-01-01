@@ -9,7 +9,7 @@ import frappe
 from frappe.sessions import get_csrf_token
 
 from primeos import plans
-from primeos.property import buyer_link, public_page
+from primeos.property import buyer_link, offer, public_page
 
 # one person's token must never be kept and served to another
 no_cache = 1
@@ -22,6 +22,7 @@ def get_context(context):
 	# the title and picture a chat shows for a link sent to a buyer
 	path = frappe.request.path if frappe.request else ""
 	# only a project's public page may be found by a search engine, and only where that was allowed
+	offered = offer.preview(path) if plans.has("studio") else None
 	public = public_page.preview(path) if plans.has("studio") else None
-	context.update({"robots": "noindex"} | (public or buyer_link.preview(path)))
+	context.update({"robots": "noindex"} | (public or offered or buyer_link.preview(path)))
 	return context

@@ -332,7 +332,7 @@ class TestLeave(FrappeTestCase):
 		yesterday = getdate(add_days(nowdate(), -1))
 		while yesterday.weekday() > 4:
 			yesterday = getdate(add_days(yesterday, -1))
-		leave_desk.set_calendar(self.company, yesterday.year, [5, 6], "[]") if yesterday.year == getdate(nowdate()).year else None
+		leave_desk.set_calendar(self.company, yesterday.year, [5, 6], "[]")
 		frappe.set_user(ASKER)
 		made = ask("Leave Without Pay", yesterday)
 		frappe.set_user(BOSS)

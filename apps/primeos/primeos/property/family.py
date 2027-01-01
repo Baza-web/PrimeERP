@@ -172,7 +172,10 @@ def forget_link(doc, method=None):
 
 
 def forget(links):
+	from primeos.property import offer
+
 	if links:
 		frappe.db.delete(DOCTYPE, {"buyer_link": ["in", links]})
 		frappe.db.delete(LOOK, {"buyer_link": ["in", links]})
+		offer.forget({"buyer_link": ["in", links]})
 		frappe.db.set_value("Hold Request", {"buyer_link": ["in", links]}, "buyer_link", None, update_modified=False)

@@ -457,6 +457,7 @@ Each feature is built as a complete vertical slice: database → backend service
 - [x] The practice room: rehearsing a meeting with a made-up buyer, by fixed rules, at no cost (`src/practice.ts`, D62).
 - [x] A project's public page, open to anyone with its address, with a form to book a viewing (`property/public_page.py`, `ProjectPage.vue`, D66).
 - [x] A link and QR code for each advert, and what each one brought from the click to the sale (`sales_pipeline/marketing.py`, D66).
+- [x] A home offered to one buyer on a page of their own: price, payments by date, valid until, yes or a question (`property/offer.py`, `OfferPage.vue`, D67).
 - [ ] Next for sales: offer page, broker links, waiting list, marketing kit, live tour from afar, reserve on the spot, concierge (built switched off).
 - [x] Payment reminders: whose instalment is late or due, the message begun, promises to pay followed up (`prime_os/reminders.py`, D63).
 - [x] Staff leave and attendance: asking, answering, who is away, days for each person, holidays, daily marks (`prime_os/leave.py`, D64).

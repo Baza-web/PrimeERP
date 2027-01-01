@@ -356,8 +356,9 @@ def _natural(code):
 
 
 def _shown(link, unit, token):
-	"""What the page may show, as (project rows, type rows); private files go through `picture`. The
-	building's own picture is the first photo; the others are of the building and what it offers."""
+	"""What the page may show, as (project rows, type rows); private files go through `picture`, or stay as
+	they are for a colleague who looks without a token (None). The building's own picture is the first
+	photo; the others are of the building and what it offers."""
 	floor, tower = studio.parse_floor(unit.floor_no), (unit.tower or "").strip()
 	project = studio._media_rows("Project", [unit.project])[unit.project] if unit.project else []
 	home = studio._media_rows("Unit Type", [unit.unit_type])[unit.unit_type] if unit.unit_type else []
@@ -386,7 +387,7 @@ def _shown(link, unit, token):
 		if m["view_type"] == "Cutaway":
 			# a pin leads to a picture this page has
 			m["hotspots"] = [p for p in m.get("hotspots") or [] if isinstance(p, dict) and p.get("target") in rows | {studio.OUTLOOK}]
-	for m in project + home:
+	for m in project + home if token is not None else []:
 		for key, night in (("url", ""), ("night_url", "&night=1")):
 			if (m.get(key) or "").startswith("/api/method/"):
 				m[key] = (
@@ -470,12 +471,17 @@ def _card(link, unit, token):
 @frappe.whitelist(allow_guest=True)
 def home(token=None, n=0):
 	"""One home of the link: the first, or the n-th from 0."""
-	from primeos.sales_pipeline import hold
-
 	link = _link(token)
 	unit = _unit(link, n) if link else None
 	if not unit:
 		return {"open": False, "sold": True} if link and link.qr else {"open": False}
+	return page_of(link, unit, token)
+
+
+def page_of(link, unit, token):
+	"""Everything the page says of one home."""
+	from primeos.sales_pipeline import hold
+
 	kind = frappe.db.get_value(
 		"Unit Type", unit.unit_type,
 		["type_name", "bedrooms", "bathrooms", "storeys", "features", "size_sqft", "residence_class"], as_dict=True,

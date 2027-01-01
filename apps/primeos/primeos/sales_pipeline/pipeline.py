@@ -4,13 +4,15 @@ import frappe
 from frappe.utils import flt
 
 from primeos.prime_os.access import company_filters, company_scope
+from primeos.property.offer import promised
 from primeos.sales_pipeline.discount_approval import max_discount_percent_for_user
 
 
 @frappe.whitelist()
 def agreement_defaults(reservation):
 	"""What a Sales Agreement drawn up from this reservation starts from: the unit's list price,
-	and the discount already approved on the reservation's quotation (none if there isn't one)."""
+	and the discount already approved on the reservation's quotation, or the price it was offered at (none if there
+	is neither)."""
 	doc = frappe.get_doc("Reservation", reservation)
 	doc.check_permission("read")
 
@@ -27,12 +29,17 @@ def agreement_defaults(reservation):
 		):
 			discount = flt(quote.discount_amount)
 
+	price = flt(frappe.db.get_value("Property Unit", doc.property_unit, "list_price"))
+	if offered := promised(doc.name):
+		# what the buyer said yes to on their page, whatever the price list says now
+		discount = max(discount, price - offered)
+
 	return {
 		"reservation": doc.name,
 		"customer": doc.customer,
 		"property_unit": doc.property_unit,
 		"sales_agent": doc.sales_agent,
-		"sale_price": flt(frappe.db.get_value("Property Unit", doc.property_unit, "list_price")),
+		"sale_price": price,
 		"discount_amount": discount,
 	}
 

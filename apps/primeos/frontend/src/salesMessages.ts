@@ -6,6 +6,8 @@ export interface About {
   project?: string
   home?: string
   when?: string
+  /** the address of a page made for them */
+  link?: string
   /** a follow-up: which one, and what it is about */
   task?: { kind: string; about: string } | null
 }
@@ -34,7 +36,12 @@ export function draft(a: About, me: string) {
     : a.kind === 'hold_asked' ? `Thank you for asking us to hold ${home}. I am looking into it and will come back to you shortly.`
     : a.kind === 'hold_yes' && a.when ? `With pleasure: ${home} is held for you until ${dayOf(a.when)}. Shall we go through the next step together?`
     : a.kind === 'hold_no' ? `Thank you for asking us to hold ${home}. I am sorry, we cannot hold it at the moment. May I show you what else would suit you?`
+    : a.kind === 'offer_sent' && a.when && a.link ? `It was a pleasure to talk with you${at}. Your offer for ${a.home ? `home ${a.home}` : 'the home'} is ready, on a page of your own. It stands until ${dayOf(a.when)}:\n\n${a.link}\n\nIf you have a question, ask me here or on the page.`
+    : a.kind === 'offer_ending' && a.when ? `Your offer for ${home} stands until ${dayOf(a.when)}. Is there anything you would like to know before you decide?${a.link ? `\n\n${a.link}` : ''}`
+    : a.kind === 'offer_asked' ? `Thank you for your question about your offer for ${home}. `
     : a.kind === 'family' ? `I am glad your family has had a look at ${home}. Would a short video call together be helpful, so that I can answer their questions?`
+    : a.kind === 'offer_yes' ? `Thank you for saying yes to ${home}. I am confirming it now and will come back to you soon.`
+    : a.kind === 'offer_signed' ? `Congratulations once more on ${home}. Is there anything I can help you with?`
     : a.kind === 'quiet' ? `I hope you are well. Are you still interested${a.project ? ` in ${a.project}` : ' in a home'}? I am happy to help whenever it suits you.`
     : ''
   return [`Hello ${a.buyer},`, body, me].filter(Boolean).join('\n\n')
